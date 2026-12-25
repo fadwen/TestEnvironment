@@ -26,7 +26,9 @@ BeforeDiscovery {
 }
 
 BeforeAll {
-    $script:DataPath = Join-Path -Path (Split-Path -Path (Split-Path -Path (Split-Path -Path (Split-Path -Path $PSScriptRoot -Parent) -Parent) -Parent) -Parent) -ChildPath 'Providers\Authentik\Data'
+    $unitRoot = Split-Path -Path (Split-Path -Path $PSScriptRoot -Parent) -Parent
+    $script:ModuleRoot = Split-Path -Path (Split-Path -Path $unitRoot -Parent) -Parent
+    $script:DataPath = Join-Path -Path $script:ModuleRoot -ChildPath 'Providers\Authentik\Data'
     $script:Groups = @(Import-Csv -Path (Join-Path -Path $script:DataPath -ChildPath 'AuthentikGroups.csv') -Encoding UTF8)
     $script:Users = @(Import-Csv -Path (Join-Path -Path $script:DataPath -ChildPath 'AuthentikUsers.csv') -Encoding UTF8)
     $script:Applications = @(Import-Csv -Path (Join-Path -Path $script:DataPath -ChildPath 'AuthentikApplications.csv') -Encoding UTF8)

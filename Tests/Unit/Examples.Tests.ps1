@@ -17,7 +17,9 @@
     - every call to a function of the module or to one of its scripts binds against the real
       command, so a renamed or removed parameter fails;
     - a splat names a hashtable the example writes out, and its keys bind as the parameters they
-      stand for, because the binder cannot see into a variable.
+      stand for, because the binder cannot see into a variable;
+    - a call of Join-Path, Split-Path or Where-Object names its parameters (STY-14), as the contract
+      test asks of the source, because an example is code that a reader copies.
 
     The shared commands (New-TestEnvironment and the rest) declare the parameters of whichever
     provider is connected, so an example is bound once for each provider it could be meant for:
@@ -52,9 +54,19 @@ BeforeAll {
         Import-Module (Join-Path -Path $script:ModuleRoot -ChildPath 'TestEnvironment.psd1')
     }
     . (Join-Path -Path $PSScriptRoot -ChildPath 'Get-DocumentedExample.ps1')
+    . (Join-Path -Path (Split-Path -Path $PSScriptRoot -Parent) -ChildPath 'Helpers\CommandAst.ps1')
     $examples = @(Get-DocumentedExample -ModuleRoot $script:ModuleRoot)
     $script:ExampleCount = $examples.Count
     $script:KeyCount = @($examples | ForEach-Object { '{0}|{1}|{2}' -f $_.Source, $_.Line, $_.Name } | Sort-Object -Unique).Count
+
+    $script:PositionalCall = @(
+        foreach ($example in $examples) {
+            $ast = [System.Management.Automation.Language.Parser]::ParseInput($example.Text, [ref]$null, [ref]$null)
+            foreach ($found in @(Get-TestPositionalArgument -Ast $ast)) {
+                '{0}:{1} ({2}) {3}' -f $example.Source, $example.Line, $example.Name, $found.Text
+            }
+        }
+    )
 
     # Commands the examples use from modules a host may not have: RSAT on every runner,
     # PSResourceGet on the Windows PowerShell 5.1 one, and PSScriptAnalyzer wherever only Pester
@@ -251,6 +263,12 @@ Describe 'Documented examples' -Tag 'Unit', 'Contract' {
     It '<Source> line <Line> (<Name>) parses, names commands that exist, and binds' -ForEach $script:Example {
         $script:Result.ContainsKey($Key) | Should-BeTrue
         @($script:Result[$Key]) | Should-BeCollection -Count 0
+    }
+
+    It 'names the parameters of every Join-Path, Split-Path and Where-Object call in an example' {
+        $script:ExampleCount | Should-BeGreaterThan 600
+
+        $script:PositionalCall | Should-BeCollection @()
     }
 
     It 'writes a splat out as the parameters of its hashtable, so a key that is no parameter fails to bind' {

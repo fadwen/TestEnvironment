@@ -28,7 +28,8 @@ function Copy-ADTestSeedData {
     How many device rows to keep, at least 1. A count larger than the file keeps every row.
 
     .EXAMPLE
-    $small = Copy-ADTestSeedData -SourcePath $dataPath -DestinationPath (Join-Path $TestDrive 'ADData')
+    $smallPath = Join-Path -Path $TestDrive -ChildPath 'ADData'
+    $small = Copy-ADTestSeedData -SourcePath $dataPath -DestinationPath $smallPath
 
     Makes a copy of the seed data with the first 40 devices and returns its path.
 
