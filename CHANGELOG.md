@@ -39,6 +39,10 @@ All notable changes to this module are recorded here. Format follows
   `New-TestServiceApp -Force -UseSecretStore`. Entra keeps its key in a certificate store and is
   unchanged. (#83)
 
+- **The compiled help is built with PlatyPS 1.0.4 exactly.** `Build/Build-Help.ps1` accepted any version
+  from 1.0.3 up and used the newest one installed, while CI installed 1.0.3. The script and the
+  workflows now name one version, so a contributor has to install 1.0.4 before the help builds; a
+  newer version can stay beside it. The compiled help does not change. (#426)
 - **The path commands and `Where-Object` are called with named parameters throughout.** A contract
   test refuses a positional argument to `Join-Path`, `Split-Path` or `Where-Object` in the module, its
   scripts and its tests, and another in every documented example, apart from one script block given to

@@ -93,7 +93,9 @@ if (-not (Test-Path -LiteralPath $docsPath)) {
 
 Import-Module $manifest -Force
 # The exact version the workflows install, because the help job compares the compiled file byte
-# for byte and another version may write the XML differently.
+# for byte and another version may write the XML differently. In a session that has loaded another
+# version, for example by a PlatyPS command run by hand, this import ends with "Assembly with same
+# name is already loaded": run the script in a new session.
 Import-Module Microsoft.PowerShell.PlatyPS -RequiredVersion 1.0.4
 
 # The files are listed from the folder rather than matched by a pattern built on its path, so a
