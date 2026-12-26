@@ -90,6 +90,12 @@ All notable changes to this module are recorded here. Format follows
   tenant that accepts the invitations it named that guest as an unexpected user and found one guest too
   few, which no repair could put right. `Compare-TestEnvironment` took it for an employee as well. (#454)
 
+- **The Entra seed no longer loses managers to the delay of the directory, and verification notices one that
+  is missing.** The managers are set moments after the users are created. Entra answered 404 for a user that
+  had not reached every copy of the directory yet, and the seed did not ask again. It does now.
+  `Test-TestEnvironment` compares the manager of each user with the data, and `Repair-TestEnvironment` puts
+  back one that is missing. (#443)
+
 - **An Entra step no longer loses its result when the administrative units cannot be listed.** Placing the
   objects in their unit is the last thing the user, guest, group, device and application steps do. When
   Graph refused the listing of the units, the step ended there: its result was lost, and so was every

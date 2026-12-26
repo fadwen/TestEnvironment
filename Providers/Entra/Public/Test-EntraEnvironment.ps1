@@ -13,6 +13,9 @@ function Test-EntraEnvironment {
         equal to -eq and different on the wire; a name that came back mangled is the fault this
         exists to catch. UPNs are compared case-insensitively because the directory folds them.
 
+        The manager of a user is judged against the one the data names. A user who is missing has none,
+        and neither has one whose manager was deleted, so both are named and one repair puts them back.
+
         Devices are judged only on what should not be there: Graph creates a device only for
         Microsoft's own applications, so the seed cannot create one and a missing device is not
         a fault. A seeded device the data does not describe still fails the check.
@@ -127,6 +130,33 @@ function Test-EntraEnvironment {
         }
     }
     $checks.Add((New-TestEnvironmentCheck -Name 'User display names' -Compared $compared -Mismatch @($mismatch)))
+
+    # Graph gives the manager only to a request that expands it, so the users are listed once more, by
+    # the prefix of their UPN. A manager who is not a seeded user is not the one the data names.
+    $upnById = @{}
+    foreach ($user in $members) { $upnById[[string]$user.id] = [string]$user.userPrincipalName }
+    $requestArgs = @{
+        Method = 'GET'
+        Path = '/users'
+        Connection = $connection
+        Paginate = $true
+        Query = @{
+            '$filter' = "startswith(userPrincipalName,'$($marker.Prefix)')"
+            '$select' = 'id'
+            '$expand' = 'manager($select=id)'
+        }
+    }
+    $found = foreach ($user in @(Invoke-EntraRequest @requestArgs)) {
+        $manager = $user.PSObject.Properties['manager']
+        if ($null -eq $manager -or $null -eq $manager.Value) { continue }
+        $ends = @($user.id, $manager.Value.id)
+        if (@($ends | Where-Object { -not $upnById.ContainsKey([string]$_) }).Count -gt 0) { continue }
+        '{0} <- {1}' -f $upnById[[string]$ends[0]], $upnById[[string]$ends[1]]
+    }
+    $expected = $userRows | Where-Object { $_.Manager } |
+        ForEach-Object { '{0} <- {1}' -f (& $upnOf $_.Key), (& $upnOf $_.Manager) }
+    $pairs = @{ Expected = @($expected); Found = @($found); IgnoreCase = $true; MissingOnly = $true }
+    $checks.Add((New-TestEnvironmentCheck -Name 'User managers' @pairs))
     $checks.Add((New-TestEnvironmentCheck -Name 'Guests' -FoundCount $guests.Count -ExpectedCount $guestRows.Count))
 
     # --- Groups, devices, applications -----------------------------------------------------

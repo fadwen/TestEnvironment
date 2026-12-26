@@ -236,6 +236,9 @@
             $batchArgs = @{
                 Request = $managerRequests.ToArray()
                 Connection = $connection
+                # Both ends were created moments before, and Graph answers 404 for a user who has not
+                # reached the copy of the directory that takes the request.
+                RetryOnNotFound = $true
                 Activity = 'Setting managers'
                 ShowProgress = $ShowProgress
             }

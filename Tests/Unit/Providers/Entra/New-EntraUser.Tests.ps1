@@ -325,6 +325,10 @@ Describe 'New-EntraUser' -Tag 'Unit', 'Public' {
                 "$($errors[0])" |
                     Should-Be '1 manager relationship(s) could not be set. First error: Authorization_RequestDenied'
                 @($output | Where-Object { $_ -isnot [System.Management.Automation.ErrorRecord] }) | Should-BeCollection -Count 2
+                # A user created moments before can be unknown to the copy that takes the request.
+                Should-Invoke Invoke-EntraBatch -Times 1 -Exactly -ParameterFilter {
+                    $Activity -eq 'Setting managers' -and $RetryOnNotFound
+                }
             }
         }
     }
