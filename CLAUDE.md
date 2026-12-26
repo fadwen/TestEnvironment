@@ -620,11 +620,11 @@ the same decision is `Write-SeedCsv`, in the section on the shared people's name
 could not be read is given to the builder as `$null`, never as an empty array: its rows and its count
 are then `$null`, and every format says unknown, in the CSV file with the one column `Unread`. The
 three parameters are the same on every provider, `-OutputFormat`, `-OutputPath` and `-PassThru`, and
-Entra keeps `-Format` and `-Path` as aliases only so an old call binds; a contract test in `Tests/Unit/Public/Get-TestEnvironmentReport.Tests.ps1` holds every
-provider folder to them. The console rendering is deliberately not shared: what a person wants to
-see of an Okta org and of a FreeIPA realm are different things. Every provider that stores a
-credential also carries `[Alias('UseStoredCredential')]` on its own switch for it, and the same
-contract test pins that.
+Entra keeps `-Format` and `-Path` as aliases only so an old call binds; a contract test in
+`Tests/Unit/Public/Get-TestEnvironmentReport.Tests.ps1` holds every provider folder to them. The
+console rendering is deliberately not shared: what a person wants to see of an Okta org and of a
+FreeIPA realm are different things. Every provider that stores a credential also carries
+`[Alias('UseStoredCredential')]` on its own switch for it, and the same contract test pins that.
 
 ### Verification finds objects the way teardown does, and compares names by codepoint
 
