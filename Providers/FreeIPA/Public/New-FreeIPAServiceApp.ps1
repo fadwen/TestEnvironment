@@ -137,7 +137,23 @@ function New-FreeIPAServiceApp {
         }
         Assert-TestCredentialRecordFree @recordArgs
 
-        if (-not $PSCmdlet.ShouldProcess($username, "Create an admins-group service account with a random password")) {
+        # The vault secret that only the record written over at the end names. Looked up here as well as
+        # there, so that the question names it and a vault that cannot be looked up changes nothing.
+        $replacedArgs = @{
+            Path = $recordPath
+            ServiceField = 'baseUrl'
+            ServiceValue = $connection.BaseUrl
+        }
+        if ($UseSecretStore) {
+            $replacedArgs['VaultName'] = $VaultName
+            $nameArgs = @{ Provider = 'FreeIPA'; BaseUrl = $connection.BaseUrl; Account = $username }
+            $replacedArgs['SecretName'] = Get-TestVaultSecretName @nameArgs
+        }
+        $replaced = Get-TestReplacedSecret @replacedArgs
+
+        $action = 'Create an admins-group service account with a random password'
+        if ($null -ne $replaced) { $action += ", $($replaced.Consequence)" }
+        if (-not $PSCmdlet.ShouldProcess($username, $action)) {
             return
         }
 

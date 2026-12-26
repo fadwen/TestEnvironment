@@ -118,6 +118,7 @@ function Export-OneLoginAppSecret {
     $recordArgs = @{
         Path = $path
         Record = $record
+        ServiceField = 'subdomain'
         Secret = $ClientSecret
         SecretField = 'clientSecretProtected'
         SecretName = ('OneLoginEnvironment-{0}-app-{1}' -f $Subdomain.ToLowerInvariant(), $AppId)

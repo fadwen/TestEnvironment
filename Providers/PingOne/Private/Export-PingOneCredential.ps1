@@ -85,6 +85,7 @@ function Export-PingOneCredential {
     $recordArgs = @{
         Path = $Path
         Record = $record
+        ServiceField = 'environmentId'
         Secret = $ClientSecret
         SecretField = 'clientSecretProtected'
         SecretName = ('PingOneEnvironment-{0}' -f $EnvironmentId)

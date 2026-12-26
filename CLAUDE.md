@@ -733,10 +733,16 @@ version stored there never connected, because `Get-TestCertificate` searches the
 Windows has; `Get-EntraStoredCredential` now ends with an error that names the replacement, and
 `Get-EntraBootstrapState` suggests it. `New-EntraServiceApp` removes the old certificate and its key once
 the new ones are saved, through `Remove-TestCertificate`, and only the one that the record it writes over
-names, because any other in that store is somebody else's. A key that this record names in a vault goes the
-same way, with the password beside it, through `Remove-TestVaultSecret`: it is the one vault secret of a
-record that is not deleted by `Remove-TestCredentialRecord`, because the record stays and is written over.
-Whether there is one to remove is asked of `Test-TestSameVaultSecret`, and never decided by the vault's
+names, because any other in that store is somebody else's.
+
+A record that is written over can be the only thing that names a secret in a vault, and the secret then
+goes with it. `Get-TestReplacedSecret` reads the old record and answers `Overwrite`, `Remove` or `Leave`,
+and `Remove-TestReplacedSecret` acts on that once the new record stands. `Export-TestCredentialRecord`
+calls both for every provider, and `New-EntraServiceApp`, which writes its own record, for the key and the
+password beside it. A bootstrap calls the first one before its question as well, so that the question
+names the secret and a vault that cannot be looked up ends the command before its first change. The secret
+of a record that does not name the same service is left and named in a warning, and so is one whose removal
+failed. Whether two places are one is asked of `Test-TestSameVaultSecret`, and never decided by the vault's
 name. SecretStore keeps one store for each user and ignores the name, so a secret of the same name under
 another SecretStore vault is the same secret, and removing the "old" one deleted the key just stored.
 

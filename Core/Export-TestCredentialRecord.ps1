@@ -20,12 +20,20 @@ function Export-TestCredentialRecord {
         restricted to the current user before the file exists in it, and the file again
         afterwards.
 
+        A record that is written over can be the only thing that names a secret in a vault. That secret
+        is removed once the new record stands, unless the new one was stored in its place. A removal
+        that fails is a warning that names the vault and the secret.
+
     .PARAMETER Path
         Where to write the record.
 
     .PARAMETER Record
         The public fields, in the order they should appear. schemaVersion and createdUtc belong
         to the caller; the protection fields are added here.
+
+    .PARAMETER ServiceField
+        The field of Record that names the service. The secret of a record that is replaced is removed
+        only when it names the same one there.
 
     .PARAMETER Secret
         The secret to protect, as a SecureString. It is handed on as one to the vault or to the
@@ -57,6 +65,7 @@ function Export-TestCredentialRecord {
         $export = @{
             Path = $path
             Record = [ordered]@{ schemaVersion = 1; baseUrl = $url; username = $name }
+            ServiceField = 'baseUrl'
             Secret = $secureToken
             SecretField = 'tokenProtected'
             SecretName = "Lab-$hostName"
@@ -83,6 +92,9 @@ function Export-TestCredentialRecord {
         [Parameter(Mandatory = $true)]
         [ValidateNotNull()]
         [System.Collections.IDictionary]$Record,
+
+        [Parameter(Mandatory = $true)]
+        [string]$ServiceField,
 
         [Parameter(Mandatory = $true)]
         [ValidateScript({ $_.Length -gt 0 })]
@@ -119,6 +131,22 @@ function Export-TestCredentialRecord {
         }
     }
 
+    # Read before anything is stored: a vault that cannot be looked up ends the function here.
+    $replacedArgs = @{
+        Path = $Path
+        ServiceField = $ServiceField
+        ServiceValue = [string]$Record[$ServiceField]
+    }
+    if ($UseSecretStore -and $VaultName) {
+        $replacedArgs['VaultName'] = $VaultName
+        $replacedArgs['SecretName'] = $SecretName
+    }
+    try {
+        $replaced = Get-TestReplacedSecret @replacedArgs
+    } catch {
+        $PSCmdlet.ThrowTerminatingError($_)
+    }
+
     $folder = Split-Path -Path $Path -Parent
     if ($folder -and -not (Test-Path -LiteralPath $folder)) {
         $null = New-Item -ItemType Directory -Path $folder -Force
@@ -152,6 +180,7 @@ function Export-TestCredentialRecord {
     $json = $payload | ConvertTo-Json -Depth 10
     [System.IO.File]::WriteAllBytes($Path, [System.Text.Encoding]::UTF8.GetBytes($json))
     $null = Protect-TestFile -Path $Path -Confirm:$false
+    Remove-TestReplacedSecret -ReplacedSecret $replaced -VaultPassword $VaultPassword -Confirm:$false
 
     return [PSCustomObject]@{
         PSTypeName = 'TestCredentialRecordFile'

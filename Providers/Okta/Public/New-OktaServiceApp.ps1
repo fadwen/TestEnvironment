@@ -293,6 +293,15 @@
         if ($existing.Count -gt 0) {
             $action = "Delete the existing app $($existingIds -join ', ') and register an OAuth service app with an admin role"
         }
+        # The vault secret that only the record written over at the end names. Its name holds the client
+        # ID, and the new app has none yet, so the new key never goes to the same place.
+        $replacedArgs = @{
+            Path = $resolvedCredentialPath
+            ServiceField = 'orgUrl'
+            ServiceValue = $connection.OrgUrl
+        }
+        $replaced = Get-TestReplacedSecret @replacedArgs
+        if ($null -ne $replaced) { $action += ", $($replaced.Consequence)" }
         if (-not $PSCmdlet.ShouldProcess($appLabel, $action)) {
             return
         }

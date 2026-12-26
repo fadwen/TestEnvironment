@@ -41,7 +41,8 @@ function Connect-OneLoginEnvironment {
     .PARAMETER SaveSecret
         Write the client id and secret to this machine's record once the connection has been
         proved, so later runs can use -UseStoredSecret. Nothing is written if the connection
-        fails.
+        fails. The secret that the record before named in a vault is removed from it, unless the new
+        one was stored in its place.
 
     .PARAMETER UseSecretStore
         With -SaveSecret, keep the secret in a SecretStore vault rather than in the record. Required

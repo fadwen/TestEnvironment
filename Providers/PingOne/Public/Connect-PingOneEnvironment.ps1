@@ -56,7 +56,8 @@ function Connect-PingOneEnvironment {
         runs can use -UseStoredSecret. Nothing is written if the connection fails. The record is
         restricted to the current user, and the secret in it is encrypted with DPAPI, which only
         Windows has. Elsewhere the command ends with an error before it connects unless
-        -UseSecretStore is given as well.
+        -UseSecretStore is given as well. The secret that the record before named in a vault is
+        removed from it, unless the new one was stored in its place.
 
     .PARAMETER UseSecretStore
         With -SaveSecret, keep the secret in a SecretStore vault rather than in the record. The
