@@ -35,7 +35,8 @@ BeforeAll {
     # Tests/Unit/Providers/AD -> the module root is four folders up. The data sits beside the
     # provider's code rather than at the module root, which is the point of the provider
     # folders: an AD CSV is shared with nothing.
-    $script:ModuleRoot = Split-Path -Path (Split-Path -Path (Split-Path -Path (Split-Path -Path $PSScriptRoot -Parent) -Parent) -Parent) -Parent
+    $unitRoot = Split-Path -Path (Split-Path -Path $PSScriptRoot -Parent) -Parent
+    $script:ModuleRoot = Split-Path -Path (Split-Path -Path $unitRoot -Parent) -Parent
     $script:DataRoot = Join-Path -Path $script:ModuleRoot -ChildPath 'Providers\AD\Data'
 }
 
@@ -170,8 +171,8 @@ Describe 'AD seed data' -Tag 'Unit', 'Contract' {
         # PowerShell compares strings linguistically, so -eq calls these two equal while an
         # ordinal comparison, a Length, and every directory that stores them do not.
         $users = @(Import-Csv -LiteralPath (Join-Path -Path $script:DataRoot -ChildPath 'ADUsers.csv') -Encoding UTF8)
-        $decomposed = ($users | Where-Object SamAccountName -eq 'josem').Name
-        $precomposed = ($users | Where-Object SamAccountName -eq 'josen').Name
+        $decomposed = ($users | Where-Object -Property SamAccountName -EQ -Value 'josem').Name
+        $precomposed = ($users | Where-Object -Property SamAccountName -EQ -Value 'josen').Name
 
         $decomposed.IndexOf([char]0x0301) | Should-BeGreaterThan 0
         $precomposed.IndexOf([char]0x0301) | Should-Be (-1)
@@ -198,7 +199,7 @@ Describe 'AD seed data' -Tag 'Unit', 'Contract' {
         # U+3000 reads as a space and is not one, so a display name split on U+0020 comes
         # back as a single token and the given and family names are never separated.
         $users = @(Import-Csv -LiteralPath (Join-Path -Path $script:DataRoot -ChildPath 'ADUsers.csv') -Encoding UTF8)
-        $han = [string]($users | Where-Object SamAccountName -eq 'junyuj').Name
+        $han = [string]($users | Where-Object -Property SamAccountName -EQ -Value 'junyuj').Name
 
         $han | Should-MatchString ([string][char]0x3000)
         @($han.Split(' ')).Count | Should-Be 1
@@ -252,7 +253,7 @@ Describe 'AD seed data' -Tag 'Unit', 'Contract' {
         $groups = @(Import-Csv -LiteralPath (Join-Path -Path $script:DataRoot -ChildPath 'ADSecurityGroups.csv') -Encoding UTF8)
         $userColumns = @((Import-Csv -LiteralPath (Join-Path -Path $script:DataRoot -ChildPath 'ADUsers.csv') -Encoding UTF8)[0].PSObject.Properties.Name) + 'Enabled'
 
-        $bad = foreach ($group in ($groups | Where-Object MemberFilter)) {
+        $bad = foreach ($group in ($groups | Where-Object -Property MemberFilter)) {
             $filter = $group.MemberFilter
             $stripped = $filter -replace "'[^']*'", "''"
             if ($stripped -match "[^-\w\s()']") { "$($group.GroupName): unexpected character in '$filter'"; continue }
@@ -349,7 +350,7 @@ Describe 'AD seed data' -Tag 'Unit', 'Contract' {
         # assumes every service account holds one, or that none does, is wrong either way.
         $accounts = @(Import-Csv -LiteralPath (Join-Path -Path $script:DataRoot -ChildPath 'ADServiceAccounts.csv') -Encoding UTF8)
         $devices = @(Import-Csv -LiteralPath (Join-Path -Path $script:DataRoot -ChildPath 'ADDevices.csv') -Encoding UTF8)
-        $withSpn = @($accounts | Where-Object ServicePrincipalNames)
+        $withSpn = @($accounts | Where-Object -Property ServicePrincipalNames)
 
         $withSpn.Count | Should-Be 8
         $withSpn.Count | Should-BeLessThan $accounts.Count
@@ -374,7 +375,7 @@ Describe 'AD seed data' -Tag 'Unit', 'Contract' {
         # has none and there is no column that could ask for it.
         $accounts = @(Import-Csv -LiteralPath (Join-Path -Path $script:DataRoot -ChildPath 'ADServiceAccounts.csv') -Encoding UTF8)
         $allSpns = @($accounts | ForEach-Object { $_.ServicePrincipalNames -split ';' } | Where-Object { $_ })
-        $delegating = @($accounts | Where-Object DelegateTo)
+        $delegating = @($accounts | Where-Object -Property DelegateTo)
 
         $delegating.Count | Should-Be 1
         foreach ($account in $delegating) {
@@ -401,11 +402,13 @@ Describe 'AD seed data' -Tag 'Unit', 'Contract' {
         }
         # One of each shape a review has to notice, and the weakest carries the highest
         # precedence number, so the strict policy wins wherever the two overlap.
-        @($policies | Where-Object ReversibleEncryption -eq 'TRUE').Count | Should-Be 1
-        @($policies | Where-Object ComplexityEnabled -eq 'FALSE').Name | Should-BeCollection @('contractors')
-        [int]($policies | Where-Object ComplexityEnabled -eq 'FALSE').Precedence |
+        @($policies | Where-Object -Property ReversibleEncryption -EQ -Value 'TRUE').Count | Should-Be 1
+        @($policies | Where-Object -Property ComplexityEnabled -EQ -Value 'FALSE').Name |
+            Should-BeCollection @('contractors')
+        [int]($policies | Where-Object -Property ComplexityEnabled -EQ -Value 'FALSE').Precedence |
             Should-Be ([int](($policies.Precedence | Measure-Object -Maximum).Maximum))
-        @($policies | Where-Object MaxPasswordAgeDays -eq '0').Name | Should-BeCollection @('privileged')
+        @($policies | Where-Object -Property MaxPasswordAgeDays -EQ -Value '0').Name |
+            Should-BeCollection @('privileged')
     }
 
     It 'writes DNS records only into the seed zones, naming seeded servers or deliberately nothing' {

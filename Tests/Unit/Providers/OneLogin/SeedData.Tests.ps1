@@ -29,7 +29,8 @@ BeforeDiscovery {
 }
 
 BeforeAll {
-    $script:ModuleRoot = (Split-Path -Parent (Split-Path -Parent (Split-Path -Parent (Split-Path -Parent $PSScriptRoot))))
+    $unitRoot = Split-Path -Path (Split-Path -Path $PSScriptRoot -Parent) -Parent
+    $script:ModuleRoot = Split-Path -Path (Split-Path -Path $unitRoot -Parent) -Parent
     $script:DataPath = Join-Path -Path $script:ModuleRoot -ChildPath 'Providers\OneLogin\Data'
 
     $read = { param($name) @(Import-Csv -LiteralPath (Join-Path -Path $script:DataPath -ChildPath "$name.csv") -Encoding UTF8) }
@@ -93,12 +94,13 @@ Describe 'OneLogin seed data' -Tag 'Unit', 'Contract' {
         It 'declares the field that carries the seed tag, and gives every field the attribute prefix' {
             # A field has no description, so the shortname is the only thing about it teardown can
             # check. Letters, digits and underscores only: OneLogin refuses a dash.
-            @($script:Attributes | Where-Object Shortname -ceq 'zztest_seed_tag') | Should-BeCollection -Count 1
+            @($script:Attributes | Where-Object -Property Shortname -CEQ -Value 'zztest_seed_tag') |
+                Should-BeCollection -Count 1
             @($script:Attributes | Where-Object { $_.Shortname -cnotmatch '^zztest_[a-z0-9_]+$' }) | Should-BeCollection -Count 0
         }
 
         It 'gives every role and every group a Core member who can hold it, so each can be proved at teardown' {
-            $core = @($script:Users | Where-Object Tier -eq 'Core')
+            $core = @($script:Users | Where-Object -Property Tier -EQ -Value 'Core')
             @($script:Roles).Count | Should-BeGreaterThan 0
             foreach ($role in $script:Roles) {
                 @($core | Where-Object { (& $script:Split $_.Roles) -contains $role.Key -and (& $script:CanHoldRole $_) }).Count |
@@ -106,12 +108,13 @@ Describe 'OneLogin seed data' -Tag 'Unit', 'Contract' {
             }
             @($script:Groups).Count | Should-BeGreaterThan 0
             foreach ($group in $script:Groups) {
-                @($core | Where-Object Group -eq $group.Key).Count | Should-BeGreaterThan 0 -Because "group $($group.Key) would otherwise be empty"
+                @($core | Where-Object -Property Group -EQ -Value $group.Key).Count | Should-BeGreaterThan 0 -Because "group $($group.Key) would otherwise be empty"
             }
         }
 
         It 'attaches every policy to seeded groups that have a Core member, so each policy can be proved' {
-            $core = @($script:Users | Where-Object Tier -eq 'Core' | ForEach-Object Group | Where-Object { $_ })
+            $core = @($script:Users | Where-Object -Property Tier -EQ -Value 'Core' | ForEach-Object Group |
+                    Where-Object { $_ })
             @($script:Policies).Count | Should-BeGreaterThan 0
             foreach ($policy in $script:Policies) {
                 $groups = @(& $script:Split $policy.Groups)
@@ -157,12 +160,13 @@ Describe 'OneLogin seed data' -Tag 'Unit', 'Contract' {
         }
 
         It 'locks only licensed people, because OneLogin refuses to lock anybody else' {
-            @($script:Users | Where-Object Status -eq 'Locked').Count | Should-BeGreaterThan 0
+            @($script:Users | Where-Object -Property Status -EQ -Value 'Locked').Count | Should-BeGreaterThan 0
             @($script:Users | Where-Object { $_.Status -eq 'Locked' -and $_.State -ne 'Approved' }) | Should-BeCollection -Count 0
         }
 
         It 'approves at most ten people, so a trial''s twelve licences cover them with the owner and one to spare' {
-            @($script:Users | Where-Object State -eq 'Approved').Count | Should-BeLessThanOrEqual 10
+            @($script:Users | Where-Object -Property State -EQ -Value 'Approved').Count |
+                Should-BeLessThanOrEqual 10
         }
 
         It 'gives roles only to people OneLogin lets hold one' {
@@ -175,7 +179,7 @@ Describe 'OneLogin seed data' -Tag 'Unit', 'Contract' {
 
         It 'makes every Bulk person unlicensed and roleless, so a seed spends no licence' {
             @($script:Users | Where-Object { $_.Tier -eq 'Bulk' -and ($_.State -ne 'Unlicensed' -or $_.Roles) }) | Should-BeCollection -Count 0
-            @($script:Users | Where-Object Tier -eq 'Bulk').Count | Should-BeGreaterThan 250
+            @($script:Users | Where-Object -Property Tier -EQ -Value 'Bulk').Count | Should-BeGreaterThan 250
         }
 
         It 'fits a trial: four roles beside Default, and five apps' {
@@ -225,7 +229,7 @@ Describe 'OneLogin seed data' -Tag 'Unit', 'Contract' {
 
         It 'puts app rules only on OIDC apps, with an operator OneLogin knows' {
             # set_groups is the OIDC connector's groups claim; a SAML app has no such action.
-            $oidc = @($script:Apps | Where-Object Connector -eq 'OIDC' | ForEach-Object Key)
+            $oidc = @($script:Apps | Where-Object -Property Connector -EQ -Value 'OIDC' | ForEach-Object Key)
             @($script:AppRules | Where-Object { $oidc -notcontains $_.App }) | Should-BeCollection -Count 0
             @($script:AppRules | Where-Object { $_.Operator -notin 'ri', 'rin' -or -not $_.Expression }) | Should-BeCollection -Count 0
         }
@@ -251,7 +255,7 @@ Describe 'OneLogin seed data' -Tag 'Unit', 'Contract' {
         }
 
         It 'gives Core people Core managers only, so a Core seed is complete in itself' {
-            $core = @{}; foreach ($user in ($script:Users | Where-Object Tier -eq 'Core')) { $core[$user.Key] = $true }
+            $core = @{}; foreach ($user in ($script:Users | Where-Object -Property Tier -EQ -Value 'Core')) { $core[$user.Key] = $true }
             @($script:Users | Where-Object { $_.Tier -eq 'Core' -and $_.Manager -and -not $core.ContainsKey($_.Manager) }) | Should-BeCollection -Count 0
         }
 
@@ -271,19 +275,20 @@ Describe 'OneLogin seed data' -Tag 'Unit', 'Contract' {
     Context 'The awkward shapes the provider exists to seed' {
 
         It 'has a suspended manager with reports, a locked person holding a role, and one enabled mapping and one disabled' {
-            $suspended = @($script:Users | Where-Object Status -eq 'Suspended' | Where-Object Tier -eq 'Core').Key
+            $suspended = @($script:Users | Where-Object -Property Status -EQ -Value 'Suspended' |
+                    Where-Object -Property Tier -EQ -Value 'Core').Key
             @($script:Users | Where-Object { $suspended -contains $_.Manager }).Count | Should-BeGreaterThan 0
             @($script:Users | Where-Object { $_.Status -eq 'Locked' -and $_.Roles }).Count | Should-BeGreaterThan 0
-            @($script:Mappings | Where-Object Enabled -eq 'TRUE').Count | Should-Be 1
-            @($script:Mappings | Where-Object Enabled -eq 'FALSE').Count | Should-Be 1
+            @($script:Mappings | Where-Object -Property Enabled -EQ -Value 'TRUE').Count | Should-Be 1
+            @($script:Mappings | Where-Object -Property Enabled -EQ -Value 'FALSE').Count | Should-Be 1
         }
 
         It 'has a public client, a native client, a SAML app, an app granted to no role, and a dormant app rule' {
-            @($script:Apps | Where-Object TokenAuth -eq 'None').Count | Should-BeGreaterThan 0
-            @($script:Apps | Where-Object AppType -eq 'Native').Count | Should-BeGreaterThan 0
-            @($script:Apps | Where-Object Connector -eq 'SAML').Count | Should-BeGreaterThan 0
+            @($script:Apps | Where-Object -Property TokenAuth -EQ -Value 'None').Count | Should-BeGreaterThan 0
+            @($script:Apps | Where-Object -Property AppType -EQ -Value 'Native').Count | Should-BeGreaterThan 0
+            @($script:Apps | Where-Object -Property Connector -EQ -Value 'SAML').Count | Should-BeGreaterThan 0
             @($script:Apps | Where-Object { -not $_.Roles }).Count | Should-BeGreaterThan 0
-            @($script:AppRules | Where-Object Enabled -eq 'FALSE').Count | Should-BeGreaterThan 0
+            @($script:AppRules | Where-Object -Property Enabled -EQ -Value 'FALSE').Count | Should-BeGreaterThan 0
         }
 
         It 'has a group with no policy of its own, and an API scope granted to no client' {
@@ -301,13 +306,14 @@ Describe 'OneLogin seed data' -Tag 'Unit', 'Contract' {
                 @($script:Users | Where-Object { "$($_.GivenName) $($_.Surname)" -match $block }).Count | Should-BeGreaterThan 0
             }
             # The ideographic space survives into the display name, which becomes a DN's common name.
-            ($script:Users | Where-Object Key -eq 'jjiang').DisplayName.IndexOf([char]0x3000) | Should-BeGreaterThan 0
+            ($script:Users | Where-Object -Property Key -EQ -Value 'jjiang').DisplayName.IndexOf([char]0x3000) | Should-BeGreaterThan 0
         }
 
         It 'keeps the decomposed name decomposed' {
             # Checked on the codepoint, not with -eq, which calls the two forms equal.
-            ($script:Users | Where-Object Key -eq 'jmarchetti').GivenName.IndexOf([char]0x0301) | Should-BeGreaterThan 0
-            ($script:Users | Where-Object Key -eq 'jnino').GivenName.IndexOf([char]0x0301) | Should-Be (-1)
+            ($script:Users | Where-Object -Property Key -EQ -Value 'jmarchetti').GivenName.IndexOf([char]0x0301) | Should-BeGreaterThan 0
+            ($script:Users | Where-Object -Property Key -EQ -Value 'jnino').GivenName.IndexOf([char]0x0301) |
+                Should-Be (-1)
         }
     }
 }

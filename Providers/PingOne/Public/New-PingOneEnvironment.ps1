@@ -166,7 +166,7 @@ function New-PingOneEnvironment {
     }
 
     $endTime = Get-Date
-    $attempted = @($steps | Where-Object Attempted)
+    $attempted = @($steps | Where-Object -Property Attempted)
     $failed = @($attempted | Where-Object { -not $_.Success })
 
     Write-TestMessage -Message 'Environment Creation Summary' -Type Header

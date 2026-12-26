@@ -327,7 +327,7 @@
 
     if (-not $WhatIfPreference) {
         Write-Verbose ("Seeding complete: $($result.TotalCount) object(s) across " +
-            "$(@($outcomes | Where-Object Status -eq 'Completed').Count) step(s)")
+            "$(@($outcomes | Where-Object -Property Status -EQ -Value 'Completed').Count) step(s)")
     }
 
     # The result goes out before the errors. Under -ErrorAction Stop the first error ends the

@@ -1307,7 +1307,7 @@ Get-TestEnvironmentProvider
         <maml:title>--------- Example 2: Shows only the provider the session is connected through ---------</maml:title>
         <maml:introduction>
           <maml:para>```powershell
-Get-TestEnvironmentProvider | Where-Object Active
+Get-TestEnvironmentProvider | Where-Object -Property Active
 ```</maml:para>
           <maml:para>&#x80;</maml:para>
           <maml:para>Output: One row, or nothing if Connect-TestEnvironment has not been called.</maml:para>

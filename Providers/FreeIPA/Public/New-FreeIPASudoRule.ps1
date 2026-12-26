@@ -56,7 +56,7 @@ function New-FreeIPASudoRule {
 
     # --- Commands -------------------------------------------------------------------------------
     # A command that exists without the marker belongs to the realm: reused, never modified.
-    foreach ($row in ($commandRows | Where-Object Kind -eq 'Command')) {
+    foreach ($row in ($commandRows | Where-Object -Property Kind -EQ -Value 'Command')) {
         $path = $row.Name
         if (-not $PSCmdlet.ShouldProcess($path, 'Create FreeIPA sudo command')) { continue }
         try {
@@ -75,7 +75,7 @@ function New-FreeIPASudoRule {
         } catch { & $record "Failed to create sudo command '$path': $($_.Exception.Message)" }
     }
 
-    foreach ($row in ($commandRows | Where-Object Kind -eq 'Group')) {
+    foreach ($row in ($commandRows | Where-Object -Property Kind -EQ -Value 'Group')) {
         $name = Resolve-FreeIPASeedName -Key $row.Name -Marker $marker -Connection $connection
         if (-not $PSCmdlet.ShouldProcess($name, 'Create FreeIPA sudo command group')) { continue }
         try {

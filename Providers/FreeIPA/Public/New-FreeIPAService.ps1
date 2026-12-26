@@ -96,7 +96,7 @@ function New-FreeIPAService {
     }
 
     # --- Delegation: targets first, then the rules that name them -----------------------------
-    foreach ($row in ($delegationRows | Where-Object Kind -eq 'Target')) {
+    foreach ($row in ($delegationRows | Where-Object -Property Kind -EQ -Value 'Target')) {
         $name = Resolve-FreeIPASeedName -Key $row.Name -Marker $marker -Connection $connection
         if (-not $PSCmdlet.ShouldProcess($name, 'Create FreeIPA service delegation target')) { continue }
         try {
@@ -111,7 +111,7 @@ function New-FreeIPAService {
         } catch { & $record "Failed to create delegation target '$name': $($_.Exception.Message)" }
     }
 
-    foreach ($row in ($delegationRows | Where-Object Kind -eq 'Rule')) {
+    foreach ($row in ($delegationRows | Where-Object -Property Kind -EQ -Value 'Rule')) {
         $name = Resolve-FreeIPASeedName -Key $row.Name -Marker $marker -Connection $connection
         if (-not $PSCmdlet.ShouldProcess($name, 'Create FreeIPA service delegation rule')) { continue }
         try {

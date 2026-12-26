@@ -59,7 +59,7 @@ function Write-EntraBootstrapNextStep {
 
     $found = switch ($State.Scenario) {
         'ReadyToConnect' {
-            "Service app '$($State.Applications | Where-Object ClientId -eq $State.RecordClientId | Select-Object -First 1 -ExpandProperty DisplayName)' exists in $($State.TenantName), and this machine holds its credential (key in $($State.KeyProtection))."
+            "Service app '$($State.Applications | Where-Object -Property ClientId -EQ -Value $State.RecordClientId | Select-Object -First 1 -ExpandProperty DisplayName)' exists in $($State.TenantName), and this machine holds its credential (key in $($State.KeyProtection))."
         }
         'AppWithoutCredential' {
             $names = ($State.Applications.DisplayName | Sort-Object) -join ', '

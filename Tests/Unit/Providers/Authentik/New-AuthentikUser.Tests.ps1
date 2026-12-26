@@ -13,7 +13,8 @@
 param()
 
 BeforeAll {
-    $script:ModuleRoot = (Split-Path -Parent (Split-Path -Parent (Split-Path -Parent (Split-Path -Parent $PSScriptRoot))))
+    $unitRoot = Split-Path -Path (Split-Path -Path $PSScriptRoot -Parent) -Parent
+    $script:ModuleRoot = Split-Path -Path (Split-Path -Path $unitRoot -Parent) -Parent
     # Imported once per run, not once per file: a warm forced import costs about 190 ms, and 111
     # files paid it. CI runs the suite shuffled, so state one file leaves behind for another
     # fails there rather than hiding in file order.
@@ -97,7 +98,7 @@ Describe 'New-AuthentikUser' -Tag 'Unit', 'Public' {
         }
 
         It 'creates only the designed rows under -Tier Core, and only the volume under -Tier Bulk' {
-            InModuleScope TestEnvironment -Parameters @{ bulk = @($script:UserRows | Where-Object Tier -eq 'Bulk').Count } {
+            InModuleScope TestEnvironment -Parameters @{ bulk = @($script:UserRows | Where-Object -Property Tier -EQ -Value 'Bulk').Count } {
                 param($bulk)
                 $core = New-AuthentikUser -Tier Core -PassThru -Confirm:$false
                 $core.TotalUsers | Should-Be 19
@@ -111,7 +112,7 @@ Describe 'New-AuthentikUser' -Tag 'Unit', 'Public' {
         }
 
         It 'places a bulk user in every group the CSV lists, by pk' {
-            InModuleScope TestEnvironment -Parameters @{ row = ($script:UserRows | Where-Object Username -eq 'adamb') } {
+            InModuleScope TestEnvironment -Parameters @{ row = ($script:UserRows | Where-Object -Property Username -EQ -Value 'adamb') } {
                 param($row)
                 $null = New-AuthentikUser -UserName adamb -Confirm:$false
                 $script:TestCreated[0].groups | Should-BeCollection @($row.Groups -split ';' | ForEach-Object { "pk-$_" })
@@ -130,9 +131,11 @@ Describe 'New-AuthentikUser' -Tag 'Unit', 'Public' {
             InModuleScope TestEnvironment {
                 $null = New-AuthentikUser -UserName talvarez, hkobayashi -Confirm:$false
 
-                ($script:TestCreated | Where-Object username -eq 'talvarez').is_active | Should-BeFalse
-                ($script:TestCreated | Where-Object username -eq 'hkobayashi').attributes.labIsContractor | Should-BeTrue
-                ($script:TestCreated | Where-Object username -eq 'hkobayashi').type | Should-Be 'external'
+                ($script:TestCreated | Where-Object -Property username -EQ -Value 'talvarez').is_active |
+                    Should-BeFalse
+                ($script:TestCreated | Where-Object -Property username -EQ -Value 'hkobayashi').attributes.labIsContractor | Should-BeTrue
+                ($script:TestCreated | Where-Object -Property username -EQ -Value 'hkobayashi').type |
+                    Should-Be 'external'
             }
         }
 

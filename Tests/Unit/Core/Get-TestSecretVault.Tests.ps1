@@ -12,7 +12,8 @@
 #>
 
 BeforeAll {
-    $script:ModuleRoot = (Split-Path -Parent (Split-Path -Parent (Split-Path -Parent $PSScriptRoot)))
+    $unitRoot = Split-Path -Path $PSScriptRoot -Parent
+    $script:ModuleRoot = Split-Path -Path (Split-Path -Path $unitRoot -Parent) -Parent
     # Pester can only mock a command it can resolve, and the CI runner has no SecretManagement.
     # The stubs supply the commands there. See Tests/Stubs/README.md.
     . (Join-Path -Path $script:ModuleRoot -ChildPath 'Tests\Stubs\Add-ADTestStubPath.ps1')

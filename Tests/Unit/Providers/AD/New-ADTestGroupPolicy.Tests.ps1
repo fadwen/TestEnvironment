@@ -11,7 +11,8 @@
 #>
 
 BeforeAll {
-    $moduleRoot = (Split-Path -Path (Split-Path -Path (Split-Path -Path (Split-Path -Path $PSScriptRoot -Parent) -Parent) -Parent) -Parent)
+    $unitRoot = Split-Path -Path (Split-Path -Path $PSScriptRoot -Parent) -Parent
+    $moduleRoot = Split-Path -Path (Split-Path -Path $unitRoot -Parent) -Parent
     # RSAT, SecretManagement and GPMC are absent on the CI runner, which blocks the import
     # outright and leaves Pester with no command to mock. See Tests/Stubs/README.md.
     . (Join-Path -Path $moduleRoot -ChildPath 'Tests\Stubs\Add-ADTestStubPath.ps1')
@@ -348,7 +349,8 @@ Describe 'New-ADTestGroupPolicy' -Tag 'Unit', 'Public' {
                     } else {
                         $caught | Should-BeNull
                     }
-                    $seen = @($seen | Where-Object FullyQualifiedErrorId -Like 'ADTestGroupPolicyNotCreated*')
+                    $seen = @($seen |
+                            Where-Object -Property FullyQualifiedErrorId -Like -Value 'ADTestGroupPolicyNotCreated*')
                     $seen | Should-BeCollection -Count 1
                     "$($seen[0])" | Should-BeLikeString '*access denied to SYSVOL'
                 }

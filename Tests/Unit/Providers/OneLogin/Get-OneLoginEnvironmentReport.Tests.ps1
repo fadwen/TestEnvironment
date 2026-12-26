@@ -8,7 +8,8 @@
 #>
 
 BeforeAll {
-    $script:ModuleRoot = (Split-Path -Parent (Split-Path -Parent (Split-Path -Parent (Split-Path -Parent $PSScriptRoot))))
+    $unitRoot = Split-Path -Path (Split-Path -Path $PSScriptRoot -Parent) -Parent
+    $script:ModuleRoot = Split-Path -Path (Split-Path -Path $unitRoot -Parent) -Parent
     if (-not (Get-Module TestEnvironment)) {
         Import-Module (Join-Path -Path $script:ModuleRoot -ChildPath 'TestEnvironment.psd1')
     }
@@ -66,9 +67,11 @@ Describe 'Get-OneLoginEnvironmentReport' -Tag 'Unit', 'Public' {
                 $report.UsersByState.Rejected | Should-Be 1
                 $report.UsersWithManager | Should-Be 1
                 $report.UsersInNoGroup | Should-Be 2
-                ($report.Users | Where-Object Username -eq 'zz-test-mbell').Manager | Should-Be 'zz-test-jnino'
-                ($report.Apps | Where-Object Name -eq 'ZZ-TEST-Wiki SAML').Connector | Should-Be 'SAML'
-                ($report.Apps | Where-Object Name -eq 'ZZ-TEST-Wiki SAML').Roles | Should-Be 1
+                ($report.Users | Where-Object -Property Username -EQ -Value 'zz-test-mbell').Manager |
+                    Should-Be 'zz-test-jnino'
+                ($report.Apps | Where-Object -Property Name -EQ -Value 'ZZ-TEST-Wiki SAML').Connector |
+                    Should-Be 'SAML'
+                ($report.Apps | Where-Object -Property Name -EQ -Value 'ZZ-TEST-Wiki SAML').Roles | Should-Be 1
             }
         }
 
@@ -78,7 +81,7 @@ Describe 'Get-OneLoginEnvironmentReport' -Tag 'Unit', 'Public' {
                 $folder = Join-Path -Path $TestDrive -ChildPath 'csv'
                 Get-OneLoginEnvironmentReport -OutputFormat CSV -OutputPath $folder
                 @(Get-ChildItem $folder -Filter 'OneLoginLab*.csv').Count | Should-Be 11
-                $read = (Import-Csv (Join-Path -Path $folder -ChildPath 'OneLoginLabUsers.csv') -Encoding UTF8 | Where-Object Username -eq 'zz-test-jnino').FirstName
+                $read = (Import-Csv (Join-Path -Path $folder -ChildPath 'OneLoginLabUsers.csv') -Encoding UTF8 | Where-Object -Property Username -EQ -Value 'zz-test-jnino').FirstName
                 [string]::Equals($read, ('Jos' + [string][char]0xE9), [StringComparison]::Ordinal) | Should-BeTrue
             }
         }

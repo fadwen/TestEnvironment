@@ -10,7 +10,8 @@
 #>
 
 BeforeAll {
-    $script:ModuleRoot = Split-Path -Path (Split-Path -Path (Split-Path -Path (Split-Path -Path $PSScriptRoot -Parent) -Parent) -Parent) -Parent
+    $unitRoot = Split-Path -Path (Split-Path -Path $PSScriptRoot -Parent) -Parent
+    $script:ModuleRoot = Split-Path -Path (Split-Path -Path $unitRoot -Parent) -Parent
     # Imported once per run, not once per file: a warm forced import costs about 190 ms, and 111
     # files paid it. CI runs the suite shuffled, so state one file leaves behind for another
     # fails there rather than hiding in file order.
@@ -482,7 +483,8 @@ Describe 'Remove-EntraEnvironment' -Tag 'Unit', 'Destructive', 'Safety' {
                     $result = Remove-EntraEnvironment -Force -PassThru -WarningAction SilentlyContinue
 
                     Should-NotInvoke Invoke-EntraRequest -ParameterFilter { $Method -eq 'DELETE' -and $Path -like '/identity/conditionalAccess/policies/*' }
-                    $entry = @($result.Skipped | Where-Object Type -eq 'ConditionalAccessPolicies')
+                    $entry = @($result.Skipped |
+                            Where-Object -Property Type -EQ -Value 'ConditionalAccessPolicies')
                     $entry.Count | Should-Be 1
                     $entry[0].Detail | Should-MatchString 'Policy.ReadWrite.ConditionalAccess'
                     @($script:Calls | Where-Object { $_.Method -eq 'DELETE' -and $_.Path -like '/users/*' }).Count | Should-Be 1
@@ -634,7 +636,8 @@ Describe 'Remove-EntraEnvironment' -Tag 'Unit', 'Destructive', 'Safety' {
                 InModuleScope TestEnvironment {
                     Remove-EntraEnvironment -Force -WarningAction SilentlyContinue | Out-Null
 
-                    $paths = @($script:Calls | Where-Object Method -eq 'DELETE' | ForEach-Object { $_.Path })
+                    $paths = @($script:Calls | Where-Object -Property Method -EQ -Value 'DELETE' |
+                            ForEach-Object { $_.Path })
                     $paths | Should-ContainCollection @('/identity/conditionalAccess/namedLocations/l1')
                     $paths | Should-ContainCollection @('/groups/g1')
                     $paths | Should-ContainCollection @('/users/u1')
@@ -646,7 +649,7 @@ Describe 'Remove-EntraEnvironment' -Tag 'Unit', 'Destructive', 'Safety' {
                 InModuleScope TestEnvironment {
                     $result = Remove-EntraEnvironment -Force -PassThru -WarningAction SilentlyContinue
 
-                    $entry = @($result.Skipped | Where-Object Type -eq 'AuthenticationStrengths')
+                    $entry = @($result.Skipped | Where-Object -Property Type -EQ -Value 'AuthenticationStrengths')
                     $entry.Count | Should-Be 1
                     $entry[0].Outcome | Should-Be 'Failed'
                     $entry[0].Detail | Should-MatchString 'HTTP 403'

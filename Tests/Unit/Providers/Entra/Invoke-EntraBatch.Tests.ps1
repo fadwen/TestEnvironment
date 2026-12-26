@@ -15,7 +15,8 @@
 #>
 
 BeforeAll {
-    $script:ModuleRoot = Split-Path -Path (Split-Path -Path (Split-Path -Path (Split-Path -Path $PSScriptRoot -Parent) -Parent) -Parent) -Parent
+    $unitRoot = Split-Path -Path (Split-Path -Path $PSScriptRoot -Parent) -Parent
+    $script:ModuleRoot = Split-Path -Path (Split-Path -Path $unitRoot -Parent) -Parent
     # Imported once per run, not once per file: a warm forced import costs about 190 ms, and 111
     # files paid it. CI runs the suite shuffled, so state one file leaves behind for another
     # fails there rather than hiding in file order.
@@ -143,9 +144,9 @@ Describe 'Invoke-EntraBatch' -Tag 'Unit' {
                             [PSCustomObject]@{ Reference = 'gamma'; Method = 'POST'; Url = '/users' }
                         ))
 
-                    ($result | Where-Object Reference -eq 'alpha').Body.id | Should-Be 'first'
-                    ($result | Where-Object Reference -eq 'beta').Body.id | Should-Be 'second'
-                    ($result | Where-Object Reference -eq 'gamma').Body.id | Should-Be 'third'
+                    ($result | Where-Object -Property Reference -EQ -Value 'alpha').Body.id | Should-Be 'first'
+                    ($result | Where-Object -Property Reference -EQ -Value 'beta').Body.id | Should-Be 'second'
+                    ($result | Where-Object -Property Reference -EQ -Value 'gamma').Body.id | Should-Be 'third'
                 }
             }
 
@@ -190,9 +191,9 @@ Describe 'Invoke-EntraBatch' -Tag 'Unit' {
                             [PSCustomObject]@{ Reference = 'bad'; Method = 'POST'; Url = '/users' }
                         ))
 
-                    ($result | Where-Object Reference -eq 'good').Success | Should-BeTrue
-                    ($result | Where-Object Reference -eq 'bad').Success | Should-BeFalse
-                    ($result | Where-Object Reference -eq 'bad').Error | Should-MatchString 'Request_BadRequest.*Already exists'
+                    ($result | Where-Object -Property Reference -EQ -Value 'good').Success | Should-BeTrue
+                    ($result | Where-Object -Property Reference -EQ -Value 'bad').Success | Should-BeFalse
+                    ($result | Where-Object -Property Reference -EQ -Value 'bad').Error | Should-MatchString 'Request_BadRequest.*Already exists'
                 }
             }
         }
@@ -225,7 +226,7 @@ Describe 'Invoke-EntraBatch' -Tag 'Unit' {
                     # The second batch carried only the throttled request.
                     @($script:SentBatches[1]).Count | Should-Be 1
                     $result.Count | Should-Be 2
-                    @($result | Where-Object Success).Count | Should-Be 2
+                    @($result | Where-Object -Property Success).Count | Should-Be 2
                 }
             }
 
@@ -255,7 +256,7 @@ Describe 'Invoke-EntraBatch' -Tag 'Unit' {
                             [PSCustomObject]@{ Reference = 'two'; Method = 'POST'; Url = '/users' }
                         ))
 
-                    @($result | Where-Object Success) | Should-BeCollection -Count 2
+                    @($result | Where-Object -Property Success) | Should-BeCollection -Count 2
                     Should-Invoke Start-Sleep -ModuleName TestEnvironment -Times 1 -Exactly
                     Should-Invoke Start-Sleep -ModuleName TestEnvironment -Times 1 -Exactly -ParameterFilter { $Seconds -eq 23 }
                 }
@@ -622,7 +623,7 @@ Describe 'Invoke-EntraBatch' -Tag 'Unit' {
                     $notSent.Count | Should-Be 1
                     $notSent[0].Reference | Should-Be 'make'
                     $notSent[0].Error | Should-BeLikeString '*may have created its object*'
-                    @($result | Where-Object Success).Count | Should-Be 5
+                    @($result | Where-Object -Property Success).Count | Should-Be 5
                 }
             }
 
@@ -652,7 +653,7 @@ Describe 'Invoke-EntraBatch' -Tag 'Unit' {
                     $result = @(Invoke-EntraBatch -Connection $script:TestConnection -WarningAction SilentlyContinue -Request $script:Requests)
 
                     @($script:SentBatches[1]).Count | Should-Be 6
-                    @($result | Where-Object Success).Count | Should-Be 6
+                    @($result | Where-Object -Property Success).Count | Should-Be 6
                 }
             }
 

@@ -654,7 +654,7 @@ Describe 'Provider discovery' -Tag 'Unit', 'Contract' {
     It 'has no provider active before anything connects' {
         # The dispatchers refuse to run without an active provider, which only protects anybody
         # if a freshly imported module really has none.
-        @(Get-TestEnvironmentProvider | Where-Object Active).Count | Should-Be 0
+        @(Get-TestEnvironmentProvider | Where-Object -Property Active).Count | Should-Be 0
     }
 
     It 'offers every discovered provider to Connect-TestEnvironment' {
@@ -786,7 +786,7 @@ Describe 'Module layout' -Tag 'Unit', 'Contract' {
         # tenant. This is the cost of one module rather than three, and this is the check
         # that pays it.
         $duplicate = @(
-            $script:FunctionFile | Group-Object BaseName | Where-Object Count -gt 1 |
+            $script:FunctionFile | Group-Object BaseName | Where-Object -Property Count -GT -Value 1 |
                 ForEach-Object { $_.Name }
         )
 
@@ -3397,11 +3397,13 @@ function Set-Other($OtherSecret, $Other) { }
         $map.ContainsKey('Get-Date') | Should-BeFalse
     }
 
-    It 'names the parameters of every Join-Path call' {
-        # STY-14. Join-Path takes two paths, and the module wrote the call both ways: with
-        # -Path and -ChildPath, and with two positional arguments. The scope is the module
-        # source, the root module and every script under Build, Verify and Tests: a new test
-        # file copies the header of an existing one, so the positional form spread from there.
+    It 'names the parameters of every Join-Path, Split-Path and Where-Object call' {
+        # STY-14. Each of the three takes more than one value or a switch beside its value, and
+        # the module wrote each both ways: Join-Path with two positional paths, Split-Path with
+        # the path after -Parent, and Where-Object with a positional property and value. The
+        # scope is the module source, the root module and every script under Build, Verify and
+        # Tests: a new test file copies the header of an existing one, so the positional form
+        # spread from there. Where-Object may still take one script block by position.
         $script:ScriptSource.Count | Should-BeGreaterThan 2
         $script:TestSource.Count | Should-BeGreaterThan 150
         $script:ModuleSource.Count | Should-BeGreaterThan 300
@@ -3409,7 +3411,7 @@ function Set-Other($OtherSecret, $Other) { }
 
         $offending = @(
             foreach ($source in $sources) {
-                foreach ($found in @(Get-TestPositionalJoinPath -Ast $source.Ast)) {
+                foreach ($found in @(Get-TestPositionalArgument -Ast $source.Ast)) {
                     '{0}:{1} {2}' -f $source.Path, $found.Line, $found.Text
                 }
             }
@@ -3418,7 +3420,7 @@ function Set-Other($OtherSecret, $Other) { }
         $offending | Should-BeCollection @()
     }
 
-    It 'finds a Join-Path call with a positional argument: <Case>' -ForEach @(
+    It 'finds a call with a positional argument: <Case>' -ForEach @(
         @{ Case = 'two positional paths'; Source = 'Join-Path $root ''Data'''; Expected = 1 }
         @{
             Case = 'a positional path before -ChildPath'
@@ -3474,15 +3476,38 @@ function Set-Other($OtherSecret, $Other) { }
             Expected = 0
         }
         @{ Case = 'a splatted table'; Source = 'Join-Path @joinParameters'; Expected = 0 }
-        @{ Case = 'another command'; Source = 'Split-Path $root -Parent'; Expected = 0 }
+        @{ Case = 'a positional path before -Parent'; Source = 'Split-Path $root -Parent'; Expected = 1 }
+        @{ Case = 'a positional path after -Parent'; Source = 'Split-Path -Parent $root'; Expected = 1 }
+        @{ Case = 'a named path and -Parent'; Source = 'Split-Path -Path $root -Parent'; Expected = 0 }
+        @{ Case = 'a named literal path'; Source = 'Split-Path -LiteralPath $root'; Expected = 0 }
+        @{ Case = 'a positional property'; Source = '$x | Where-Object Name'; Expected = 1 }
+        @{ Case = 'a property and a value'; Source = '$x | Where-Object Name -EQ ''a'''; Expected = 1 }
+        @{
+            Case = 'a positional value after a named property'
+            Source = '$x | Where-Object -Property Name -EQ ''a'''
+            Expected = 1
+        }
+        @{
+            Case = 'a positional value after -In, which begins -InputObject'
+            Source = '$x | Where-Object -Property Name -In $names'
+            Expected = 1
+        }
+        @{
+            Case = 'a named property and value'
+            Source = '$x | Where-Object -Property Name -EQ -Value ''a'''
+            Expected = 0
+        }
+        @{ Case = 'one filter block'; Source = '$x | Where-Object { $_.Name }'; Expected = 0 }
+        @{ Case = 'a named filter'; Source = '$x | Where-Object -FilterScript $filter'; Expected = 0 }
+        @{ Case = 'another command'; Source = 'Get-Item $root'; Expected = 0 }
     ) {
         $ast = [System.Management.Automation.Language.Parser]::ParseInput($Source, [ref]$null, [ref]$null)
 
-        $found = @(Get-TestPositionalJoinPath -Ast $ast)
+        $found = @(Get-TestPositionalArgument -Ast $ast)
 
         $found | Should-BeCollection -Count $Expected
         if ($Expected -gt 0) {
-            $found[0] | Should-HaveType 'TestEnvironment.Tests.PositionalJoinPath'
+            $found[0] | Should-HaveType 'TestEnvironment.Tests.PositionalArgument'
             $found[0].Line | Should-Be 1
         }
     }

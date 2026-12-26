@@ -21,7 +21,8 @@ BeforeDiscovery {
 }
 
 BeforeAll {
-    $script:ModuleRoot = (Split-Path -Parent (Split-Path -Parent (Split-Path -Parent (Split-Path -Parent $PSScriptRoot))))
+    $unitRoot = Split-Path -Path (Split-Path -Path $PSScriptRoot -Parent) -Parent
+    $script:ModuleRoot = Split-Path -Path (Split-Path -Path $unitRoot -Parent) -Parent
     $script:DataPath = Join-Path -Path $script:ModuleRoot -ChildPath 'Providers\PingOne\Data'
 
     $read = { param($name) @(Import-Csv -LiteralPath (Join-Path -Path $script:DataPath -ChildPath "$name.csv") -Encoding UTF8) }
@@ -79,7 +80,8 @@ Describe 'PingOne seed data' -Tag 'Unit', 'Contract' {
         It 'declares the attribute that carries the seed tag on every user' {
             # A PingOne user has no description field. Without this attribute a user moved out of
             # a seeded population could not be proved as ours.
-            @($script:Attributes | Where-Object Name -eq 'zzTestSeedTag') | Should-BeCollection -Count 1
+            @($script:Attributes | Where-Object -Property Name -EQ -Value 'zzTestSeedTag') |
+                Should-BeCollection -Count 1
         }
 
         It 'never marks a population as the default, and has no column that could' {
@@ -110,7 +112,7 @@ Describe 'PingOne seed data' -Tag 'Unit', 'Contract' {
         It 'keeps every unique badge id unique' {
             # labBadgeId is declared unique and PingOne really enforces it: a second user with the
             # same value is refused. A duplicate in the data would fail the seed on that row.
-            $badges = @($script:Users | Where-Object BadgeId | ForEach-Object BadgeId)
+            $badges = @($script:Users | Where-Object -Property BadgeId | ForEach-Object BadgeId)
             @($badges | Sort-Object -Unique).Count | Should-Be $badges.Count
         }
 
@@ -137,7 +139,7 @@ Describe 'PingOne seed data' -Tag 'Unit', 'Contract' {
         }
 
         It 'never puts a user directly into a dynamic group, which PingOne refuses' {
-            $dynamic = @($script:Groups | Where-Object UserFilter | ForEach-Object Key)
+            $dynamic = @($script:Groups | Where-Object -Property UserFilter | ForEach-Object Key)
             $bad = foreach ($user in $script:Users) {
                 foreach ($group in (& $script:Split $user.Groups)) { if ($dynamic -contains $group) { "$($user.Key)->$group" } }
             }
@@ -176,8 +178,10 @@ Describe 'PingOne seed data' -Tag 'Unit', 'Contract' {
         }
 
         It 'has a dynamic group that matches something and one that matches nothing' {
-            @($script:Groups | Where-Object UserFilter -eq 'population') | Should-BeCollection -Count 1
-            @($script:Groups | Where-Object UserFilter -eq 'nobody') | Should-BeCollection -Count 1
+            @($script:Groups | Where-Object -Property UserFilter -EQ -Value 'population') |
+                Should-BeCollection -Count 1
+            @($script:Groups | Where-Object -Property UserFilter -EQ -Value 'nobody') |
+                Should-BeCollection -Count 1
         }
 
         It 'has an empty population and an empty group' {
@@ -203,12 +207,14 @@ Describe 'PingOne seed data' -Tag 'Unit', 'Contract' {
         }
 
         It 'covers every OIDC client shape and SAML, with at least one disabled application' {
-            $types = @($script:Applications | Where-Object Protocol -eq 'OPENID_CONNECT' | ForEach-Object Type | Sort-Object -Unique)
+            $types = @($script:Applications | Where-Object -Property Protocol -EQ -Value 'OPENID_CONNECT' | ForEach-Object Type | Sort-Object -Unique)
             $types | Should-ContainCollection 'WEB_APP'
             $types | Should-ContainCollection 'SINGLE_PAGE_APP'
             $types | Should-ContainCollection 'NATIVE_APP'
-            @($script:Applications | Where-Object Protocol -eq 'SAML').Count | Should-BeGreaterThan 0
-            @($script:Applications | Where-Object Enabled -eq 'FALSE').Count | Should-BeGreaterThan 0
+            @($script:Applications | Where-Object -Property Protocol -EQ -Value 'SAML').Count |
+                Should-BeGreaterThan 0
+            @($script:Applications | Where-Object -Property Enabled -EQ -Value 'FALSE').Count |
+                Should-BeGreaterThan 0
         }
 
         It 'covers writing systems beyond Latin, because a directory of only accented Latin finds only Latin bugs' {
@@ -228,8 +234,8 @@ Describe 'PingOne seed data' -Tag 'Unit', 'Contract' {
         It 'keeps the decomposed name decomposed' {
             # Checked on the codepoint, not with -eq: PowerShell compares strings linguistically and
             # calls the decomposed and precomposed forms equal.
-            $decomposed = ($script:Users | Where-Object Key -eq 'jmarchetti').GivenName
-            $precomposed = ($script:Users | Where-Object Key -eq 'jnino').GivenName
+            $decomposed = ($script:Users | Where-Object -Property Key -EQ -Value 'jmarchetti').GivenName
+            $precomposed = ($script:Users | Where-Object -Property Key -EQ -Value 'jnino').GivenName
             $decomposed.IndexOf([char]0x0301) | Should-BeGreaterThan 0
             $precomposed.IndexOf([char]0x0301) | Should-Be (-1)
         }

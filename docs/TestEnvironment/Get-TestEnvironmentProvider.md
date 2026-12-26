@@ -51,7 +51,7 @@ Use case: Confirming what a session is pointed at before tearing anything down
 ### Example 2: Shows only the provider the session is connected through
 
 ```powershell
-Get-TestEnvironmentProvider | Where-Object Active
+Get-TestEnvironmentProvider | Where-Object -Property Active
 ```
 
 Output: One row, or nothing if Connect-TestEnvironment has not been called.

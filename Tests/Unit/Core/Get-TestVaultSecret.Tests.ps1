@@ -21,7 +21,8 @@
 param()
 
 BeforeAll {
-    $script:ModuleRoot = (Split-Path -Parent (Split-Path -Parent (Split-Path -Parent $PSScriptRoot)))
+    $unitRoot = Split-Path -Path $PSScriptRoot -Parent
+    $script:ModuleRoot = Split-Path -Path (Split-Path -Path $unitRoot -Parent) -Parent
     # Pester can only mock a command it can resolve, and the CI runner has neither SecretStore nor
     # SecretManagement. The stubs supply the commands there, and this file adds them itself so
     # that it does not depend on a file that ran before it. See Tests/Stubs/README.md.

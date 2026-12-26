@@ -73,7 +73,7 @@ param(
 
     [Parameter()]
     [ValidateNotNullOrEmpty()]
-    [string]$ModuleRoot = (Split-Path -Parent $PSScriptRoot)
+    [string]$ModuleRoot = (Split-Path -Path $PSScriptRoot -Parent)
 )
 
 $ErrorActionPreference = 'Stop'
@@ -87,7 +87,8 @@ $mamlRoot = Join-Path -Path $ModuleRoot -ChildPath 'maml'
 $cultureDir = Join-Path -Path $ModuleRoot -ChildPath 'en-US'
 
 if (-not (Test-Path -LiteralPath $docsPath)) {
-    throw "Help Markdown not found at '$docsPath'. Generate it with New-MarkdownCommandHelp -ModuleInfo (Get-Module $moduleName) -OutputFolder (Split-Path -Parent '$docsPath')."
+    throw ("Help Markdown not found at '$docsPath'. Generate it with New-MarkdownCommandHelp " +
+        "-ModuleInfo (Get-Module $moduleName) -OutputFolder (Split-Path -Path '$docsPath' -Parent).")
 }
 
 Import-Module $manifest -Force
@@ -105,7 +106,7 @@ $markdownFiles = [string[]]@(Get-ChildItem -LiteralPath $docsPath -Filter '*.md'
 
 # --- 1. Structure -----------------------------------------------------------------
 $commandFiles = @(Measure-PlatyPSMarkdown -LiteralPath $markdownFiles |
-        Where-Object Filetype -match 'CommandHelp')
+        Where-Object -Property Filetype -Match -Value 'CommandHelp')
 # Test-MarkdownCommandHelp -LiteralPath returns nothing in PlatyPS 1.0.3, in any folder, so the
 # path goes to -Path with its wildcard characters escaped.
 $structure = @($commandFiles |

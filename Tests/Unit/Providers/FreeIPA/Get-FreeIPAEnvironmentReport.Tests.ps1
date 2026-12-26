@@ -10,7 +10,8 @@
 #>
 
 BeforeAll {
-    $script:ModuleRoot = (Split-Path -Parent (Split-Path -Parent (Split-Path -Parent (Split-Path -Parent $PSScriptRoot))))
+    $unitRoot = Split-Path -Path (Split-Path -Path $PSScriptRoot -Parent) -Parent
+    $script:ModuleRoot = Split-Path -Path (Split-Path -Path $unitRoot -Parent) -Parent
     # Imported once per run, not once per file: a warm forced import costs about 190 ms, and 111
     # files paid it. CI runs the suite shuffled, so state one file leaves behind for another
     # fails there rather than hiding in file order.
@@ -98,13 +99,14 @@ Describe 'Get-FreeIPAEnvironmentReport' -Tag 'Unit', 'Public' {
                 $r = Get-FreeIPAEnvironmentReport -PassThru
                 $r | Should-HaveType 'FreeIPAEnvironmentReport'
                 @($r.Users.Login) | Should-BeCollection @('jnino', 'lchen', 'praghunathan', 'rokafor', 'talvarez')
-                ($r.Users | Where-Object Login -eq 'praghunathan').AuthLink | Should-Be 'zz-test-legacy-radius'
-                ($r.Users | Where-Object Login -eq 'jnino').AuthLink | Should-Be ''
-                ($r.Users | Where-Object Login -eq 'jnino').Lifecycle | Should-Be 'Active'
-                ($r.Users | Where-Object Login -eq 'talvarez').Lifecycle | Should-Be 'Disabled'
-                ($r.Users | Where-Object Login -eq 'rokafor').Lifecycle | Should-Be 'Preserved'
-                ($r.Users | Where-Object Login -eq 'lchen').Lifecycle | Should-Be 'Staged'
-                $jose = $r.Users | Where-Object Login -eq 'jnino'
+                ($r.Users | Where-Object -Property Login -EQ -Value 'praghunathan').AuthLink |
+                    Should-Be 'zz-test-legacy-radius'
+                ($r.Users | Where-Object -Property Login -EQ -Value 'jnino').AuthLink | Should-Be ''
+                ($r.Users | Where-Object -Property Login -EQ -Value 'jnino').Lifecycle | Should-Be 'Active'
+                ($r.Users | Where-Object -Property Login -EQ -Value 'talvarez').Lifecycle | Should-Be 'Disabled'
+                ($r.Users | Where-Object -Property Login -EQ -Value 'rokafor').Lifecycle | Should-Be 'Preserved'
+                ($r.Users | Where-Object -Property Login -EQ -Value 'lchen').Lifecycle | Should-Be 'Staged'
+                $jose = $r.Users | Where-Object -Property Login -EQ -Value 'jnino'
                 $jose.Class | Should-Be 'employee'
                 $jose.Groups | Should-Be 'zz-test-all-staff'
                 $jose.AuthType | Should-Be 'otp'
@@ -117,13 +119,14 @@ Describe 'Get-FreeIPAEnvironmentReport' -Tag 'Unit', 'Public' {
         It 'types the groups, strips the marker, counts members and reads enrolment from has_keytab' {
             InModuleScope TestEnvironment {
                 $r = Get-FreeIPAEnvironmentReport -PassThru
-                $team = $r.Groups | Where-Object Name -eq 'zz-test-team-platform'
+                $team = $r.Groups | Where-Object -Property Name -EQ -Value 'zz-test-team-platform'
                 $team.Type | Should-Be 'nonposix'
                 $team.Description | Should-Be 'Platform engineering team'
                 $team.MemberUsers | Should-Be 2
                 $team.MemberOf | Should-Be 'zz-test-dept-engineering'
                 $team.Managers | Should-Be 'jnino; zz-test-lab-admins'
-                ($r.Groups | Where-Object Name -eq 'zz-test-ext-partners').Type | Should-Be 'external'
+                ($r.Groups | Where-Object -Property Name -EQ -Value 'zz-test-ext-partners').Type |
+                    Should-Be 'external'
                 $r.Hostgroups[0].MemberHosts | Should-Be 1
                 $db = $r.Hosts[0]
                 $db.Enrolled | Should-BeFalse
@@ -136,11 +139,11 @@ Describe 'Get-FreeIPAEnvironmentReport' -Tag 'Unit', 'Public' {
         It 'reads a category of all as the clause, names the members otherwise, and calls a disabled rule disabled' {
             InModuleScope TestEnvironment {
                 $r = Get-FreeIPAEnvironmentReport -PassThru
-                $open = $r.HbacRules | Where-Object Name -eq 'zz-test-legacy-open-door'
+                $open = $r.HbacRules | Where-Object -Property Name -EQ -Value 'zz-test-legacy-open-door'
                 $open.Enabled | Should-BeFalse
                 $open.Users | Should-Be 'all'
                 $open.Services | Should-Be 'all'
-                $payroll = $r.HbacRules | Where-Object Name -eq 'zz-test-finance-payroll'
+                $payroll = $r.HbacRules | Where-Object -Property Name -EQ -Value 'zz-test-finance-payroll'
                 $payroll.Enabled | Should-BeTrue
                 $payroll.Users | Should-Be 'praghunathan; zz-test-dept-finance'
                 $payroll.Services | Should-Be 'zz-test-finance-apps'
@@ -164,8 +167,9 @@ Describe 'Get-FreeIPAEnvironmentReport' -Tag 'Unit', 'Public' {
                 $r.IdViews[0].UserOverrides | Should-Be 1
                 $r.IdViews[0].GroupOverrides | Should-Be 1
                 @($r.IdOverrides.Kind) | Should-BeCollection @('User', 'Group')
-                ($r.IdOverrides | Where-Object Kind -eq 'User').Login | Should-Be 'zmueller-legacy'
-                ($r.IdOverrides | Where-Object Kind -eq 'Group').Gid | Should-Be '5100'
+                ($r.IdOverrides | Where-Object -Property Kind -EQ -Value 'User').Login |
+                    Should-Be 'zmueller-legacy'
+                ($r.IdOverrides | Where-Object -Property Kind -EQ -Value 'Group').Gid | Should-Be '5100'
                 $r.OtpTokens[0].Expired | Should-BeTrue
                 $r.OtpTokens[0].Enabled | Should-BeTrue
                 $r.OtpTokens[0].Digits | Should-Be '8'
@@ -183,11 +187,11 @@ Describe 'Get-FreeIPAEnvironmentReport' -Tag 'Unit', 'Public' {
                 $r.CaAcls[1].Profiles | Should-Be 'IECUserRoles'
                 $r.CaAcls[1].CAs | Should-Be 'ipa'
                 @($r.Certificates.Kind) | Should-BeCollection @('host', 'user')
-                $nfs = $r.Certificates | Where-Object Kind -eq 'host'
+                $nfs = $r.Certificates | Where-Object -Property Kind -EQ -Value 'host'
                 $nfs.Owner | Should-Be 'zz-test-nfs01.zz-test-lab.ipa.example.com'
                 $nfs.Status | Should-Be 'VALID'
                 $nfs.Expired | Should-BeTrue
-                $zoe = $r.Certificates | Where-Object Kind -eq 'user'
+                $zoe = $r.Certificates | Where-Object -Property Kind -EQ -Value 'user'
                 $zoe.Status | Should-Be 'REVOKED'
                 $zoe.Reason | Should-Be '1'
                 $zoe.Expired | Should-BeFalse
@@ -201,7 +205,7 @@ Describe 'Get-FreeIPAEnvironmentReport' -Tag 'Unit', 'Public' {
                 @($r.DnsRecords | ForEach-Object { '{0} {1} {2}' -f $_.Name, $_.Type, $_.Data }) | Should-BeCollection @('@ MX 10 zz-test-legacy01.zz-test-lab.ipa.example.com.', '@ NS ipa.example.com.', 'lb A 10.213.0.10', 'lb A 10.213.0.11')
                 # Proxies and providers with the users linked to each, and never a secret.
                 @($r.IdentityProviders | ForEach-Object { '{0}/{1}/{2}' -f $_.Kind, $_.Name, $_.LinkedUsers }) | Should-BeCollection @('Idp/zz-test-github/0', 'Radius/zz-test-legacy-radius/1')
-                ($r.IdentityProviders | Where-Object Kind -eq 'Idp').Endpoint | Should-Be 'https://github.com/login/oauth/authorize'
+                ($r.IdentityProviders | Where-Object -Property Kind -EQ -Value 'Idp').Endpoint | Should-Be 'https://github.com/login/oauth/authorize'
                 ($r | ConvertTo-Json -Depth 6) | Should-NotMatchString 'c2VjcmV0'
             }
         }
@@ -230,7 +234,7 @@ Describe 'Get-FreeIPAEnvironmentReport' -Tag 'Unit', 'Public' {
                 $folder = Join-Path -Path $TestDrive -ChildPath 'csv'
                 Get-FreeIPAEnvironmentReport -OutputFormat CSV -OutputPath $folder
                 @(Get-ChildItem $folder -Filter 'FreeIPALab*.csv').Count | Should-Be 23
-                (Import-Csv (Join-Path -Path $folder -ChildPath 'FreeIPALabUsers.csv') -Encoding UTF8 | Where-Object Login -eq 'jnino').Name | Should-Be 'José Niño'
+                (Import-Csv (Join-Path -Path $folder -ChildPath 'FreeIPALabUsers.csv') -Encoding UTF8 | Where-Object -Property Login -EQ -Value 'jnino').Name | Should-Be 'José Niño'
             }
         }
     }

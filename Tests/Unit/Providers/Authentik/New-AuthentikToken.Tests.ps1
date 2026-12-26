@@ -10,7 +10,8 @@
 #>
 
 BeforeAll {
-    $script:ModuleRoot = (Split-Path -Parent (Split-Path -Parent (Split-Path -Parent (Split-Path -Parent $PSScriptRoot))))
+    $unitRoot = Split-Path -Path (Split-Path -Path $PSScriptRoot -Parent) -Parent
+    $script:ModuleRoot = Split-Path -Path (Split-Path -Path $unitRoot -Parent) -Parent
     # Imported once per run, not once per file: a warm forced import costs about 190 ms, and 111
     # files paid it. CI runs the suite shuffled, so state one file leaves behind for another
     # fails there rather than hiding in file order.
@@ -95,8 +96,8 @@ Describe 'New-AuthentikToken' -Tag 'Unit', 'Public', 'Safety' {
                 ([DateTimeOffset]::Parse($stale.expires)) | Should-BeLessThan ([DateTimeOffset]::UtcNow)
                 # An API token's expiry is server-assigned, so only an app password can be seeded expired.
                 $stale.intent | Should-Be 'app_password'
-                ($r.Tokens | Where-Object Key -eq 'tomas-stale').Expired | Should-BeTrue
-                ($r.Tokens | Where-Object Key -eq 'ada-cli').Expired | Should-BeFalse
+                ($r.Tokens | Where-Object -Property Key -EQ -Value 'tomas-stale').Expired | Should-BeTrue
+                ($r.Tokens | Where-Object -Property Key -EQ -Value 'ada-cli').Expired | Should-BeFalse
             }
         }
 

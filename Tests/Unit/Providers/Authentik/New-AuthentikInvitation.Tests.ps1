@@ -10,7 +10,8 @@
 #>
 
 BeforeAll {
-    $script:ModuleRoot = (Split-Path -Parent (Split-Path -Parent (Split-Path -Parent (Split-Path -Parent $PSScriptRoot))))
+    $unitRoot = Split-Path -Path (Split-Path -Path $PSScriptRoot -Parent) -Parent
+    $script:ModuleRoot = Split-Path -Path (Split-Path -Path $unitRoot -Parent) -Parent
     # Imported once per run, not once per file: a warm forced import costs about 190 ms, and 111
     # files paid it. CI runs the suite shuffled, so state one file leaves behind for another
     # fails there rather than hiding in file order.
@@ -90,7 +91,8 @@ Describe 'New-AuthentikInvitation' -Tag 'Unit', 'Public' {
 
                 ($script:TestCreated | Where-Object { $_.name -eq 'zz-test-contractor-batch' }).flow | Should-Be 'flow-refuse'
                 @($script:TestCreated | Where-Object { $_.name -ne 'zz-test-contractor-batch' -and $_.ContainsKey('flow') }) | Should-BeCollection -Count 0
-                ($r.Invitations | Where-Object Key -eq 'contractor-batch').Flow | Should-Be 'Contractor-Enrolment'
+                ($r.Invitations | Where-Object -Property Key -EQ -Value 'contractor-batch').Flow |
+                    Should-Be 'Contractor-Enrolment'
             }
         }
 
@@ -104,7 +106,7 @@ Describe 'New-AuthentikInvitation' -Tag 'Unit', 'Public' {
                 }
                 $long = $script:TestCreated | Where-Object { $_.name -eq 'zz-test-forgotten-offer' }
                 ([DateTimeOffset]::Parse($long.expires)) | Should-BeGreaterThan ([DateTimeOffset]::UtcNow.AddDays(300))
-                ($r.Invitations | Where-Object Key -eq 'new-hire-pending').Expires | Should-BeGreaterThan ([DateTime]::UtcNow.AddDays(13))
+                ($r.Invitations | Where-Object -Property Key -EQ -Value 'new-hire-pending').Expires | Should-BeGreaterThan ([DateTime]::UtcNow.AddDays(13))
             }
         }
 

@@ -14,7 +14,8 @@
 #>
 
 BeforeAll {
-    $script:ModuleRoot = (Split-Path -Parent (Split-Path -Parent (Split-Path -Parent (Split-Path -Parent $PSScriptRoot))))
+    $unitRoot = Split-Path -Path (Split-Path -Path $PSScriptRoot -Parent) -Parent
+    $script:ModuleRoot = Split-Path -Path (Split-Path -Path $unitRoot -Parent) -Parent
     # Imported once per run, not once per file. CI runs the suite shuffled, so state one file
     # leaves behind for another fails there rather than hiding in file order.
     if (-not (Get-Module TestEnvironment)) {
@@ -169,7 +170,7 @@ Describe 'Invoke-OneLoginRequest' -Tag 'Unit', 'Private' {
             It 'emits items one by one, so a pipeline filter selects a single item' {
                 InModuleScope TestEnvironment {
                     Mock Invoke-WebRequest { & $script:Respond '[{"id":1,"name":"ZZ-TEST-All Staff"},{"id":2,"name":"Default"}]' }
-                    $match = @(Invoke-OneLoginRequest -Method GET -Path 'roles' -Paginate -Connection $script:TestConnection | Where-Object name -eq 'Default')
+                    $match = @(Invoke-OneLoginRequest -Method GET -Path 'roles' -Paginate -Connection $script:TestConnection | Where-Object -Property name -EQ -Value 'Default')
                     $match | Should-BeCollection -Count 1
                     $match[0].id | Should-Be 2
                 }

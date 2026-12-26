@@ -16,7 +16,8 @@ param()
 $script:OnWindows = ($PSVersionTable.PSEdition -eq 'Desktop') -or ($env:OS -eq 'Windows_NT')
 
 BeforeAll {
-    $script:ModuleRoot = (Split-Path -Parent (Split-Path -Parent (Split-Path -Parent (Split-Path -Parent $PSScriptRoot))))
+    $unitRoot = Split-Path -Path (Split-Path -Path $PSScriptRoot -Parent) -Parent
+    $script:ModuleRoot = Split-Path -Path (Split-Path -Path $unitRoot -Parent) -Parent
     # Imported once per run, not once per file: a warm forced import costs about 190 ms, and 111
     # files paid it. CI runs the suite shuffled, so state one file leaves behind for another
     # fails there rather than hiding in file order.
@@ -44,7 +45,7 @@ Describe 'Export-FreeIPACredential' -Tag 'Unit', 'Private', 'Safety' {
             # with no record folder, whichever ran before it: the ACL test has to see the export
             # create the folder.
             $script:TestRecord = Join-Path -Path (Join-Path -Path $TestDrive -ChildPath 'creds') -ChildPath 'ipa.example.com.freeipa.json'
-            Remove-Item -LiteralPath (Split-Path $script:TestRecord -Parent) -Recurse -Force -ErrorAction SilentlyContinue
+            Remove-Item -LiteralPath (Split-Path -Path $script:TestRecord -Parent) -Recurse -Force -ErrorAction SilentlyContinue
             $script:TestVault = @{}
             $script:OnWindows = ($PSVersionTable.PSEdition -eq 'Desktop') -or ($env:OS -eq 'Windows_NT')
             Mock Initialize-TestSecretVault { [PSCustomObject]@{ Available = $true } }
@@ -103,7 +104,7 @@ Describe 'Export-FreeIPACredential' -Tag 'Unit', 'Private', 'Safety' {
                 $null = Export-FreeIPACredential -Path $script:TestRecord -BaseUrl 'https://ipa.example.com' -Username 'u' -Password (ConvertTo-TestSecureString -PlainText 'p') -Confirm:$false -WarningAction SilentlyContinue
 
                 $me = [System.Security.Principal.WindowsIdentity]::GetCurrent().User
-                foreach ($target in $script:TestRecord, (Split-Path $script:TestRecord -Parent)) {
+                foreach ($target in $script:TestRecord, (Split-Path -Path $script:TestRecord -Parent)) {
                     $acl = Get-Acl -LiteralPath $target
                     $acl.AreAccessRulesProtected | Should-BeTrue
                     $rules = @($acl.GetAccessRules($true, $true, [System.Security.Principal.SecurityIdentifier]))
