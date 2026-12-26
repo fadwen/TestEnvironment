@@ -235,6 +235,26 @@ Describe 'Test-EntraEnvironment' -Tag 'Unit', 'Public' {
             }
         }
 
+        It 'judges the values of the guest who is invited as a member and of the one who is created here' {
+            InModuleScope TestEnvironment {
+                # The shapes that the seed makes of them, which no single test for a guest finds.
+                $converted = $script:Fixture.Users | Where-Object { $_.id -eq 'guest-gconverted' }
+                $converted.userType = 'Member'
+                $local = $script:Fixture.Users | Where-Object { $_.id -eq 'guest-glocal' }
+                $local.userPrincipalName = 'ZZ-TEST-glocal@lab.example.com'
+                foreach ($guest in $converted, $local) {
+                    $guest.extension_11111111222233334444555555555555_labBadgeId = $null
+                }
+
+                $values = (Test-EntraEnvironment -SkipMembership -Quiet).Checks |
+                    Where-Object { $_.Name -eq 'Directory extension values' }
+
+                @($values.Missing) | Should-BeCollection -IgnoreOrder @(
+                    'zz-test-gconverted_example.com#EXT#@lab.example.com: no labBadgeId'
+                    'ZZ-TEST-glocal@lab.example.com: no labBadgeId')
+            }
+        }
+
         It 'judges no value of a guest that is not there, whose invitation may have been refused' {
             InModuleScope TestEnvironment {
                 $guest = @($script:Fixture.Users | Where-Object { $_.userType -eq 'Guest' })[0]

@@ -413,8 +413,11 @@ Describe 'Get-EntraEnvironmentReport' -Tag 'Unit', 'Public' {
                     $report.RoleEligibilityCount | Should-Be 1
                     $report.Counts.RoleEligibilities | Should-Be 1
                     @($report.RoleEligibilities) | Should-BeCollection -Count 1
-                    @($script:HostLines | Where-Object { $_ -match 'RoleEligibilities +1$' }) |
-                        Should-BeCollection -Count 1
+                    $roleLines = @(0..($script:HostLines.Count - 1) |
+                            Where-Object { $script:HostLines[$_] -match '^ +RoleEligibilities +1$' })
+                    $roleLines | Should-BeCollection -Count 1
+                    # The number to compare it with is on the next line.
+                    $script:HostLines[$roleLines[0] + 1] | Should-MatchString '^ +RoleAssignments +'
                 }
             }
 

@@ -7,8 +7,8 @@ function New-TestEnvironmentReport {
         provider adds about itself, then Counts, Sections, and one property per section holding
         its rows. Sections is the ordered list of section names, and it is what the console
         renderer, the CSV writer and the HTML writer walk, so the three formats cannot drift
-        from each other or from the object a script receives with -PassThru. Counts is one
-        number per section in the same order.
+        from each other or from the object a script receives with -PassThru. Counts has one
+        entry per section in the same order, the number of its rows.
 
         A section given as $null is one that could not be read. Its rows and its count are $null in
         the report, so that it is not taken for a section that is there and empty, whose count is 0.
