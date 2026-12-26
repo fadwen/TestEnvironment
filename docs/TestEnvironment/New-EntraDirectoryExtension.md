@@ -64,8 +64,8 @@ takes some minutes. An attribute that is lost in every round, one that Graph ref
 and one that is still not available to write to after some minutes are each named in an error, which is
 written after the result.
 
-The objects are numbered by their UPN or display name, so a second run writes the same values as the
-first.
+The number in a value such as BADGE-12 is the object's row in the seed data, so a second run, or a repair
+that puts one object back, writes the same values as the first.
 
 ## EXAMPLES
 

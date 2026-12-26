@@ -262,15 +262,34 @@ Describe 'New-EntraDirectoryExtension' -Tag 'Unit', 'Public', 'Safety' {
             }
         }
 
-        It 'gives an object the same values whatever order the directory lists it in' {
+        It 'gives an object the values of its row, whatever the order of the listing and whoever is missing' {
             InModuleScope TestEnvironment {
-                $script:TestListing = foreach ($number in 1..12) {
-                    [PSCustomObject]@{
-                        id = "id$number"; userPrincipalName = "user$number@x"; displayName = "Object $number"
-                        operatingSystem = 'Windows'
-                    }
+                $script:TestListing = @{
+                    Users = @(
+                        foreach ($row in Get-EntraSeedData -Name EntraUsers | Select-Object -First 12) {
+                            [PSCustomObject]@{ id = "u-$($row.Key)"; userPrincipalName = "ENTRALAB-$($row.Key)@x" }
+                        }
+                        # The first guest was invited, and Entra made the UPN. The last one was created.
+                        [PSCustomObject]@{
+                            id = 'u-gpending'; userPrincipalName = 'entralab-gpending_example.com#EXT#@x'
+                        }
+                        [PSCustomObject]@{ id = 'u-glocal'; userPrincipalName = 'ENTRALAB-glocal@x' }
+                    )
+                    Groups = @(
+                        foreach ($row in Get-EntraSeedData -Name EntraGroups | Select-Object -First 5) {
+                            [PSCustomObject]@{ id = "g-$($row.Key)"; displayName = "ENTRALAB-$($row.DisplayName)" }
+                        }
+                    )
+                    Devices = @(
+                        foreach ($row in Get-EntraSeedData -Name EntraDevices | Select-Object -First 5) {
+                            [PSCustomObject]@{
+                                id = "d-$($row.Key)"; displayName = "ENTRALAB-$($row.DisplayName)"
+                                operatingSystem = 'Windows'
+                            }
+                        }
+                    )
                 }
-                Mock Get-EntraSeededObject { $script:TestListing } -ParameterFilter {
+                Mock Get-EntraSeededObject { $script:TestListing["$Type"] } -ParameterFilter {
                     $Type -in 'Users', 'Groups', 'Devices'
                 }
                 Mock Invoke-EntraBatch {
@@ -283,11 +302,43 @@ Describe 'New-EntraDirectoryExtension' -Tag 'Unit', 'Public', 'Safety' {
 
                 New-EntraDirectoryExtension -Confirm:$false -ErrorAction Stop
                 $first = $script:TestBodies
-                [array]::Reverse($script:TestListing)
+                foreach ($type in 'Users', 'Groups', 'Devices') { [array]::Reverse($script:TestListing[$type]) }
+                New-EntraDirectoryExtension -Confirm:$false -ErrorAction Stop
+                $reversed = $script:TestBodies
+                $script:TestListing.Users = @($script:TestListing.Users | Where-Object {
+                        $_.id -notin 'u-gpending', 'u-jnino'
+                    })
                 New-EntraDirectoryExtension -Confirm:$false -ErrorAction Stop
 
-                $first | Should-BeCollection -Count 36
-                $script:TestBodies | Should-BeCollection $first
+                $first | Should-BeCollection -Count 24
+                $reversed | Should-BeCollection $first
+                $script:TestBodies | Should-BeCollection @($first | Where-Object {
+                        $_ -notlike '/users/u-gpending *' -and $_ -notlike '/users/u-jnino *'
+                    })
+                $guestNumber = @(Get-EntraSeedData -Name EntraUsers).Count + 1
+                @($first | Where-Object { $_ -like '/users/u-awhitfield *labBadgeId=BADGE-1;*' }) |
+                    Should-BeCollection -Count 1
+                @($first | Where-Object { $_ -like "/users/u-gpending *labBadgeId=BADGE-$guestNumber;*" }) |
+                    Should-BeCollection -Count 1
+                @($first | Where-Object { $_ -like '/groups/g-all-staff *=CC-1' }) | Should-BeCollection -Count 1
+                @($first | Where-Object { $_ -like '/devices/d-win-compliant *=ASSET-1' }) |
+                    Should-BeCollection -Count 1
+                # Nine users have the attributes that only the first rows get.
+                @($first | Where-Object { $_ -like '*labClearanceLevel=*' }) | Should-BeCollection -Count 9
+            }
+        }
+
+        It 'numbers an object that the data does not know after every row' {
+            InModuleScope TestEnvironment {
+                Mock Invoke-EntraBatch { $script:TestBodies = @($Request) }
+
+                New-EntraDirectoryExtension -ExtensionKey badgeid -Confirm:$false -ErrorAction Stop
+
+                $userCount = @(Get-EntraSeedData -Name EntraUsers).Count
+                $guestCount = @(Get-EntraSeedData -Name EntraGuestUsers).Count
+                $script:TestBodies | Should-BeCollection -Count 1
+                @($script:TestBodies[0].Body.Values) |
+                    Should-BeCollection @("BADGE-$($userCount + $guestCount + 1)")
             }
         }
 
@@ -447,14 +498,14 @@ Describe 'New-EntraDirectoryExtension' -Tag 'Unit', 'Public', 'Safety' {
                     $caught = $_
                 }
 
-                $isError = { $_ -is [System.Management.Automation.ErrorRecord] }
                 @($received | Where-Object { $_ -isnot [System.Management.Automation.ErrorRecord] }) |
                     Should-BeCollection -Count 9
                 @($script:TestWrites | Where-Object { $_ -like 'PATCH *' }) | Should-BeCollection -Count $Patches
                 if ($Preference -eq 'Stop') {
                     "$caught" | Should-Be "Failed to create extension 'labSeedTag': refused"
                 } else {
-                    $errors = @($received | Where-Object $isError)
+                    $errors = @($received |
+                            Where-Object { $_ -is [System.Management.Automation.ErrorRecord] })
                     $errors | Should-BeCollection -Count 2
                     "$($errors[0])" | Should-Be "Failed to create extension 'labSeedTag': refused"
                     "$($errors[1])" | Should-Be $Text

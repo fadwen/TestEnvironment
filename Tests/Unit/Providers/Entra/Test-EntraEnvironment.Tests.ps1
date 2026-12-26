@@ -31,8 +31,8 @@ AfterAll {
     # so that the file the shuffle runs next does not meet them.
     InModuleScope TestEnvironment {
         Remove-Variable -Scope Script -ErrorAction SilentlyContinue -Name @(
-            'Asked', 'ExpectedPairs', 'ExtensionNames', 'Fixture', 'GuestRows', 'MembersByGroupId', 'StaticGroups',
-            'UserRows'
+            'Asked', 'AskedOfUsers', 'CoreNames', 'ExpectedPairs', 'ExtensionNames', 'Fixture', 'GuestRows',
+            'MembersByGroupId', 'StaticGroups', 'UserRows'
         )
     }
 }
@@ -111,6 +111,16 @@ Describe 'Test-EntraEnvironment' -Tag 'Unit', 'Public' {
                 )
             }
             $script:UserRows = $userRows
+            # The first nine rows also have the attributes that the data marks as core.
+            $script:CoreNames = @(($extensionRows | Where-Object { $_.AppliesTo -eq 'core' }).Name)
+            foreach ($row in $userRows | Select-Object -First 9) {
+                $user = $script:Fixture.Users | Where-Object { $_.id -eq "u-$($row.Key)" }
+                foreach ($name in $script:CoreNames) {
+                    # False and zero are values too.
+                    $value = if ($name -eq 'labIsContractor') { $false } else { 0 }
+                    Add-Member -InputObject $user -NotePropertyName ($extension -f $name) -NotePropertyValue $value
+                }
+            }
             $script:GuestRows = $guestRows
             $script:StaticGroups = @($groupRows | Where-Object { $_.MembershipType -ne 'Dynamic' -and ($_.Members -or $_.MemberGroups) }).Count
             $script:ExpectedPairs = @($groupRows | Where-Object { $_.MembershipType -ne 'Dynamic' } | ForEach-Object {
@@ -171,8 +181,9 @@ Describe 'Test-EntraEnvironment' -Tag 'Unit', 'Public' {
                 ($result.Checks | Where-Object { $_.Name -eq 'Directory extension values' }).Passed | Should-BeTrue
                 # Graph gives the value of an extension only to a request that names it.
                 $script:Asked = 'extension_11111111222233334444555555555555_{0}'
+                $script:AskedOfUsers = @('labSeedTag') + $script:CoreNames | ForEach-Object { $script:Asked -f $_ }
                 Should-Invoke Get-EntraSeededObject -Times 1 -Exactly -ParameterFilter {
-                    $Type -eq 'Users' -and "$Property" -eq ($script:Asked -f 'labSeedTag')
+                    $Type -eq 'Users' -and "$Property" -eq "$script:AskedOfUsers"
                 }
                 Should-Invoke Get-EntraSeededObject -Times 1 -Exactly -ParameterFilter {
                     $Type -eq 'Groups' -and "$Property" -eq ($script:Asked -f 'labCostCentre')
@@ -213,11 +224,14 @@ Describe 'Test-EntraEnvironment' -Tag 'Unit', 'Public' {
                     'ZZ-TEST-awhitfield@lab.example.com: no labBadgeId'
                     '{0}: no labBadgeId' -f $guest.userPrincipalName
                     'ZZ-TEST-jnino@lab.example.com: no labSeedTag'
-                    '{0}: no labCostCentre' -f $script:Fixture.Groups[0].displayName)
+                    '{0}: no labCostCentre' -f $script:Fixture.Groups[0].displayName
+                    foreach ($name in $script:CoreNames) { 'ZZ-TEST-awhitfield@lab.example.com: no {0}' -f $name }
+                )
                 @($values.Missing) | Should-BeCollection $expected -IgnoreOrder
-                # Two values for each user and guest, and one for each group.
+                # Two values for each user and guest, one for each group, and the core ones of nine users.
                 $people = $script:UserRows.Count + $script:GuestRows.Count
-                $values.Expected | Should-Be (2 * $people + $script:Fixture.Groups.Count)
+                $core = 9 * $script:CoreNames.Count
+                $values.Expected | Should-Be (2 * $people + $script:Fixture.Groups.Count + $core)
             }
         }
 
@@ -231,7 +245,22 @@ Describe 'Test-EntraEnvironment' -Tag 'Unit', 'Public' {
 
                 $values.Passed | Should-BeTrue
                 $people = $script:UserRows.Count + $script:GuestRows.Count - 1
-                $values.Expected | Should-Be (2 * $people + $script:Fixture.Groups.Count)
+                $core = 9 * $script:CoreNames.Count
+                $values.Expected | Should-Be (2 * $people + $script:Fixture.Groups.Count + $core)
+            }
+        }
+
+        It 'names a value that only the first nine users of the data have when one of them lacks it' {
+            InModuleScope TestEnvironment {
+                $row = $script:UserRows[8]
+                $user = $script:Fixture.Users | Where-Object { $_.id -eq "u-$($row.Key)" }
+                $user.extension_11111111222233334444555555555555_labRiskScore = $null
+
+                $values = (Test-EntraEnvironment -SkipMembership -Quiet).Checks |
+                    Where-Object { $_.Name -eq 'Directory extension values' }
+
+                @($values.Missing) |
+                    Should-BeCollection @("ZZ-TEST-$($row.Key)@lab.example.com: no labRiskScore")
             }
         }
 
