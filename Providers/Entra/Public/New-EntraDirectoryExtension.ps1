@@ -34,6 +34,21 @@
         }
     }
 
+    # What goes wrong for one attribute or object is written at the end, after the result, so that a
+    # caller whose error preference is Stop gets the same work done and the same result.
+    $passOn = [System.Collections.Generic.List[System.Management.Automation.ErrorRecord]]::new()
+    $keepError = {
+        param([string]$Message, [string]$ErrorId, [object]$Target, [System.Exception]$Cause)
+        $errorArgs = @{
+            Message = $Message
+            ErrorId = $ErrorId
+            Category = [System.Management.Automation.ErrorCategory]::WriteError
+            TargetObject = $Target
+            InnerException = $Cause
+        }
+        $passOn.Add((New-TestErrorRecord @errorArgs))
+    }
+
     # --- The schema application --------------------------------------------------------
     # Extensions belong to an application, and a dedicated one keeps them together: deleting
     # it removes every attribute and every value at once, which is what makes teardown of a
@@ -141,9 +156,10 @@
                 # appears, so the availability poll below does the actual waiting.
                 Start-Sleep -Seconds 15
             } catch {
-                Write-Error ("Could not create the schema application's service principal: " +
+                $message = ("Could not create the schema application's service principal: " +
                     "$(Get-TestErrorMessage -ErrorRecord $_). " +
                     'Extension attributes cannot be written to until one exists.')
+                & $keepError $message 'EntraExtensionPrincipalNotCreated' $schemaAppName $_.Exception
             }
         }
     }
@@ -157,17 +173,35 @@
     $created = [System.Collections.Generic.List[object]]::new()
     $existing = @()
     try {
-        $requestArgs = @{
-            Method = 'GET'
-            Connection = $connection
-            Paginate = $true
-            Path = "/applications/$($schemaApp.id)/extensionProperties"
-        }
-        $existing = @(Invoke-EntraRequest @requestArgs)
+        $existing = @(Get-EntraExtensionProperty -ApplicationId $schemaApp.id -Connection $connection)
     } catch {
         Write-Verbose "Could not list existing extension properties: $($_.Exception.Message)"
     }
 
+    # Sends one creation and gives the id of the property. There is none when Graph answers that the
+    # property exists: the copy of the directory that answered can hold one the listing did not show.
+    $createProperty = {
+        param($Definition)
+        $requestArgs = @{
+            Method = 'POST'
+            Connection = $connection
+            RetryOnNotFound = $true
+            Path = "/applications/$($schemaApp.id)/extensionProperties"
+            Body = @{
+                name = $Definition.Name
+                dataType = $Definition.DataType
+                targetObjects = @($Definition.TargetObject)
+            }
+        }
+        try {
+            (Invoke-EntraRequest @requestArgs).id
+        } catch {
+            if ([int]$_.Exception.Data['EntraStatusCode'] -ne 409) { throw }
+            Write-Verbose "Extension '$($Definition.Name)' already exists in the directory"
+        }
+    }
+
+    $createdAny = $false
     $index = 0
     foreach ($definition in $definitions) {
         $index++
@@ -199,122 +233,87 @@
 
         if (-not $PSCmdlet.ShouldProcess($definition.Name, "Create $($definition.DataType) extension on $($definition.TargetObject)")) { continue }
 
+        $propertyId = $null
         try {
-            $requestArgs = @{
-                Method = 'POST'
-                Connection = $connection
-                RetryOnNotFound = $true
-                Path = "/applications/$($schemaApp.id)/extensionProperties"
-                Body = @{
-                    name = $definition.Name
-                    dataType = $definition.DataType
-                    targetObjects = @($definition.TargetObject)
-                }
-            }
-            $property = Invoke-EntraRequest @requestArgs
+            $propertyId = & $createProperty $definition
         } catch {
-            Write-Error "Failed to create extension '$($definition.Name)': $($_.Exception.Message)"
+            $message = "Failed to create extension '$($definition.Name)': $($_.Exception.Message)"
+            & $keepError $message 'EntraExtensionNotCreated' $definition.Name $_.Exception
             continue
         }
 
+        $createdAny = $true
         $created.Add([PSCustomObject]@{
                 PSTypeName = 'EntraDirectoryExtension'
                 Key = $definition.Key
-                Id = $property.id
+                Id = $propertyId
                 Name = $definition.Name
-                PropertyName = $property.name
+                PropertyName = $propertyName
                 DataType = $definition.DataType
                 TargetObject = $definition.TargetObject
                 Purpose = $definition.Purpose
             })
 
-        Write-Verbose "Created extension '$($property.name)'"
+        Write-Verbose "Created extension '$propertyName'"
     }
 
-    # --- Verify, because a create response is not proof -------------------------------
-    # The POST returns 201 with a body for extensions that do not survive. The only way to
-    # know what exists is to list them back, so anything missing is created again rather than
-    # reported as present and then failing every value write that references it.
-    if ($created.Count -gt 0 -and -not $WhatIfPreference) {
-        foreach ($attempt in 1, 2, 3) {
-            Start-Sleep -Seconds (5 * $attempt)
-
-            $live = @{}
+    # --- Create again what the directory did not keep ----------------------------------
+    # A 201 is not proof. Two creations sent within seconds of each other can be taken by two copies of
+    # the directory, and when the copies are brought together one overwrites the list of the other.
+    # Measured on a tenant: of ten created in a row one to six were left, and the lost ones never came
+    # back, neither in a listing nor by their own id. Pauses of five seconds between them still lost
+    # two to five. So the directory is given the time to settle, and what is gone is created again.
+    # Every round keeps at least one more, so there are as many rounds as attributes at most.
+    if ($createdAny -and -not $WhatIfPreference) {
+        $lost = @()
+        $live = $null
+        foreach ($round in 0..$created.Count) {
             try {
-                $requestArgs = @{
-                    Method = 'GET'
-                    Connection = $connection
-                    Paginate = $true
-                    Path = "/applications/$($schemaApp.id)/extensionProperties"
-                }
-                foreach ($property in (Invoke-EntraRequest @requestArgs)) {
-                    $live[$property.name] = $property
-                }
+                $listed = @(Get-EntraExtensionProperty -ApplicationId $schemaApp.id -Connection $connection -Settled)
             } catch {
-                Write-Verbose "Could not list extension properties on attempt ${attempt}: $($_.Exception.Message)"
-                continue
+                Write-Warning "Could not confirm which extension properties exist: $($_.Exception.Message)"
+                $live = $null
+                break
             }
+            $live = @{}
+            foreach ($property in $listed) { $live[$property.name] = $property }
 
-            $absent = @($created | Where-Object { -not $live.ContainsKey($_.PropertyName) })
-            if ($absent.Count -eq 0) {
+            $lost = @($created | Where-Object { -not $live.ContainsKey($_.PropertyName) })
+            if ($lost.Count -eq 0) {
                 Write-Verbose "All $($created.Count) extension(s) confirmed present"
                 break
             }
+            if ($round -eq $created.Count) { break }
 
-            Write-Verbose "$($absent.Count) extension(s) did not survive creation; creating them again (attempt $attempt)"
-            foreach ($missingExtension in $absent) {
+            Write-Verbose "The directory did not keep $($lost.Count) extension(s); creating them again (round $($round + 1))"
+            foreach ($missingExtension in $lost) {
                 $definition = $definitions | Where-Object { $_.Key -eq $missingExtension.Key } | Select-Object -First 1
                 $again = "Create $($definition.DataType) extension on $($definition.TargetObject) again"
                 if (-not $PSCmdlet.ShouldProcess($definition.Name, $again)) { continue }
                 try {
-                    $requestArgs = @{
-                        Method = 'POST'
-                        Connection = $connection
-                        RetryOnNotFound = $true
-                        Path = "/applications/$($schemaApp.id)/extensionProperties"
-                        Body = @{
-                            name = $definition.Name
-                            dataType = $definition.DataType
-                            targetObjects = @($definition.TargetObject)
-                        }
-                    }
-                    $property = Invoke-EntraRequest @requestArgs
-                    $missingExtension.Id = $property.id
+                    $missingExtension.Id = & $createProperty $definition
                 } catch {
                     Write-Verbose "Recreating '$($definition.Name)' failed: $($_.Exception.Message)"
                 }
             }
         }
 
-        # Whatever is still absent is dropped from the result, so the value-writing pass below
-        # does not reference an attribute that does not exist and fail every object because
-        # of it.
-        $confirmed = @{}
-        try {
-            $requestArgs = @{
-                Method = 'GET'
-                Connection = $connection
-                Paginate = $true
-                Path = "/applications/$($schemaApp.id)/extensionProperties"
+        if ($null -ne $live) {
+            foreach ($extension in $created) {
+                if ($live.ContainsKey($extension.PropertyName)) { $extension.Id = $live[$extension.PropertyName].id }
             }
-            foreach ($property in (Invoke-EntraRequest @requestArgs)) {
-                $confirmed[$property.name] = $true
-            }
-        } catch {
-            Write-Warning "Could not confirm which extension properties exist: $($_.Exception.Message)"
         }
-
-        if ($confirmed.Count -gt 0) {
-            $lost = @($created | Where-Object { -not $confirmed.ContainsKey($_.PropertyName) })
-            if ($lost.Count -gt 0) {
-                # A warning, not an error: on the lab tenant all four that one run excluded this
-                # way were there on the next, so the read that missed them was only behind.
-                Write-Warning ("$($lost.Count) extension attribute(s) could not be confirmed and are excluded: " +
-                    ($lost.Name -join ', '))
-                $surviving = @($created | Where-Object { $confirmed.ContainsKey($_.PropertyName) })
-                $created.Clear()
-                foreach ($item in $surviving) { $created.Add($item) }
-            }
+        if ($null -ne $live -and $lost.Count -gt 0) {
+            # Left out of the values below: one attribute that does not exist fails the whole
+            # request, and so costs an object all its values.
+            $lostNames = $lost.Name -join ', '
+            $message = ("$($lost.Count) extension attribute(s) do not exist, although Graph answered their " +
+                "creation with success: $lostNames. Run New-EntraDirectoryExtension again; it creates " +
+                'what is missing.')
+            & $keepError $message 'EntraExtensionNotKept' $lostNames $null
+            $surviving = @($created | Where-Object { $live.ContainsKey($_.PropertyName) })
+            $created.Clear()
+            foreach ($item in $surviving) { $created.Add($item) }
         }
     }
 
@@ -338,8 +337,15 @@
     }
 
     if ($writeValues) {
-        $usable = @{}
-        foreach ($delay in 10, 15, 20, 30, 30, 45) {
+        # One answer that names an attribute is not enough. Seen on a tenant: the endpoint listed all of
+        # them, and for more than 30 seconds the writes were still refused for one, so an answer can
+        # come from a copy of the directory that is ahead of the one that takes the write. An
+        # attribute counts once this many answers in a row have named it.
+        $wantedAnswers = 3
+        $answersInRow = @{}
+        foreach ($extension in $created) { $answersInRow[$extension.PropertyName] = 0 }
+        foreach ($delay in 0, 5, 5, 10, 15, 20, 30, 30, 45) {
+            if ($delay -gt 0) { Start-Sleep -Seconds $delay }
             try {
                 $requestArgs = @{
                     Method = 'POST'
@@ -348,23 +354,24 @@
                     Body = @{ isSyncedFromOnPremises = $false }
                 }
                 $available = Invoke-EntraRequest @requestArgs
-                $usable = @{}
-                foreach ($property in @($available.value)) { $usable[$property.name] = $true }
+                $availableNames = @($available.value | ForEach-Object { $_.name })
+                foreach ($name in @($answersInRow.Keys)) {
+                    $answersInRow[$name] = if ($availableNames -contains $name) { $answersInRow[$name] + 1 } else { 0 }
+                }
             } catch {
                 Write-Verbose "Could not read available extension properties: $($_.Exception.Message)"
             }
 
-            $waiting = @($created | Where-Object { -not $usable.ContainsKey($_.PropertyName) })
+            $waiting = @($created | Where-Object { $answersInRow[$_.PropertyName] -lt $wantedAnswers })
             if ($waiting.Count -eq 0) {
                 Write-Verbose "All $($created.Count) extension(s) are available for use"
                 break
             }
 
-            Write-Verbose "$($waiting.Count) extension(s) not yet available; waiting ${delay}s"
-            Start-Sleep -Seconds $delay
+            Write-Verbose "$($waiting.Count) extension(s) not yet available in $wantedAnswers answers in a row"
         }
 
-        $unusable = @($created | Where-Object { -not $usable.ContainsKey($_.PropertyName) })
+        $unusable = @($created | Where-Object { $answersInRow[$_.PropertyName] -lt $wantedAnswers })
         if ($unusable.Count -gt 0) {
             Write-Warning ("$($unusable.Count) extension attribute(s) exist but are not yet available to write to: " +
                 "$($unusable.Name -join ', '). The definitions are correct and Entra is still provisioning them. " +
@@ -373,7 +380,7 @@
             # Excluded from this pass rather than attempted. One unavailable attribute in a
             # PATCH body fails the whole request, so leaving it in would cost the values of
             # every attribute that IS ready, on every object.
-            $ready = @($created | Where-Object { $usable.ContainsKey($_.PropertyName) })
+            $ready = @($created | Where-Object { $answersInRow[$_.PropertyName] -ge $wantedAnswers })
             $created.Clear()
             foreach ($item in $ready) { $created.Add($item) }
         }
@@ -462,12 +469,18 @@
 
             $failed = @($results | Where-Object { -not $_.Success })
             if ($failed.Count -gt 0) {
-                Write-Error "$($failed.Count) object(s) did not receive their extension values. First error: $($failed[0].Error)"
+                $message = ("$($failed.Count) object(s) did not receive their extension values. " +
+                    "First error: $($failed[0].Error)")
+                & $keepError $message 'EntraExtensionValuesNotWritten' $failed[0].Reference $null
             }
         }
     }
 
     Write-TestProgress -Activity 'Seeding directory extensions' -Completed -ShowProgress:$ShowProgress
 
-    if ($PassThru) { return $created.ToArray() }
+    if ($PassThru) { $created.ToArray() }
+
+    foreach ($record in $passOn) {
+        $PSCmdlet.WriteError($record)
+    }
 }

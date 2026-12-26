@@ -7819,7 +7819,12 @@ What they cannot do is worth stating too, because Okta can: there is **no enum t
 multi-valued type**. Okta's `labClearanceLevel` is validated against a list and its
 `labEntitlements` holds an array; the nearest directory extension is an unconstrained single string.
 Anything needing either has to reach for custom security attributes instead, which need a role a
-Global Administrator does not hold by default.</maml:para>
+Global Administrator does not hold by default.
+
+Graph can answer a creation with success and lose the attribute a few seconds later, when two copies
+of the directory each took a part of them. So a run that creates any waits for the directory to settle,
+creates the lost ones again, and goes on until all of them exist. On a new schema application that
+takes some minutes. An attribute that is lost in every round is named in an error.</maml:para>
     </maml:description>
     <command:syntax>
       <command:syntaxItem>
@@ -7892,7 +7897,7 @@ Global Administrator does not hold by default.</maml:para>
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="false" position="Named" aliases="none">
         <maml:name>PassThru</maml:name>
         <maml:description>
-          <maml:para>Returns the extension attributes this run created or found already present. After a run that creates any, the attributes are listed back and any that Graph does not return are left out; under -WhatIf, or when that listing fails, nothing is left out</maml:para>
+          <maml:para>Returns the extension attributes this run created or found already present. After a run that creates any, the command waits until Graph's listings agree, creates again what the directory did not keep, and leaves out what still does not exist, which the error of the run names; under -WhatIf, or when that listing fails, nothing is left out. An attribute that exists and is not yet available to write to is left out as well, which the warning of the run names</maml:para>
         </maml:description>
         <dev:type>
           <maml:name>System.Management.Automation.SwitchParameter</maml:name>
@@ -7942,7 +7947,7 @@ Global Administrator does not hold by default.</maml:para>
           <maml:name>EntraDirectoryExtension</maml:name>
         </dev:type>
         <maml:description>
-          <maml:para>One object per extension attribute that this run created or found already present. After a run that creates any, the command lists the attributes back and leaves out any that Graph does not return; under -WhatIf, or when that listing fails, nothing is left out. They are written only when -PassThru is supplied; nothing is written to the pipeline otherwise.</maml:para>
+          <maml:para>One object per extension attribute that this run created or found already present. After a run that creates any, the command waits until Graph's listings agree, creates again what the directory did not keep, and leaves out what still does not exist, which the error of the run names; under -WhatIf, or when that listing fails, nothing is left out. An attribute that exists and is not yet available to write to is left out as well. They are written only when -PassThru is supplied; nothing is written to the pipeline otherwise.</maml:para>
         </maml:description>
       </command:returnValue>
     </command:returnValues>
@@ -20583,6 +20588,9 @@ them. Where the DnsServer module is not available, DNS is not judged and a
 warning says so. Reading password policies takes an account with the right to: for one without it, all
 of them and the groups they apply to are reported missing. A domain that was seeded with
 `-Skip PasswordPolicies` or `-Skip Dns` fails those checks, as it does for any other step left out.
+
+On Entra that includes the directory extensions and the values that the seed gives every user and every
+group. A tenant that was seeded with `-Skip DirectoryExtensions` fails those checks.
 
 Memberships are judged on what is missing only. A dynamic group, a group rule and an automember
 rule each add members the data never lists, and that is not a fault. Identifiers a directory folds -

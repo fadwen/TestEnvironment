@@ -57,6 +57,11 @@ multi-valued type**. Okta's `labClearanceLevel` is validated against a list and 
 Anything needing either has to reach for custom security attributes instead, which need a role a
 Global Administrator does not hold by default.
 
+Graph can answer a creation with success and lose the attribute a few seconds later, when two copies
+of the directory each took a part of them. So a run that creates any waits for the directory to settle,
+creates the lost ones again, and goes on until all of them exist. On a new schema application that
+takes some minutes. An attribute that is lost in every round is named in an error.
+
 ## EXAMPLES
 
 ### Example 1: Creates the schema application, its ten attributes, and populates them
@@ -137,7 +142,7 @@ HelpMessage: ''
 
 ### -PassThru
 
-Returns the extension attributes this run created or found already present. After a run that creates any, the attributes are listed back and any that Graph does not return are left out; under -WhatIf, or when that listing fails, nothing is left out
+Returns the extension attributes this run created or found already present. After a run that creates any, the command waits until Graph's listings agree, creates again what the directory did not keep, and leaves out what still does not exist, which the error of the run names; under -WhatIf, or when that listing fails, nothing is left out. An attribute that exists and is not yet available to write to is left out as well, which the warning of the run names
 
 ```yaml
 Type: System.Management.Automation.SwitchParameter
@@ -237,7 +242,7 @@ This command does not accept pipeline input.
 
 ### EntraDirectoryExtension
 
-One object per extension attribute that this run created or found already present. After a run that creates any, the command lists the attributes back and leaves out any that Graph does not return; under -WhatIf, or when that listing fails, nothing is left out. They are written only when -PassThru is supplied; nothing is written to the pipeline otherwise.
+One object per extension attribute that this run created or found already present. After a run that creates any, the command waits until Graph's listings agree, creates again what the directory did not keep, and leaves out what still does not exist, which the error of the run names; under -WhatIf, or when that listing fails, nothing is left out. An attribute that exists and is not yet available to write to is left out as well. They are written only when -PassThru is supplied; nothing is written to the pipeline otherwise.
 
 ## NOTES
 

@@ -20,6 +20,8 @@ $script:EntraRepairStep = @{
         'Group memberships' = 'Groups'
         'Devices' = 'Devices'
         'Applications' = 'Applications'
+        'Directory extensions' = 'DirectoryExtensions'
+        'Directory extension values' = 'DirectoryExtensions'
     }
     Always = @('AdministrativeUnits', 'Containment')
 }

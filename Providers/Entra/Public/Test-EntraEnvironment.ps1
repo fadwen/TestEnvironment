@@ -17,6 +17,10 @@ function Test-EntraEnvironment {
         Microsoft's own applications, so the seed cannot create one and a missing device is not
         a fault. A seeded device the data does not describe still fails the check.
 
+        The directory extensions are compared with the data by name. Of their values, those the seed
+        writes to every user and every group are judged, for having one: a user or group without one
+        is named, a missing one included, as long as the attribute itself exists.
+
         Guests are counted rather than named, because an invited guest's UPN is minted by Entra.
         Memberships are judged on what is missing only: a dynamic group owns its own membership.
 
@@ -59,10 +63,39 @@ function Test-EntraEnvironment {
     $prefixed = { param($name) '{0}{1}' -f $marker.Prefix, $name }
     $upnOf = { param($key) '{0}{1}@{2}' -f $marker.Prefix, $key, $marker.UpnSuffix }
 
+    # --- Applications and directory extensions ---------------------------------------------
+    # Read first, because Graph returns the value of an extension only to a request that names it,
+    # and its name holds the id of the application that owns it.
+    $applicationRows = @(Get-EntraSeedData -Name EntraApplications)
+    $extensionRows = @(Get-EntraSeedData -Name EntraDirectoryExtensions)
+    $applications = @(Get-EntraSeededObject -Type Applications -Connection $connection)
+    $schemaName = & $prefixed 'Schema'
+    $schemaApp = $applications |
+        Where-Object { [string]::Equals([string]$_.displayName, $schemaName, [StringComparison]::Ordinal) } |
+        Select-Object -First 1
+    $foundExtensions = @()
+    $extensionPrefix = ''
+    if ($schemaApp) {
+        $extensionPrefix = 'extension_{0}_' -f ([string]$schemaApp.appId).Replace('-', '')
+        $foundExtensions = @(
+            Get-EntraExtensionProperty -ApplicationId $schemaApp.id -Connection $connection |
+                ForEach-Object { [string]$_.name } |
+                Where-Object { $_.StartsWith($extensionPrefix, [StringComparison]::OrdinalIgnoreCase) } |
+                ForEach-Object { $_.Substring($extensionPrefix.Length) })
+    }
+    # The values judged are those of the attributes the seed writes to every user and to every group,
+    # as far as the attribute exists. One that does not is named by its own check, and naming it once
+    # more for each object would bury the rest. No device is judged, because the seed creates none.
+    $judgedExtensions = @($extensionRows | Where-Object { $_.AppliesTo -eq 'all' -and $foundExtensions -ccontains $_.Name })
+    $userExtensions = [string[]]@($judgedExtensions | Where-Object { $_.TargetObject -eq 'User' } | ForEach-Object { $_.Name })
+    $groupExtensions = [string[]]@($judgedExtensions | Where-Object { $_.TargetObject -eq 'Group' } | ForEach-Object { $_.Name })
+    $fullNameOf = { param($name) '{0}{1}' -f $extensionPrefix, $name }
+
     # --- Users -----------------------------------------------------------------------------
     $userRows = @(Get-EntraSeedData -Name EntraUsers)
     $guestRows = @(Get-EntraSeedData -Name EntraGuestUsers)
-    $allUsers = @(Get-EntraSeededObject -Type Users -Connection $connection)
+    $userProperty = @($userExtensions | ForEach-Object { & $fullNameOf $_ })
+    $allUsers = @(Get-EntraSeededObject -Type Users -Property $userProperty -Connection $connection)
     $members = @($allUsers | Where-Object { $_.userType -ne 'Guest' })
     $guests = @($allUsers | Where-Object { $_.userType -eq 'Guest' })
 
@@ -88,7 +121,8 @@ function Test-EntraEnvironment {
 
     # --- Groups, devices, applications -----------------------------------------------------
     $groupRows = @(Get-EntraSeedData -Name EntraGroups)
-    $groups = @(Get-EntraSeededObject -Type Groups -Connection $connection)
+    $groupProperty = @($groupExtensions | ForEach-Object { & $fullNameOf $_ })
+    $groups = @(Get-EntraSeededObject -Type Groups -Property $groupProperty -Connection $connection)
     $expected = @($groupRows | ForEach-Object { & $prefixed $_.DisplayName })
     $found = @($groups | ForEach-Object { [string]$_.displayName })
     $checks.Add((New-TestEnvironmentCheck -Name 'Groups' -Expected $expected -Found $found))
@@ -103,14 +137,46 @@ function Test-EntraEnvironment {
     $expected = @($described | Where-Object { $foundSet.Contains($_) })
     $checks.Add((New-TestEnvironmentCheck -Name 'Devices' -Expected $expected -Found $found))
 
-    $applicationRows = @(Get-EntraSeedData -Name EntraApplications)
     $expectedApplications = @($applicationRows | ForEach-Object { & $prefixed $_.DisplayName })
     # The directory extensions live on a schema application of their own, which the extension
     # step creates and no row names.
-    if (@(Get-EntraSeedData -Name EntraDirectoryExtensions).Count -gt 0) { $expectedApplications += (& $prefixed 'Schema') }
-    $applications = @(Get-EntraSeededObject -Type Applications -Connection $connection)
+    if ($extensionRows.Count -gt 0) { $expectedApplications += $schemaName }
     $found = @($applications | ForEach-Object { [string]$_.displayName })
     $checks.Add((New-TestEnvironmentCheck -Name 'Applications' -Expected $expectedApplications -Found $found))
+
+    # --- Directory extensions and their values ---------------------------------------------
+    $expected = @($extensionRows | ForEach-Object { [string]$_.Name })
+    $checks.Add((New-TestEnvironmentCheck -Name 'Directory extensions' -Expected $expected -Found $foundExtensions))
+
+    # A user or group that is missing has no value either, so one repair writes the values of an
+    # object that it puts back.
+    $hasValue = {
+        param($Object, $Name)
+        if (-not $Object) { return $false }
+        $property = $Object.PSObject.Properties[(& $fullNameOf $Name)]
+        $null -ne $property -and $null -ne $property.Value -and '' -ne $property.Value
+    }
+    $compared = 0
+    $mismatch = @(
+        foreach ($row in $userRows) {
+            $upn = & $upnOf $row.Key
+            foreach ($name in $userExtensions) {
+                $compared++
+                if (-not (& $hasValue $userByUpn[$upn.ToLowerInvariant()] $name)) { '{0}: no {1}' -f $upn, $name }
+            }
+        }
+        foreach ($row in $groupRows) {
+            $groupName = & $prefixed $row.DisplayName
+            $group = $groups |
+                Where-Object { [string]::Equals([string]$_.displayName, $groupName, [StringComparison]::Ordinal) } |
+                Select-Object -First 1
+            foreach ($name in $groupExtensions) {
+                $compared++
+                if (-not (& $hasValue $group $name)) { '{0}: no {1}' -f $groupName, $name }
+            }
+        }
+    )
+    $checks.Add((New-TestEnvironmentCheck -Name 'Directory extension values' -Compared $compared -Mismatch $mismatch))
 
     # --- Memberships -----------------------------------------------------------------------
     if (-not $SkipMembership) {
