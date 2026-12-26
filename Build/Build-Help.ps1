@@ -1,5 +1,5 @@
 #Requires -Version 7.6
-#Requires -Modules @{ ModuleName = 'Microsoft.PowerShell.PlatyPS'; ModuleVersion = '1.0.3' }
+#Requires -Modules @{ ModuleName = 'Microsoft.PowerShell.PlatyPS'; RequiredVersion = '1.0.4' }
 
 <#
 .SYNOPSIS
@@ -92,7 +92,9 @@ if (-not (Test-Path -LiteralPath $docsPath)) {
 }
 
 Import-Module $manifest -Force
-Import-Module Microsoft.PowerShell.PlatyPS -MinimumVersion 1.0.3
+# The exact version the workflows install, because the help job compares the compiled file byte
+# for byte and another version may write the XML differently.
+Import-Module Microsoft.PowerShell.PlatyPS -RequiredVersion 1.0.4
 
 # The files are listed from the folder rather than matched by a pattern built on its path, so a
 # checkout under a folder whose name holds [ or ] still finds them (STY-32), and this script
@@ -107,7 +109,7 @@ $markdownFiles = [string[]]@(Get-ChildItem -LiteralPath $docsPath -Filter '*.md'
 # --- 1. Structure -----------------------------------------------------------------
 $commandFiles = @(Measure-PlatyPSMarkdown -LiteralPath $markdownFiles |
         Where-Object -Property Filetype -Match -Value 'CommandHelp')
-# Test-MarkdownCommandHelp -LiteralPath returns nothing in PlatyPS 1.0.3, in any folder, so the
+# Test-MarkdownCommandHelp -LiteralPath returns nothing in PlatyPS 1.0.4, in any folder, so the
 # path goes to -Path with its wildcard characters escaped.
 $structure = @($commandFiles |
         Test-MarkdownCommandHelp -Path { [WildcardPattern]::Escape($_.FilePath) } -DetailView)

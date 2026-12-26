@@ -177,7 +177,7 @@ jobs:
       # Pinned to match the help job and release.yml: the publish script rebuilds the MAML.
       - name: Install PlatyPS
         shell: pwsh
-        run: Install-PSResource -Name Microsoft.PowerShell.PlatyPS -Version '1.0.3' -Scope CurrentUser -TrustRepository
+        run: Install-PSResource -Name Microsoft.PowerShell.PlatyPS -Version '1.0.4' -Scope CurrentUser -TrustRepository
 
       # Everything the release does except the upload: stage the allowlist, import the staged
       # copy in a new process, check the Gallery's limits. A change that breaks staging fails
@@ -243,7 +243,7 @@ jobs:
       - name: Install PlatyPS
         shell: pwsh
         run: |
-          Install-PSResource -Name Microsoft.PowerShell.PlatyPS -Version '1.0.3' -Scope CurrentUser -TrustRepository
+          Install-PSResource -Name Microsoft.PowerShell.PlatyPS -Version '1.0.4' -Scope CurrentUser -TrustRepository
           $PSVersionTable | ConvertTo-Json -Depth 3
 
       # Structure, unfilled templates, relative RELATED LINKS, drift against the exported

@@ -716,8 +716,11 @@ a `try` for that reason.
 `docs/TestEnvironment/*.md` is the source; `en-US/TestEnvironment-Help.xml` is the artifact.
 After editing anything under `docs/`, run `./Build/Build-Help.ps1` and commit the rebuilt
 MAML in the same change. The `help` job in `quality-gates.yml` compares a fresh build against
-the committed file byte for byte, and PlatyPS is pinned to 1.0.3 there because a release that
+the committed file byte for byte, and PlatyPS is pinned to 1.0.4 there because a release that
 changed the emitted XML at all would fail that comparison for a reason nobody changed.
+`Build-Help.ps1` requires and imports that version exactly, so a workstation with a newer one builds
+the same file. A contract test holds the workflows and the script to one version; move them together,
+rebuild, and commit the help in the same change.
 
 `.EXTERNALHELP` means a user is served the stale content rather than falling back to anything
 correct, which is why the staleness gate is a hard failure.
