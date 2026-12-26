@@ -124,6 +124,7 @@ BeforeAll {
                 if ($script:Fails -eq 'STORE') { throw 'the store refused the certificate' }
                 $true
             }
+            function script:Remove-TestCertificate { $script:Sent.Add('STORE REMOVE') }
             function script:Get-TestCredentialPath { 'record.json' }
             # The Entra record is written with Set-Content; this copy in the module scope is found
             # first, so nothing reaches the disk.

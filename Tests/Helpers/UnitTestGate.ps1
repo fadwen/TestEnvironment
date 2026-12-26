@@ -244,6 +244,50 @@ function Get-UnitTestConfiguration {
 }
 
 
+function Remove-UnitTestRunFile {
+    <#
+    .SYNOPSIS
+    Removes a file that a unit run wrote for itself, without failing the run.
+
+    .DESCRIPTION
+    The runner writes the coverage report and, with -PassThru, the result of the run to files under
+    the temporary path, reads what it needs and removes them. That is cleanup: a file that another
+    process holds open, as a virus scanner can, says nothing about the tests, so it is reported and
+    not raised, and the verdict and the figures of the run still come through. Returns the message
+    to report, or nothing when the file is gone or was never written.
+
+    .PARAMETER LiteralPath
+    The path of the file.
+
+    .EXAMPLE
+    $leftBehind = Remove-UnitTestRunFile -LiteralPath $reportPath
+
+    Removes the coverage report, and holds a message when it could not be removed.
+
+    .INPUTS
+    None.
+
+    .OUTPUTS
+    System.String. The message about a file that is left, or nothing.
+    #>
+    [CmdletBinding(SupportsShouldProcess)]
+    [OutputType([string])]
+    param(
+        [Parameter(Mandatory)]
+        [string]$LiteralPath
+    )
+
+    try {
+        if ((Test-Path -LiteralPath $LiteralPath -ErrorAction Stop) -and
+            $PSCmdlet.ShouldProcess($LiteralPath, 'Remove file')) {
+            Remove-Item -LiteralPath $LiteralPath -Force -ErrorAction Stop
+        }
+    } catch {
+        "The run's own file '$LiteralPath' could not be removed and is left there: $($_.Exception.Message)"
+    }
+}
+
+
 function Get-UnitTestDurationBudget {
     <#
     .SYNOPSIS
