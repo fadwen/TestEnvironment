@@ -96,6 +96,11 @@ when there is no record, with a warning: that file is not restricted to the curr
 Windows it holds the secret only encoded. Connecting once with `-ClientSecret -SaveSecret`, and with
 `-UseSecretStore` off Windows, writes the record and removes the older file.
 
+Saving again replaces the record. When the old one kept its secret in a vault, that secret is removed
+once the new record is written, unless the new one was stored in its place, and a warning names one that
+was left. A SecretStore with a password of its own needs `-VaultPassword` for that, also without
+`-UseSecretStore`.
+
 ## 🛡️ Ownership
 
 Nothing is deleted for matching a name.
