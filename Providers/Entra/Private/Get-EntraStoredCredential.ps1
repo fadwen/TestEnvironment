@@ -78,11 +78,11 @@
         'SecretStore' {
             $vaultArgs = @{
                 VaultName = $record.vaultName
-                VaultPassword = $VaultPassword
                 RewriteHint = 'Re-run New-TestServiceApp -Force.' + (Get-TestSecretStoreHint)
             }
-            $encoded = Get-TestVaultSecret -SecretName $record.secretName @vaultArgs
-            $password = Get-TestVaultSecret -SecretName "$($record.secretName)-password" @vaultArgs
+            $keyName = $record.secretName
+            $encoded = Get-TestVaultSecret -SecretName $keyName -VaultPassword $VaultPassword @vaultArgs
+            $password = Get-TestVaultSecret -SecretName "$keyName-password" -VaultPassword $VaultPassword @vaultArgs
 
             $pfx = [Convert]::FromBase64String($encoded)
             try {
