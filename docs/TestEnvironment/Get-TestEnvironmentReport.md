@@ -39,7 +39,8 @@ Every provider returns the same shape: Provider, Target and GeneratedOn, then th
 estate as a whole that only that provider has - a prefix, a licence ceiling, a UPN suffix - then
 Counts, one number per section, Sections, the section names in the order they are rendered, and
 one property per section holding its rows. A section that could not be read has `$null` for its
-count and its rows, so it is not taken for an empty one, whose count is 0. The file formats are written by one writer for every
+count and its rows, so it is not taken for an empty one, whose count is 0. A section that could be
+read in part keeps its rows and has `$null` for its count. The file formats are written by one writer for every
 provider, as UTF-8: JSON is the whole object, CSV is a folder with one file per section named
 <Provider>Lab<Section>.csv, and HTML is one page with a heading and a table per section. The
 console format stays each provider's own, because what a person wants to see differs by directory.
@@ -103,11 +104,11 @@ This command does not accept pipeline input.
 
 ### ADEnvironmentReport
 
-The AD report, when -PassThru is supplied: Provider, Target, GeneratedOn, the provider's own facts, Counts, Sections, and one property per section. Without -PassThru the report is written to the console or to the file named, and nothing reaches the pipeline.
+The AD report, when -PassThru is supplied: Provider, Target, GeneratedOn, the provider's own facts, Counts, Sections, and one property per section. A section whose listing the directory refused is `$null`, and so is its count. The MemberCount of a group whose members could not be read is `$null`, the Unread property of its row names it, and GroupMembers has a row for that group and no count. An organizational unit that does not exist gives an empty section. Without -PassThru the report is written to the console or to the file named, and nothing reaches the pipeline.
 
 ### AuthentikEnvironmentReport
 
-The Authentik report, when -PassThru is supplied: Provider, Target, GeneratedOn, the provider's own facts, Counts, Sections, and one property per section. Without -PassThru the report is written to the console or to the file named, and nothing reaches the pipeline.
+The Authentik report, when -PassThru is supplied: Provider, Target, GeneratedOn, the provider's own facts, Counts, Sections, and one property per section. Who an application or entitlement is granted to and what triggers a notification rule is `$null` when its bindings could not be read, and the Unread property of the row names it. What every policy is bound to is then `$null` as well, because the target that was not read can be one of its own. Without -PassThru the report is written to the console or to the file named, and nothing reaches the pipeline.
 
 ### EntraEnvironmentReport
 
@@ -119,7 +120,7 @@ The FreeIPA report, when -PassThru is supplied: Provider, Target, GeneratedOn, t
 
 ### OktaEnvironmentReport
 
-The Okta report, when -PassThru is supplied: Provider, Target, GeneratedOn, the provider's own facts, Counts, Sections, and one property per section. Without -PassThru the report is written to the console or to the file named, and nothing reaches the pipeline.
+The Okta report, when -PassThru is supplied: Provider, Target, GeneratedOn, the provider's own facts, Counts, Sections, and one property per section. The members of a group, and the groups and users of an app, are `$null` when Okta refused the read, and the Unread property of the row names them. A user type whose schema could not be read has a row in CustomAttributes that says so, and that section has no count. Without -PassThru the report is written to the console or to the file named, and nothing reaches the pipeline.
 
 ### OneLoginEnvironmentReport
 

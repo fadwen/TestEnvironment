@@ -20,7 +20,8 @@ function Export-TestEnvironmentReport {
         A section that could not be read, which New-TestEnvironmentReport keeps as $null, is never
         written as an empty one. JSON has null for it, the HTML heading says unknown in place of the
         count with a warning under it, and its CSV file has the one column Unread with the name of
-        the section.
+        the section. A section that could be read in part has a count of $null and its rows: they are
+        written as they are, and the HTML page has the same heading and a warning above them.
 
         JSON is the whole object. CSV is a folder with one file per section, named by the prefix
         and the section, an empty file for an empty section, so the folder always holds one file
@@ -185,7 +186,12 @@ tr:nth-child(even) td { background: #fafbfc; }
                     continue
                 }
                 $rows = @($Report.$section | ForEach-Object { & $flatten $_ })
-                $body.Add(('<h2>{0} ({1})</h2>' -f (& $encode $section), $rows.Count))
+                $isPartial = $null -eq $Report.Counts.$section
+                $countText = if ($isPartial) { 'unknown' } else { $rows.Count }
+                $body.Add(('<h2>{0} ({1})</h2>' -f (& $encode $section), $countText))
+                if ($isPartial) {
+                    $body.Add('<p class="warn">Not every row of this section could be read.</p>')
+                }
                 # ConvertTo-Html -Fragment encodes its input, so seeded names carrying accented
                 # characters or an ampersand survive rather than corrupting the page.
                 if ($rows.Count -gt 0) { $body.Add((($rows | ConvertTo-Html -Fragment) -join "`n")) }

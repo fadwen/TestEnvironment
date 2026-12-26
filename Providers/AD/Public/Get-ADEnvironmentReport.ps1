@@ -11,6 +11,13 @@
         every provider returns: Provider, Target, GeneratedOn, the domain, Counts, Sections, and
         one property per section.
 
+        A listing or a membership that the directory did not give is reported as unknown and never as
+        none or zero. A section whose listing failed is $null, and so is its count. The count of a
+        group whose members could not be read is $null, the Unread property of its row names it, the
+        GroupMembers section has a row for the group that says the same, and the count of that section
+        is $null, because its rows are not all there. A warning gives the reason. An organizational unit
+        that does not exist is an answer: its section is empty.
+
     .PARAMETER OutputFormat
         Console, JSON, HTML or CSV.
 
@@ -82,206 +89,199 @@
         try {
             Write-TestMessage -Message "Generating Active Directory Test Data Report" -Type Header
 
-            # Initialize report data structure
-            $reportData = @{
-                GeneratedOn = Get-Date
-                Domain = $domain.DNSName
-                CorrelationId = $correlationId
-                TestOUs = @()
-                TestUsers = @()
-                TestServiceAccounts = @()
-                TestDevices = @()
-                TestGroups = @()
-                GroupMembers = @()
+            $seedRoot = "OU=$($script:ADTestRootName),$($domain.DomainDN)"
+
+            # What a listing found, as an array. $null is a listing that failed, and the report then says
+            # unknown for it: an empty array would say that the directory holds none.
+            $readListing = {
+                param([string]$What, [scriptblock]$Listing)
+
+                Write-TestMessage -Message "Collecting $What information..." -Type Info
+                try {
+                    return , @(& $Listing)
+                } catch {
+                    if (Test-ADTestNotFoundError $_) {
+                        # The seed has not made the unit, or a teardown has removed it: there are none.
+                        Write-Verbose "No organizational unit to read the $What information from."
+                        return , @()
+                    }
+                    Write-Warning ("Could not read the $What information, reported as unknown: " +
+                        $_.Exception.Message)
+                }
+                return $null
             }
 
-            # Collect Test OUs
-            Write-TestMessage -Message "Collecting OU information..." -Type Info
-            try {
-                $searchBase = "OU=$($script:ADTestRootName),$($domain.DomainDN)"
-                $ouProps = 'Description', 'ProtectedFromAccidentalDeletion'
-                $parentOU = @{ Name = 'ParentOU'; Expression = { ($_.DistinguishedName -split ',', 2)[1] } }
-                $testOUs = Get-ADOrganizationalUnit -Filter '*' -SearchBase $searchBase -Properties $ouProps |
-                    Select-Object Name, DistinguishedName, Description, ProtectedFromAccidentalDeletion, $parentOU
-
-                $reportData.TestOUs = $testOUs
-            } catch {
-                Write-Warning "Error collecting OU data: $($_.Exception.Message)"
-                $reportData.TestOUs = @()
+            $testOUs = & $readListing 'OU' {
+                $ouArgs = @{
+                    Filter = '*'
+                    SearchBase = $seedRoot
+                    Properties = 'Description', 'ProtectedFromAccidentalDeletion'
+                    ErrorAction = 'Stop'
+                }
+                Get-ADOrganizationalUnit @ouArgs
             }
-
-            # Collect Test Users
-            Write-TestMessage -Message "Collecting user information..." -Type Info
-            try {
-                # Get ALL properties from AD
-                $searchBase = "OU=Users,OU=$($script:ADTestRootName),$($domain.DomainDN)"
+            $testUsers = & $readListing 'user' {
                 $userArgs = @{
                     Filter = '*'
-                    SearchBase = $searchBase
+                    SearchBase = "OU=Users,$seedRoot"
                     Properties = 'DisplayName', 'Department', 'Title', 'Office', 'Manager', 'Description'
+                    ErrorAction = 'Stop'
                 }
-                $testUsers = Get-ADUser @userArgs
-
-                $reportData.TestUsers = $testUsers
-            } catch {
-                Write-Warning "Error collecting user data: $($_.Exception.Message)"
-                $reportData.TestUsers = @()
+                Get-ADUser @userArgs
             }
-
-            # Collect Test Service Accounts
-            Write-TestMessage -Message "Collecting service account information..." -Type Info
-            try {
-                # Get ALL properties from AD
-                $searchBase = "OU=ServiceAccounts,OU=$($script:ADTestRootName),$($domain.DomainDN)"
-                $userArgs = @{
+            $testServiceAccounts = & $readListing 'service account' {
+                $accountArgs = @{
                     Filter = '*'
-                    SearchBase = $searchBase
+                    SearchBase = "OU=ServiceAccounts,$seedRoot"
                     Properties = 'Description', 'ServicePrincipalNames', 'TrustedForDelegation'
+                    ErrorAction = 'Stop'
                 }
-                $testServiceAccounts = Get-ADUser @userArgs
-
-                $reportData.TestServiceAccounts = $testServiceAccounts
-            } catch {
-                Write-Warning "Error collecting service account data: $($_.Exception.Message)"
-                $reportData.TestServiceAccounts = @()
+                Get-ADUser @accountArgs
             }
-
-            # Collect Test Devices
-            Write-TestMessage -Message "Collecting device information..." -Type Info
-            try {
-                # Get ALL properties from AD
-                $searchBase = "OU=Devices,OU=$($script:ADTestRootName),$($domain.DomainDN)"
+            $testDevices = & $readListing 'device' {
                 $computerArgs = @{
                     Filter = '*'
-                    SearchBase = $searchBase
+                    SearchBase = "OU=Devices,$seedRoot"
                     Properties = 'OperatingSystem', 'OperatingSystemVersion', 'Description'
+                    ErrorAction = 'Stop'
                 }
-                $testDevices = Get-ADComputer @computerArgs
-
-                $reportData.TestDevices = $testDevices
-            } catch {
-                Write-Warning "Error collecting device data: $($_.Exception.Message)"
-                $reportData.TestDevices = @()
+                Get-ADComputer @computerArgs
+            }
+            $testGroups = & $readListing 'group' {
+                $groupArgs = @{
+                    Filter = '*'
+                    SearchBase = "OU=Groups,$seedRoot"
+                    Properties = 'Description'
+                    ErrorAction = 'Stop'
+                }
+                Get-ADGroup @groupArgs
             }
 
-            # Collect Test Groups
-            Write-TestMessage -Message "Collecting group information..." -Type Info
-            try {
-                # Get ALL properties from AD
-                $searchBase = "OU=Groups,OU=$($script:ADTestRootName),$($domain.DomainDN)"
-                $testGroups = Get-ADGroup -Filter '*' -SearchBase $searchBase -Properties Description
-
-                # Always collect group members and add member counts
-                $groupMembers = [System.Collections.Generic.List[object]]::new()
+            # The members group by group. A group whose members could not be read has no count, and a row
+            # among the members that says so, because a file does not carry the warning.
+            $groupRows = $null
+            $memberRows = $null
+            $unreadGroupCount = 0
+            if ($null -ne $testGroups) {
+                $groupRows = [System.Collections.Generic.List[object]]::new()
+                $memberRows = [System.Collections.Generic.List[object]]::new()
+                $firstError = $null
                 foreach ($group in $testGroups) {
+                    $members = $null
                     try {
-                        $getADGroupMemberArgs1 = @{
-                            Identity = $group.DistinguishedName
-                            ErrorAction = 'SilentlyContinue'
-                        }
-                        $members = Get-ADGroupMember @getADGroupMemberArgs1
-                        $countProp = @{
-                            MemberType = 'NoteProperty'
-                            Name = 'MemberCount'
-                            # Wrapped, because on Windows PowerShell a single member has no Count
-                            # and a group of one was reported as empty.
-                            Value = @($members).Count
-                            Force = $true
-                        }
-                        $group | Add-Member @countProp
+                        $members = @(Get-ADGroupMember -Identity $group.DistinguishedName -ErrorAction Stop)
+                    } catch {
+                        $unreadGroupCount++
+                        if ($null -eq $firstError) { $firstError = $_.Exception.Message }
+                    }
 
-                        $memberSummary = $members | Select-Object Name, objectClass
-                        $memberProp = @{
-                            MemberType = 'NoteProperty'
-                            Name = 'Members'
-                            Value = $memberSummary
-                            Force = $true
-                        }
-                        $group | Add-Member @memberProp
-
-                        # Create individual member records for the GroupMembers collection
-                        foreach ($member in $members) {
-                            $memberRecord = [PSCustomObject]@{
+                    $isRead = $null -ne $members
+                    $groupRows.Add([PSCustomObject]@{
+                            Name = $group.Name
+                            GroupScope = $group.GroupScope
+                            GroupCategory = $group.GroupCategory
+                            Description = $group.Description
+                            MemberCount = if ($isRead) { $members.Count } else { $null }
+                            DistinguishedName = $group.DistinguishedName
+                            Unread = @(if (-not $isRead) { 'MemberCount' })
+                        })
+                    if (-not $isRead) {
+                        $memberRows.Add([PSCustomObject]@{
+                                GroupName = $group.Name
+                                GroupDistinguishedName = $group.DistinguishedName
+                                MemberName = $null
+                                MemberType = $null
+                                MemberDistinguishedName = $null
+                                MemberSamAccountName = $null
+                                Unread = @(
+                                    'MemberName', 'MemberType', 'MemberDistinguishedName', 'MemberSamAccountName')
+                            })
+                        continue
+                    }
+                    foreach ($member in $members) {
+                        $memberRows.Add([PSCustomObject]@{
                                 GroupName = $group.Name
                                 GroupDistinguishedName = $group.DistinguishedName
                                 MemberName = $member.Name
                                 MemberType = $member.objectClass
                                 MemberDistinguishedName = $member.DistinguishedName
                                 MemberSamAccountName = $member.SamAccountName
-                            }
-                            $groupMembers.Add($memberRecord)
-                        }
-                    } catch {
-                        $group | Add-Member -MemberType NoteProperty -Name 'MemberCount' -Value 0 -Force
-                        $group | Add-Member -MemberType NoteProperty -Name 'Members' -Value @() -Force
+                                Unread = @()
+                            })
                     }
                 }
-                $reportData.GroupMembers = $groupMembers.ToArray()
-
-                $reportData.TestGroups = $testGroups
-            } catch {
-                Write-Warning "Error collecting group data: $($_.Exception.Message)"
-                $reportData.TestGroups = @()
+                $warningArgs = @{
+                    What = 'members of {0} out of {1} group(s)'
+                    UnreadCount = $unreadGroupCount
+                    RequestCount = $testGroups.Count
+                    FirstError = $firstError
+                }
+                Write-TestUnreadWarning @warningArgs
             }
 
             # One shape and one file writer, shared with every provider. The AD objects are
             # projected to the columns a report reader wants rather than exported whole, because
             # a full ADUser is several hundred properties of which a handful say anything.
+            $project = {
+                param([object[]]$Found, [scriptblock]$Row)
+                if ($null -eq $Found) { return $null }
+                return , @($Found | ForEach-Object $Row)
+            }
             $sections = [ordered]@{
-                OrganizationalUnits = @($reportData.TestOUs)
-                Users = @($reportData.TestUsers | ForEach-Object {
-                        [PSCustomObject]@{
-                            Name = $_.Name
-                            SamAccountName = $_.SamAccountName
-                            UserPrincipalName = $_.UserPrincipalName
-                            DisplayName = $_.DisplayName
-                            Department = $_.Department
-                            Title = $_.Title
-                            Office = $_.Office
-                            Enabled = $_.Enabled
-                            Manager = $_.Manager
-                            Description = $_.Description
-                            DistinguishedName = $_.DistinguishedName
-                        }
-                    })
-                ServiceAccounts = @($reportData.TestServiceAccounts | ForEach-Object {
-                        [PSCustomObject]@{
-                            Name = $_.Name
-                            SamAccountName = $_.SamAccountName
-                            Description = $_.Description
-                            Enabled = $_.Enabled
-                            ServicePrincipalNames = @($_.ServicePrincipalNames)
-                            TrustedForDelegation = [bool]$_.TrustedForDelegation
-                            DistinguishedName = $_.DistinguishedName
-                        }
-                    })
-                Devices = @($reportData.TestDevices | ForEach-Object {
-                        [PSCustomObject]@{
-                            Name = $_.Name
-                            OperatingSystem = $_.OperatingSystem
-                            OperatingSystemVersion = $_.OperatingSystemVersion
-                            Enabled = $_.Enabled
-                            Description = $_.Description
-                            DistinguishedName = $_.DistinguishedName
-                        }
-                    })
-                Groups = @($reportData.TestGroups | ForEach-Object {
-                        [PSCustomObject]@{
-                            Name = $_.Name
-                            GroupScope = $_.GroupScope
-                            GroupCategory = $_.GroupCategory
-                            Description = $_.Description
-                            MemberCount = [int]$_.MemberCount
-                            DistinguishedName = $_.DistinguishedName
-                        }
-                    })
-                GroupMembers = @($reportData.GroupMembers)
+                OrganizationalUnits = & $project $testOUs {
+                    [PSCustomObject]@{
+                        Name = $_.Name
+                        DistinguishedName = $_.DistinguishedName
+                        Description = $_.Description
+                        ProtectedFromAccidentalDeletion = $_.ProtectedFromAccidentalDeletion
+                        ParentOU = ($_.DistinguishedName -split ',', 2)[1]
+                    }
+                }
+                Users = & $project $testUsers {
+                    [PSCustomObject]@{
+                        Name = $_.Name
+                        SamAccountName = $_.SamAccountName
+                        UserPrincipalName = $_.UserPrincipalName
+                        DisplayName = $_.DisplayName
+                        Department = $_.Department
+                        Title = $_.Title
+                        Office = $_.Office
+                        Enabled = $_.Enabled
+                        Manager = $_.Manager
+                        Description = $_.Description
+                        DistinguishedName = $_.DistinguishedName
+                    }
+                }
+                ServiceAccounts = & $project $testServiceAccounts {
+                    [PSCustomObject]@{
+                        Name = $_.Name
+                        SamAccountName = $_.SamAccountName
+                        Description = $_.Description
+                        Enabled = $_.Enabled
+                        ServicePrincipalNames = @($_.ServicePrincipalNames)
+                        TrustedForDelegation = [bool]$_.TrustedForDelegation
+                        DistinguishedName = $_.DistinguishedName
+                    }
+                }
+                Devices = & $project $testDevices {
+                    [PSCustomObject]@{
+                        Name = $_.Name
+                        OperatingSystem = $_.OperatingSystem
+                        OperatingSystemVersion = $_.OperatingSystemVersion
+                        Enabled = $_.Enabled
+                        Description = $_.Description
+                        DistinguishedName = $_.DistinguishedName
+                    }
+                }
+                Groups = $groupRows
+                GroupMembers = $memberRows
             }
             $reportArgs = @{
                 Provider = 'AD'
                 Target = $domain.DNSName
                 TypeName = 'ADEnvironmentReport'
                 Section = $sections
+                PartialSection = @(if ($unreadGroupCount -gt 0) { 'GroupMembers' })
                 Property = ([ordered]@{ Domain = $domain.DNSName; CorrelationId = $correlationId })
             }
             $report = New-TestEnvironmentReport @reportArgs
@@ -310,7 +310,8 @@
                 }
                 if ($report.Counts.Groups -gt 0) {
                     Write-TestInformation "=== SECURITY GROUPS ===" -ForegroundColor Yellow
-                    $report.Groups | Format-Table Name, GroupScope, MemberCount -AutoSize |
+                    $report.Groups | ConvertTo-TestConsoleRow |
+                        Format-Table Name, GroupScope, MemberCount -AutoSize |
                         Out-String -Width 200 | Write-TestInformation
                 }
                 Write-TestMessage -Message "Active Directory Test Data Report" -Type Success
@@ -320,7 +321,8 @@
                 Write-TestInformation ""
                 Write-TestInformation "=== SUMMARY ===" -ForegroundColor Yellow
                 foreach ($property in $report.Counts.PSObject.Properties) {
-                    Write-TestInformation ("Total {0}: {1}" -f $property.Name, $property.Value) -ForegroundColor Green
+                    $countText = if ($null -eq $property.Value) { 'unknown' } else { $property.Value }
+                    Write-TestInformation ('Total {0}: {1}' -f $property.Name, $countText) -ForegroundColor Green
                 }
                 Write-TestInformation ""
             } else {

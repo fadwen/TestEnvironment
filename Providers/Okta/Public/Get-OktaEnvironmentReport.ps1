@@ -14,6 +14,12 @@
         Memberships are read per group rather than per user, because Okta's group membership
         endpoint is authoritative and a user's own record does not list its groups.
 
+        A read that Okta refused is reported as unknown and never as none or zero. The members of a
+        group, and the groups and the users of an app, are then $null, and the Unread property of the
+        row names them. A user type whose schema could not be read has a row of its own among the custom
+        attributes that says so, and the count of that section is $null. One warning for each kind of
+        read says how many failed and gives the first error.
+
     .PARAMETER OutputFormat
         Console, JSON, HTML or CSV. CSV writes one file per section, since users, groups
         and rules have nothing in common to flatten into a single table. The file formats are
@@ -96,6 +102,19 @@
     $ownedTypes = @(Get-OktaSeededObject -Type UserTypes @seededArgs)
     $schemaTypes = @([PSCustomObject]@{ name = 'user'; default = $true }) + $ownedTypes
 
+    # What could not be read, by kind: how many, and why the first one failed.
+    $unread = @{}
+    foreach ($kind in 'Schemas', 'Members', 'AppGroups', 'AppUsers') {
+        $unread[$kind] = @{ Count = 0; FirstError = $null }
+    }
+    $keepUnread = {
+        param([string]$Kind, [System.Management.Automation.ErrorRecord]$Failure)
+        $unread[$Kind].Count++
+        if ($null -eq $unread[$Kind].FirstError) {
+            $unread[$Kind].FirstError = Get-TestErrorMessage -ErrorRecord $Failure
+        }
+    }
+
     # Each section is held as an array from the start, so a section with one item still has a
     # Count on Windows PowerShell 5.1, where a lone object has none.
     $customAttributes = @(foreach ($type in $schemaTypes) {
@@ -108,7 +127,16 @@
             try {
                 $schema = Invoke-OktaRequest -Method GET -Path $schemaPath
             } catch {
-                Write-Verbose "Could not read schema for '$($type.name)': $($_.Exception.Message)"
+                & $keepUnread 'Schemas' $_
+                # A row that names the user type, because a file does not carry the warning.
+                [PSCustomObject]@{
+                    PSTypeName = 'OktaReportCustomAttribute'
+                    UserType = $type.name
+                    Name = $null
+                    Title = $null
+                    Type = $null
+                    Unread = @('Name', 'Title', 'Type')
+                }
             }
 
             if ($schema -and $schema.definitions.custom.properties) {
@@ -121,6 +149,7 @@
                             Name = $_.Name
                             Title = $_.Value.title
                             Type = $_.Value.type
+                            Unread = @()
                         }
                     }
             }
@@ -154,7 +183,7 @@
     $groupReport = @(foreach ($group in $groups) {
             # Wrapped for the same reason the app assignments are: a permission problem or a rate
             # limit on ONE group should cost you that group's member count, not the whole report.
-            $members = @()
+            $members = $null
             try {
                 $requestArgs = @{
                     Method = 'GET'
@@ -164,16 +193,17 @@
                 }
                 $members = @(Invoke-OktaRequest @requestArgs)
             } catch {
-                Write-Warning ("Could not read members of '$($group.profile.name)': " +
-                    "$(Get-TestErrorMessage -ErrorRecord $_). Its count is reported as zero.")
+                & $keepUnread 'Members' $_
             }
+            $isRead = $null -ne $members
 
             [PSCustomObject]@{
                 PSTypeName = 'OktaReportGroup'
                 Name = $group.profile.name
                 Description = $group.profile.description
-                MemberCount = $members.Count
-                Members = @($members | ForEach-Object { $_.profile.login })
+                MemberCount = if ($isRead) { $members.Count } else { $null }
+                Members = if ($isRead) { , @($members | ForEach-Object { $_.profile.login }) } else { $null }
+                Unread = @(if (-not $isRead) { 'MemberCount', 'Members' })
             }
         })
 
@@ -183,8 +213,8 @@
     # both counts separate is the whole point: an access review that reports only the total
     # cannot tell you who would lose access if a group were unassigned.
     $appReport = @(foreach ($app in $apps) {
-            $assignedGroups = @()
-            $assignedUsers = @()
+            $assignedGroups = $null
+            $assignedUsers = $null
             try {
                 $requestArgs = @{
                     Method = 'GET'
@@ -193,6 +223,10 @@
                     Paginate = $true
                 }
                 $assignedGroups = @(Invoke-OktaRequest @requestArgs)
+            } catch {
+                & $keepUnread 'AppGroups' $_
+            }
+            try {
                 $requestArgs = @{
                     Method = 'GET'
                     Path = "/api/v1/apps/$($app.id)/users"
@@ -201,8 +235,12 @@
                 }
                 $assignedUsers = @(Invoke-OktaRequest @requestArgs)
             } catch {
-                Write-Verbose "Could not read assignments for '$($app.label)': $($_.Exception.Message)"
+                & $keepUnread 'AppUsers' $_
             }
+            $hasGroups = $null -ne $assignedGroups
+            $hasUsers = $null -ne $assignedUsers
+            $directUsers = @($assignedUsers | Where-Object { $_.scope -eq 'USER' } |
+                    ForEach-Object { $_.credentials.userName })
 
             [PSCustomObject]@{
                 PSTypeName = 'OktaReportApp'
@@ -210,12 +248,28 @@
                 Id = $app.id
                 Status = $app.status
                 SignOnMode = $app.signOnMode
-                GroupCount = $assignedGroups.Count
-                UserCount = $assignedUsers.Count
-                DirectUsers = @($assignedUsers | Where-Object { $_.scope -eq 'USER' } |
-                        ForEach-Object { $_.credentials.userName })
+                GroupCount = if ($hasGroups) { $assignedGroups.Count } else { $null }
+                UserCount = if ($hasUsers) { $assignedUsers.Count } else { $null }
+                DirectUsers = if ($hasUsers) { , $directUsers } else { $null }
+                Unread = @(
+                    if (-not $hasGroups) { 'GroupCount' }
+                    if (-not $hasUsers) { 'UserCount', 'DirectUsers' }
+                )
             }
         })
+
+    $kinds = [ordered]@{
+        Schemas = @{ What = 'schema of {0} out of {1} user type(s)'; RequestCount = $schemaTypes.Count }
+        Members = @{ What = 'members of {0} out of {1} group(s)'; RequestCount = $groups.Count }
+        AppGroups = @{ What = 'groups assigned to {0} out of {1} app(s)'; RequestCount = $apps.Count }
+        AppUsers = @{ What = 'users assigned to {0} out of {1} app(s)'; RequestCount = $apps.Count }
+    }
+    foreach ($kind in $kinds.Keys) {
+        $warningArgs = $kinds[$kind]
+        $warningArgs['UnreadCount'] = $unread[$kind].Count
+        $warningArgs['FirstError'] = $unread[$kind].FirstError
+        Write-TestUnreadWarning @warningArgs
+    }
 
     $ruleReport = @(foreach ($rule in $rules) {
             [PSCustomObject]@{
@@ -290,6 +344,7 @@
         Target = $connection.OrgUrl
         TypeName = 'OktaEnvironmentReport'
         Section = $sections
+        PartialSection = @(if ($unread['Schemas'].Count -gt 0) { 'CustomAttributes' })
         Property = ([ordered]@{
                 GeneratedUtc = [DateTime]::UtcNow.ToString('o')
                 OrgUrl = $connection.OrgUrl
@@ -317,7 +372,8 @@
                 Out-String | Write-TestInformation
 
             Write-TestInformation "Groups ($($groupReport.Count)):" -ForegroundColor Cyan
-            $groupReport | Format-Table Name, MemberCount -AutoSize | Out-String | Write-TestInformation
+            $groupReport | ConvertTo-TestConsoleRow | Format-Table Name, MemberCount -AutoSize |
+                Out-String | Write-TestInformation
 
             Write-TestInformation "Group rules ($($ruleReport.Count)):" -ForegroundColor Cyan
             $ruleReport | Format-Table Name, Status, Expression -AutoSize | Out-String | Write-TestInformation
@@ -325,12 +381,16 @@
             Write-TestInformation "User types ($(@($report.UserTypes).Count) beyond the default):" -ForegroundColor Cyan
             $report.UserTypes | Format-Table Name, DisplayName -AutoSize | Out-String | Write-TestInformation
 
-            $attrHeading = 'Custom attributes ({0} across all schemas):' -f $customAttributes.Count
+            $attributeCount = $report.Counts.CustomAttributes
+            $countText = if ($null -eq $attributeCount) { 'unknown' } else { $attributeCount }
+            $attrHeading = 'Custom attributes ({0} across all schemas):' -f $countText
             Write-TestInformation $attrHeading -ForegroundColor Cyan
-            $customAttributes | Format-Table UserType, Name, Type, Title -AutoSize | Out-String | Write-TestInformation
+            $customAttributes | ConvertTo-TestConsoleRow | Format-Table UserType, Name, Type, Title -AutoSize |
+                Out-String | Write-TestInformation
 
             Write-TestInformation "Apps ($(@($report.Apps).Count)):" -ForegroundColor Cyan
-            $report.Apps | Format-Table Label, SignOnMode, GroupCount, UserCount -AutoSize |
+            $report.Apps | ConvertTo-TestConsoleRow |
+                Format-Table Label, SignOnMode, GroupCount, UserCount -AutoSize |
                 Out-String | Write-TestInformation
 
             Write-TestInformation "Network zones ($(@($report.NetworkZones).Count)):" -ForegroundColor Cyan

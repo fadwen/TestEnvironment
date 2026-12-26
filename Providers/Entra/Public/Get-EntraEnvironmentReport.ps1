@@ -178,15 +178,6 @@
     # takes twenty seconds, and it is the same six hundred requests either way.
     Write-Verbose "Reading managers and licence states for $($users.Count) user(s)"
 
-    # One warning for each kind of read, however many of them failed. $What is its text, with the
-    # number that failed and the number that was asked for.
-    $warnUnread = {
-        param([string]$What, [int]$UnreadCount, [int]$RequestCount, [string]$FirstError)
-
-        $unreadText = $What -f $UnreadCount, $RequestCount
-        Write-Warning "Could not read the $unreadText, reported as unknown. First error: $FirstError"
-    }
-
     # What each request answered, by its reference, and which ones got no answer. A failed read is
     # never dropped: these run in one go for every user and group, which is when Graph throttles,
     # and a group of ninety shown with no members reads as an answer.
@@ -206,9 +197,13 @@
                 if ($null -eq $firstError) { $firstError = $result.Error }
             }
         }
-        if ($read.Unread.Count -gt 0) {
-            & $warnUnread $What $read.Unread.Count $BatchRequest.Count $firstError
+        $warningArgs = @{
+            What = $What
+            UnreadCount = $read.Unread.Count
+            RequestCount = $BatchRequest.Count
+            FirstError = $firstError
         }
+        Write-TestUnreadWarning @warningArgs
         $read
     }
 
@@ -373,10 +368,13 @@
             Unread = @(if (-not $assignmentsRead) { 'Assignments', 'AssignmentCount' })
         }
     }
-    if ($assignmentReads.Refused -gt 0) {
-        $assignmentText = 'assignments of {0} out of {1} application(s)'
-        & $warnUnread $assignmentText $assignmentReads.Refused $assignmentReads.Asked $assignmentReads.FirstError
+    $warningArgs = @{
+        What = 'assignments of {0} out of {1} application(s)'
+        UnreadCount = $assignmentReads.Refused
+        RequestCount = $assignmentReads.Asked
+        FirstError = $assignmentReads.FirstError
     }
+    Write-TestUnreadWarning @warningArgs
 
     # $null, and not an empty list, when the read was refused: the section is then unknown.
     $eligibilityDetail = if ($null -ne $eligibilities) {

@@ -82,6 +82,19 @@ Describe 'New-TestEnvironmentReport' -Tag 'Unit', 'Private' {
                 $report.Counts.Groups | Should-Be 0
             }
         }
+
+        It 'keeps the rows of a partial section, and gives it no count' {
+            InModuleScope TestEnvironment {
+                $sections = [ordered]@{ Users = @([PSCustomObject]@{ Name = 'a' }); Groups = @() }
+                $reportArgs = @{ Provider = 'Okta'; Target = 'x'; Section = $sections; PartialSection = 'Users' }
+
+                $report = New-TestEnvironmentReport @reportArgs
+
+                @($report.Users) | Should-BeCollection -Count 1
+                $null -eq $report.Counts.Users | Should-BeTrue
+                $report.Counts.Groups | Should-Be 0
+            }
+        }
     }
 }
 
@@ -239,6 +252,21 @@ Describe 'Export-TestEnvironmentReport' -Tag 'Unit', 'Private' {
                 $page = [System.IO.File]::ReadAllText($html)
                 $page | Should-MatchString '<h2>Users \(unknown\)</h2>\s*<p class="warn">This section could not'
                 $page | Should-MatchString '<h2>Groups \(0\)</h2>'
+            }
+        }
+
+        It 'writes the rows of a partial section under a heading that says unknown' {
+            InModuleScope TestEnvironment {
+                $sections = [ordered]@{ Users = @([PSCustomObject]@{ Name = 'known one' }) }
+                $reportArgs = @{ Provider = 'Okta'; Target = 'x'; Section = $sections; PartialSection = 'Users' }
+                $report = New-TestEnvironmentReport @reportArgs
+                $html = Join-Path -Path $TestDrive -ChildPath 'partial.html'
+
+                Export-TestEnvironmentReport -Report $report -OutputFormat HTML -OutputPath $html
+
+                $page = [System.IO.File]::ReadAllText($html)
+                $page | Should-MatchString '<h2>Users \(unknown\)</h2>\s*<p class="warn">Not every row of this'
+                $page | Should-MatchString 'known one'
             }
         }
 

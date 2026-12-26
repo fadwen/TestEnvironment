@@ -403,11 +403,59 @@ Describe 'Get-OktaEnvironmentReport' -Tag 'Unit', 'Public' {
                     return @()
                 }
 
+                $script:hostLines = [System.Collections.Generic.List[string]]::new()
+                Mock Write-TestInformation { $script:hostLines.Add([string]$MessageData) }
+
+                $r = Get-OktaEnvironmentReport -PassThru -WarningVariable warnings -WarningAction SilentlyContinue
+
+                # Unknown, and never the zero that an empty group or app has.
+                @($r.Groups) | Should-BeCollection -Count 1
+                $null -eq $r.Groups[0].MemberCount | Should-BeTrue
+                $null -eq $r.Groups[0].Members | Should-BeTrue
+                @($r.Groups[0].Unread) | Should-BeCollection @('MemberCount', 'Members')
+                @($r.Apps) | Should-BeCollection -Count 1
+                foreach ($name in 'GroupCount', 'UserCount', 'DirectUsers') {
+                    $null -eq $r.Apps[0].$name | Should-BeTrue
+                }
+                @($r.Apps[0].Unread) | Should-BeCollection @('GroupCount', 'UserCount', 'DirectUsers')
+                @($warnings) | Should-BeCollection -Count 3
+                @($warnings | Where-Object { "$_" -like '*out of 1*reported as unknown*HTTP 403' }) |
+                    Should-BeCollection -Count 3
+                $console = $script:hostLines -join "`n"
+                $console | Should-MatchString 'OKTALAB-All Employees +unknown'
+                $console | Should-MatchString 'OKTALAB-Intranet Portal +BOOKMARK +unknown +unknown'
+            }
+        }
+
+        It 'keeps the users of an app when only its groups cannot be read' {
+            InModuleScope TestEnvironment {
+                Mock Invoke-OktaRequest { throw 'HTTP 429' } -ParameterFilter { $Path -like '*/apps/a1/groups' }
+                Mock Invoke-OktaRequest {
+                    [PSCustomObject]@{ scope = 'USER'; credentials = @{ userName = 'a@oktalab.example.com' } }
+                } -ParameterFilter { $Path -like '*/apps/a1/users' }
+
                 $r = Get-OktaEnvironmentReport -PassThru -WarningAction SilentlyContinue
 
-                @($r.Apps).Count | Should-Be 1
-                @($r.Groups).Count | Should-Be 1
-                $r.Groups[0].MemberCount | Should-Be 0
+                $null -eq $r.Apps[0].GroupCount | Should-BeTrue
+                $r.Apps[0].UserCount | Should-Be 1
+                @($r.Apps[0].DirectUsers) | Should-BeCollection @('a@oktalab.example.com')
+                @($r.Apps[0].Unread) | Should-BeCollection @('GroupCount')
+            }
+        }
+
+        It 'names the user type whose schema cannot be read, and gives the attributes no count' {
+            InModuleScope TestEnvironment {
+                Mock Invoke-OktaRequest { throw 'HTTP 429' } -ParameterFilter { $Path -like '*/schemas/user/osc1' }
+
+                $r = Get-OktaEnvironmentReport -PassThru -WarningVariable warnings -WarningAction SilentlyContinue
+
+                $null -eq $r.Counts.CustomAttributes | Should-BeTrue
+                @($r.CustomAttributes.UserType) | Should-BeCollection @('user', 'oktalabContractor')
+                @($r.CustomAttributes[0].Unread) | Should-BeCollection -Count 0
+                $null -eq $r.CustomAttributes[1].Name | Should-BeTrue
+                @($r.CustomAttributes[1].Unread) | Should-BeCollection @('Name', 'Title', 'Type')
+                @($warnings) | Should-BeCollection -Count 1
+                "$($warnings[0])" | Should-BeLikeString '*schema of 1 out of 2 user type(s)*HTTP 429'
             }
         }
     }
