@@ -196,6 +196,8 @@
         try {
             (Invoke-EntraRequest @requestArgs).id
         } catch {
+            # Measured: for a name that exists Graph answers 409 with the code
+            # Request_MultipleObjectsWithSameKeyValue.
             if ([int]$_.Exception.Data['EntraStatusCode'] -ne 409) { throw }
             Write-Verbose "Extension '$($Definition.Name)' already exists in the directory"
         }
