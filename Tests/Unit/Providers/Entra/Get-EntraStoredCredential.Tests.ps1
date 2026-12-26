@@ -22,7 +22,8 @@ Describe 'Get-EntraStoredCredential' -Tag 'Unit', 'Private', 'Safety' {
                 '{"clientId":"c1","displayName":"Lab","certificateThumbprint":"AB12"}')
             InModuleScope TestEnvironment -Parameters @{ RecordPath = $script:RecordPath } {
                 param($RecordPath)
-                Mock Get-TestCredentialPath { $RecordPath }
+                $path = $RecordPath
+                Mock Get-TestCredentialPath { $path }
                 Mock Get-TestRuntime { [PSCustomObject]@{ Platform = 'Windows' } }
                 Mock Get-TestCertificate { 'the certificate' }
 
@@ -49,7 +50,8 @@ Describe 'Get-EntraStoredCredential' -Tag 'Unit', 'Private', 'Safety' {
             InModuleScope TestEnvironment -Parameters @{ RecordPath = $script:RecordPath; Platform = $Platform } {
                 param($RecordPath, $Platform)
                 $runtime = [PSCustomObject]@{ Platform = $Platform }
-                Mock Get-TestCredentialPath { $RecordPath }
+                $path = $RecordPath
+                Mock Get-TestCredentialPath { $path }
                 Mock Get-TestRuntime { $runtime }
                 Mock Get-TestCertificate { }
 
