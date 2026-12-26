@@ -365,13 +365,12 @@ Describe 'New-EntraServiceApp' -Tag 'Unit', 'Safety' {
                         function script:Remove-TestCertificate { $script:Sent.Add('REMOVE'); $true }
                         function script:Initialize-TestSecretVault { [PSCustomObject]@{ Available = $true } }
                         function script:Set-TestVaultSecret {
-                            param($VaultName, $SecretName, $Secret, [switch]$Confirm)
-                            $null = $VaultName, $Secret, $Confirm
+                            # The other arguments of a call are not read, and land in the rest.
+                            param($SecretName)
                             $script:Sent.Add("STORE $SecretName")
                         }
                         function script:Remove-TestVaultSecret {
-                            param($VaultName, $SecretName, $VaultPassword, [switch]$Confirm)
-                            $null = $VaultName, $VaultPassword, $Confirm
+                            param($SecretName)
                             $script:Sent.Add("DROP $SecretName")
                             $true
                         }
