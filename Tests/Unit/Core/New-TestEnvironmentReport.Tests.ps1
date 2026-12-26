@@ -68,6 +68,20 @@ Describe 'New-TestEnvironmentReport' -Tag 'Unit', 'Private' {
                 $report.PSObject.TypeNames[1] | Should-Be 'TestEnvironmentReport'
             }
         }
+
+        It 'keeps a section given as $null as unknown, and an empty one as zero' {
+            InModuleScope TestEnvironment {
+                $sections = [ordered]@{ Users = $null; Groups = @() }
+
+                $report = New-TestEnvironmentReport -Provider 'Okta' -Target 'x' -Section $sections
+
+                @($report.Sections) | Should-BeCollection @('Users', 'Groups')
+                $null -eq $report.Users | Should-BeTrue
+                $null -eq $report.Counts.Users | Should-BeTrue
+                $null -eq $report.Groups | Should-BeFalse
+                $report.Counts.Groups | Should-Be 0
+            }
+        }
     }
 }
 
@@ -191,6 +205,32 @@ Describe 'Export-TestEnvironmentReport' -Tag 'Unit', 'Private' {
                 # ConvertTo-Html writes a non-ASCII character as a numeric entity, which is still the name.
                 [System.Net.WebUtility]::HtmlDecode($html) | Should-MatchString ([regex]::Escape($script:Accented))
                 $html | Should-NotMatchString 'System.Object'
+            }
+        }
+
+        It 'writes a section that could not be read as unknown in every format, never as an empty one' {
+            InModuleScope TestEnvironment {
+                $sections = [ordered]@{ Users = $null; Groups = @() }
+                $report = New-TestEnvironmentReport -Provider 'Okta' -Target 'x' -Section $sections
+                $json = Join-Path -Path $TestDrive -ChildPath 'unread.json'
+                $folder = Join-Path -Path $TestDrive -ChildPath 'unread-csv'
+                $html = Join-Path -Path $TestDrive -ChildPath 'unread.html'
+
+                Export-TestEnvironmentReport -Report $report -OutputFormat JSON -OutputPath $json
+                Export-TestEnvironmentReport -Report $report -OutputFormat CSV -OutputPath $folder
+                Export-TestEnvironmentReport -Report $report -OutputFormat HTML -OutputPath $html
+
+                $parsed = [System.IO.File]::ReadAllText($json) | ConvertFrom-Json
+                $null -eq $parsed.Counts.Users | Should-BeTrue
+                $null -eq $parsed.Users | Should-BeTrue
+                $parsed.Counts.Groups | Should-Be 0
+                $rows = @(Import-Csv -LiteralPath (Join-Path -Path $folder -ChildPath 'Users.csv') -Encoding UTF8)
+                $rows | Should-BeCollection -Count 1
+                $rows[0].Unread | Should-Be 'Users'
+                (Get-Item -LiteralPath (Join-Path -Path $folder -ChildPath 'Groups.csv')).Length | Should-Be 0
+                $page = [System.IO.File]::ReadAllText($html)
+                $page | Should-MatchString '<h2>Users \(unknown\)</h2>\s*<p class="warn">This section could not'
+                $page | Should-MatchString '<h2>Groups \(0\)</h2>'
             }
         }
 

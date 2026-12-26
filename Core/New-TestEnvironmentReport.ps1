@@ -10,6 +10,9 @@ function New-TestEnvironmentReport {
         from each other or from the object a script receives with -PassThru. Counts is one
         number per section in the same order.
 
+        A section given as $null is one that could not be read. Its rows and its count are $null in
+        the report, so that it is not taken for a section that is there and empty, whose count is 0.
+
         The report carries the shared type name TestEnvironmentReport and, in front of it, the
         provider's own, so a script can test for either.
     .PARAMETER Provider
@@ -20,7 +23,8 @@ function New-TestEnvironmentReport {
         Provider-specific facts about the estate as a whole - a prefix, a licence ceiling, a
         UPN suffix - in the order they should appear
     .PARAMETER Section
-        The sections, in the order they are rendered: name to rows
+        The sections, in the order they are rendered: name to rows. An empty array is an empty
+        section, and $null is a section that could not be read.
     .PARAMETER TypeName
         The provider's own type name for the report, inserted ahead of the shared one
     .INPUTS
@@ -73,10 +77,15 @@ function New-TestEnvironmentReport {
     $names = [System.Collections.Generic.List[string]]::new()
     foreach ($entry in $Section.GetEnumerator()) {
         $name = [string]$entry.Key
+        $names.Add($name)
+        if ($null -eq $entry.Value) {
+            $report[$name] = $null
+            $counts[$name] = $null
+            continue
+        }
         $rows = @($entry.Value | Where-Object { $null -ne $_ })
         $report[$name] = $rows
         $counts[$name] = $rows.Count
-        $names.Add($name)
     }
     $report['Counts'] = [PSCustomObject]$counts
     $report['Sections'] = $names.ToArray()

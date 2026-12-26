@@ -1422,7 +1422,7 @@ provider does not have fails at binding rather than being quietly dropped.</maml
           <maml:name>EntraEnvironmentReport</maml:name>
         </dev:type>
         <maml:description>
-          <maml:para>The Entra report, when -PassThru is supplied: Provider, Target, GeneratedOn, the provider's own facts, Counts, Sections, and one property per section. A manager, licence list, member count or app assignment that Graph refused to give is `$null`, and the Unread property of its row names it. Without -PassThru the report is written to the console or to the file named, and nothing reaches the pipeline.</maml:para>
+          <maml:para>The Entra report, when -PassThru is supplied: Provider, Target, GeneratedOn, the provider's own facts, Counts, Sections, and one property per section. A manager, licence list, member count or app assignment that Graph refused to give is `$null`, and the Unread property of its row names it. When the role eligibilities could not be read, the RoleEligibilities section, its entry in Counts and RoleEligibilityCount are `$null`, and not empty or 0. Without -PassThru the report is written to the console or to the file named, and nothing reaches the pipeline.</maml:para>
         </maml:description>
       </command:returnValue>
       <command:returnValue>

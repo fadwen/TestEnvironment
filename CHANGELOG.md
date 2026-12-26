@@ -364,7 +364,10 @@ All notable changes to this module are recorded here. Format follows
   count that Graph did not give, as when it throttles, was dropped without a message, so a group of 90
   could be reported with 0 members. A warning now says how many could not be read and why, the console
   prints them as unknown, and in the report they are `$null`, named in a new `Unread` property of the user,
-  group or application. The assignments of an application are treated the same way. (#438)
+  group or application. The assignments of an application are treated the same way. The role
+  eligibilities, when their read is refused, are unknown everywhere: the section and its number in
+  `Counts` are `$null` where they were empty and 0, the HTML heading says unknown, and the CSV file of
+  the section has one column, `Unread`, instead of being empty. (#438)
 
 - **The scripts under `.github` are measured and tested on Linux and macOS too.** A name that starts with a
   dot is hidden there, so `Build/Measure-CommandStyle.ps1` left the folder out of its count in a working
