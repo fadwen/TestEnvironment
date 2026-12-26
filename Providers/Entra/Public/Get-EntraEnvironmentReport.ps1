@@ -134,7 +134,9 @@
     # same reason a role whose assignments cannot be read makes the count unknown, as an unreadable
     # eligibility read does: a partial count would print as a smaller number, often zero, which
     # reads as "none".
-    $seededRoleIds = @(@(Get-EntraSeededObject -Type DirectoryRoles -Connection $connection).id)
+    # Read role by role: the id of an empty list is one $null, and Graph refuses a filter without a role.
+    $seededRoles = @(Get-EntraSeededObject -Type DirectoryRoles -Connection $connection)
+    $seededRoleIds = @(foreach ($role in $seededRoles) { $role.id })
     $unreadableRoleCount = 0
     $activeAssignments = @(
         foreach ($roleId in $seededRoleIds) {
