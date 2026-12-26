@@ -18,9 +18,10 @@ function Test-EntraEnvironment {
         a fault. A seeded device the data does not describe still fails the check.
 
         The directory extensions are compared with the data by name. Of their values, those the seed
-        writes to every user, every guest and every group are judged, for having one: a user or group
-        without one is named, a missing one included, as long as the attribute itself exists. A guest
-        is judged when it is found, and named by the UPN that Entra gave it.
+        writes to every user, every guest and every group are judged, and those it writes to the first
+        users of the data, for having one: a user or group without one is named, a missing one
+        included, as long as the attribute itself exists. A guest is judged when it is found, and named
+        by the UPN that Entra gave it.
 
         Guests are counted rather than named, because an invited guest's UPN is minted by Entra.
         Memberships are judged on what is missing only: a dynamic group owns its own membership.
@@ -84,23 +85,25 @@ function Test-EntraEnvironment {
                 Where-Object { $_.StartsWith($extensionPrefix, [StringComparison]::OrdinalIgnoreCase) } |
                 ForEach-Object { $_.Substring($extensionPrefix.Length) })
     }
-    # The values judged are those of the attributes the seed writes to every user and to every group,
-    # as far as the attribute exists. One that does not is named by its own check, and naming it once
-    # more for each object would bury the rest. No device is judged, because the seed creates none.
+    # The values judged are those of the attributes the seed writes to every user and to every group, and
+    # to the first users of the data, as far as the attribute exists. One that does not is named by its
+    # own check, and naming it once more for each object would bury the rest. No device is judged,
+    # because the seed creates none.
     $judgedNamesOf = {
-        param($Target)
+        param($Target, $AppliesTo)
         $extensionRows | Where-Object {
-            $_.AppliesTo -eq 'all' -and $_.TargetObject -eq $Target -and $foundExtensions -ccontains $_.Name
+            $_.AppliesTo -eq $AppliesTo -and $_.TargetObject -eq $Target -and $foundExtensions -ccontains $_.Name
         } | ForEach-Object { [string]$_.Name }
     }
-    $userExtensions = @(& $judgedNamesOf 'User')
-    $groupExtensions = @(& $judgedNamesOf 'Group')
+    $userExtensions = @(& $judgedNamesOf 'User' 'all')
+    $coreExtensions = @(& $judgedNamesOf 'User' 'core')
+    $groupExtensions = @(& $judgedNamesOf 'Group' 'all')
     $fullNameOf = { param($name) '{0}{1}' -f $extensionPrefix, $name }
 
     # --- Users -----------------------------------------------------------------------------
     $userRows = @(Get-EntraSeedData -Name EntraUsers)
     $guestRows = @(Get-EntraSeedData -Name EntraGuestUsers)
-    $userProperty = @($userExtensions | ForEach-Object { & $fullNameOf $_ })
+    $userProperty = @(@($userExtensions) + @($coreExtensions) | ForEach-Object { & $fullNameOf $_ })
     $allUsers = @(Get-EntraSeededObject -Type Users -Property $userProperty -Connection $connection)
     $members = @($allUsers | Where-Object { $_.userType -ne 'Guest' })
     $guests = @($allUsers | Where-Object { $_.userType -eq 'Guest' })
@@ -165,9 +168,13 @@ function Test-EntraEnvironment {
     }
     $compared = 0
     $mismatch = @(
+        $rowNumber = 0
         foreach ($row in $userRows) {
+            $rowNumber++
             $upn = & $upnOf $row.Key
-            foreach ($name in $userExtensions) {
+            $names = $userExtensions
+            if ($rowNumber -le $script:EntraCoreExtensionUserCount) { $names = @($names) + @($coreExtensions) }
+            foreach ($name in $names) {
                 $compared++
                 if (-not (& $hasValue $userByUpn[$upn.ToLowerInvariant()] $name)) { '{0}: no {1}' -f $upn, $name }
             }

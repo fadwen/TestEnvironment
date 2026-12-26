@@ -379,8 +379,9 @@ All notable changes to this module are recorded here. Format follows
   directory agrees on what exists, creates the lost ones again until all are there, and writes values
   only for an attribute that Graph names as available three times in a row. An attribute that is lost
   in every round is an error that names it, and so is one that never becomes available, which was a
-  warning. A second run gives every object the same values as the first: on PowerShell 7 it gave nearly
-  all of them other ones. A first seed takes some minutes longer. (#429)
+  warning. The number in a value such as `BADGE-12` is now the object's row in the seed data, so a second
+  run and a repair give every object the values it had: on PowerShell 7 nearly all of them got other
+  ones. A first seed takes some minutes longer. (#429)
 
 - **The Entra report no longer shows a refused read as none or zero.** A manager, a licence state or a member
   count that Graph did not give, as when it throttles, was dropped without a message, so a group of 90

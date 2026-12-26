@@ -450,14 +450,35 @@
                 continue
             }
 
-            # In a stable order, because the number of an object is part of its values. The listing gives
-            # the objects in the order of a hashtable, which on PowerShell 7 differs in every process, so
-            # a second run, or a repair of one object, would give nearly every other one a new value.
-            $nameProperty = if ($target -eq 'User') { 'userPrincipalName' } else { 'displayName' }
-            $inOrder = [System.Collections.Generic.SortedDictionary[string, object]]::new(
+            # The number of an object is part of its values, and it is the object's row in the seed data.
+            # A place in the listing would not do: the listing has another order in every process of
+            # PowerShell 7, and also in a fixed order one guest who was let in later gave a new number to
+            # everybody after them.
+            $rowNames = if ($target -eq 'User') {
+                @((Get-EntraSeedData -Name EntraUsers).Key) + @((Get-EntraSeedData -Name EntraGuestUsers).Key)
+            } else {
+                @((Get-EntraSeedData -Name "Entra$type").DisplayName)
+            }
+            $rowNumber = [System.Collections.Generic.Dictionary[string, int]]::new(
                 [System.StringComparer]::OrdinalIgnoreCase)
-            foreach ($object in $found) { $inOrder['{0}|{1}' -f $object.$nameProperty, $object.id] = $object }
-            $objects = @($inOrder.Values)
+            foreach ($rowName in $rowNames) { $rowNumber[$rowName] = $rowNumber.Count + 1 }
+
+            $objects = @($found | Sort-Object -Property id)
+            $numberById = @{}
+            foreach ($object in $objects) {
+                $rowName = if ($target -eq 'User') { $object.userPrincipalName } else { $object.displayName }
+                $rowName = "$rowName" -replace ('^' + [regex]::Escape($marker.Prefix)), ''
+                # A UPN goes on after the key with the domain, or for an invited guest with the domain of
+                # their address after an underscore: zz-test-gpending_example.com#EXT#@contoso.com.
+                if ($target -eq 'User') { $rowName = ($rowName -split '[@_]', 2)[0] }
+                $number = 0
+                if (-not $rowNumber.TryGetValue($rowName, [ref]$number)) {
+                    # An object of another version's data comes after every row of this one.
+                    $rowNumber["id $($object.id)"] = $rowNumber.Count + 1
+                    $number = $rowNumber.Count
+                }
+                $numberById[$object.id] = $number
+            }
 
             if ($target -eq 'Device') {
                 # Windows only, and this is Entra's rule rather than a choice. Verified live:
@@ -476,16 +497,16 @@
 
             if ($objects.Count -eq 0) { continue }
 
-            # Core-only attributes go on the first few objects; the ones marked 'all' go
+            # Core-only attributes go on the first few rows; the ones marked 'all' go
             # everywhere, so a query for them returns a realistic population rather than one row.
-            $objectIndex = 0
             foreach ($object in $objects) {
-                $objectIndex++
+                $objectIndex = $numberById[$object.id]
                 $body = @{}
 
                 foreach ($extension in $applicable) {
                     $definition = $definitions | Where-Object { $_.Key -eq $extension.Key } | Select-Object -First 1
-                    if ($definition.AppliesTo -eq 'core' -and $objectIndex -gt 9) { continue }
+                    $isPastCore = $objectIndex -gt $script:EntraCoreExtensionUserCount
+                    if ($definition.AppliesTo -eq 'core' -and $isPastCore) { continue }
 
                     $body[$extension.PropertyName] = switch ($definition.DataType) {
                         'Boolean' { ($objectIndex % 3) -eq 0 }

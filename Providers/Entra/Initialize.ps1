@@ -26,6 +26,10 @@ $script:EntraRepairStep = @{
     Always = @('AdministrativeUnits', 'Containment')
 }
 
+# A directory extension whose row says core gets a value on this many users, the first rows of
+# EntraUsers.csv. The step that writes the values and the verification both read it.
+$script:EntraCoreExtensionUserCount = 9
+
 # The connection, $null until Connect-EntraEnvironment sets it. Assigned when the module loads so that a
 # function asking whether there is one reads $null, rather than failing under strict mode on
 # a variable nothing has set. A disconnect sets it back to $null and never removes it.
