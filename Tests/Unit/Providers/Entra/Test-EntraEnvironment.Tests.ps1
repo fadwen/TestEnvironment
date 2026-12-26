@@ -74,10 +74,14 @@ Describe 'Test-EntraEnvironment' -Tag 'Unit', 'Public' {
                             }
                         }) +
                     @($guestRows | ForEach-Object {
+                            # Entra mints the UPN of an invited guest, and the seed gives one made in
+                            # the tenant an ordinary one.
+                            $guestUpn = "zz-test-$($_.Key)_example.com#EXT#@lab.example.com"
+                            if ($_.CreationMethod -eq 'Direct') { $guestUpn = & $upn $_.Key }
                             [PSCustomObject]@{
                                 id = "guest-$($_.Key)"
-                                userPrincipalName = "zz-test-$($_.Key)_example.com#EXT#@lab.example.com"
-                                displayName = $_.DisplayName; userType = 'Guest'
+                                userPrincipalName = $guestUpn
+                                displayName = $_.DisplayName; userType = $_.UserType
                                 ($extension -f 'labSeedTag') = 'ZZ-TEST-seed'
                                 ($extension -f 'labBadgeId') = 'BADGE-1'
                             }
@@ -157,6 +161,9 @@ Describe 'Test-EntraEnvironment' -Tag 'Unit', 'Public' {
                 $guests.Kind | Should-Be 'Count'
                 $guests.Expected | Should-Be $script:GuestRows.Count
                 $guests.Passed | Should-BeTrue
+                # The data has a guest that is a member by its type and one with an ordinary UPN.
+                @($script:GuestRows.UserType) | Should-ContainCollection 'Member'
+                @($script:GuestRows.CreationMethod) | Should-ContainCollection 'Direct'
                 ($result.Checks | Where-Object { $_.Name -eq 'Group memberships' }).Expected | Should-Be $script:ExpectedPairs
 
                 $policies = $result.Checks | Where-Object { $_.Name -eq 'ConditionalAccessPolicies' }

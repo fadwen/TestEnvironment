@@ -24,13 +24,21 @@ Describe 'Get-EntraIdentitySnapshot' -Tag 'Unit', 'Private' {
 
     Context 'Core Functionality' {
 
-        It 'Entra strips the prefix and suffix from the UPN and leaves guests out' {
+        It 'Entra strips the prefix and suffix from the UPN and leaves every external identity out' {
             InModuleScope TestEnvironment {
                 Mock Get-EntraConnection { @{ TenantId = 'tenant-1'; UpnSuffix = 'lab.example.com' } }
                 Mock Get-EntraSeedMarker { [PSCustomObject]@{ Prefix = 'ZZ-TEST-'; UpnSuffix = 'lab.example.com' } }
                 Mock Get-EntraSeededObject { @(
                         [PSCustomObject]@{ id = 'u1'; userPrincipalName = 'ZZ-TEST-JNino@lab.example.com'; displayName = 'José Niño'; givenName = 'José'; surname = 'Niño'; accountEnabled = $true; userType = 'Member' }
                         [PSCustomObject]@{ id = 'g1'; userPrincipalName = 'guest_example.com#EXT#@lab.example.com'; displayName = 'Guest'; accountEnabled = $true; userType = 'Guest' }
+                        [PSCustomObject]@{
+                            id = 'g2'; userPrincipalName = 'zz-test-gconverted_example.com#EXT#@lab.example.com'
+                            displayName = 'Converted'; accountEnabled = $true; userType = 'Member'
+                        }
+                        [PSCustomObject]@{
+                            id = 'g3'; userPrincipalName = 'ZZ-TEST-glocal@lab.example.com'
+                            displayName = 'Local'; accountEnabled = $true; userType = 'Guest'
+                        }
                     ) }
                 $snapshot = Get-EntraIdentitySnapshot
                 $snapshot | Should-HaveType 'EntraIdentitySnapshot'
