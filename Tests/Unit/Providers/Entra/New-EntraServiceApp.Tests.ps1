@@ -299,7 +299,8 @@ Describe 'New-EntraServiceApp' -Tag 'Unit', 'Safety' {
                 $manifest = (Get-Module -Name TestEnvironment).Path -replace '\.psm1$', '.psd1'
 
                 # A later question, which there must not be, is answered Yes.
-                $run = Invoke-WithAnswer -Answer $Answer, 'Yes', 'Yes' -Argument $manifest, $recordPath -ScriptBlock {
+                $answers = @{ Answer = $Answer, 'Yes', 'Yes'; Argument = $manifest, $recordPath }
+                $run = Invoke-WithAnswer @answers -ScriptBlock {
                     param($Manifest, $RecordPath)
                     Import-Module -Name $Manifest
                     & (Get-Module -Name TestEnvironment) {
