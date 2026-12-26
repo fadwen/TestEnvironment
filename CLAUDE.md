@@ -715,8 +715,11 @@ The private key of the Entra service app follows the same rule although it is ne
 to the certificate store, which Windows encrypts with DPAPI and which .NET keeps on Linux as files that
 hold their keys unencrypted, so `New-EntraServiceApp` calls the same guard. macOS is refused with
 Linux: its keychain is a different store, and nothing here has been run against it. A key that an earlier
-version stored there still connects, and `Write-EntraStoredKeyWarning` says so. It judges only the
-certificate that the tenant's record names, because one that a person put in the store is theirs.
+version stored there never connected, because `Get-TestCertificate` searches the `Cert:` drive, which only
+Windows has; `Get-EntraStoredCredential` now ends with an error that names the replacement, and
+`Get-EntraBootstrapState` suggests it. `New-EntraServiceApp` removes the old certificate and its key once
+the new ones are saved, through `Remove-TestCertificate`, and only the one that the record it writes over
+names, because any other in that store is somebody else's.
 
 ### Help is compiled, and stale help beats correct help
 
@@ -725,8 +728,9 @@ After editing anything under `docs/`, run `./Build/Build-Help.ps1` and commit th
 MAML in the same change. The `help` job in `quality-gates.yml` compares a fresh build against
 the committed file byte for byte, and PlatyPS is pinned to 1.0.4 there because a release that
 changed the emitted XML at all would fail that comparison for a reason nobody changed.
-`Build-Help.ps1` requires and imports that version exactly, so a workstation with a newer one builds
-the same file. A contract test holds the workflows and the script to one version; move them together,
+`Build-Help.ps1` requires and imports that version exactly, so no other version ever builds the file: it
+has to be installed, beside a newer one if there is one, and a session that has already loaded another
+version ends with an assembly error and needs to be a new one. A contract test holds the workflows and the script to one version; move them together,
 rebuild, and commit the help in the same change.
 
 `.EXTERNALHELP` means a user is served the stale content rather than falling back to anything

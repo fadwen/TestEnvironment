@@ -21,7 +21,8 @@
         The store search covers CurrentUser then LocalMachine. That order matters: a
         certificate present in both is almost always the same certificate, and the user
         store copy is the one whose private key the current process can reach without
-        elevation.
+        elevation. The search is on Windows only: elsewhere the module cannot rely on the store
+        to encrypt a key, so it neither puts one there nor reads one from it.
 
     .PARAMETER Thumbprint
         SHA-1 thumbprint, with or without spaces, case-insensitive
@@ -106,6 +107,14 @@
                 $message = ("A SHA-1 thumbprint is 40 hex characters; got $($wanted.Length) after stripping " +
                     'separators.')
                 Write-Error $message -ErrorAction Stop
+                return
+            }
+
+            if ((Get-TestRuntime).Platform -ne 'Windows') {
+                Write-Error ("A certificate is looked up by its thumbprint on Windows only. Pass " +
+                    "-CertificatePath instead. For a service app that New-TestServiceApp made, connect with " +
+                    "-Interactive and run New-TestServiceApp -Force -UseSecretStore, which replaces the app " +
+                    "and keeps its key in a vault.") -ErrorAction Stop
                 return
             }
 

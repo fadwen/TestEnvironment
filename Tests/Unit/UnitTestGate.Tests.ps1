@@ -139,6 +139,57 @@ Describe 'Get-UnitTestConfiguration' -Tag 'Unit', 'Gate' {
 }
 
 
+Describe 'Remove-UnitTestRunFile' -Tag 'Unit', 'Gate' {
+
+    BeforeEach {
+        $script:RunFile = Join-Path -Path $TestDrive -ChildPath ('run[{0}].xml' -f [guid]::NewGuid())
+    }
+
+    Context 'Core Functionality' {
+
+        It 'removes the file and reports nothing' {
+            [System.IO.File]::WriteAllText($script:RunFile, 'x')
+
+            Remove-UnitTestRunFile -LiteralPath $script:RunFile | Should-BeNull
+
+            Test-Path -LiteralPath $script:RunFile | Should-BeFalse
+        }
+
+        It 'reports nothing for a file that was never written' {
+            Remove-UnitTestRunFile -LiteralPath $script:RunFile | Should-BeNull
+        }
+
+        It 'is the only way the runner removes a file, for the result and for the coverage report' {
+            $runnerPath = Join-Path -Path (Split-Path -Path $PSScriptRoot -Parent) -ChildPath 'Invoke-UnitTest.ps1'
+            $tree = [System.Management.Automation.Language.Parser]::ParseFile($runnerPath, [ref]$null, [ref]$null)
+            $isCommand = { $args[0] -is [System.Management.Automation.Language.CommandAst] }
+            $names = @($tree.FindAll($isCommand, $true) | ForEach-Object { $_.GetCommandName() })
+
+            @($names | Where-Object { $_ -eq 'Remove-UnitTestRunFile' }) | Should-BeCollection -Count 2
+            @($names | Where-Object { $_ -eq 'Remove-Item' }) | Should-BeCollection -Count 0
+        }
+    }
+
+    Context 'Error Handling' {
+
+        # Elsewhere an open file can be deleted.
+        It 'names a file that another process holds open, and does not throw' -Skip:(
+            $PSVersionTable.PSEdition -eq 'Core' -and -not $IsWindows) {
+            [System.IO.File]::WriteAllText($script:RunFile, 'x')
+            $holder = [System.IO.File]::Open($script:RunFile, 'Open', 'Read', 'Read')
+            try {
+                $message = Remove-UnitTestRunFile -LiteralPath $script:RunFile
+            } finally {
+                $holder.Dispose()
+            }
+
+            $message.Contains($script:RunFile) | Should-BeTrue
+            Test-Path -LiteralPath $script:RunFile | Should-BeTrue
+        }
+    }
+}
+
+
 Describe 'Get-UnitTestDurationBudget' -Tag 'Unit', 'Gate' {
 
     Context 'Core Functionality' {

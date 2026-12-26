@@ -196,9 +196,19 @@ if (-not $env:TESTENVIRONMENT_UNIT_PROFILE) {
         $parentFailure.Add($profileFailure)
     }
     $output = $null
-    if ($resultPath -and (Test-Path -LiteralPath $resultPath)) {
-        $output = Import-Clixml -LiteralPath $resultPath
-        Remove-Item -LiteralPath $resultPath
+    if ($resultPath) {
+        try {
+            if (Test-Path -LiteralPath $resultPath) {
+                $output = Import-Clixml -LiteralPath $resultPath
+            }
+        } catch {
+            $parentFailure.Add("The result of the run could not be read: $($_.Exception.Message)")
+        } finally {
+            $leftBehind = Remove-UnitTestRunFile -LiteralPath $resultPath
+        }
+        if ($leftBehind) {
+            Write-Warning $leftBehind
+        }
     }
     if ($parentFailure.Count -gt 0) {
         throw ($parentFailure -join ' ')
@@ -275,9 +285,9 @@ try {
     $run = Invoke-UnitTestRun -ScriptBlock { Invoke-Pester -Configuration $configuration }
 } finally {
     if ($Coverage) {
-        $reportPath = $configuration.CodeCoverage.OutputPath.Value
-        if (Test-Path -LiteralPath $reportPath) {
-            Remove-Item -LiteralPath $reportPath
+        $leftBehind = Remove-UnitTestRunFile -LiteralPath $configuration.CodeCoverage.OutputPath.Value
+        if ($leftBehind) {
+            Write-Warning $leftBehind
         }
     }
 }

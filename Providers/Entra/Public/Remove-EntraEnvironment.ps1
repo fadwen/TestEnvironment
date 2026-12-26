@@ -667,7 +667,8 @@
             & $deleteObject "/applications/$($serviceApp.id)" 'ServiceApp' $serviceApp.displayName $serviceApp.id
 
             Write-Warning ("Removed '$($serviceApp.displayName)'. The credential this session is using no longer " +
-                "exists; reconnect with -Interactive and run New-TestServiceApp to bootstrap again.")
+                "exists; reconnect with -Interactive and run New-TestServiceApp to bootstrap again." +
+                (Get-TestSecretStoreHint))
         }
     }
 
