@@ -31,12 +31,14 @@ Describe 'Get-TestReplacedSecret' -Tag 'Unit', 'Private', 'Safety' {
 
         It 'says <Action> for <Case>' -ForEach @(
             @{ Case = 'a new secret in the record itself'; Record = @{}; New = @{}
-                Action = 'Remove'; Consequence = "and remove the secret 'key' of the previous record in vault 'Lab'"
+                Action = 'Remove'
+                Consequence = "and remove the secret 'key' of the previous record in vault 'Lab'"
             }
             @{ Case = 'a new secret whose name is not known yet'; Record = @{}; New = @{ VaultName = 'Lab' }
                 Action = 'Remove'; Consequence = 'and remove *'
             }
-            @{ Case = 'a new secret in the same place'; Record = @{}; New = @{ VaultName = 'Lab'; SecretName = 'key' }
+            @{ Case = 'a new secret in the same place'; Record = @{}
+                New = @{ VaultName = 'Lab'; SecretName = 'key' }
                 Action = 'Overwrite'; Consequence = "and write over the secret 'key' *in vault 'Lab'"
             }
             @{ Case = 'a service that differs in case and the last slash'
@@ -53,7 +55,8 @@ Describe 'Get-TestReplacedSecret' -Tag 'Unit', 'Private', 'Safety' {
             $old = @{ baseUrl = 'https://lab.example.com'; vaultName = 'Lab'; secretName = 'key' }
             foreach ($name in $Record.Keys) { $old[$name] = $Record[$name] }
             [System.IO.File]::WriteAllText($script:OldRecordPath, ($old | ConvertTo-Json))
-            InModuleScope TestEnvironment -Parameters @{ New = $New; Action = $Action; Consequence = $Consequence } {
+            $expected = @{ New = $New; Action = $Action; Consequence = $Consequence }
+            InModuleScope TestEnvironment -Parameters $expected {
                 param($New, $Action, $Consequence)
                 $service = @{ ServiceField = 'baseUrl'; ServiceValue = 'https://lab.example.com' }
 
@@ -72,8 +75,12 @@ Describe 'Get-TestReplacedSecret' -Tag 'Unit', 'Private', 'Safety' {
             @{ Case = 'no record'; Text = $null }
             @{ Case = 'a file that is not JSON'; Text = 'not json' }
             @{ Case = 'an empty file'; Text = '' }
-            @{ Case = 'a record that holds its secret'; Text = '{"baseUrl":"https://lab.example.com","protection":"DPAPI"}' }
-            @{ Case = 'a record that names no vault'; Text = '{"baseUrl":"https://lab.example.com","secretName":"key"}' }
+            @{ Case = 'a record that holds its secret'
+                Text = '{"baseUrl":"https://lab.example.com","protection":"DPAPI"}'
+            }
+            @{ Case = 'a record that names no vault'
+                Text = '{"baseUrl":"https://lab.example.com","secretName":"key"}'
+            }
         ) {
             if ($null -ne $Text) { [System.IO.File]::WriteAllText($script:OldRecordPath, $Text) }
             InModuleScope TestEnvironment {

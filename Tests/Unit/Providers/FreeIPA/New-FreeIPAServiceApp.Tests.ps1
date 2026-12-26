@@ -119,6 +119,18 @@ Describe 'New-FreeIPAServiceApp' -Tag 'Unit', 'Public', 'Safety' {
             }
         }
 
+        It 'hands on the vault password without -UseSecretStore, for the password of the previous record' {
+            InModuleScope TestEnvironment {
+                $script:OwnPassword = ConvertTo-TestSecureString -PlainText 'example-vault-value'
+
+                $null = New-FreeIPAServiceApp -VaultPassword $script:OwnPassword -Confirm:$false
+
+                Should-Invoke Export-FreeIPACredential -Times 1 -Exactly -ParameterFilter {
+                    -not $UseSecretStore -and [object]::ReferenceEquals($VaultPassword, $script:OwnPassword)
+                }
+            }
+        }
+
         It 'replaces an existing account with -Force' {
             InModuleScope TestEnvironment {
                 $script:ExistingAccount = [PSCustomObject]@{ result = [PSCustomObject]@{ uid = @('zz-test-automation') } }

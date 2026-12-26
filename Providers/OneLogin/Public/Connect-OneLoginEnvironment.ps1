@@ -49,7 +49,9 @@ function Connect-OneLoginEnvironment {
         with it off Windows, where the record cannot be encrypted.
 
     .PARAMETER VaultPassword
-        The vault's password, when the secret is in a vault whose password is not a default.
+        The password of the SecretStore, when it is not the module default. It is used to read or
+        store the secret there, and with -SaveSecret also without -UseSecretStore when the old record
+        keeps its secret in a vault.
 
     .PARAMETER Prefix
         Name prefix and seed tag for everything this module creates. Everything created and

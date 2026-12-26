@@ -85,11 +85,6 @@ All notable changes to this module are recorded here. Format follows
   question and `-WhatIf` name the certificate. To go on using an app that was deleted in the portal,
   answer No and restore the app there. (#427)
 
-- **`Test-TestEnvironment -Provider Entra` counts the guest that is a member.** One of the four seeded guests is
-  converted to a member on purpose, and the verification told guests from users by their type alone. In a
-  tenant that accepts the invitations it named that guest as an unexpected user and found one guest too
-  few, which no repair could put right. `Compare-TestEnvironment` took it for an employee as well. (#454)
-
 - **An Entra step no longer loses its result when the administrative units cannot be listed.** Placing the
   objects in their unit is the last thing the user, guest, group, device and application steps do. When
   Graph refused the listing of the units, the step ended there: its result was lost, and so was every
@@ -102,7 +97,8 @@ All notable changes to this module are recorded here. Format follows
   -UseSecretStore` on Okta left the key of the app before, and on every provider a run with another
   `-VaultName`, or without `-UseSecretStore`, left the old token, password or client secret, which no
   record named any more. It is now removed once the new record is written, and a warning names it when
-  that fails. The question of `New-TestServiceApp` and `-WhatIf` say so on Okta, Authentik and FreeIPA as
+  that fails or its vault is no longer registered. A store with a password of its own needs
+  `-VaultPassword` for it, also without `-UseSecretStore`. The question of `New-TestServiceApp` and `-WhatIf` say so on Okta, Authentik and FreeIPA as
   they did on Entra. (#442)
 
 - **`New-TestServiceApp` on Entra names the vault key that it replaces.** The key of an app that is gone from
@@ -416,6 +412,11 @@ All notable changes to this module are recorded here. Format follows
 
 ### Fixed
 
+- **`Test-TestEnvironment -Provider Entra` counts the guest that is a member.** One of the four seeded guests is
+  converted to a member on purpose, and the verification told guests from users by their type alone. In a
+  tenant that accepts the invitations it named that guest as an unexpected user and found one guest too
+  few, which no repair could put right. `Compare-TestEnvironment` took it for an employee as well. (#454)
+
 - **An Entra seed keeps all ten directory extensions.** Graph answered every creation on a new schema
   application with success and kept one to five of the ten, so a first seed left the others out with a
   warning, and one that was lost late cost every object all its values. The step now waits until the
@@ -426,10 +427,13 @@ All notable changes to this module are recorded here. Format follows
   run and a repair give every object the values it had: on PowerShell 7 nearly all of them got other
   ones. A first seed takes some minutes longer. (#429)
 
-- **The dates in a JSON report are the same on Windows PowerShell as on PowerShell 7.** Windows PowerShell
-  wrote `GeneratedOn` as an object with the keys `value`, `DisplayHint` and `DateTime`, and the expiry
-  dates of the Authentik and FreeIPA reports as `\/Date(...)\/`. Every date is now ISO 8601 text with
-  its offset from UTC. The object that `-PassThru` returns is unchanged. (#452)
+- **The dates in a report file are the same on both editions, in every format.** In a JSON file Windows
+  PowerShell wrote `GeneratedOn` as an object with the keys `value`, `DisplayHint` and `DateTime`, and the
+  expiry dates of the Authentik and FreeIPA reports as `\/Date(...)\/`. In a CSV file and an HTML page
+  both editions wrote the dates in the culture of the session, without saying that they are UTC. Every
+  date is now ISO 8601 text with its offset from UTC, such as `2026-12-26T09:05:07.0000000Z`. PowerShell 7
+  left out the zeros in a JSON file until now, so a file from an earlier version differs in each such date.
+  The object that `-PassThru` returns is unchanged. (#452)
 
 - **The AD, Authentik and Okta reports no longer show a failed read as none or zero.** On Active Directory
   a listing that failed was an empty section, and a group whose members could not be read had 0 of
