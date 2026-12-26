@@ -38,8 +38,8 @@ function Save-ADTestServiceAccountPassword {
         current user. The file holds every generated password readable by whoever can open it.
 
     .PARAMETER ExportFilePath
-        A password file to add to under -ExportPasswordFile, which the user step of the same seed
-        wrote. Without it a new file is created.
+        The file to write to under -ExportPasswordFile, or to add to when the file is there. The
+        seed chooses one path for its user step and this one. Without it a new file is created.
 
     .PARAMETER ResultReturned
         The calling command returns its result, which holds the passwords in PasswordData, to

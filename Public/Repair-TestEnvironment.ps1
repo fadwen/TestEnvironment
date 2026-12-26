@@ -128,7 +128,8 @@ function Repair-TestEnvironment {
             $operations = $seedCall.Result.Operations
         }
         if ($operations -is [System.Collections.IDictionary] -and $operations.Contains('Users') -and
-            $operations['Users'] -is [System.Collections.IDictionary] -and $operations['Users'].Contains('Results')) {
+            $operations['Users'] -is [System.Collections.IDictionary] -and
+            $operations['Users'].Contains('Results')) {
             $userResult = $operations['Users']['Results']
             if ($null -ne $userResult -and $userResult.PSObject.Properties['GeneratedPassword'] -and
                 $userResult.GeneratedPassword) {

@@ -34,8 +34,9 @@
 
     Write-Warning ('The password generated for the seeded users was not kept in a file, and no result ' +
         'returns it, because -PassThru was not given or an error ended the command, so it cannot be ' +
-        'recovered. To sign in as a seeded user, give -ExportPasswordFile, -PassThru or a password of your own with -AccountPassword on ' +
-        'the run that creates the users: a later run leaves the password of a user that exists alone. ' +
+        'recovered. To sign in as a seeded user, give -ExportPasswordFile, -PassThru or a password of ' +
+        'your own with -AccountPassword on the run that creates the users: a later run leaves the ' +
+        'password of a user that exists alone. ' +
         'For the users of this run, reset the password, or remove the seed with Remove-TestEnvironment ' +
         'and seed again.')
 }

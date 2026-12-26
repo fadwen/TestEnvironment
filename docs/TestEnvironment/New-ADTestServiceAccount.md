@@ -111,9 +111,10 @@ HelpMessage: ''
 
 ### -ExportFilePath
 
-A password file to add to under -ExportPasswordFile, such as the one that New-ADTestUser returned in
-PasswordFile, so that one file holds every password of a seed. The file is restricted to the current
-user again before anything is added. Without this parameter a new file is created.
+The file to write the passwords to under -ExportPasswordFile, or to add them to when the file is there.
+A whole seed passes one path to New-ADTestUser and to this command, so that one file holds every
+password. The file is restricted to the current user before anything is written. Without this parameter
+a new file is created.
 
 ```yaml
 Type: System.String
