@@ -381,7 +381,7 @@ All notable changes to this module are recorded here. Format follows
 ### Fixed
 
 - **An Entra seed keeps all ten directory extensions.** Graph answered every creation on a new schema
-  application with success and kept one to six of the ten, so a first seed left the others out with a
+  application with success and kept one to five of the ten, so a first seed left the others out with a
   warning, and one that was lost late cost every object all its values. The step now waits until the
   directory agrees on what exists, creates the lost ones again until all are there, and writes values
   only for an attribute that Graph names as available three times in a row. An attribute that is lost
