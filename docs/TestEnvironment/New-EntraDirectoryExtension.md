@@ -147,7 +147,7 @@ HelpMessage: ''
 
 ### -PassThru
 
-Returns the extension attributes this run created or found already present. After a run that creates any, the command waits until Graph's listings agree, creates again what the directory did not keep, and leaves out what still does not exist, which the error of the run names; under -WhatIf, or when that listing fails, nothing is left out. An attribute that exists and is not yet available to write to is left out as well, which another error names
+Returns the extension attributes this run created or found already present. After a run that creates any, the command waits until Graph's listings agree, creates again what the directory did not keep, and leaves out what still does not exist, which the error of the run names; under -WhatIf nothing is left out, and when that listing fails, only what Graph refused to create again or what was declined. An attribute that exists and is not yet available to write to is left out as well, which another error names
 
 ```yaml
 Type: System.Management.Automation.SwitchParameter
@@ -247,7 +247,7 @@ This command does not accept pipeline input.
 
 ### EntraDirectoryExtension
 
-One object per extension attribute that this run created or found already present. After a run that creates any, the command waits until Graph's listings agree, creates again what the directory did not keep, and leaves out what still does not exist, which the error of the run names; under -WhatIf, or when that listing fails, nothing is left out. An attribute that exists and is not yet available to write to is left out as well. They are written only when -PassThru is supplied; nothing is written to the pipeline otherwise.
+One object per extension attribute that this run created or found already present. After a run that creates any, the command waits until Graph's listings agree, creates again what the directory did not keep, and leaves out what still does not exist, which the error of the run names; under -WhatIf nothing is left out, and when that listing fails, only what Graph refused to create again or what was declined. An attribute that exists and is not yet available to write to is left out as well. They are written only when -PassThru is supplied; nothing is written to the pipeline otherwise.
 
 ## NOTES
 

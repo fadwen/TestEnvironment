@@ -180,8 +180,12 @@ function Test-EntraEnvironment {
             }
         }
         # The guests that are there. One that is not is counted above, and its invitation can have been
-        # refused by the tenant's policy.
-        foreach ($guest in $guests) {
+        # refused by the tenant's policy. One of them is invited as a member and one is created here as a
+        # guest, so neither the type nor the #EXT# of an invited UPN finds them all.
+        $external = @($allUsers | Where-Object {
+                $_.userType -eq 'Guest' -or ([string]$_.userPrincipalName).Contains('#EXT#')
+            })
+        foreach ($guest in $external) {
             foreach ($name in $userExtensions) {
                 $compared++
                 if (-not (& $hasValue $guest $name)) { '{0}: no {1}' -f $guest.userPrincipalName, $name }

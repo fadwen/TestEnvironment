@@ -26,9 +26,10 @@ All notable changes to this module are recorded here. Format follows
   schema. (#269)
 
 - **`Test-TestEnvironment -Provider Entra` checks the directory extensions.** Each of the ten attributes
-  has to exist, and every seeded user, guest and group has to hold the values the seed gives all of
-  them. Until now a seed that lost four attributes, or wrote no value at all, passed. `Repair-TestEnvironment`
-  re-runs the extension step for a failed one. (#429)
+  has to exist, every seeded user, guest and group has to hold the values the seed gives all of them,
+  and the first nine users the six that only they get. Until now a seed that lost four attributes, or
+  wrote no value at all, passed. `Repair-TestEnvironment` re-runs the extension step for a failed
+  one. (#429)
 
 ### Changed
 

@@ -285,7 +285,12 @@
                 break
             }
             $live = @{}
-            foreach ($property in $listed) { $live[$property.name] = $property }
+            foreach ($property in $listed) {
+                $live[$property.name] = $property
+                # It exists after all, so an answer from before is no longer true of it.
+                $refusal.Remove($property.name)
+                $isDeclined.Remove($property.name)
+            }
 
             $lost = @($created | Where-Object { -not $live.ContainsKey($_.PropertyName) })
             if ($lost.Count -eq 0) {
@@ -325,7 +330,14 @@
                 if ($null -ne $kept) { $extension.Id = $kept.id }
             }
         }
-        if ($null -ne $live -and $lost.Count -gt 0) {
+        if ($null -eq $live) {
+            # The last listing failed, so what was created may be there and stays in. What was refused
+            # or declined since the listing before is known not to be, whatever the last one would say.
+            $lost = @($created | Where-Object {
+                    $refusal.ContainsKey($_.PropertyName) -or $isDeclined.ContainsKey($_.PropertyName)
+                })
+        }
+        if ($lost.Count -gt 0) {
             # Left out of the values below: one attribute that does not exist fails the whole
             # request, and so costs an object all its values.
             foreach ($item in @($lost | Where-Object { $refusal.ContainsKey($_.PropertyName) })) {
@@ -351,7 +363,8 @@
                     'creates what is missing.')
                 & $keepError $message 'EntraExtensionNotKept' $lostNames $null
             }
-            $surviving = @($created | Where-Object { $live.ContainsKey($_.PropertyName) })
+            $absentNames = @($lost.PropertyName)
+            $surviving = @($created | Where-Object { $absentNames -notcontains $_.PropertyName })
             $created.Clear()
             foreach ($item in $surviving) { $created.Add($item) }
         }
