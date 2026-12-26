@@ -355,7 +355,9 @@ Describe 'Remove-EntraEnvironment' -Tag 'Unit', 'Destructive', 'Safety' {
 
             It 'names the bootstrap that works on <Platform> once the credential is gone' -ForEach @(
                 @{ Platform = 'Windows'; Expected = '*run New-TestServiceApp to bootstrap again.' }
-                @{ Platform = 'Linux'; Expected = '*run New-TestServiceApp to bootstrap again. Add -UseSecretStore*' }
+                @{ Platform = 'Linux'
+                    Expected = '*run New-TestServiceApp to bootstrap again. Add -UseSecretStore*'
+                }
             ) {
                 InModuleScope TestEnvironment -Parameters @{ Platform = $Platform; Expected = $Expected } {
                     param($Platform, $Expected)

@@ -235,20 +235,39 @@
 
         # The key of the app that the record names, read before the record is written over. The check
         # above let the record go because that app is gone or is replaced here, so its key is of no
-        # use, and outside Windows it is a file that anyone who can read it can use.
+        # use, and outside Windows it is a file that anyone who can read it can use. With -Force the
+        # check also passes a record that does not name this tenant, without a look at its app. The key
+        # of that one is left alone.
         $oldThumbprint = ''
         if (Test-Path -LiteralPath $recordArgs.Path) {
             try {
                 $oldRecord = Get-Content -LiteralPath $recordArgs.Path -Raw -Encoding UTF8 -ErrorAction Stop |
                     ConvertFrom-Json -ErrorAction Stop
+                $oldTenant = $oldRecord.PSObject.Properties['tenantId']
+                $isChecked = $null -ne $oldTenant -and [string]::Equals([string]$oldTenant.Value,
+                    [string]$connection.TenantId, [System.StringComparison]::OrdinalIgnoreCase)
                 $oldField = $oldRecord.PSObject.Properties['certificateThumbprint']
-                if ($null -ne $oldField -and (Get-EntraKeyProtection -Record $oldRecord) -eq 'CertificateStore') {
+                if ($isChecked -and $null -ne $oldField -and
+                    (Get-EntraKeyProtection -Record $oldRecord) -eq 'CertificateStore') {
                     $oldThumbprint = [string]$oldField.Value
                 }
             } catch {
                 # Only with -Force, which writes over a record that cannot be read. It names no key.
                 Write-Verbose "The previous record names no certificate: $(Get-TestErrorMessage -ErrorRecord $_)"
             }
+        }
+
+        # One question for the whole replacement, as New-OktaServiceApp asks. Asked apart, the deletion
+        # could be declined and the creation accepted, which leaves two apps with one name, and the key
+        # of the one that was kept would still be removed below.
+        $action = "Create an application and grant it $($wanted.Count) application permission(s) in tenant " +
+        $connection.TenantName
+        if ($existingApps.Count -gt 0) {
+            $action = ("Delete the existing app $($existingIds -join ', ') and its certificate, and create " +
+                "one with $($wanted.Count) application permission(s) in tenant $($connection.TenantName)")
+        }
+        if (-not $PSCmdlet.ShouldProcess($appName, $action)) {
+            return
         }
 
         # --- The vault, before anything is created -----------------------------------------
@@ -270,64 +289,56 @@
             Write-Verbose "Vault '$VaultName' is ready"
         }
 
-        if ($existingApps.Count -gt 0 -and $Force) {
-            if ($PSCmdlet.ShouldProcess($appName, 'Delete the existing service app and its certificate')) {
-                foreach ($existing in $existingApps) {
-                    # The service principal first, on its own. Deleting the application removes it
-                    # as well, so a principal that could not be deleted does not stop the
-                    # application's deletion.
-                    try {
-                        $requestArgs = @{
-                            Method = 'GET'
-                            Path = '/servicePrincipals'
-                            Connection = $connection
-                            Paginate = $true
-                            ConsistencyLevel = $true
-                            Query = @{ '$filter' = "appId eq '$($existing.appId)'"; '$select' = 'id' }
-                        }
-                        foreach ($oldPrincipal in @(Invoke-EntraRequest @requestArgs)) {
-                            $deleteArgs = @{
-                                Method = 'DELETE'
-                                Path = "/servicePrincipals/$($oldPrincipal.id)"
-                                Connection = $connection
-                                RetryOnNotFound = $true
-                            }
-                            $null = Invoke-EntraRequest @deleteArgs
-                        }
-                    } catch {
-                        Write-Warning ("Could not remove the previous service principal, which goes with its " +
-                            "application: $($_.Exception.Message)")
-                    }
-
-                    # An application that is still there when the new one is made would leave two
-                    # with one name, and the next run could pick either.
-                    try {
-                        $deleteArgs = @{
-                            Method = 'DELETE'
-                            Path = "/applications/$($existing.id)"
-                            Connection = $connection
-                            RetryOnNotFound = $true
-                        }
-                        $null = Invoke-EntraRequest @deleteArgs
-                        Write-Verbose "Removed the previous '$appName' ($($existing.appId))"
-                    } catch {
-                        $errorArgs = @{
-                            Message = ("Could not remove the previous '$appName', so no new one was made: " +
-                                $_.Exception.Message)
-                            ErrorId = 'EntraServiceAppNotRemoved'
-                            Category = [System.Management.Automation.ErrorCategory]::NotSpecified
-                            TargetObject = $appName
-                            InnerException = $_.Exception
-                        }
-                        $PSCmdlet.ThrowTerminatingError((New-TestErrorRecord @errorArgs))
-                    }
+        # Only with -Force: without it the command has ended above when there is one.
+        foreach ($existing in $existingApps) {
+            # The service principal first, on its own. Deleting the application removes it
+            # as well, so a principal that could not be deleted does not stop the
+            # application's deletion.
+            try {
+                $requestArgs = @{
+                    Method = 'GET'
+                    Path = '/servicePrincipals'
+                    Connection = $connection
+                    Paginate = $true
+                    ConsistencyLevel = $true
+                    Query = @{ '$filter' = "appId eq '$($existing.appId)'"; '$select' = 'id' }
                 }
+                foreach ($oldPrincipal in @(Invoke-EntraRequest @requestArgs)) {
+                    $deleteArgs = @{
+                        Method = 'DELETE'
+                        Path = "/servicePrincipals/$($oldPrincipal.id)"
+                        Connection = $connection
+                        RetryOnNotFound = $true
+                    }
+                    $null = Invoke-EntraRequest @deleteArgs
+                }
+            } catch {
+                Write-Warning ("Could not remove the previous service principal, which goes with its " +
+                    "application: $($_.Exception.Message)")
             }
-        }
 
-        if (-not $PSCmdlet.ShouldProcess($appName,
-                "Create an application and grant it $($wanted.Count) application permission(s) in tenant $($connection.TenantName)")) {
-            return
+            # An application that is still there when the new one is made would leave two
+            # with one name, and the next run could pick either.
+            try {
+                $deleteArgs = @{
+                    Method = 'DELETE'
+                    Path = "/applications/$($existing.id)"
+                    Connection = $connection
+                    RetryOnNotFound = $true
+                }
+                $null = Invoke-EntraRequest @deleteArgs
+                Write-Verbose "Removed the previous '$appName' ($($existing.appId))"
+            } catch {
+                $errorArgs = @{
+                    Message = ("Could not remove the previous '$appName', so no new one was made: " +
+                        $_.Exception.Message)
+                    ErrorId = 'EntraServiceAppNotRemoved'
+                    Category = [System.Management.Automation.ErrorCategory]::NotSpecified
+                    TargetObject = $appName
+                    InnerException = $_.Exception
+                }
+                $PSCmdlet.ThrowTerminatingError((New-TestErrorRecord @errorArgs))
+            }
         }
 
         # --- 1. The key pair, generated locally --------------------------------------------
@@ -622,8 +633,9 @@
                     Write-Verbose "The previous certificate $oldThumbprint was not in the store"
                 }
             } catch {
-                Write-Warning ("Could not remove the previous certificate $oldThumbprint, whose private key is " +
-                    "still in the personal certificate store of this user: $(Get-TestErrorMessage -ErrorRecord $_)")
+                Write-Warning ("Could not remove the previous certificate '$oldThumbprint', whose private key " +
+                    "may still be in the personal certificate store of this user: " +
+                    (Get-TestErrorMessage -ErrorRecord $_))
             }
         }
     } catch {
