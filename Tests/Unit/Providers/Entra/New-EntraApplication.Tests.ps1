@@ -154,6 +154,71 @@ Describe 'New-EntraApplication' -Tag 'Unit', 'Public' {
 
     Context 'Error Handling' {
 
+        It 'returns the application when one assignee cannot be looked up, under <Preference>' -ForEach @(
+            @{ Preference = 'Continue' }
+            @{ Preference = 'Stop' }
+        ) {
+            InModuleScope TestEnvironment -Parameters @{ Preference = $Preference } {
+                param($Preference)
+                Mock Resolve-EntraSeededId { throw 'HTTP 503 reading groups' } -ParameterFilter {
+                    $Key -eq 'dept-finance'
+                }
+                $runArgs = @{ PassThru = $true; Confirm = $false; ErrorAction = $Preference }
+                $received = [System.Collections.Generic.List[object]]::new()
+                $ended = $false
+                try {
+                    New-EntraApplication @runArgs 2>&1 | ForEach-Object { $received.Add($_) }
+                } catch {
+                    $ended = $true
+                    $received.Add($_)
+                }
+
+                $ended | Should-Be ($Preference -eq 'Stop')
+                $received | Should-BeCollection -Count 2
+                $received[0].ServicePrincipalId | Should-Be 'sp-1'
+                $received[1].FullyQualifiedErrorId | Should-BeLikeString 'EntraAssigneeLookupFailed,*'
+                "$($received[1])" | Should-BeLikeString "*'dept-finance'*not assigned*HTTP 503 reading groups"
+                Should-Invoke Invoke-EntraRequest -Times 1 -Exactly -ParameterFilter {
+                    $Path -like '*/appRoleAssignedTo' -and $Body.principalId -eq 'id-praghunathan'
+                }
+                Should-Invoke Add-EntraUnitMember -Times 1 -Exactly -ParameterFilter {
+                    $ObjectId -contains 'app-1'
+                }
+            }
+        }
+
+        It 'returns the application when Graph refuses its assignments, under <Preference>' -ForEach @(
+            @{ Preference = 'Continue' }
+            @{ Preference = 'Stop' }
+        ) {
+            InModuleScope TestEnvironment -Parameters @{ Preference = $Preference } {
+                param($Preference)
+                $script:TestAssignmentRefusal = 'Authorization_RequestDenied'
+                $runArgs = @{ PassThru = $true; Confirm = $false; ErrorAction = $Preference }
+                $received = [System.Collections.Generic.List[object]]::new()
+                $ended = $false
+                try {
+                    New-EntraApplication @runArgs 2>&1 | ForEach-Object { $received.Add($_) }
+                } catch {
+                    $ended = $true
+                    $received.Add($_)
+                }
+
+                $ended | Should-Be ($Preference -eq 'Stop')
+                # Under Stop the first of the two errors ends the command.
+                $errorCount = if ($Preference -eq 'Stop') { 1 } else { 2 }
+                $received | Should-BeCollection -Count (1 + $errorCount)
+                $received[0] | Should-HaveType 'EntraApplication'
+                $received[1].FullyQualifiedErrorId | Should-BeLikeString 'EntraApplicationNotAssigned,*'
+                Should-Invoke Invoke-EntraRequest -Times 2 -Exactly -ParameterFilter {
+                    $Path -like '*/appRoleAssignedTo'
+                }
+                Should-Invoke Add-EntraUnitMember -Times 1 -Exactly -ParameterFilter {
+                    $ObjectId -contains 'app-1'
+                }
+            }
+        }
+
         It 'returns what it seeded, then the error, when no unit can be listed, under <Preference>' -ForEach @(
             @{ Preference = 'Continue' }
             @{ Preference = 'Stop' }

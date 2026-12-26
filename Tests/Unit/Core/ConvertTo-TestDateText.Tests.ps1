@@ -30,6 +30,43 @@ Describe 'ConvertTo-TestDateText' -Tag 'Unit', 'Private' {
             }
         }
 
+        It 'writes <Label> with the offset of this computer' -ForEach @(
+            @{ Label = 'a local date'; Kind = [System.DateTimeKind]::Local }
+            @{ Label = 'a date that says neither local nor UTC'; Kind = [System.DateTimeKind]::Unspecified }
+        ) {
+            InModuleScope TestEnvironment -Parameters @{ Kind = $Kind } {
+                param($Kind)
+                $date = [datetime]::new(2026, 12, 26, 9, 5, 7, $Kind)
+                $offset = [System.TimeZoneInfo]::Local.GetUtcOffset($date)
+                $sign = if ($offset -lt [timespan]::Zero) { '-' } else { '+' }
+                $expected = '2026-12-26T09:05:07.0000000{0}{1:hh\:mm}' -f $sign, $offset
+
+                ConvertTo-TestDateText -InputObject $date | Should-Be $expected
+            }
+        }
+
+        It 'keeps a set of <Size> a collection, and reaches the dates in it' -ForEach @(
+            @{ Size = 0 }
+            @{ Size = 1 }
+            @{ Size = 2 }
+        ) {
+            InModuleScope TestEnvironment -Parameters @{ Size = $Size } {
+                param($Size)
+                $set = [System.Collections.Generic.HashSet[datetime]]::new()
+                for ($hour = 0; $hour -lt $Size; $hour++) {
+                    $null = $set.Add([datetime]::new(2026, 12, 26, $hour, 0, 0, [System.DateTimeKind]::Utc))
+                }
+
+                $result = ConvertTo-TestDateText -InputObject $set
+
+                Should-HaveType -Actual $result -Expected ([object[]])
+                $result.Count | Should-Be $Size
+                for ($hour = 0; $hour -lt $Size; $hour++) {
+                    $result[$hour] | Should-Be ('2026-12-26T0{0}:00:00.0000000Z' -f $hour)
+                }
+            }
+        }
+
         It 'reaches a date in an object, a dictionary and a list, and leaves the input as it was' {
             InModuleScope TestEnvironment {
                 $date = [datetime]::new(2026, 12, 26, 9, 5, 7, [System.DateTimeKind]::Utc)

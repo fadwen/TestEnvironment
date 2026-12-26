@@ -157,6 +157,42 @@ Describe 'Export-TestEnvironmentReport' -Tag 'Unit', 'Private' {
             }
         }
 
+        It 'writes the dates of a CSV and an HTML table as ISO 8601 text under the culture <Culture>' -ForEach @(
+            @{ Culture = 'de-DE' }
+            @{ Culture = 'en-US' }
+        ) {
+            InModuleScope TestEnvironment -Parameters @{ Culture = $Culture } {
+                param($Culture)
+                $expires = [datetime]::new(2026, 12, 26, 9, 5, 7, [System.DateTimeKind]::Utc)
+                $text = '2026-12-26T09:05:07.0000000Z'
+                $used = @($expires, $expires.AddHours(1))
+                $row = [PSCustomObject]@{ Name = 'a'; Expires = $expires; Used = $used }
+                $reportArgs = @{ Provider = 'Authentik'; Target = 'x'; Section = ([ordered]@{ Tokens = @($row) }) }
+                $report = New-TestEnvironmentReport @reportArgs
+                $folder = Join-Path -Path $TestDrive -ChildPath "dates-$Culture"
+                $page = Join-Path -Path $TestDrive -ChildPath "dates-$Culture.html"
+                $generatedOn = $report.GeneratedOn.ToString('o', [cultureinfo]::InvariantCulture)
+
+                $thread = [System.Threading.Thread]::CurrentThread
+                $before = $thread.CurrentCulture
+                try {
+                    $thread.CurrentCulture = [cultureinfo]::GetCultureInfo($Culture)
+                    Export-TestEnvironmentReport -Report $report -OutputFormat CSV -OutputPath $folder
+                    Export-TestEnvironmentReport -Report $report -OutputFormat HTML -OutputPath $page
+                } finally {
+                    $thread.CurrentCulture = $before
+                }
+
+                $rows = @(Import-Csv -LiteralPath (Join-Path -Path $folder -ChildPath 'Tokens.csv') -Encoding UTF8)
+                $rows | Should-BeCollection -Count 1
+                $rows[0].Expires | Should-Be $text
+                $rows[0].Used | Should-Be "$text; 2026-12-26T10:05:07.0000000Z"
+                $html = [System.IO.File]::ReadAllText($page)
+                $html | Should-MatchString "<td>$text</td><td>$text; 2026-12-26T10:05:07.0000000Z</td>"
+                $html | Should-MatchString ('Generated {0}</p>' -f [regex]::Escape($generatedOn))
+            }
+        }
+
         It 'writes a date inside a nested object of a CSV row as ISO 8601 text' {
             InModuleScope TestEnvironment {
                 $expires = [datetime]::new(2026, 12, 26, 9, 5, 7, [System.DateTimeKind]::Utc)

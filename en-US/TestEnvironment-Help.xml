@@ -34,6 +34,10 @@ between two directories is the finding a hybrid match would trip over, and it is
 command judges. Whether the account is enabled is compared and reported without a verdict, because
 the seed hangs different states on the same person in different providers on purpose.
 
+The external identities of an Entra tenant are left out: they are neither compared nor counted, because
+no other provider seeds them. One is known by its type, or by the #EXT# in the login of a guest who was
+converted to a member.
+
 Both providers must be connected in this session. Connect-TestEnvironment keeps one active for the
 other commands, but every provider keeps its own connection, so connecting to a second does not drop
 the first.</maml:para>
@@ -205,6 +209,12 @@ Every provider that stores a credential answers to -UseStoredCredential as well 
 it: -UseSecretStore on Entra, -ServiceApp on Okta, -ServiceAccount on Authentik and FreeIPA,
 -UseStoredSecret on PingOne. A script that reconnects to whichever provider it is handed can use the
 one name. Active Directory connects as the caller's own identity and stores nothing.
+
+On PingOne and OneLogin, -SaveSecret writes a credential record once the connection has been proved, in
+place of the one before. When that one kept its secret in a vault, the secret is removed from it after the
+new record is written, unless the new one was stored in its place, and a warning names one that was left.
+A SecretStore with a password of its own needs -VaultPassword for the removal, also without
+-UseSecretStore.
 
 It was written the other way first, with a parameter set per provider and credential type, and that
 broke the moment a second provider arrived. The sets were all Entra's, so 'Connect-TestEnvironment
@@ -1377,10 +1387,10 @@ estate as a whole that only that provider has - a prefix, a licence ceiling, a U
 Counts, one number per section, Sections, the section names in the order they are rendered, and
 one property per section holding its rows. A section that could not be read has `$null` for its
 count and its rows, so it is not taken for an empty one, whose count is 0. A section that could be
-read in part keeps its rows and has `$null` for its count. The file formats are written by one writer for every
-provider, as UTF-8: JSON is the whole object with its dates as ISO 8601 text, CSV is a folder with one file per section named
-&lt;Provider&gt;Lab&lt;Section&gt;.csv, and HTML is one page with a heading and a table per section. The
-console format stays each provider's own, because what a person wants to see differs by directory.
+read in part keeps its rows and has `$null` for its count. The file formats are written by one writer
+for every provider, as UTF-8 and with every date as ISO 8601 text with its offset from UTC: JSON is the
+whole object, CSV is a folder with one file per section named &lt;Provider&gt;Lab&lt;Section&gt;.csv, and HTML is
+one page with a heading and a table per section. The console format stays each provider's own, because what a person wants to see differs by directory.
 
 The provider's own parameters are mirrored onto this function at binding time, so provider-specific
 switches keep working through it with tab completion and validation intact, and a parameter the
@@ -19731,10 +19741,10 @@ and -WhatIf name the certificate.
 
 When the previous record keeps its credential in a vault, the question and -WhatIf say what happens to it,
 on every provider. The previous record is the only thing that names it, so it is removed from the vault
-once the new record is written, unless the new one was stored in its place. The key of a replaced Okta app
-is always removed, because its name holds the client ID. A credential whose record does not name this
-service is left, and a warning names it. A warning also names one that could not be removed, and the new
-account works all the same. A SecretStore with a password of its own needs -VaultPassword for the removal,
+once the new record is written, unless the new one was stored in its place. On Okta it never is, because
+the name of a key holds the client ID, and the new app has another. A credential whose record does not
+name this service is left, and a warning names it. A warning also names one that could not be removed, or
+whose vault is no longer registered, and the new account works all the same. A SecretStore with a password of its own needs -VaultPassword for the removal,
 also without -UseSecretStore.
 
 On Entra the new key is written over the old one when it goes to a SecretStore vault, also under another
@@ -20746,7 +20756,9 @@ of them and the groups they apply to are reported missing. A domain that was see
 
 On Entra that includes the manager of each user, the directory extensions, the values that the seed
 gives every user, every group and every guest that is there, and the six that only the first nine users
-get. A tenant that was seeded with `-Skip DirectoryExtensions` fails the checks of the extensions.
+get. A tenant that was seeded with `-Skip DirectoryExtensions` fails the checks of the extensions. The
+guests are counted and not named. A user is one by type, or by the #EXT# in the login, which a guest who
+was converted to a member keeps.
 
 Memberships are judged on what is missing only. A dynamic group, a group rule and an automember
 rule each add members the data never lists, and that is not a fault. Identifiers a directory folds -

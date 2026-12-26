@@ -49,6 +49,10 @@ between two directories is the finding a hybrid match would trip over, and it is
 command judges. Whether the account is enabled is compared and reported without a verdict, because
 the seed hangs different states on the same person in different providers on purpose.
 
+The external identities of an Entra tenant are left out: they are neither compared nor counted, because
+no other provider seeds them. One is known by its type, or by the #EXT# in the login of a guest who was
+converted to a member.
+
 Both providers must be connected in this session. Connect-TestEnvironment keeps one active for the
 other commands, but every provider keeps its own connection, so connecting to a second does not drop
 the first.

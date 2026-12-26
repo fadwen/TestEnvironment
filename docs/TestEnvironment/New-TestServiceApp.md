@@ -42,10 +42,10 @@ and -WhatIf name the certificate.
 
 When the previous record keeps its credential in a vault, the question and -WhatIf say what happens to it,
 on every provider. The previous record is the only thing that names it, so it is removed from the vault
-once the new record is written, unless the new one was stored in its place. The key of a replaced Okta app
-is always removed, because its name holds the client ID. A credential whose record does not name this
-service is left, and a warning names it. A warning also names one that could not be removed, and the new
-account works all the same. A SecretStore with a password of its own needs -VaultPassword for the removal,
+once the new record is written, unless the new one was stored in its place. On Okta it never is, because
+the name of a key holds the client ID, and the new app has another. A credential whose record does not
+name this service is left, and a warning names it. A warning also names one that could not be removed, or
+whose vault is no longer registered, and the new account works all the same. A SecretStore with a password of its own needs -VaultPassword for the removal,
 also without -UseSecretStore.
 
 On Entra the new key is written over the old one when it goes to a SecretStore vault, also under another

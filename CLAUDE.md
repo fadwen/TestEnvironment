@@ -551,11 +551,12 @@ that writes its result and then ends on its own error under `Stop` would otherwi
 and the generated passwords of the service accounts and the users went with it. `New-ADEnvironment`,
 `New-OktaEnvironment` and `Repair-TestEnvironment` use it.
 
-What a step still does once it may hold a kept error runs in a `try` of its own as well, whatever the
-preference is. A lookup that threw there ended the step before its result and before every kept error:
-`New-EntraUser` lost both to the listing of the administrative units, the last thing it does.
-`Add-EntraSeedContainment` is that last phase for every Entra step. It ends with one error, which the step
-adds to `$passOn` or writes after its result.
+What a step still does once it has created something, or may hold a kept error, runs in a `try` of its own
+as well, whatever the preference is. A lookup that threw there ended the step before its result and before
+every kept error: `New-EntraUser` lost both to the listing of the administrative units, the last thing it
+does, and the group, device, application and guest steps also to the lookup of members, owners and
+assignees. `Add-EntraSeedContainment` is that last phase for the six Entra steps that place objects. It ends
+with one error, which the step adds to `$passOn`.
 
 Not all of the module is under this rule yet. A contract test holds every AD seed command to writing
 its result outside the `try`, and nothing enforces the rest. The AD steps that `New-ADEnvironment`
@@ -628,9 +629,10 @@ are then `$null`, and every format says unknown, in the CSV file with the one co
 that some rows are missing from is named in `-PartialSection`: the rows stay and the count is `$null`.
 A value of a row that could not be read is `$null`, named in the row's `Unread` property, which every
 row of a section with such a value has. `Write-TestUnreadWarning` says it once for each kind of read,
-and `ConvertTo-TestConsoleRow` turns it into the word unknown in a console table. A date in the JSON
-goes through `ConvertTo-TestDateText`, because `ConvertTo-Json` on 5.1 writes the one from `Get-Date`
-as an object and any other as `\/Date(...)\/`; in the object it stays a `[datetime]`. The
+and `ConvertTo-TestConsoleRow` turns it into the word unknown in a console table. Every date in a
+file goes through `ConvertTo-TestDateText`: `ConvertTo-Json` on 5.1 writes the one from `Get-Date` as an
+object and any other as `\/Date(...)\/`, and a CSV or an HTML table has it in the culture of the session.
+In the object it stays a `[datetime]`. The
 three parameters are the same on every provider, `-OutputFormat`, `-OutputPath` and `-PassThru`, and
 Entra keeps `-Format` and `-Path` as aliases only so an old call binds; a contract test in
 `Tests/Unit/Public/Get-TestEnvironmentReport.Tests.ps1` holds every provider folder to them. The

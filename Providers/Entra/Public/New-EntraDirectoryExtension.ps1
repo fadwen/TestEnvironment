@@ -106,7 +106,7 @@
             $containmentArgs = @{
                 Type = 'Applications'
                 ObjectId = @($schemaApp.id)
-                What = 'schema applications'
+                What = 'applications'
                 Connection = $connection
             }
             Add-EntraSeedContainment @containmentArgs
