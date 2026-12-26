@@ -37,6 +37,10 @@
     .PARAMETER Type
         Which directory object type to search for
 
+    .PARAMETER Property
+        More properties to read of each user, group, device, application or service principal, such as
+        the full names of directory extensions, which Graph returns only when they are asked for
+
     .PARAMETER SkipUnitLookup
         Ignores administrative unit membership and uses only the name-based fallback. Used by
         teardown after the units themselves have been removed.
@@ -73,6 +77,9 @@
         [string]$Type,
 
         [Parameter()]
+        [string[]]$Property,
+
+        [Parameter()]
         [switch]$SkipUnitLookup,
 
         [Parameter()]
@@ -102,6 +109,10 @@
         ServicePrincipals = @{ UnitKey = $null; Graph = 'servicePrincipal'; Path = '/servicePrincipals'
             Select = 'id,appId,displayName,tags,servicePrincipalType,accountEnabled'
         }
+    }
+
+    if ($Property -and $shape.ContainsKey($Type)) {
+        $shape[$Type].Select = (@($shape[$Type].Select) + $Property) -join ','
     }
 
     $claimed = @{}
@@ -182,14 +193,17 @@
             # Two queries unioned: the UPN one is the reliable marker, the displayName one
             # catches a user whose UPN was changed but whose name still carries the prefix.
             $candidates = @(
-                foreach ($property in 'userPrincipalName', 'displayName') {
+                foreach ($nameProperty in 'userPrincipalName', 'displayName') {
                     $requestArgs = @{
                         Method = 'GET'
                         Path = '/users'
                         Connection = $activeConnection
                         Paginate = $true
                         ConsistencyLevel = $true
-                        Query = @{ '$filter' = "startswith($property,'$prefix')"; '$select' = $shape.Users.Select }
+                        Query = @{
+                            '$filter' = "startswith($nameProperty,'$prefix')"
+                            '$select' = $shape.Users.Select
+                        }
                     }
                     Invoke-EntraRequest @requestArgs
                 }

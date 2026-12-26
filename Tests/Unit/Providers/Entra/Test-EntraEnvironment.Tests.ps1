@@ -31,7 +31,8 @@ AfterAll {
     # so that the file the shuffle runs next does not meet them.
     InModuleScope TestEnvironment {
         Remove-Variable -Scope Script -ErrorAction SilentlyContinue -Name @(
-            'ExpectedPairs', 'Fixture', 'GuestRows', 'MembersByGroupId', 'StaticGroups', 'UserRows'
+            'Asked', 'AskedOfUsers', 'CoreNames', 'ExpectedPairs', 'ExtensionNames', 'Fixture', 'GuestRows',
+            'MembersByGroupId', 'StaticGroups', 'UserRows'
         )
     }
 }
@@ -50,18 +51,52 @@ Describe 'Test-EntraEnvironment' -Tag 'Unit', 'Public' {
             $deviceRows = @(Get-EntraSeedData -Name EntraDevices)
             $applicationRows = @(Get-EntraSeedData -Name EntraApplications)
 
+            $extension = 'extension_11111111222233334444555555555555_{0}'
+            $extensionRows = @(Get-EntraSeedData -Name EntraDirectoryExtensions)
+            $script:ExtensionNames = [System.Collections.Generic.List[string]]@($extensionRows.Name)
+            Mock Get-EntraExtensionProperty {
+                foreach ($name in $script:ExtensionNames) {
+                    [PSCustomObject]@{
+                        id = "x-$name"; name = 'extension_11111111222233334444555555555555_{0}' -f $name
+                    }
+                }
+            }
+
             $upn = { param($key) 'ZZ-TEST-{0}@lab.example.com' -f $key }
             $script:Fixture = @{
                 Users = [System.Collections.Generic.List[object]]@(
-                    @($userRows | ForEach-Object { [PSCustomObject]@{ id = "u-$($_.Key)"; userPrincipalName = & $upn $_.Key; displayName = $_.DisplayName; userType = 'Member' } }) +
-                    @($guestRows | ForEach-Object { [PSCustomObject]@{ id = "guest-$($_.Key)"; userPrincipalName = "zz-test-$($_.Key)_example.com#EXT#@lab.example.com"; displayName = $_.DisplayName; userType = 'Guest' } })
+                    @($userRows | ForEach-Object {
+                            [PSCustomObject]@{
+                                id = "u-$($_.Key)"; userPrincipalName = & $upn $_.Key
+                                displayName = $_.DisplayName; userType = 'Member'
+                                ($extension -f 'labSeedTag') = 'ZZ-TEST-seed'
+                                ($extension -f 'labBadgeId') = 'BADGE-1'
+                            }
+                        }) +
+                    @($guestRows | ForEach-Object {
+                            [PSCustomObject]@{
+                                id = "guest-$($_.Key)"
+                                userPrincipalName = "zz-test-$($_.Key)_example.com#EXT#@lab.example.com"
+                                displayName = $_.DisplayName; userType = 'Guest'
+                                ($extension -f 'labSeedTag') = 'ZZ-TEST-seed'
+                                ($extension -f 'labBadgeId') = 'BADGE-1'
+                            }
+                        })
                 )
-                Groups = [System.Collections.Generic.List[object]]@($groupRows | ForEach-Object { [PSCustomObject]@{ id = "g-$($_.Key)"; displayName = 'ZZ-TEST-{0}' -f $_.DisplayName } })
+                Groups = [System.Collections.Generic.List[object]]@($groupRows | ForEach-Object {
+                        [PSCustomObject]@{
+                            id = "g-$($_.Key)"; displayName = 'ZZ-TEST-{0}' -f $_.DisplayName
+                            ($extension -f 'labCostCentre') = 'CC-1'
+                        }
+                    })
                 Devices = @($deviceRows | ForEach-Object { [PSCustomObject]@{ id = "d-$($_.Key)"; displayName = 'ZZ-TEST-{0}' -f $_.DisplayName } })
                 # The schema application that carries the directory extensions is seeded by the
                 # extension step and named by no row.
                 Applications = (@($applicationRows | ForEach-Object { [PSCustomObject]@{ id = "a-$($_.Key)"; displayName = 'ZZ-TEST-{0}' -f $_.DisplayName } }) +
-                    @([PSCustomObject]@{ id = 'a-schema'; displayName = 'ZZ-TEST-Schema' }))
+                    @([PSCustomObject]@{
+                            id = 'a-schema'; appId = '11111111-2222-3333-4444-555555555555'
+                            displayName = 'ZZ-TEST-Schema'
+                        }))
                 ConditionalAccessPolicies = @([PSCustomObject]@{ id = 'ca-1'; displayName = 'ZZ-TEST-Report only' })
             }
 
@@ -76,6 +111,16 @@ Describe 'Test-EntraEnvironment' -Tag 'Unit', 'Public' {
                 )
             }
             $script:UserRows = $userRows
+            # The first nine rows also have the attributes that the data marks as core.
+            $script:CoreNames = @(($extensionRows | Where-Object { $_.AppliesTo -eq 'core' }).Name)
+            foreach ($row in $userRows | Select-Object -First 9) {
+                $user = $script:Fixture.Users | Where-Object { $_.id -eq "u-$($row.Key)" }
+                foreach ($name in $script:CoreNames) {
+                    # False and zero are values too.
+                    $value = if ($name -eq 'labIsContractor') { $false } else { 0 }
+                    Add-Member -InputObject $user -NotePropertyName ($extension -f $name) -NotePropertyValue $value
+                }
+            }
             $script:GuestRows = $guestRows
             $script:StaticGroups = @($groupRows | Where-Object { $_.MembershipType -ne 'Dynamic' -and ($_.Members -or $_.MemberGroups) }).Count
             $script:ExpectedPairs = @($groupRows | Where-Object { $_.MembershipType -ne 'Dynamic' } | ForEach-Object {
@@ -121,6 +166,121 @@ Describe 'Test-EntraEnvironment' -Tag 'Unit', 'Public' {
 
                 # One batch, one request per static group with members, never a request per member.
                 Should-Invoke Invoke-EntraBatch -Times 1 -Exactly -ParameterFilter { @($Request).Count -eq $script:StaticGroups }
+            }
+        }
+
+        It 'names an extension that does not exist, once, and asks for the values of the others alone' {
+            InModuleScope TestEnvironment {
+                $null = $script:ExtensionNames.Remove('labBadgeId')
+
+                $result = Test-EntraEnvironment -SkipMembership -Quiet
+
+                $extensions = $result.Checks | Where-Object { $_.Name -eq 'Directory extensions' }
+                $extensions.Passed | Should-BeFalse
+                @($extensions.Missing) | Should-BeCollection @('labBadgeId')
+                ($result.Checks | Where-Object { $_.Name -eq 'Directory extension values' }).Passed | Should-BeTrue
+                # Graph gives the value of an extension only to a request that names it.
+                $script:Asked = 'extension_11111111222233334444555555555555_{0}'
+                $script:AskedOfUsers = @('labSeedTag') + $script:CoreNames | ForEach-Object { $script:Asked -f $_ }
+                Should-Invoke Get-EntraSeededObject -Times 1 -Exactly -ParameterFilter {
+                    $Type -eq 'Users' -and "$Property" -eq "$script:AskedOfUsers"
+                }
+                Should-Invoke Get-EntraSeededObject -Times 1 -Exactly -ParameterFilter {
+                    $Type -eq 'Groups' -and "$Property" -eq ($script:Asked -f 'labCostCentre')
+                }
+            }
+        }
+
+        It 'names every extension when the schema application is gone, and judges no value' {
+            InModuleScope TestEnvironment {
+                $others = @($script:Fixture.Applications | Where-Object { $_.id -ne 'a-schema' })
+                $script:Fixture.Applications = $others
+
+                $result = Test-EntraEnvironment -SkipMembership -Quiet
+
+                $extensions = $result.Checks | Where-Object { $_.Name -eq 'Directory extensions' }
+                @($extensions.Missing) | Should-BeCollection -Count 10
+                ($result.Checks | Where-Object { $_.Name -eq 'Directory extension values' }).Expected | Should-Be 0
+                Should-NotInvoke Get-EntraExtensionProperty
+            }
+        }
+
+        It 'names a user, a guest and a group without a value, and a user that is gone' {
+            InModuleScope TestEnvironment {
+                $empty = $script:Fixture.Users | Where-Object { $_.id -eq 'u-jnino' }
+                $empty.PSObject.Properties.Remove('extension_11111111222233334444555555555555_labSeedTag')
+                $guest = @($script:Fixture.Users | Where-Object { $_.userType -eq 'Guest' })[0]
+                $guest.extension_11111111222233334444555555555555_labBadgeId = ''
+                $gone = $script:Fixture.Users | Where-Object { $_.id -eq 'u-awhitfield' }
+                $null = $script:Fixture.Users.Remove($gone)
+                $script:Fixture.Groups[0].extension_11111111222233334444555555555555_labCostCentre = $null
+
+                $values = (Test-EntraEnvironment -SkipMembership -Quiet).Checks |
+                    Where-Object { $_.Name -eq 'Directory extension values' }
+
+                $values.Passed | Should-BeFalse
+                $expected = @(
+                    'ZZ-TEST-awhitfield@lab.example.com: no labSeedTag'
+                    'ZZ-TEST-awhitfield@lab.example.com: no labBadgeId'
+                    '{0}: no labBadgeId' -f $guest.userPrincipalName
+                    'ZZ-TEST-jnino@lab.example.com: no labSeedTag'
+                    '{0}: no labCostCentre' -f $script:Fixture.Groups[0].displayName
+                    foreach ($name in $script:CoreNames) { 'ZZ-TEST-awhitfield@lab.example.com: no {0}' -f $name }
+                )
+                @($values.Missing) | Should-BeCollection $expected -IgnoreOrder
+                # Two values for each user and guest, one for each group, and the core ones of nine users.
+                $people = $script:UserRows.Count + $script:GuestRows.Count
+                $core = 9 * $script:CoreNames.Count
+                $values.Expected | Should-Be (2 * $people + $script:Fixture.Groups.Count + $core)
+            }
+        }
+
+        It 'judges the values of the guest who is invited as a member and of the one who is created here' {
+            InModuleScope TestEnvironment {
+                # The shapes that the seed makes of them, which no single test for a guest finds.
+                $converted = $script:Fixture.Users | Where-Object { $_.id -eq 'guest-gconverted' }
+                $converted.userType = 'Member'
+                $local = $script:Fixture.Users | Where-Object { $_.id -eq 'guest-glocal' }
+                $local.userPrincipalName = 'ZZ-TEST-glocal@lab.example.com'
+                foreach ($guest in $converted, $local) {
+                    $guest.extension_11111111222233334444555555555555_labBadgeId = $null
+                }
+
+                $values = (Test-EntraEnvironment -SkipMembership -Quiet).Checks |
+                    Where-Object { $_.Name -eq 'Directory extension values' }
+
+                @($values.Missing) | Should-BeCollection -IgnoreOrder @(
+                    'zz-test-gconverted_example.com#EXT#@lab.example.com: no labBadgeId'
+                    'ZZ-TEST-glocal@lab.example.com: no labBadgeId')
+            }
+        }
+
+        It 'judges no value of a guest that is not there, whose invitation may have been refused' {
+            InModuleScope TestEnvironment {
+                $guest = @($script:Fixture.Users | Where-Object { $_.userType -eq 'Guest' })[0]
+                $null = $script:Fixture.Users.Remove($guest)
+
+                $values = (Test-EntraEnvironment -SkipMembership -Quiet).Checks |
+                    Where-Object { $_.Name -eq 'Directory extension values' }
+
+                $values.Passed | Should-BeTrue
+                $people = $script:UserRows.Count + $script:GuestRows.Count - 1
+                $core = 9 * $script:CoreNames.Count
+                $values.Expected | Should-Be (2 * $people + $script:Fixture.Groups.Count + $core)
+            }
+        }
+
+        It 'names a value that only the first nine users of the data have when one of them lacks it' {
+            InModuleScope TestEnvironment {
+                $row = $script:UserRows[8]
+                $user = $script:Fixture.Users | Where-Object { $_.id -eq "u-$($row.Key)" }
+                $user.extension_11111111222233334444555555555555_labRiskScore = $null
+
+                $values = (Test-EntraEnvironment -SkipMembership -Quiet).Checks |
+                    Where-Object { $_.Name -eq 'Directory extension values' }
+
+                @($values.Missing) |
+                    Should-BeCollection @("ZZ-TEST-$($row.Key)@lab.example.com: no labRiskScore")
             }
         }
 

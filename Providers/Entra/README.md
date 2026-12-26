@@ -740,7 +740,7 @@ Three things make these different from the `extensionAttribute1-15` used as the 
 
 What they cannot do: there is **no enum type** and **no multi-valued type**.
 
-> **Three constraints, all verified live and none documented on the request.**
+> **Four constraints, all verified live and none documented on the request.**
 >
 > 1. **An extension is unusable until the owning application has a service principal.** Without
 >    one the definitions are created, appear on the application, and every PATCH naming them is
@@ -748,12 +748,21 @@ What they cannot do: there is **no enum type** and **no multi-valued type**.
 >    a delay. Ten attributes sat unusable until a service principal existed.
 > 2. **Existing and being writable are different states**, minutes apart.
 >    `getAvailableExtensionProperties` is the authoritative signal and is polled; until an
->    attribute appears there, writes fail. On a brand-new schema application the first run
->    typically populates only some — the command says so and is idempotent, so **run it again**.
+>    attribute appears there, writes fail. One answer that names an attribute can come from a copy of
+>    the directory that is ahead of the one that takes the write, so three in a row are asked for. An
+>    attribute that is still not available is named in an error, because no object then has a value for
+>    it. **Run the command again**: the number in a value is the object's row in the seed data, so it
+>    writes the same values to the same objects.
 > 3. **Directory extensions can only be written to Windows devices.** A PATCH against a macOS,
 >    iOS or Android device object is refused with *"Properties other than AccountEnabled and
 >    ExtensionAttribute1..15 can be modified only on windows devices"*, so non-Windows devices are
 >    filtered out rather than left to fail.
+> 4. **A 201 does not mean the attribute was kept.** Ten created in a row on a new application left one
+>    to five, with every answer a success, whether they were sent one by one or in one batch, and
+>    pauses of five seconds between them left five to eight. The lost ones never came back, neither in
+>    a listing nor by their id. The command therefore lists them until the answers agree and creates the
+>    lost ones again, round by round. One that Graph refuses to create again is an error with the reason,
+>    and answering No to creating one again is taken for the rest of the run.
 
 ### Authentication strengths
 
