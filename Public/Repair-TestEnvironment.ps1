@@ -5,11 +5,28 @@ function Repair-TestEnvironment {
         Puts back what verification found missing, re-running only the steps that own it
     #>
 
-    [CmdletBinding(SupportsShouldProcess = $true)]
+    [CmdletBinding(SupportsShouldProcess = $true, PositionalBinding = $false)]
     [OutputType('TestEnvironmentRepair')]
     param(
         [Parameter()]
-        [switch]$SkipMembership
+        [switch]$SkipMembership,
+
+        [Parameter()]
+        [ValidateNotNull()]
+        [System.Security.SecureString]$AccountPassword,
+
+        [Parameter()]
+        [switch]$ExportPasswordFile,
+
+        [Parameter()]
+        [switch]$UseSecretStore,
+
+        [Parameter()]
+        [ValidateNotNullOrEmpty()]
+        [string]$VaultName,
+
+        [Parameter()]
+        [System.Security.SecureString]$VaultPassword
     )
 
     begin {
@@ -36,6 +53,31 @@ function Repair-TestEnvironment {
                 'so it cannot be repaired.')
             Write-Error $message -ErrorAction Stop
             return
+        }
+
+        # What becomes of the passwords of the accounts that the repair creates. The map names the
+        # parameters that the provider's seed uses in a step a repair can run. One that it does not
+        # name ends the command here, before anything is created with a password that the caller
+        # then looks for in a file or a vault that was never written.
+        $passwordArguments = @{}
+        if ($AccountPassword) { $passwordArguments['AccountPassword'] = $AccountPassword }
+        if ($ExportPasswordFile) { $passwordArguments['ExportPasswordFile'] = $true }
+        if ($UseSecretStore) { $passwordArguments['UseSecretStore'] = $true }
+        if ($VaultName) { $passwordArguments['VaultName'] = $VaultName }
+        if ($VaultPassword) { $passwordArguments['VaultPassword'] = $VaultPassword }
+        $usable = @(if ($map.ContainsKey('Parameter')) { $map.Parameter })
+        $unusable = @($passwordArguments.Keys | Where-Object { $usable -notcontains $_ } | Sort-Object)
+        if ($unusable.Count -gt 0) {
+            $given = @($unusable | ForEach-Object { "-$_" }) -join ', '
+            $taken = @($usable | ForEach-Object { "-$_" }) -join ', '
+            $errorArgs = @{
+                Message = ("A repair of the $provider seed does not take $given, so nothing was run. " +
+                    $(if ($taken) { "It takes $taken." } else { 'It takes no parameter for a password.' }))
+                ErrorId = 'RepairParameterNotApplicable'
+                Category = [System.Management.Automation.ErrorCategory]::InvalidArgument
+                TargetObject = $provider
+            }
+            $PSCmdlet.ThrowTerminatingError((New-TestErrorRecord @errorArgs))
         }
 
         Write-TestMessage -Message "Repairing the $provider seed" -Type Header
@@ -109,7 +151,7 @@ function Repair-TestEnvironment {
             return [PSCustomObject]$result
         }
 
-        $seedArguments = @{ PassThru = $true }
+        $seedArguments = @{ PassThru = $true } + $passwordArguments
         if ($skip.Count -gt 0) { $seedArguments['Skip'] = $skip }
 
         # What ends either call is kept until this command's own result is written. The AD, Entra,
@@ -122,7 +164,9 @@ function Repair-TestEnvironment {
         $result.SeedResult = $seedCall.Result
         if ($null -ne $seedCall.Failure) { $passOn.Add($seedCall.Failure) }
 
-        # Users put back do not get the password of the first seed, which nothing has kept.
+        # Users put back do not get the password of the first seed, which nothing has kept, unless the
+        # caller gave it. A new one that went to no file is only in the result, and so are those of the
+        # service accounts that went to neither a file nor the vault.
         $operations = $null
         if ($null -ne $seedCall.Result -and $seedCall.Result.PSObject.Properties['Operations']) {
             $operations = $seedCall.Result.Operations
@@ -131,11 +175,31 @@ function Repair-TestEnvironment {
             $operations['Users'] -is [System.Collections.IDictionary] -and
             $operations['Users'].Contains('Results')) {
             $userResult = $operations['Users']['Results']
+            $inFile = $null -ne $userResult -and $userResult.PSObject.Properties['PasswordFile'] -and
+                $userResult.PasswordFile
             if ($null -ne $userResult -and $userResult.PSObject.Properties['GeneratedPassword'] -and
-                $userResult.GeneratedPassword) {
+                $userResult.GeneratedPassword -and -not $inFile) {
                 Write-Warning ('The users that this repair created have a new generated password, not the one ' +
                     'of the users that were there. It is only in SeedResult.Operations.Users.Results.' +
-                    'GeneratedPassword of the result.')
+                    'GeneratedPassword of the result. Give the password with -AccountPassword, or have it ' +
+                    'written to a file with -ExportPasswordFile.')
+            }
+        }
+        if ($operations -is [System.Collections.IDictionary] -and $operations.Contains('ServiceAccounts') -and
+            $operations['ServiceAccounts'] -is [System.Collections.IDictionary] -and
+            $operations['ServiceAccounts'].Contains('Results')) {
+            $accountResult = $operations['ServiceAccounts']['Results']
+            $generated = 0
+            if ($null -ne $accountResult -and $accountResult.PSObject.Properties['PasswordData']) {
+                $generated = @($accountResult.PasswordData).Count
+            }
+            if ($generated -gt 0 -and -not $accountResult.PasswordFile) {
+                $unstored = $generated - [int]$accountResult.PasswordsStored
+                if ($unstored -gt 0) {
+                    Write-Warning ("The new passwords of $unstored service account(s) that this repair created are " +
+                        'only in SeedResult.Operations.ServiceAccounts.Results.PasswordData of the result. ' +
+                        '-ExportPasswordFile writes them to a file, and -UseSecretStore keeps them in a vault.')
+                }
             }
         }
 

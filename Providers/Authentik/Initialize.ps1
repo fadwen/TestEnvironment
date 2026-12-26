@@ -26,6 +26,9 @@ $script:AuthentikRepairStep = @{
         'Applications' = 'Applications'
     }
     Always = @()
+    # The parameters for passwords that a repair passes on to the seed, because a step it can run uses
+    # them.
+    Parameter = @('AccountPassword')
 }
 
 # What each -Keep type's step deletes, in the order the teardown runs them, for the one question

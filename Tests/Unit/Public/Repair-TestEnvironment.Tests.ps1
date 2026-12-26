@@ -197,7 +197,8 @@ AfterAll {
     # so that the file the shuffle runs next does not meet them.
     InModuleScope TestEnvironment {
         Remove-Variable -Scope Script -ErrorAction SilentlyContinue -Name @(
-            'Failing', 'Generated', 'HasResult', 'MissingCheck', 'Passing', 'Ran', 'Verdicts', 'Verifications'
+            'Failing', 'Generated', 'HasResult', 'MissingCheck', 'OwnPassword', 'PasswordFile', 'Passing', 'Ran',
+            'Stored', 'Verdicts', 'Verifications'
         )
     }
 }
@@ -359,6 +360,36 @@ Describe 'Repair-TestEnvironment' -Tag 'Unit', 'Public' {
             }
         }
 
+        It 'hands the AD seed what it was given for the passwords, and nothing it was not' {
+            InModuleScope TestEnvironment {
+                $script:ActiveProvider = 'AD'
+                $script:OwnPassword = ConvertTo-TestSecureString -PlainText 'example-value'
+                Mock Test-ADEnvironment { $script:Failing }
+                Mock New-ADEnvironment { }
+
+                $null = Repair-TestEnvironment
+                $repairArgs = @{
+                    AccountPassword = $script:OwnPassword
+                    ExportPasswordFile = $true
+                    UseSecretStore = $true
+                    VaultName = 'LabVault'
+                    VaultPassword = $script:OwnPassword
+                }
+                $null = Repair-TestEnvironment @repairArgs
+
+                Should-Invoke New-ADEnvironment -Times 2 -Exactly
+                Should-Invoke New-ADEnvironment -Times 1 -Exactly -ParameterFilter {
+                    $PassThru -and $Skip -and -not $ExportPasswordFile -and -not $UseSecretStore -and
+                    -not $VaultName -and $null -eq $VaultPassword -and $null -eq $AccountPassword
+                }
+                Should-Invoke New-ADEnvironment -Times 1 -Exactly -ParameterFilter {
+                    [object]::ReferenceEquals($VaultPassword, $script:OwnPassword) -and
+                    [object]::ReferenceEquals($AccountPassword, $script:OwnPassword) -and
+                    $VaultName -eq 'LabVault' -and $UseSecretStore -and $ExportPasswordFile
+                }
+            }
+        }
+
         It 'names the steps and runs none of them under -WhatIf' {
             InModuleScope TestEnvironment {
                 $script:Verdicts.Add($script:Failing)
@@ -424,16 +455,20 @@ Describe 'Repair-TestEnvironment' -Tag 'Unit', 'Public' {
             }
         }
 
-        It 'says where the new password of the users is only when the repair generated one: <Generated>' -ForEach @(
-            @{ Generated = $true; Expected = 1 }
-            @{ Generated = $false; Expected = 0 }
+        It 'says where the new password of the users is, or nothing, when the repair <Case>' -ForEach @(
+            @{ Case = 'kept it in its result only'; Generated = $true; PasswordFile = $null; Expected = 1 }
+            @{ Case = 'wrote it to a file'; Generated = $true; PasswordFile = 'TestAccountPW-1.txt'; Expected = 0 }
+            @{ Case = 'generated none'; Generated = $false; PasswordFile = $null; Expected = 0 }
         ) {
-            InModuleScope TestEnvironment -Parameters @{ Generated = $Generated; Expected = $Expected } {
-                param($Generated, $Expected)
+            InModuleScope TestEnvironment -Parameters @{
+                Generated = $Generated; PasswordFile = $PasswordFile; Expected = $Expected
+            } {
+                param($Generated, $PasswordFile, $Expected)
                 $script:Generated = $Generated
+                $script:PasswordFile = $PasswordFile
                 Mock New-PingOneEnvironment {
                     $password = if ($script:Generated) { 'stand-in' }
-                    $users = [PSCustomObject]@{ GeneratedPassword = $password }
+                    $users = [PSCustomObject]@{ GeneratedPassword = $password; PasswordFile = $script:PasswordFile }
                     [PSCustomObject]@{ Operations = @{ Users = @{ Results = $users } } }
                 }
                 $script:Verdicts.Add($script:Failing)
@@ -445,6 +480,52 @@ Describe 'Repair-TestEnvironment' -Tag 'Unit', 'Public' {
                 if ($Expected) {
                     "$($warnings[0])" | Should-BeLikeString '*SeedResult.Operations.Users.Results.GeneratedPassword*'
                 }
+            }
+        }
+
+        It 'counts the service account passwords that are only in the result when <Case>' -ForEach @(
+            @{ Case = 'none was stored'; Stored = 0; PasswordFile = $null; Unstored = 2 }
+            @{ Case = 'the vault took one'; Stored = 1; PasswordFile = $null; Unstored = 1 }
+            @{ Case = 'the vault took both'; Stored = 2; PasswordFile = $null; Unstored = 0 }
+            @{ Case = 'they are in a file'; Stored = 0; PasswordFile = 'TestAccountPW-1.txt'; Unstored = 0 }
+        ) {
+            InModuleScope TestEnvironment -Parameters @{ Stored = $Stored; PasswordFile = $PasswordFile; Unstored = $Unstored } {
+                param($Stored, $PasswordFile, $Unstored)
+                $script:Stored = $Stored
+                $script:PasswordFile = $PasswordFile
+                Mock New-PingOneEnvironment {
+                    $accounts = [PSCustomObject]@{
+                        PasswordData = @('one', 'two'); PasswordsStored = $script:Stored; PasswordFile = $script:PasswordFile
+                    }
+                    [PSCustomObject]@{ Operations = @{ ServiceAccounts = @{ Results = $accounts } } }
+                }
+                $script:Verdicts.Add($script:Failing)
+                $script:Verdicts.Add($script:Passing)
+
+                $null = Repair-TestEnvironment -WarningVariable warnings -WarningAction SilentlyContinue
+
+                @($warnings) | Should-BeCollection -Count ([Math]::Min($Unstored, 1))
+                if ($Unstored) { "$($warnings[0])" | Should-BeLikeString "The new passwords of $Unstored service account(s)*" }
+            }
+        }
+
+        It 'refuses <Given> on <Provider> before it verifies or runs anything' -ForEach @(
+            @{ Provider = 'PingOne'; Given = 'ExportPasswordFile'; Taken = 'It takes no parameter for a password.' }
+            @{ Provider = 'Okta'; Given = 'UseSecretStore'; Taken = 'It takes -AccountPassword, -ExportPasswordFile.' }
+        ) {
+            InModuleScope TestEnvironment -Parameters @{ Provider = $Provider; Given = $Given; Taken = $Taken } {
+                param($Provider, $Given, $Taken)
+                $script:ActiveProvider = $Provider
+                Mock Test-OktaEnvironment { }
+                Mock New-OktaEnvironment { }
+                $repairArgs = @{ $Given = $true }
+
+                { Repair-TestEnvironment @repairArgs } | Should-Throw -ExceptionMessage (
+                    "A repair of the $Provider seed does not take -$Given, so nothing was run. $Taken"
+                ) -FullyQualifiedErrorId 'RepairParameterNotApplicable,*'
+
+                Should-NotInvoke "Test-${Provider}Environment"
+                Should-NotInvoke "New-${Provider}Environment"
             }
         }
 
@@ -646,6 +727,23 @@ Describe 'The repair map' -Tag 'Unit', 'Contract' {
         $unreadable = @($found | Where-Object { $_.Kind -eq 'Unreadable' })
         $unreadable | Should-BeCollection -Count 1
         $unreadable[0].Reason | Should-BeLikeString $Reason
+    }
+
+    It 'the <Name> provider''s repair map names the password parameters its seed has' -ForEach $script:Provider {
+        InModuleScope TestEnvironment -Parameters @{ Provider = $Name } {
+            param($Provider)
+            $map = Get-Variable -Name ('{0}RepairStep' -f $Provider) -Scope Script -ValueOnly
+            $named = @(if ($map.ContainsKey('Parameter')) { $map.Parameter })
+            $seed = (Get-Command -Name ('New-{0}Environment' -f $Provider)).Parameters
+            $repair = (Get-Command -Name Repair-TestEnvironment).Parameters
+
+            $unknown = @($named | Where-Object { -not $seed.ContainsKey($_) -or -not $repair.ContainsKey($_) })
+            ($unknown -join ', ') | Should-Be ''
+            # Every seed uses these two for its users, a step that every repair can run. Those for a
+            # vault are left to the map, because in some seeds no step of a repair uses them.
+            $left = @('AccountPassword', 'ExportPasswordFile' | Where-Object { $seed.ContainsKey($_) -and $named -notcontains $_ })
+            ($left -join ', ') | Should-Be ''
+        }
     }
 
     It 'the <Name> provider''s repair map covers every check its verifier judges, with steps the orchestrator knows' -ForEach $script:Provider {

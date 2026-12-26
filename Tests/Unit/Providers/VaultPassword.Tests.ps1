@@ -213,6 +213,7 @@ BeforeDiscovery {
             Next = 'Remove-TestVaultSecret'
             Suite = 'Providers/Entra/New-EntraServiceApp'
         }
+        @{ Command = 'Repair-TestEnvironment'; Next = 'New-ADEnvironment'; Suite = 'Public/Repair-TestEnvironment' }
         @{
             Command = 'New-FreeIPAServiceApp'
             Next = 'Export-FreeIPACredential'

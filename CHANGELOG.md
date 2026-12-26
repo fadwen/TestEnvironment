@@ -25,6 +25,14 @@ All notable changes to this module are recorded here. Format follows
   owns a failed one, and always the attribute step, because a user type put back has an empty
   schema. (#269)
 
+- **`Repair-TestEnvironment` takes the password options of a seed.** `-AccountPassword` gives the users that
+  a repair creates the password the lab uses, on AD, Okta, Authentik and FreeIPA; until now they got a
+  new one, and the lab had two. `-ExportPasswordFile` writes generated passwords to a file on AD and
+  Okta, and `-UseSecretStore`, `-VaultName` and `-VaultPassword` keep those of the service accounts in the
+  vault on AD. An option that the connected provider does not use is an error and nothing runs. The
+  warning about a new password that is only in the result is left out when it is in a file, and there is
+  one for the service accounts too. (#439)
+
 - **`Test-TestEnvironment -Provider Entra` checks the directory extensions.** Each of the ten attributes
   has to exist, and every seeded user and group has to hold the values the seed gives all of them. Until
   now a seed that lost four attributes, or wrote no value at all, passed. `Repair-TestEnvironment`
