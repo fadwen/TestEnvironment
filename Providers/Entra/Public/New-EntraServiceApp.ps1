@@ -26,7 +26,10 @@
 
         The credential record is written to ~/.testenvironment/, outside the repository.
         It records which application and which certificate to use; the private key is not in
-        it, because the key lives in the certificate store.
+        it, because the key lives in the certificate store, or with -UseSecretStore in a vault.
+        Only Windows encrypts a key in the certificate store in a way this module can rely on, so
+        on Linux and macOS -UseSecretStore is required, and so it is on Windows in a session where
+        DPAPI does not work. Without it the command is refused there before it changes anything.
 
         Every step ends the command when it fails, the storing of the key and the writing of
         the record included. A failure after step 2 leaves the application in the tenant, and
@@ -37,6 +40,13 @@
         another -DisplayName or prefix, the command refuses before it changes anything, and so it
         does when it cannot find out whether that application exists or whether an application of
         this name does.
+
+        When the old record keeps its key in the certificate store, that certificate and its private
+        key are removed once the new record is written. That is so when -Force replaces its
+        application, and also without -Force when the application is already gone from the tenant. An
+        application deleted in the portal can be restored for 30 days and would need that key, so the
+        question and -WhatIf name the certificate. The key stays when the record does not name this
+        tenant.
 
         > **RoleManagement.ReadWrite.Directory is privileged.** It is included by default
         > because the module seeds custom directory roles, and it permits creating and
@@ -56,8 +66,8 @@
         How long the generated certificate is valid for
 
     .PARAMETER Force
-        Replaces the bootstrapped application of this -DisplayName and prefix, and its
-        certificate; every application of that name is deleted. When one cannot be deleted, the
+        Replaces the bootstrapped application of this -DisplayName and prefix; every application
+        of that name is deleted. When one cannot be deleted, the
         command ends before it makes a new one, so that two applications never share the name.
         -Force replaces nothing else: while the credential record names an application of another
         name that still exists, the command is still refused.
@@ -66,9 +76,9 @@
         Returns the details of what was created
 
     .PARAMETER UseSecretStore
-        Keep the private key in a SecretStore vault rather than in the credential record,
+        Keep the private key in a SecretStore vault rather than in the certificate store,
         installing SecretManagement and SecretStore if they are missing. Nothing is created when
-        the vault cannot be used.
+        the vault cannot be used. Required on Linux and macOS.
 
     .PARAMETER VaultName
         The vault to use with -UseSecretStore. Defaults to EntraEnvironment.
@@ -204,9 +214,14 @@
 
         if ($existingApps.Count -gt 0 -and -not $Force) {
             Write-Warning ("'$appName' already exists (appId $($existingIds -join ', ')). Use -Force to " +
-                "replace it and mint a new certificate, or Get-TestServiceApp to see what is stored.")
+                "replace it and mint a new certificate, or Get-TestServiceApp to see what is stored." +
+                (Get-TestSecretStoreHint))
             return
         }
+
+        # Before anything is changed: where the key cannot be encrypted it is not saved, and an
+        # application whose key nobody holds is of no use.
+        Assert-TestSecretProtection -UseSecretStore:$UseSecretStore
 
         # The record and the vault secret are named after the tenant alone, so a tenant has one
         # service app. One made under another display name or prefix has its only credential there,
@@ -224,6 +239,48 @@
             AllowUnreadable = $Force
         }
         Assert-TestCredentialRecordFree @recordArgs
+
+        # The key of the app that the record names, read before the record is written over. The check
+        # above let the record go because that app is gone or is replaced here, so its key is of no
+        # use, and outside Windows it is a file that anyone who can read it can use. With -Force the
+        # check also passes a record that does not name this tenant, without a look at its app. The key
+        # of that one is left alone.
+        $oldThumbprint = ''
+        if (Test-Path -LiteralPath $recordArgs.Path) {
+            try {
+                $oldRecord = Get-Content -LiteralPath $recordArgs.Path -Raw -Encoding UTF8 -ErrorAction Stop |
+                    ConvertFrom-Json -ErrorAction Stop
+                $oldTenant = $oldRecord.PSObject.Properties['tenantId']
+                $isChecked = $null -ne $oldTenant -and [string]::Equals([string]$oldTenant.Value,
+                    [string]$connection.TenantId, [System.StringComparison]::OrdinalIgnoreCase)
+                $oldField = $oldRecord.PSObject.Properties['certificateThumbprint']
+                if ($isChecked -and $null -ne $oldField -and
+                    (Get-EntraKeyProtection -Record $oldRecord) -eq 'CertificateStore') {
+                    $oldThumbprint = [string]$oldField.Value
+                }
+            } catch {
+                # Only with -Force, which writes over a record that cannot be read. It names no key.
+                Write-Verbose "The previous record names no certificate: $(Get-TestErrorMessage -ErrorRecord $_)"
+            }
+        }
+
+        # One question for the whole replacement, as New-OktaServiceApp asks. Asked apart, the deletion
+        # could be declined and the creation accepted, which leaves two apps with one name, and the key
+        # of the one that was kept would still be removed below. It names that key whenever there is one
+        # to remove, also when its app is already gone: an app deleted in the portal can be restored for
+        # 30 days, and then needs its key.
+        $grant = "grant it $($wanted.Count) application permission(s) in tenant $($connection.TenantName)"
+        $action = "Create an application and $grant"
+        if ($existingApps.Count -gt 0) {
+            $action = "Delete the existing app $($existingIds -join ', '), create an application and $grant"
+        }
+        if ($oldThumbprint) {
+            $action += (", then remove the previous certificate $oldThumbprint and its private key " +
+                'from this computer')
+        }
+        if (-not $PSCmdlet.ShouldProcess($appName, $action)) {
+            return
+        }
 
         # --- The vault, before anything is created -----------------------------------------
         # Checked up front rather than at the point the key is stored. A vault that cannot be
@@ -244,64 +301,56 @@
             Write-Verbose "Vault '$VaultName' is ready"
         }
 
-        if ($existingApps.Count -gt 0 -and $Force) {
-            if ($PSCmdlet.ShouldProcess($appName, 'Delete the existing service app and its certificate')) {
-                foreach ($existing in $existingApps) {
-                    # The service principal first, on its own. Deleting the application removes it
-                    # as well, so a principal that could not be deleted does not stop the
-                    # application's deletion.
-                    try {
-                        $requestArgs = @{
-                            Method = 'GET'
-                            Path = '/servicePrincipals'
-                            Connection = $connection
-                            Paginate = $true
-                            ConsistencyLevel = $true
-                            Query = @{ '$filter' = "appId eq '$($existing.appId)'"; '$select' = 'id' }
-                        }
-                        foreach ($oldPrincipal in @(Invoke-EntraRequest @requestArgs)) {
-                            $deleteArgs = @{
-                                Method = 'DELETE'
-                                Path = "/servicePrincipals/$($oldPrincipal.id)"
-                                Connection = $connection
-                                RetryOnNotFound = $true
-                            }
-                            $null = Invoke-EntraRequest @deleteArgs
-                        }
-                    } catch {
-                        Write-Warning ("Could not remove the previous service principal, which goes with its " +
-                            "application: $($_.Exception.Message)")
-                    }
-
-                    # An application that is still there when the new one is made would leave two
-                    # with one name, and the next run could pick either.
-                    try {
-                        $deleteArgs = @{
-                            Method = 'DELETE'
-                            Path = "/applications/$($existing.id)"
-                            Connection = $connection
-                            RetryOnNotFound = $true
-                        }
-                        $null = Invoke-EntraRequest @deleteArgs
-                        Write-Verbose "Removed the previous '$appName' ($($existing.appId))"
-                    } catch {
-                        $errorArgs = @{
-                            Message = ("Could not remove the previous '$appName', so no new one was made: " +
-                                $_.Exception.Message)
-                            ErrorId = 'EntraServiceAppNotRemoved'
-                            Category = [System.Management.Automation.ErrorCategory]::NotSpecified
-                            TargetObject = $appName
-                            InnerException = $_.Exception
-                        }
-                        $PSCmdlet.ThrowTerminatingError((New-TestErrorRecord @errorArgs))
-                    }
+        # Only with -Force: without it the command has ended above when there is one.
+        foreach ($existing in $existingApps) {
+            # The service principal first, on its own. Deleting the application removes it
+            # as well, so a principal that could not be deleted does not stop the
+            # application's deletion.
+            try {
+                $requestArgs = @{
+                    Method = 'GET'
+                    Path = '/servicePrincipals'
+                    Connection = $connection
+                    Paginate = $true
+                    ConsistencyLevel = $true
+                    Query = @{ '$filter' = "appId eq '$($existing.appId)'"; '$select' = 'id' }
                 }
+                foreach ($oldPrincipal in @(Invoke-EntraRequest @requestArgs)) {
+                    $deleteArgs = @{
+                        Method = 'DELETE'
+                        Path = "/servicePrincipals/$($oldPrincipal.id)"
+                        Connection = $connection
+                        RetryOnNotFound = $true
+                    }
+                    $null = Invoke-EntraRequest @deleteArgs
+                }
+            } catch {
+                Write-Warning ("Could not remove the previous service principal, which goes with its " +
+                    "application: $($_.Exception.Message)")
             }
-        }
 
-        if (-not $PSCmdlet.ShouldProcess($appName,
-                "Create an application and grant it $($wanted.Count) application permission(s) in tenant $($connection.TenantName)")) {
-            return
+            # An application that is still there when the new one is made would leave two
+            # with one name, and the next run could pick either.
+            try {
+                $deleteArgs = @{
+                    Method = 'DELETE'
+                    Path = "/applications/$($existing.id)"
+                    Connection = $connection
+                    RetryOnNotFound = $true
+                }
+                $null = Invoke-EntraRequest @deleteArgs
+                Write-Verbose "Removed the previous '$appName' ($($existing.appId))"
+            } catch {
+                $errorArgs = @{
+                    Message = ("Could not remove the previous '$appName', so no new one was made: " +
+                        $_.Exception.Message)
+                    ErrorId = 'EntraServiceAppNotRemoved'
+                    Category = [System.Management.Automation.ErrorCategory]::NotSpecified
+                    TargetObject = $appName
+                    InnerException = $_.Exception
+                }
+                $PSCmdlet.ThrowTerminatingError((New-TestErrorRecord @errorArgs))
+            }
         }
 
         # --- 1. The key pair, generated locally --------------------------------------------
@@ -481,10 +530,10 @@
         $secretName = "EntraEnvironment-$($connection.TenantId)"
 
         if ($UseSecretStore) {
-            # The portable path. The certificate store is the right default on Windows, but off it
-            # the store is a file-backed shim whose behaviour varies by distribution, so a lab that
-            # has to run on Linux or in a container needs the key somewhere it controls. The PFX
-            # goes into the vault and the certificate store is left alone entirely.
+            # The portable path, and the only one off Windows: the check above refuses the
+            # certificate store there, which on Linux is a folder of files that hold their keys
+            # unencrypted. The PFX goes into the vault and the certificate store is left alone
+            # entirely.
             $keyProtection = 'SecretStore'
             $transitPassword = New-TestPassword -Length 48
             $pfx = $certificate.Export([System.Security.Cryptography.X509Certificates.X509ContentType]::Pfx, $transitPassword)
@@ -584,6 +633,22 @@
                 InnerException = $_.Exception
             }
             $PSCmdlet.ThrowTerminatingError((New-TestErrorRecord @errorArgs))
+        }
+
+        # Last, when the new key and its record are saved. A key that stays behind is reported and
+        # fails nothing: the new app works.
+        if ($oldThumbprint) {
+            try {
+                if (Remove-TestCertificate -Thumbprint $oldThumbprint -Confirm:$false) {
+                    Write-Verbose "Removed the previous certificate $oldThumbprint and its key"
+                } else {
+                    Write-Verbose "The previous certificate $oldThumbprint was not in the store"
+                }
+            } catch {
+                Write-Warning ("Could not remove the previous certificate '$oldThumbprint', whose private key " +
+                    "may still be in the personal certificate store of this user: " +
+                    (Get-TestErrorMessage -ErrorRecord $_))
+            }
         }
     } catch {
         $PSCmdlet.ThrowTerminatingError($_)

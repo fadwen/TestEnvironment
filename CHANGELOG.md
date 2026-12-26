@@ -29,15 +29,28 @@ All notable changes to this module are recorded here. Format follows
 
 - **Breaking on Linux and macOS: a secret is saved only with `-UseSecretStore`.** A credential record is
   encrypted with DPAPI, which only Windows has, and elsewhere the secret was written unencrypted with a
-  warning. `New-TestServiceApp` on Okta, Authentik and FreeIPA, `Connect-TestEnvironment -SaveSecret` on
+  warning. `New-TestServiceApp` on every provider, `Connect-TestEnvironment -SaveSecret` on
   OneLogin and PingOne, and `-SaveAppSecret` on OneLogin now end with an error there before they create or
   change anything, unless `-UseSecretStore` is given. They do the same on Windows in a session where
   DPAPI does not work, which until now saved the secret unencrypted too. A record that an earlier version
   wrote is still read, with its warning. A FreeIPA connect that finds the service account's password
   expired and only an unencrypted record to save a new one in now fails and leaves the password as it
   was: connect with an administrator's `-Credential` and run
-  `New-TestServiceApp -Force -UseSecretStore`. Entra keeps its key in a certificate store and is
-  unchanged. (#83)
+  `New-TestServiceApp -Force -UseSecretStore`. (#83)
+
+  The private key of the Entra service app is one of these secrets. It goes to the certificate store,
+  which .NET keeps on Linux as files that hold their keys unencrypted. A key that an earlier version put
+  there could never be used to connect, because the module finds a certificate by its thumbprint on
+  Windows only. A connect now says that, and names `New-TestServiceApp -Force -UseSecretStore`, which
+  replaces the app and removes the old certificate with its key. The commands that
+  `Connect-TestEnvironment -Provider Entra -Interactive` suggests carry the switch where it is
+  required. (#427)
+
+- **`New-TestServiceApp` on Entra removes the old certificate and its private key, on Windows too.** The
+  key of an app that was replaced, or that was already gone from the tenant, stayed in the personal
+  certificate store. It is now removed once the new record is written, and this cannot be undone. The
+  question and `-WhatIf` name the certificate. To go on using an app that was deleted in the portal,
+  answer No and restore the app there. (#427)
 
 - **The compiled help is built with PlatyPS 1.0.4 exactly.** `Build/Build-Help.ps1` accepted any version
   from 1.0.3 up and used the newest one installed, while CI installed 1.0.3. The script and the
@@ -328,6 +341,10 @@ All notable changes to this module are recorded here. Format follows
   loop for a variable and a hashtable entry. (#147)
 
 ### Fixed
+
+- **`New-TestServiceApp -Force` on Entra asks one question for the whole replacement.** It asked two, on
+  Windows as elsewhere. Declining only the deletion left two apps with one name, and declining only the
+  new app left the tenant without one. A No now changes nothing. (#427)
 
 - **The Active Directory steps keep nothing of a call once it has returned.** The user, device, group,
   service account and edge case steps and the teardown kept their counts and errors in the module's

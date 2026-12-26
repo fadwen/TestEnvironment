@@ -34,6 +34,12 @@ The provider's own parameters are mirrored onto this function at binding time, s
 switches keep working through it with tab completion and validation intact, and a parameter the
 provider does not have fails at binding rather than being quietly dropped.
 
+On Entra, when the previous credential record keeps its key in the certificate store, that certificate
+and its private key are removed once the new record is written. That is so when -Force replaces the
+application, and also without -Force when the application is already gone from the tenant. An
+application deleted in the portal can be restored for 30 days and would need that key, so the question
+and -WhatIf name the certificate.
+
 ## EXAMPLES
 
 ### Example 1: Runs against the connected provider
@@ -55,8 +61,8 @@ New-TestServiceApp -UseSecretStore
 Output: The app created and the vault the credential went to.
 
 Use case: A shared machine, where a private key on disk under the profile is the wrong place for it.
-On Linux and macOS the Okta, Authentik and FreeIPA providers require the switch, because the file cannot
-be encrypted there.
+On Linux and macOS every provider requires the switch, because neither the file nor the certificate
+store of the Entra provider can be relied on to encrypt the credential there.
 
 ### Example 3: Names the Entra app and shortens its certificate lifetime
 

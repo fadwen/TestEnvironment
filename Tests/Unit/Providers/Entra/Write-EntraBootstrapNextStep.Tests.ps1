@@ -45,6 +45,37 @@ Describe 'Write-EntraBootstrapNextStep' -Tag 'Unit' {
             }
         }
 
+        It 'says why the credential of an app cannot be used when <Case>' -ForEach @(
+            @{ Case = 'its key is in a store that is not read'; Exists = $true; SameApp = $true
+                Expected = '*its key is in the certificate store, which the module reads on Windows only.*'
+            }
+            @{ Case = 'the record names another app'; Exists = $true; SameApp = $false
+                Expected = '*the record on this machine names a different application (client-9).*'
+            }
+            @{ Case = 'there is no record'; Exists = $false; SameApp = $false
+                Expected = '*this machine holds no credential record for it.*'
+            }
+        ) {
+            $case = @{ Exists = $Exists; SameApp = $SameApp; Expected = $Expected }
+            InModuleScope TestEnvironment -Parameters $case {
+                param($Exists, $SameApp, $Expected)
+                $state = [PSCustomObject]@{
+                    PSTypeName = 'EntraBootstrapState'; Scenario = 'AppWithoutCredential'; TenantName = 'Contoso'
+                    Applications = @(
+                        [PSCustomObject]@{ DisplayName = 'ZZ-TEST-ServiceApp'; ClientId = 'client-1' }
+                    )
+                    RecordClientId = 'client-9'; RecordExists = $Exists; RecordMatchesApp = $SameApp
+                    KeyProtection = $null; CheckError = $null; Commands = @('New-TestServiceApp -Force')
+                }
+
+                $records = $null
+                $writeArgs = @{ InformationAction = 'SilentlyContinue'; InformationVariable = 'records' }
+                Write-EntraBootstrapNextStep -State $state @writeArgs
+
+                (@($records | ForEach-Object { "$($_.MessageData)" }) -join "`n") | Should-BeLikeString $Expected
+            }
+        }
+
         It 'explains the reason when the tenant could not be read' {
             InModuleScope TestEnvironment {
                 $state = [PSCustomObject]@{

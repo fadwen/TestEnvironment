@@ -55,23 +55,34 @@
     $recordPath = Get-TestCredentialPath -TenantId $TenantId
     if (-not (Test-Path -LiteralPath $recordPath)) {
         Write-Error ("No credential record for tenant $TenantId at $recordPath. Run " +
-            "Connect-TestEnvironment -Provider Entra -Interactive followed by New-TestServiceApp first.") -ErrorAction Stop
+            "Connect-TestEnvironment -Provider Entra -Interactive followed by New-TestServiceApp first." +
+            (Get-TestSecretStoreHint)) -ErrorAction Stop
         return
     }
 
     $record = Get-Content -LiteralPath $recordPath -Raw -Encoding UTF8 | ConvertFrom-Json
 
-    # Records written before the vault path existed have no keyProtection, and the key is in
-    # the certificate store. Defaulting keeps them readable rather than failing on a field
-    # that did not exist when they were written.
-    $protection = if ($record.PSObject.Properties['keyProtection'] -and $record.keyProtection) {
-        $record.keyProtection
-    } else { 'CertificateStore' }
+    $protection = Get-EntraKeyProtection -Record $record
+
+    $platform = (Get-TestRuntime).Platform
+    if ($protection -ne 'SecretStore' -and $platform -ne 'Windows') {
+        Write-Error ("The private key of this service app is in the certificate store, where an earlier " +
+            "version of the module put it on $platform. The module reads a key from that store on Windows " +
+            "only, because elsewhere it cannot rely on the store to encrypt one, and on Linux it does not. " +
+            "Connect with -Interactive and run New-TestServiceApp -Force -UseSecretStore, which replaces " +
+            "the app and removes the old key.") -ErrorAction Stop
+        return
+    }
 
     $certificate = switch ($protection) {
         'SecretStore' {
-            $encoded = Get-TestVaultSecret -VaultName $record.vaultName -SecretName $record.secretName -VaultPassword $VaultPassword
-            $password = Get-TestVaultSecret -VaultName $record.vaultName -SecretName "$($record.secretName)-password" -VaultPassword $VaultPassword
+            $vaultArgs = @{
+                VaultName = $record.vaultName
+                RewriteHint = 'Re-run New-TestServiceApp -Force.' + (Get-TestSecretStoreHint)
+            }
+            $entry = $record.secretName
+            $encoded = Get-TestVaultSecret -SecretName $entry -VaultPassword $VaultPassword @vaultArgs
+            $password = Get-TestVaultSecret -SecretName "$entry-password" -VaultPassword $VaultPassword @vaultArgs
 
             $pfx = [Convert]::FromBase64String($encoded)
             try {

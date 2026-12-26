@@ -102,24 +102,30 @@ function Get-EntraBootstrapState {
     }
 
     $keyProtection = $null
-    if ($record) {
-        $keyProtection = if ($record.PSObject.Properties['keyProtection'] -and $record.keyProtection) {
-            $record.keyProtection
-        } else { 'CertificateStore' }
-    }
+    if ($record) { $keyProtection = Get-EntraKeyProtection -Record $record }
 
     $recordMatches = [bool]($record -and ($applications.ClientId -contains $record.clientId))
 
+    # Outside Windows the module does not read a key from the certificate store, so a record that
+    # names one there is no way to connect, although an earlier version wrote it.
+    $platform = (Get-TestRuntime).Platform
+    $keyReadable = [bool]($record -and ($keyProtection -eq 'SecretStore' -or $platform -eq 'Windows'))
+
     # --- The scenario ----------------------------------------------------------------------
-    $connectCommand = if ($record -and $keyProtection -eq 'SecretStore') {
-        "Connect-TestEnvironment -Provider Entra -TenantId $tenantId -UseSecretStore"
-    } elseif ($record) {
-        "Connect-TestEnvironment -Provider Entra -TenantId $tenantId -ClientId $($record.clientId) -CertificateThumbprint $($record.certificateThumbprint)"
-    } else { $null }
+    $connectCommand = $null
+    if ($keyReadable) {
+        $connectCommand = "Connect-TestEnvironment -Provider Entra -TenantId $tenantId"
+        if ($keyProtection -eq 'SecretStore') {
+            $connectCommand += ' -UseSecretStore'
+        } else {
+            $connectCommand += " -ClientId $($record.clientId)"
+            $connectCommand += " -CertificateThumbprint $($record.certificateThumbprint)"
+        }
+    }
 
     $scenario = if (-not $tenantChecked) {
         'Unknown'
-    } elseif ($recordMatches) {
+    } elseif ($recordMatches -and $keyReadable) {
         'ReadyToConnect'
     } elseif ($applications.Count -gt 0) {
         'AppWithoutCredential'
@@ -129,27 +135,32 @@ function Get-EntraBootstrapState {
         'NothingYet'
     }
 
+    # Off Windows the bootstrap is refused without the switch, so the command shown has it.
+    $bootstrap = 'New-TestServiceApp'
+    if ($platform -ne 'Windows') { $bootstrap = "$bootstrap -UseSecretStore" }
+
     $commands = switch ($scenario) {
         'ReadyToConnect' {
             @($connectCommand, 'Get-TestServiceApp -TestCredential')
         }
         'AppWithoutCredential' {
             # -Force, because the application exists and New-TestServiceApp refuses to replace
-            # one without it. The private key it was created with is not on this machine, so
-            # replacing it is the only way to a credential that works here.
-            @('New-TestServiceApp -Force')
+            # one without it. The private key it was created with is not on this machine, or is
+            # where the module does not read it, so replacing it is the only way to a credential
+            # that works here.
+            @("$bootstrap -Force")
         }
         'StaleRecord' {
-            @('New-TestServiceApp')
+            @($bootstrap)
         }
         'NothingYet' {
-            @('New-TestServiceApp', 'New-TestServiceApp -UseSecretStore')
+            @(@($bootstrap, 'New-TestServiceApp -UseSecretStore') | Select-Object -Unique)
         }
         'Unknown' {
             if ($connectCommand) {
-                @($connectCommand, 'New-TestServiceApp -Force')
+                @($connectCommand, "$bootstrap -Force")
             } else {
-                @('New-TestServiceApp', 'New-TestServiceApp -Force')
+                @($bootstrap, "$bootstrap -Force")
             }
         }
     }

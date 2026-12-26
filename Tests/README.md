@@ -62,7 +62,9 @@ the AD provider's data into a new folder with only the first rows of `ADDevices.
 AD steps and the verifier write or read several DNS records and a computer for every device and a
 test that proves something about one device gets the same answer from a few dozen;
 `Providers\AD\New-ADTestDnsZone.Tests.ps1` and `Providers\AD\Test-ADEnvironment.Tests.ps1`
-dot-source it.
+dot-source it. `AnsweringHost.ps1` holds `Invoke-WithAnswer`, which runs a script block in a runspace
+whose host answers the confirmation prompts, and gives back the text of each one. A mock cannot answer
+a prompt, so a test of what a command does when a person says No uses it.
 
 Every file imports the module only if it is not already loaded, and none removes it afterwards. A
 warm forced import costs about 190 ms and 111 files paid it, a quarter of the run. The trade is that

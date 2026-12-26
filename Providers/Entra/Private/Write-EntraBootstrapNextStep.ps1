@@ -63,7 +63,13 @@ function Write-EntraBootstrapNextStep {
         }
         'AppWithoutCredential' {
             $names = ($State.Applications.DisplayName | Sort-Object) -join ', '
-            $why = if ($State.RecordExists) { "the record on this machine names a different application ($($State.RecordClientId))" } else { 'this machine holds no credential record for it' }
+            $why = if ($State.RecordMatchesApp) {
+                'its key is in the certificate store, which the module reads on Windows only'
+            } elseif ($State.RecordExists) {
+                "the record on this machine names a different application ($($State.RecordClientId))"
+            } else {
+                'this machine holds no credential record for it'
+            }
             "Service app '$names' exists in $($State.TenantName), but $why."
         }
         'StaleRecord' {

@@ -186,6 +186,40 @@ Describe 'Get-TestSecretStoreHint' -Tag 'Unit', 'Private', 'Safety' {
                 }
             }
             @{
+                Case = 'no Entra record to connect with'
+                Call = {
+                    param($Folder)
+                    $recordPath = Join-Path -Path $Folder -ChildPath 'none.json'
+                    Mock Get-TestCredentialPath { $recordPath }
+                    Get-EntraStoredCredential -TenantId 'tenant1'
+                }
+            }
+            @{
+                Case = 'an Entra key whose vault cannot be read'
+                Call = {
+                    param($Folder)
+                    $recordPath = Join-Path -Path $Folder -ChildPath 'vault.json'
+                    $record = @{
+                        clientId = 'c1'; keyProtection = 'SecretStore'; vaultName = 'Lab'; secretName = 's1'
+                    }
+                    [System.IO.File]::WriteAllText($recordPath, ($record | ConvertTo-Json))
+                    Mock Get-TestCredentialPath { $recordPath }
+                    # SecretManagement is not installed.
+                    Mock Get-Module { & (Get-Command -Name Get-Module -CommandType Cmdlet) @PesterBoundParameters }
+                    Mock Get-Module { } -ParameterFilter { $ListAvailable }
+                    Get-EntraStoredCredential -TenantId 'tenant1'
+                }
+            }
+            @{
+                Case = 'no Entra record to show the status of'
+                Call = {
+                    param($Folder)
+                    $recordPath = Join-Path -Path $Folder -ChildPath 'none.json'
+                    Mock Get-TestCredentialPath { $recordPath }
+                    Get-EntraServiceApp -TenantId 'tenant1'
+                }
+            }
+            @{
                 Case = 'no FreeIPA record to show the status of'
                 Call = {
                     param($Folder)

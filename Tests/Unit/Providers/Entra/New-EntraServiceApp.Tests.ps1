@@ -69,6 +69,7 @@ Describe 'New-EntraServiceApp' -Tag 'Unit', 'Safety' {
             # calls it replaced could not be intercepted, and running these tests installed a
             # certificate into the developer's personal store every single time.
             Mock Save-TestCertificate { $true }
+            Mock Remove-TestCertificate { $true }
 
             Mock Invoke-EntraRequest {
                 $script:Calls.Add([PSCustomObject]@{
@@ -276,6 +277,93 @@ Describe 'New-EntraServiceApp' -Tag 'Unit', 'Safety' {
             }
         }
 
+        Context 'The question before a replacement' {
+
+            BeforeAll {
+                . (Join-Path -Path $script:ModuleRoot -ChildPath 'Tests/Helpers/AnsweringHost.ps1')
+            }
+
+            It 'is asked once, names all that is deleted, and <Case>' -ForEach @(
+                @{ Case = 'a No changes nothing'; InTenant = $true; HasKey = $true; Answer = 'No'
+                    Expected = '*Delete the existing app client-1, create *remove*AB12AB12*private key*'
+                    Sent = @()
+                }
+                @{ Case = 'a Yes covers the deletion, the new app and the old key'; InTenant = $true
+                    HasKey = $true; Answer = 'Yes'
+                    Expected = '*Delete the existing app client-1, create *remove*AB12AB12*private key*'
+                    Sent = 'DELETE /applications/object-1', 'POST /applications', 'REMOVE'
+                }
+                @{ Case = 'a Yes removes the key of an app that is already gone, without -Force'; InTenant = $false
+                    HasKey = $true; Answer = 'Yes'
+                    Expected = '*"Create an application and *remove*AB12AB12*private key*'
+                    Sent = 'POST /applications', 'REMOVE'
+                }
+                @{ Case = 'a No keeps the key of an app that is already gone'; InTenant = $false; HasKey = $true
+                    Answer = 'No'; Expected = '*"Create an application and *remove*AB12AB12*private key*'
+                    Sent = @()
+                }
+                @{ Case = 'no certificate is named when none is removed'; InTenant = $true; HasKey = $false
+                    Answer = 'Yes'; Expected = '*Delete the existing app client-1, create an application*Contoso"*'
+                    Sent = 'DELETE /applications/object-1', 'POST /applications'
+                }
+            ) {
+                # A mock cannot answer a prompt, so the command runs in a runspace whose host does, with
+                # stand-ins for Graph and the certificate store.
+                $recordPath = Join-Path -Path $TestDrive -ChildPath ('{0}.json' -f [guid]::NewGuid())
+                $record = @{
+                    tenantId = 'tenant-1'; clientId = 'client-1'; certificateThumbprint = 'AB12' * 10
+                    keyProtection = $(if ($HasKey) { 'CertificateStore' } else { 'SecretStore' })
+                }
+                [System.IO.File]::WriteAllText($recordPath, ($record | ConvertTo-Json))
+                $manifest = (Get-Module -Name TestEnvironment).Path -replace '\.psm1$', '.psd1'
+
+                # A later question, which there must not be, is answered Yes.
+                $answers = @{ Answer = $Answer, 'Yes', 'Yes'; Argument = $manifest, $recordPath, $InTenant }
+                $run = Invoke-WithAnswer @answers -ScriptBlock {
+                    param($Manifest, $RecordPath, $InTenant)
+                    Import-Module -Name $Manifest
+                    & (Get-Module -Name TestEnvironment) {
+                        param($RecordPath, $InTenant)
+                        $script:AppInTenant = $InTenant
+                        $script:Sent = [System.Collections.Generic.List[string]]::new()
+                        $script:RecordPathInModule = $RecordPath
+                        $script:EntraConnection = @{
+                            TenantId = 'tenant-1'; TenantName = 'Contoso'; AuthMode = 'DeviceCode'
+                            GraphBaseUri = 'https://graph.example.com'; Prefix = 'ZZ-TEST-'
+                        }
+                        function script:Get-TestCredentialPath { $script:RecordPathInModule }
+                        function script:Get-EntraAccessToken { }
+                        function script:Start-Sleep { }
+                        function script:Save-TestCertificate { $true }
+                        function script:Remove-TestCertificate { $script:Sent.Add('REMOVE'); $true }
+                        function script:Invoke-EntraRequest {
+                            param($Method, $Path)
+                            $script:Sent.Add("$Method $Path")
+                            switch ("$Method $Path") {
+                                'GET /applications' {
+                                    if ($script:AppInTenant) {
+                                        [PSCustomObject]@{
+                                            id = 'object-1'; appId = 'client-1'; displayName = 'ZZ-TEST-ServiceApp'
+                                        }
+                                    }
+                                }
+                                'POST /applications' { [PSCustomObject]@{ id = 'object-2'; appId = 'client-2' } }
+                                'POST /servicePrincipals' { [PSCustomObject]@{ id = 'principal-2' } }
+                            }
+                        }
+                        $quiet = @{ InformationAction = 'Ignore'; WarningAction = 'SilentlyContinue' }
+                        New-EntraServiceApp -Force:$InTenant @quiet
+                        $script:Sent
+                    } $RecordPath $InTenant
+                }
+
+                $run.Question | Should-BeCollection -Count 1
+                $run.Question[0] | Should-BeLikeString $Expected
+                $changes = 'DELETE /applications/object-1', 'POST /applications', 'REMOVE'
+                (@($run.Output | Where-Object { $_ -in $changes }) -join '; ') | Should-Be ($Sent -join '; ')
+            }
+        }
+
         Context 'Restraint' {
 
             It 'creates nothing under -WhatIf' {
@@ -310,6 +398,106 @@ Describe 'New-EntraServiceApp' -Tag 'Unit', 'Safety' {
 
                     $create = $script:Calls | Where-Object { $_.Method -eq 'POST' -and $_.Path -eq '/applications' } | Select-Object -First 1
                     @($create.Body.tags) | Should-ContainCollection @('EntraEnvironmentServiceApp')
+                }
+            }
+        }
+
+        Context 'The certificate of the app that is replaced' {
+
+            BeforeEach {
+                # Set-Content is mocked, so the record on disk stays the old one and the calls tell the order.
+                $script:Tenant = '"tenantId":"00000000-0000-0000-0000-000000000001"'
+                $script:OldKey = '"certificateThumbprint":"{0}"' -f ('AB12' * 10)
+                $script:OldRecord = "{$script:Tenant,`"clientId`":`"old`",$script:OldKey}"
+                $script:RecordPath = Join-Path -Path $TestDrive -ChildPath ('{0}.json' -f [guid]::NewGuid())
+                InModuleScope TestEnvironment -Parameters @{ RecordPath = $script:RecordPath } {
+                    param($RecordPath)
+                    $script:RecordPathInModule = $RecordPath
+                    Mock Get-TestCredentialPath { $script:RecordPathInModule }
+                    Mock Get-EntraCredentialRecordAccount { }
+                    Mock Set-Content {
+                        $script:Calls.Add([PSCustomObject]@{ Method = 'RECORD'; Path = ''; Body = $null })
+                    }
+                    Mock Remove-TestCertificate {
+                        $script:Calls.Add([PSCustomObject]@{ Method = 'REMOVE'; Path = $Thumbprint; Body = $null })
+                        $true
+                    }
+                }
+            }
+
+            It 'removes the one the old record names, after the new record is written, when <Case>' -ForEach @(
+                @{ Case = 'the record says it is in the certificate store'
+                    Protection = '"keyProtection":"CertificateStore",'
+                }
+                @{ Case = 'the record is from before the vault existed'; Protection = '' }
+            ) {
+                $text = "{$script:Tenant,`"clientId`":`"old`",$Protection$script:OldKey}"
+                [System.IO.File]::WriteAllText($script:RecordPath, $text)
+                InModuleScope TestEnvironment {
+                    New-EntraServiceApp -Force -Confirm:$false 6>$null | Out-Null
+
+                    $last = @($script:Calls | Select-Object -Last 2)
+                    $last[0].Method | Should-Be 'RECORD'
+                    $last[1].Method | Should-Be 'REMOVE'
+                    $last[1].Path | Should-Be ('AB12' * 10)
+                    Should-Invoke Remove-TestCertificate -Times 1 -Exactly
+                }
+            }
+
+            It 'removes none when <Case>' -ForEach @(
+                @{ Case = 'the old key is in a vault'
+                    Text = '{<tenant>,"clientId":"old","keyProtection":"SecretStore",<key>}'
+                }
+                @{ Case = 'the old record names none'; Text = '{<tenant>,"clientId":"old"}' }
+                # -Force passes this record without a look at whether its app still exists.
+                @{ Case = 'the old record names no tenant'; Text = '{"clientId":"another-app",<key>}' }
+                @{ Case = 'the old record cannot be read'; Text = 'not json' }
+                @{ Case = 'there is no old record'; Text = '' }
+            ) {
+                if ($Text) {
+                    $record = $Text.Replace('<tenant>', $script:Tenant).Replace('<key>', $script:OldKey)
+                    [System.IO.File]::WriteAllText($script:RecordPath, $record)
+                }
+                InModuleScope TestEnvironment {
+                    New-EntraServiceApp -Force -Confirm:$false 6>$null | Out-Null
+
+                    @($script:Calls | Where-Object { $_.Method -eq 'RECORD' }) | Should-BeCollection -Count 1
+                    Should-Invoke Remove-TestCertificate -Times 0 -Exactly
+                }
+            }
+
+            It 'keeps the old one when the new record cannot be written' {
+                $text = $script:OldRecord
+                [System.IO.File]::WriteAllText($script:RecordPath, $text)
+                InModuleScope TestEnvironment {
+                    Mock Set-Content { throw 'the disk is full' }
+
+                    { New-EntraServiceApp -Force -Confirm:$false -ErrorAction Stop 6>$null } |
+                        Should-Throw -FullyQualifiedErrorId 'EntraServiceAppRecordNotWritten,*'
+
+                    Should-Invoke Remove-TestCertificate -Times 0 -Exactly
+                }
+            }
+
+            It 'warns and still succeeds when the old one cannot be removed, under <Preference>' -ForEach @(
+                @{ Preference = 'Stop' }
+                @{ Preference = 'Continue' }
+            ) {
+                $text = $script:OldRecord
+                [System.IO.File]::WriteAllText($script:RecordPath, $text)
+                InModuleScope TestEnvironment -Parameters @{ Preference = $Preference } {
+                    param($Preference)
+                    Mock Remove-TestCertificate { throw 'Access is denied.' }
+
+                    $runArgs = @{
+                        Force = $true; PassThru = $true; Confirm = $false; ErrorAction = $Preference
+                        WarningAction = 'SilentlyContinue'; WarningVariable = 'removeWarning'
+                    }
+                    $app = New-EntraServiceApp @runArgs 6>$null
+
+                    $app.ClientId | Should-Be 'app-client-id'
+                    $pattern = "*previous certificate '$('AB12' * 10)'*Access is denied"
+                    @($removeWarning | Where-Object { "$_" -like $pattern }) | Should-BeCollection -Count 1
                 }
             }
         }

@@ -711,6 +711,16 @@ command is refused without it. The guard ends the command only where a `try` is 
 caller without one wraps the call and raises the error again; the tests of it run in a runspace without
 a `try` for that reason.
 
+The private key of the Entra service app follows the same rule although it is never in a record. It goes
+to the certificate store, which Windows encrypts with DPAPI and which .NET keeps on Linux as files that
+hold their keys unencrypted, so `New-EntraServiceApp` calls the same guard. macOS is refused with
+Linux: its keychain is a different store, and nothing here has been run against it. A key that an earlier
+version stored there never connected, because `Get-TestCertificate` searches the `Cert:` drive, which only
+Windows has; `Get-EntraStoredCredential` now ends with an error that names the replacement, and
+`Get-EntraBootstrapState` suggests it. `New-EntraServiceApp` removes the old certificate and its key once
+the new ones are saved, through `Remove-TestCertificate`, and only the one that the record it writes over
+names, because any other in that store is somebody else's.
+
 ### Help is compiled, and stale help beats correct help
 
 `docs/TestEnvironment/*.md` is the source; `en-US/TestEnvironment-Help.xml` is the artifact.

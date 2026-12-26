@@ -8,7 +8,7 @@
     The first block holds the guards in front of a deletion in New-FreeIPAServiceApp and
     New-OktaServiceApp and the creation steps of New-EntraServiceApp. The Authentik bootstrap has
     its own tests of those. The second holds every command that saves a secret, on Authentik,
-    FreeIPA, Okta, OneLogin and PingOne: where the secret cannot be encrypted, the command is
+    Entra, FreeIPA, Okta, OneLogin and PingOne: where the secret cannot be encrypted, the command is
     refused before its first change.
 
     Pester runs every test inside a try, where a throw is never stepped over. These run in a
@@ -124,6 +124,7 @@ BeforeAll {
                 if ($script:Fails -eq 'STORE') { throw 'the store refused the certificate' }
                 $true
             }
+            function script:Remove-TestCertificate { $script:Sent.Add('STORE REMOVE') }
             function script:Get-TestCredentialPath { 'record.json' }
             # The Entra record is written with Set-Content; this copy in the module scope is found
             # first, so nothing reaches the disk.
@@ -138,7 +139,7 @@ BeforeAll {
                 if ("$Method $Path" -eq $script:Fails) { throw "$Method $Path failed" }
                 if ("$Method $Path" -eq 'POST /applications') { return [PSCustomObject]@{ id = 'app1'; appId = 'a1' } }
                 # A previous app exists only in the cases about replacing it.
-                if ($script:Fails -like 'DELETE *') {
+                if ($script:Fails -like 'DELETE *' -or $script:EntraAppExists) {
                     if ("$Method $Path" -eq 'GET /applications') { return [PSCustomObject]@{ id = 'old1'; appId = 'olda' } }
                     if ("$Method $Path" -eq 'GET /servicePrincipals') { return [PSCustomObject]@{ id = 'oldsp' } }
                 }
@@ -293,14 +294,15 @@ Describe 'Saving a secret that cannot be encrypted' -Tag 'Unit', 'Public', 'Safe
 
     BeforeAll {
         $script:RunWithoutEncryption = {
-            param([string]$Command, [hashtable]$AppArgs, [string]$Where)
+            param([string]$Command, [hashtable]$AppArgs, [string]$Where, [bool]$ExistingApp)
             $script:Shell.Commands.Clear()
             $script:Shell.Streams.ClearStreams()
             $run = {
-                param($Command, $AppArgs, $Where)
+                param($Command, $AppArgs, $Where, $ExistingApp)
                 & (Get-Module -Name TestEnvironment) {
-                    param($Command, $AppArgs, $Where)
+                    param($Command, $AppArgs, $Where, $ExistingApp)
                     $script:Fails = ''
+                    $script:EntraAppExists = $ExistingApp
                     $script:AuthType = ''
                     $script:VaultUsable = $true
                     $script:Sent = [System.Collections.Generic.List[string]]::new()
@@ -311,15 +313,16 @@ Describe 'Saving a secret that cannot be encrypted' -Tag 'Unit', 'Public', 'Safe
                     # No try, not even one with only a finally: under a try anywhere up the stack an
                     # error ends the command, and a guard that fails to stop it would still pass.
                     & $Command @AppArgs -ErrorAction SilentlyContinue
-                } $Command $AppArgs $Where
+                } $Command $AppArgs $Where $ExistingApp
             }
             $null = $script:Shell.AddScript($run.ToString()).AddArgument($Command).AddArgument($AppArgs).AddArgument(
-                $Where).Invoke()
+                $Where).AddArgument($ExistingApp).Invoke()
             $script:Shell.Commands.Clear()
             $read = {
                 & (Get-Module -Name TestEnvironment) {
                     $script:OffWindows = $false
                     $script:EncryptionFails = $false
+                    $script:EntraAppExists = $false
                     $script:Sent
                 }
             }
@@ -383,6 +386,10 @@ Describe 'Saving a secret that cannot be encrypted' -Tag 'Unit', 'Public', 'Safe
 
         It '<Command> <Case> is refused before it changes anything, and goes on with -UseSecretStore' -ForEach @(
             @{ Command = 'New-AuthentikServiceApp'; Case = 'without a vault'; AppArgs = @{ Confirm = $false } }
+            @{ Command = 'New-EntraServiceApp'; Case = 'without a vault'; AppArgs = @{ Confirm = $false } }
+            @{ Command = 'New-EntraServiceApp'; Case = 'replacing an app'; ExistingApp = $true
+                AppArgs = @{ Force = $true; Confirm = $false }
+            }
             @{ Command = 'New-FreeIPAServiceApp'; Case = 'replacing an account'
                 AppArgs = @{ Force = $true; Confirm = $false }
             }
@@ -405,14 +412,14 @@ Describe 'Saving a secret that cannot be encrypted' -Tag 'Unit', 'Public', 'Safe
             $isRead = { $_ -like 'GET *' -or $_ -eq 'user_show' }
 
             # A copy each time: the run adds to the table, which the other condition is given too.
-            $refused = @(& $script:RunWithoutEncryption $Command $AppArgs.Clone() $Where)
+            $refused = @(& $script:RunWithoutEncryption $Command $AppArgs.Clone() $Where ([bool]$ExistingApp))
             & $script:RefusalCount $Where | Should-Be 1
             @($refused | Where-Object { -not (& $isRead) }) | Should-BeCollection -Count 0
             if ($NoRequest) { $refused | Should-BeCollection -Count 0 }
 
             $vaultArgs = $AppArgs.Clone()
             $vaultArgs['UseSecretStore'] = $true
-            $sent = @(& $script:RunWithoutEncryption $Command $vaultArgs $Where)
+            $sent = @(& $script:RunWithoutEncryption $Command $vaultArgs $Where ([bool]$ExistingApp))
             & $script:RefusalCount $Where | Should-Be 0
             @($sent | Where-Object { -not (& $isRead) }).Count | Should-BeGreaterThan 0
         }

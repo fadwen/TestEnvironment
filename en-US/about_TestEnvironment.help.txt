@@ -217,10 +217,11 @@ CREDENTIALS AND THE SECRETSTORE
     the switch, -Interactive asks for nothing new and is enough to bootstrap. The credential - a certificate for Entra, a
     private key for Okta, a service account token for Authentik, a service
     account password for FreeIPA - is written under ~/.testenvironment, or into
-    the SecretStore when -UseSecretStore is supplied. Linux and macOS cannot
-    encrypt a secret in that file, so the Okta, Authentik and FreeIPA commands
-    refuse there without -UseSecretStore, and so do -SaveSecret and
-    -SaveAppSecret below. A FreeIPA record also
+    the SecretStore when -UseSecretStore is supplied. An Entra certificate goes
+    to the certificate store instead of the file. Linux and macOS cannot
+    encrypt a secret in either, so the commands of all four providers refuse
+    there without -UseSecretStore, and so do -SaveSecret and -SaveAppSecret
+    below. A FreeIPA record also
     carries the realm's certificate authority, pinned at connect time, so that a
     server certificate from the realm's own CA is trusted without being
     installed on the machine. Get-TestServiceApp reads the

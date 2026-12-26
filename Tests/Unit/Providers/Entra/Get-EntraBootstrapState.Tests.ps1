@@ -58,6 +58,9 @@ Describe 'Get-EntraBootstrapState' -Tag 'Unit' {
             Remove-Item -LiteralPath $script:RecordPath -Force -ErrorAction SilentlyContinue
             Mock Get-TestCredentialPath { $script:RecordPath }
 
+            # The commands differ by platform, and the suite may run on any of them.
+            Mock Get-TestRuntime { [PSCustomObject]@{ Platform = 'Windows' } }
+
             # What the tenant holds. The service app is recognised by its tag, not its name,
             # and an untagged app with the prefix is a seeded object, not a bootstrap.
             $script:TenantApps = @()
@@ -142,6 +145,78 @@ Describe 'Get-EntraBootstrapState' -Tag 'Unit' {
 
                 $state.Scenario | Should-Be 'NothingYet'
                 $state.Commands[0] | Should-Be 'New-TestServiceApp'
+            }
+        }
+
+        It 'names -UseSecretStore in every bootstrap command off Windows, where it is required: <Case>' -ForEach @(
+            @{ Case = 'nothing yet'; HasApp = $false; HasRecord = $false
+                Expected = @('New-TestServiceApp -UseSecretStore')
+            }
+            @{ Case = 'an app without a record'; HasApp = $true; HasRecord = $false
+                Expected = @('New-TestServiceApp -UseSecretStore -Force')
+            }
+            @{ Case = 'a stale record'; HasApp = $false; HasRecord = $true
+                Expected = @('New-TestServiceApp -UseSecretStore')
+            }
+        ) {
+            $case = @{ HasApp = $HasApp; HasRecord = $HasRecord; Expected = $Expected }
+            InModuleScope TestEnvironment -Parameters $case {
+                param($HasApp, $HasRecord, $Expected)
+                Mock Get-TestRuntime { [PSCustomObject]@{ Platform = 'Linux' } }
+                if ($HasApp) {
+                    $script:TenantApps = @([PSCustomObject]@{
+                            id = 'obj'; appId = 'client-1'; displayName = 'ZZ-TEST-ServiceApp'
+                            tags = @('EntraEnvironmentServiceApp')
+                        })
+                }
+                if ($HasRecord) {
+                    @{ clientId = 'gone'; keyProtection = 'SecretStore' } | ConvertTo-Json |
+                        Set-Content -LiteralPath $script:RecordPath
+                }
+
+                $state = Get-EntraBootstrapState
+
+                $state.Commands | Should-BeCollection $Expected
+            }
+        }
+
+        It 'suggests only the replacement off Windows for a key in the certificate store: <Case>' -ForEach @(
+            @{ Case = 'the app is in the tenant'; Readable = $true; Scenario = 'AppWithoutCredential'
+                Expected = @('New-TestServiceApp -UseSecretStore -Force')
+            }
+            @{ Case = 'the tenant cannot be read'; Readable = $false; Scenario = 'Unknown'
+                Expected = @('New-TestServiceApp -UseSecretStore', 'New-TestServiceApp -UseSecretStore -Force')
+            }
+        ) {
+            $case = @{ Readable = $Readable; Scenario = $Scenario; Expected = $Expected }
+            InModuleScope TestEnvironment -Parameters $case {
+                param($Readable, $Scenario, $Expected)
+                Mock Get-TestRuntime { [PSCustomObject]@{ Platform = 'Linux' } }
+                $script:TenantApps = @([PSCustomObject]@{
+                        id = 'obj'; appId = 'client-1'; displayName = 'ZZ-TEST-ServiceApp'
+                        tags = @('EntraEnvironmentServiceApp')
+                    })
+                if (-not $Readable) { Mock Invoke-EntraRequest { throw 'accessDenied' } }
+                @{ clientId = 'client-1'; certificateThumbprint = 'ABC123' } | ConvertTo-Json |
+                    Set-Content -LiteralPath $script:RecordPath
+
+                $state = Get-EntraBootstrapState
+
+                $state.Scenario | Should-Be $Scenario
+                $state.Commands | Should-BeCollection $Expected
+            }
+        }
+
+        It 'names -UseSecretStore in both bootstrap commands off Windows when the tenant cannot be read' {
+            InModuleScope TestEnvironment {
+                Mock Get-TestRuntime { [PSCustomObject]@{ Platform = 'Linux' } }
+                Mock Invoke-EntraRequest { throw 'accessDenied' }
+
+                $state = Get-EntraBootstrapState
+
+                $state.Commands | Should-BeCollection @(
+                    'New-TestServiceApp -UseSecretStore', 'New-TestServiceApp -UseSecretStore -Force'
+                )
             }
         }
 
