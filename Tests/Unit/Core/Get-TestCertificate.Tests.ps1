@@ -23,7 +23,8 @@ Describe 'Get-TestCertificate' -Tag 'Unit', 'Private', 'Safety' {
                 Mock Get-ChildItem { }
 
                 { Get-TestCertificate -Thumbprint ('AB' * 20) } |
-                    Should-Throw -ExceptionMessage '*on Windows only*-CertificatePath*New-TestServiceApp -Force -UseSecretStore*'
+                    Should-Throw -ExceptionMessage ('*on Windows only*-CertificatePath*' +
+                        'New-TestServiceApp -Force -UseSecretStore*')
 
                 Should-Invoke Get-ChildItem -Times 0 -Exactly
             }

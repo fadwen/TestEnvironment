@@ -56,17 +56,21 @@ Describe 'Write-EntraBootstrapNextStep' -Tag 'Unit' {
                 Expected = '*this machine holds no credential record for it.*'
             }
         ) {
-            InModuleScope TestEnvironment -Parameters @{ Exists = $Exists; SameApp = $SameApp; Expected = $Expected } {
+            $case = @{ Exists = $Exists; SameApp = $SameApp; Expected = $Expected }
+            InModuleScope TestEnvironment -Parameters $case {
                 param($Exists, $SameApp, $Expected)
                 $state = [PSCustomObject]@{
                     PSTypeName = 'EntraBootstrapState'; Scenario = 'AppWithoutCredential'; TenantName = 'Contoso'
-                    Applications = @([PSCustomObject]@{ DisplayName = 'ZZ-TEST-ServiceApp'; ClientId = 'client-1' })
+                    Applications = @(
+                        [PSCustomObject]@{ DisplayName = 'ZZ-TEST-ServiceApp'; ClientId = 'client-1' }
+                    )
                     RecordClientId = 'client-9'; RecordExists = $Exists; RecordMatchesApp = $SameApp
                     KeyProtection = $null; CheckError = $null; Commands = @('New-TestServiceApp -Force')
                 }
 
                 $records = $null
-                Write-EntraBootstrapNextStep -State $state -InformationAction SilentlyContinue -InformationVariable records
+                $writeArgs = @{ InformationAction = 'SilentlyContinue'; InformationVariable = 'records' }
+                Write-EntraBootstrapNextStep -State $state @writeArgs
 
                 (@($records | ForEach-Object { "$($_.MessageData)" }) -join "`n") | Should-BeLikeString $Expected
             }
