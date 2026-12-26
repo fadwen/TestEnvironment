@@ -413,7 +413,8 @@ All notable changes to this module are recorded here. Format follows
   group or application. The assignments of an application are treated the same way. The role
   eligibilities, when their read is refused, are unknown everywhere: the section and its number in
   `Counts` are `$null` where they were empty and 0, the HTML heading says unknown, and the CSV file of
-  the section has one column, `Unread`, instead of being empty. (#438)
+  the section has one column, `Unread`, instead of being empty. The other way round, a tenant that was
+  seeded without the custom roles has 0 standing assignments, where the report said unknown. (#438)
 
 - **The scripts under `.github` are measured and tested on Linux and macOS too.** A name that starts with a
   dot is hidden there, so `Build/Measure-CommandStyle.ps1` left the folder out of its count in a working
