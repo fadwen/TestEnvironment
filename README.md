@@ -128,8 +128,9 @@ to a file in the current folder that only you can read, or choose the password y
 SecretStore is shared in two ways that are not obvious. Its configuration is **per user, not per
 vault**, so a store that anything else has already configured keeps that password, and this
 module's default will not open it: pass `-VaultPassword` with the existing one, to a teardown that
-removes stored secrets as well, and the module says so when that is the problem rather than only
-repeating SecretStore's own message. And two vault names registered against the store are two
+removes stored secrets as well, and to an Entra `New-TestServiceApp` that moves the key out of the
+vault, and the module says so when that is the problem rather than only repeating SecretStore's own
+message. And two vault names registered against the store are two
 *names* for one store, not two containers, so every secret this module writes is namespaced.
 `SecretManagement` and `SecretStore` are never required; they are installed on demand, to
 `CurrentUser` scope, only under the explicit `-UseSecretStore`.

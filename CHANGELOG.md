@@ -68,9 +68,10 @@ All notable changes to this module are recorded here. Format follows
 - **`New-TestServiceApp` on Entra names the vault key that it replaces.** The key of an app that is gone from
   the tenant, or that `-Force` replaces, was written over in its vault without a word, although an app
   deleted in the portal can be restored for 30 days and would need it. The question and `-WhatIf` now say
-  so. When the new key goes to another vault or to the certificate store, the old key and the password
-  that unwraps it stayed behind with no record that named them; they are now removed once the new record is
-  written, and a warning names them when that fails. (#440)
+  so, also for another `-VaultName`, because every SecretStore vault of a user is one store. When the new
+  key goes to the certificate store, the old key and the password that unwraps it stayed behind with no
+  record that named them; they are now removed once the new record is written, and a warning names them
+  when that fails. A store with a password of its own needs `-VaultPassword` for it. (#440)
 
 - **The compiled help is built with PlatyPS 1.0.4 exactly.** `Build/Build-Help.ps1` accepted any version
   from 1.0.3 up and used the newest one installed, while CI installed 1.0.3. The script and the

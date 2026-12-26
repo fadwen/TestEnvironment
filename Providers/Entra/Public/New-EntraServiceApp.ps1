@@ -49,9 +49,12 @@
         tenant.
 
         A key that the old record keeps in a vault goes the same way, and the question and -WhatIf name
-        it too. The new key is written over it when it goes to the same vault. When it goes anywhere
-        else, the old key and the password that unwraps it are removed from their vault once the new
-        record is written, because no record names them any more.
+        it too. The new key is written over it when it goes to a SecretStore vault under the same
+        name, whatever the vaults are called: SecretStore has one store for each user, and two vault
+        names are two names for it. When the new key goes to the certificate store, or to a vault of
+        another extension, the old key and the password that unwraps it are removed from their vault
+        once the new record is written, because no record names them any more. That needs a record
+        that names this tenant; a key that is written over is named without one as well.
 
         > **RoleManagement.ReadWrite.Directory is privileged.** It is included by default
         > because the module seeds custom directory roles, and it permits creating and
@@ -250,11 +253,11 @@
         # above let the record go because that app is gone or is replaced here, so its key is of no
         # use, and outside Windows it is a file that anyone who can read it can use. With -Force the
         # check also passes a record that does not name this tenant, without a look at its app. The key
-        # of that one is left alone.
+        # of that one is not removed. The new key can still be written over it, and that is said.
         $secretName = "EntraEnvironment-$($connection.TenantId)"
         $oldThumbprint = ''
         $oldSecret = $null
-        $isOverwritten = $false
+        $isChecked = $false
         if (Test-Path -LiteralPath $recordArgs.Path) {
             try {
                 $oldRecord = Get-Content -LiteralPath $recordArgs.Path -Raw -Encoding UTF8 -ErrorAction Stop |
@@ -269,20 +272,30 @@
                 }
                 $oldVaultField = $oldRecord.PSObject.Properties['vaultName']
                 $oldNameField = $oldRecord.PSObject.Properties['secretName']
-                if ($isChecked -and $oldProtection -eq 'SecretStore' -and
+                if ($oldProtection -eq 'SecretStore' -and
                     $null -ne $oldVaultField -and $oldVaultField.Value -and
                     $null -ne $oldNameField -and $oldNameField.Value) {
                     $oldSecret = @{ VaultName = [string]$oldVaultField.Value; Name = [string]$oldNameField.Value }
-                    # SecretManagement takes the names of vaults and of SecretStore secrets in any case.
-                    $ignoreCase = [System.StringComparison]::OrdinalIgnoreCase
-                    $isOverwritten = ($UseSecretStore -and
-                        [string]::Equals($oldSecret.VaultName, $VaultName, $ignoreCase) -and
-                        [string]::Equals($oldSecret.Name, $secretName, $ignoreCase))
                 }
             } catch {
                 # Only with -Force, which writes over a record that cannot be read. It names no key.
                 Write-Verbose "The previous record names no key: $(Get-TestErrorMessage -ErrorRecord $_)"
             }
+        }
+        # Outside the try above: a vault that cannot be looked up ends the command before it changes
+        # anything. Taken for another vault, the removal below would delete the key just stored.
+        $isOverwritten = $false
+        if ($null -ne $oldSecret -and $UseSecretStore) {
+            $sameArgs = @{
+                VaultName = $VaultName
+                SecretName = $secretName
+                OtherVaultName = $oldSecret.VaultName
+                OtherSecretName = $oldSecret.Name
+            }
+            $isOverwritten = Test-TestSameVaultSecret @sameArgs
+        }
+        if (-not $isOverwritten -and -not $isChecked) {
+            $oldSecret = $null
         }
 
         # One question for the whole replacement, as New-OktaServiceApp asks. Asked apart, the deletion
@@ -300,7 +313,8 @@
                 'from this computer')
         }
         if ($null -ne $oldSecret) {
-            $oldSecretText = "the private key of the previous app, '$($oldSecret.Name)' in vault '$($oldSecret.VaultName)'"
+            $oldSecretText = ("the private key of the previous app, '$($oldSecret.Name)' in vault " +
+                "'$($oldSecret.VaultName)'")
             if ($isOverwritten) {
                 $action += ", and write the new private key over $oldSecretText"
             } else {
