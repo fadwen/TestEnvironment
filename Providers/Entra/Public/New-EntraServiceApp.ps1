@@ -41,6 +41,13 @@
         does when it cannot find out whether that application exists or whether an application of
         this name does.
 
+        When the old record keeps its key in the certificate store, that certificate and its private
+        key are removed once the new record is written. That is so when -Force replaces its
+        application, and also without -Force when the application is already gone from the tenant. An
+        application deleted in the portal can be restored for 30 days and would need that key, so the
+        question and -WhatIf name the certificate. The key stays when the record does not name this
+        tenant.
+
         > **RoleManagement.ReadWrite.Directory is privileged.** It is included by default
         > because the module seeds custom directory roles, and it permits creating and
         > assigning directory roles - an escalation path. Pass -Scope without it, and skip the
@@ -59,8 +66,8 @@
         How long the generated certificate is valid for
 
     .PARAMETER Force
-        Replaces the bootstrapped application of this -DisplayName and prefix, and its
-        certificate; every application of that name is deleted. When one cannot be deleted, the
+        Replaces the bootstrapped application of this -DisplayName and prefix; every application
+        of that name is deleted. When one cannot be deleted, the
         command ends before it makes a new one, so that two applications never share the name.
         -Force replaces nothing else: while the credential record names an application of another
         name that still exists, the command is still refused.
@@ -259,12 +266,17 @@
 
         # One question for the whole replacement, as New-OktaServiceApp asks. Asked apart, the deletion
         # could be declined and the creation accepted, which leaves two apps with one name, and the key
-        # of the one that was kept would still be removed below.
-        $action = "Create an application and grant it $($wanted.Count) application permission(s) in tenant " +
-        $connection.TenantName
+        # of the one that was kept would still be removed below. It names that key whenever there is one
+        # to remove, also when its app is already gone: an app deleted in the portal can be restored for
+        # 30 days, and then needs its key.
+        $grant = "grant it $($wanted.Count) application permission(s) in tenant $($connection.TenantName)"
+        $action = "Create an application and $grant"
         if ($existingApps.Count -gt 0) {
-            $action = ("Delete the existing app $($existingIds -join ', ') and its certificate, and create " +
-                "one with $($wanted.Count) application permission(s) in tenant $($connection.TenantName)")
+            $action = "Delete the existing app $($existingIds -join ', '), create an application and $grant"
+        }
+        if ($oldThumbprint) {
+            $action += (", then remove the previous certificate $oldThumbprint and its private key " +
+                'from this computer')
         }
         if (-not $PSCmdlet.ShouldProcess($appName, $action)) {
             return
