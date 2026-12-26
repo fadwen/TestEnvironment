@@ -3404,7 +3404,11 @@ function Set-Other($OtherSecret, $Other) { }
         $map.Count | Should-BeGreaterThan 80
         $map['get-content'] | Should-Be 'Path'
         $map['microsoft.powershell.management\get-content'] | Should-Be 'Path'
-        $map['Get-Acl'] | Should-Be 'Path'
+        # PowerShell has the cmdlet on Windows only.
+        . (Join-Path -Path $PSScriptRoot -ChildPath '../Helpers/StandInEncryption.ps1')
+        $onWindows = Test-TestWindowsHost
+        $map.ContainsKey('Get-Acl') | Should-Be $onWindows
+        if ($onWindows) { $map['Get-Acl'] | Should-Be 'Path' }
         $map['Out-File'] | Should-Be 'FilePath'
         $map['Tee-Object'] | Should-Be 'FilePath'
         $map.ContainsKey('Split-Path') | Should-BeFalse
@@ -3527,10 +3531,10 @@ function Set-Other($OtherSecret, $Other) { }
     }
 
     It 'adds the stub path in every test file that mocks a stubbed command' {
-        # TST-02, TST-31. Pester cannot mock a command that does not exist, and the CI runner has
-        # none of the modules under Tests/Stubs. A file that mocks one of their commands and does
-        # not add the stub path passes only when a file that does has run before it in the same
-        # session, so it fails when the shuffle runs it first.
+        # TST-02, TST-31. Pester cannot mock a command that does not exist, and no CI runner has all
+        # of the modules under Tests/Stubs. A file that mocks one of their commands and does not add
+        # the stub path passes only when a file that does has run before it in the same session, so it
+        # fails when the shuffle runs it first.
         $language = 'System.Management.Automation.Language'
         $stubRoot = Join-Path -Path (Join-Path -Path $script:ModuleRoot -ChildPath 'Tests') -ChildPath 'Stubs'
         $stubbed = @(

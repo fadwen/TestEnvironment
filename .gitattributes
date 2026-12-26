@@ -1,0 +1,4 @@
+# The seed generators write CSV with CRLF on every platform, and a test compares what they write with
+# the committed files byte for byte. Without this line a checkout on Linux has LF, and the release,
+# which is staged there, ships them that way.
+*.csv text eol=crlf

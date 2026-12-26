@@ -2,14 +2,18 @@
 
 <#
     The one credential record every provider writes and reads. Pinned here once, so the
-    per-provider suites can be about their own fields: the secret is never on disk readable where
-    the platform can protect it, a vault pointer is written only after the vault is proven usable,
-    the record is UTF-8 without a byte order mark, and the folder and file are restricted to the
-    current user. What is refused on reading is in Import-TestCredentialRecord.Tests.ps1.
+    per-provider suites can be about their own fields: the secret is never on disk readable, and is
+    refused where the platform cannot protect it, a vault pointer is written only after the vault is
+    proven usable, the record is UTF-8 without a byte order mark, and the folder and file are
+    restricted to the current user. What is refused on reading is in
+    Import-TestCredentialRecord.Tests.ps1.
 #>
 
-# Evaluated at discovery, because -Skip is decided before any BeforeAll runs.
-$script:OnWindows = ($PSVersionTable.PSEdition -eq 'Desktop') -or ($env:OS -eq 'Windows_NT')
+BeforeDiscovery {
+    # Read here, because -Skip is decided before any BeforeAll runs.
+    . (Join-Path -Path $PSScriptRoot -ChildPath '../../Helpers/StandInEncryption.ps1')
+    $script:OnWindows = Test-TestWindowsHost
+}
 
 BeforeAll {
     $moduleRoot = (Split-Path -Path (Split-Path -Path (Split-Path -Path $PSScriptRoot -Parent) -Parent) -Parent)
@@ -20,6 +24,7 @@ BeforeAll {
     if (-not (Get-Module TestEnvironment)) {
         Import-Module (Join-Path -Path $moduleRoot -ChildPath 'TestEnvironment.psd1')
     }
+    . (Join-Path -Path $PSScriptRoot -ChildPath '../../Helpers/StandInEncryption.ps1')
 }
 
 AfterAll {
@@ -27,7 +32,7 @@ AfterAll {
     # so that the file the shuffle runs next does not meet them.
     InModuleScope TestEnvironment {
         Remove-Variable -Scope Script -ErrorAction SilentlyContinue -Name @(
-            'Fields', 'OnWindows', 'StandInProfile', 'TestRecord', 'TestVault'
+            'Fields', 'StandInProfile', 'TestRecord', 'TestVault'
         )
     }
 }
@@ -43,7 +48,6 @@ Describe 'Export-TestCredentialRecord' -Tag 'Unit', 'Private', 'Safety' {
             Remove-Item -LiteralPath (Split-Path -Path $script:TestRecord -Parent) -Recurse -Force -ErrorAction SilentlyContinue
             $script:Fields = [ordered]@{ schemaVersion = 1; baseUrl = 'https://x.example.com'; username = 'svc' }
             $script:TestVault = @{}
-            $script:OnWindows = ($PSVersionTable.PSEdition -eq 'Desktop') -or ($env:OS -eq 'Windows_NT')
             Mock Initialize-TestSecretVault { [PSCustomObject]@{ Available = $true } }
             Mock Set-TestVaultSecret { $script:TestVault[$SecretName] = ConvertFrom-TestSecureString -SecureString $Secret }
             Mock Get-TestVaultSecret { $script:TestVault[$SecretName] }
@@ -76,7 +80,11 @@ Describe 'Export-TestCredentialRecord' -Tag 'Unit', 'Private', 'Safety' {
 
     Context 'Core Functionality' {
 
-        It 'writes the public fields in order, never the secret as plaintext where the platform can protect it, and reads it back unchanged' {
+        BeforeEach {
+            Set-TestStandInEncryption
+        }
+
+        It 'writes the public fields in order, never the secret as plaintext, and reads it back unchanged' {
             InModuleScope TestEnvironment {
                 $recordArgs = @{
                     Path = $script:TestRecord
@@ -95,10 +103,8 @@ Describe 'Export-TestCredentialRecord' -Tag 'Unit', 'Private', 'Safety' {
                 $json = [System.Text.Encoding]::UTF8.GetString($bytes)
                 $stored = $json | ConvertFrom-Json
                 @($stored.PSObject.Properties.Name)[0..2] | Should-BeCollection @('schemaVersion', 'baseUrl', 'username')
-                if ($script:OnWindows) {
-                    $written.Protection | Should-Be 'DPAPI'
-                    $json | Should-NotMatchString 'tok-Zo'
-                }
+                $written.Protection | Should-Be 'DPAPI'
+                $json | Should-NotMatchString 'tok-Zo'
 
                 $read = Import-TestCredentialRecord -MissingRecordMessage 'Run New-TestServiceApp first.' -RewriteHint 'Re-run New-TestServiceApp -Force.' -Path $script:TestRecord -Required baseUrl, username -SecretField tokenProtected -WarningAction SilentlyContinue
                 $read.Secret | Should-Be 'tok-Zoë-秘密'

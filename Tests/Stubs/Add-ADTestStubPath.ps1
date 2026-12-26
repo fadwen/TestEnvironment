@@ -11,8 +11,9 @@
 
     Appending rather than prepending is deliberate: a host that has the real module keeps
     using it and the suite exercises the true binding surface, while a host without it falls
-    back to the stub. The GitHub runners have none of these modules, so they take the stub
-    path. A directory already on PSModulePath is not added twice.
+    back to the stub. The Windows runners of GitHub have none of these modules and take the stub
+    path for all of them. The Linux job installs the real SecretManagement and SecretStore and takes
+    it for the rest. A directory already on PSModulePath is not added twice.
 
     The stubs themselves are generated from the real cmdlets - see README.md beside this
     file. Nothing here weakens the mocks: the suites still mock every command they use.

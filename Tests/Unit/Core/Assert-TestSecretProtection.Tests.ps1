@@ -26,6 +26,8 @@ Describe 'Assert-TestSecretProtection' -Tag 'Unit', 'Private', 'Safety' {
                 param($Platform, $UseSecretStore)
                 $runtime = [PSCustomObject]@{ Platform = $Platform }
                 Mock Get-TestRuntime { $runtime }
+                # The real cmdlet encrypts on Windows only, and Protect-TestSecret sees that it did not.
+                Mock ConvertFrom-SecureString { 'encrypted' }
 
                 Assert-TestSecretProtection -UseSecretStore:$UseSecretStore -ErrorAction Stop | Should-BeNull
             }

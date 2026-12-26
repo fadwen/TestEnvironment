@@ -15,6 +15,7 @@ BeforeAll {
     if (-not (Get-Module TestEnvironment)) {
         Import-Module (Join-Path -Path $script:ModuleRoot -ChildPath 'TestEnvironment.psd1')
     }
+    . (Join-Path -Path $PSScriptRoot -ChildPath '../../../Helpers/StandInEncryption.ps1')
     . (Join-Path -Path (Get-Module -Name TestEnvironment).ModuleBase -ChildPath 'Tests/Helpers/ModuleConnection.ps1')
     # The suite sets a provider connection in the module the whole run shares; AfterAll puts it back.
     $script:SavedModuleConnection = Save-TestModuleConnection
@@ -35,6 +36,7 @@ AfterAll {
 Describe 'Connect-OneLoginEnvironment' -Tag 'Unit', 'Public', 'Safety' {
 
     BeforeEach {
+        Set-TestStandInEncryption
         InModuleScope TestEnvironment {
             $script:OneLoginConnection = $null
             $script:TestSecret = ConvertTo-TestSecureString -PlainText 'not-a-real-secret'

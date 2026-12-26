@@ -24,6 +24,7 @@ BeforeAll {
     if (-not (Get-Module TestEnvironment)) {
         Import-Module (Join-Path -Path $script:ModuleRoot -ChildPath 'TestEnvironment.psd1')
     }
+    . (Join-Path -Path $PSScriptRoot -ChildPath '../../../Helpers/StandInEncryption.ps1')
 }
 
 AfterAll {
@@ -41,6 +42,7 @@ AfterAll {
 Describe 'Saved OneLogin app secrets' -Tag 'Unit', 'Private', 'Safety' {
 
     BeforeEach {
+        Set-TestStandInEncryption
         $root = Join-Path -Path $TestDrive -ChildPath ([Guid]::NewGuid().ToString('N'))
         $null = New-Item -ItemType Directory -Path $root
         InModuleScope TestEnvironment -Parameters @{ Root = $root } {
@@ -77,9 +79,8 @@ Describe 'Saved OneLogin app secrets' -Tag 'Unit', 'Private', 'Safety' {
 
                     $path = Join-Path -Path $script:CredentialRoot -ChildPath 'contoso.onelogin-app.4001.json'
                     Test-Path -LiteralPath $path | Should-BeTrue
-                    if ($env:OS -eq 'Windows_NT') {
-                        [IO.File]::ReadAllText($path).Contains($secret) | Should-BeFalse -Because 'on Windows the secret is DPAPI-protected'
-                    }
+                    [IO.File]::ReadAllText($path).Contains($secret) |
+                        Should-BeFalse -Because 'the record holds the secret protected'
 
                     $records = @(Get-OneLoginAppSecretRecord -Subdomain contoso)
                     $records.Count | Should-Be 1

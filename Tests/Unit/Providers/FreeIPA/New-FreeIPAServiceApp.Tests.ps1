@@ -19,6 +19,7 @@ BeforeAll {
     if (-not (Get-Module TestEnvironment)) {
         Import-Module (Join-Path -Path $script:ModuleRoot -ChildPath 'TestEnvironment.psd1')
     }
+    . (Join-Path -Path $PSScriptRoot -ChildPath '../../../Helpers/StandInEncryption.ps1')
 }
 
 AfterAll {
@@ -35,6 +36,7 @@ AfterAll {
 Describe 'New-FreeIPAServiceApp' -Tag 'Unit', 'Public', 'Safety' {
 
     BeforeEach {
+        Set-TestStandInEncryption
         InModuleScope TestEnvironment {
             Mock Get-FreeIPAConnection { @{ BaseUrl = 'https://ipa.example.com'; Prefix = 'ZZ-TEST-'; SeedTag = 'ZZ-TEST-seed'; CaCertificate = '-----BEGIN CERTIFICATE-----'; ApiVersion = '2.257'; Client = 'client' } }
             Mock Write-TestInformation { }

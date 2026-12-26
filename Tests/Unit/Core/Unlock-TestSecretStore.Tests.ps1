@@ -10,8 +10,8 @@
 BeforeAll {
     $unitRoot = Split-Path -Path $PSScriptRoot -Parent
     $script:ModuleRoot = Split-Path -Path (Split-Path -Path $unitRoot -Parent) -Parent
-    # Pester can only mock a command it can resolve, and the CI runner has no SecretStore. The
-    # stubs supply it there. See Tests/Stubs/README.md.
+    # Pester can only mock a command it can resolve, and no CI runner has every module that these
+    # suites mock. The stubs supply the commands it lacks. See Tests/Stubs/README.md.
     . (Join-Path -Path $script:ModuleRoot -ChildPath 'Tests\Stubs\Add-ADTestStubPath.ps1')
 
     if (-not (Get-Module TestEnvironment)) {

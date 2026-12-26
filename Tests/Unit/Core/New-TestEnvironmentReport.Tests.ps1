@@ -178,7 +178,15 @@ Describe 'Export-TestEnvironmentReport' -Tag 'Unit', 'Private' {
                 }
                 Mock ConvertTo-Csv { '"Name"' }
                 $folder = Join-Path -Path $TestDrive -ChildPath ('csv-decision-{0}' -f $OptIn)
-                Export-TestEnvironmentReport -Report $script:TestReport -OutputFormat CSV -OutputPath $folder
+                $exportArgs = @{
+                    Report = $script:TestReport
+                    OutputFormat = 'CSV'
+                    OutputPath = $folder
+                    # PowerShell 7.7 warns of the obsolete switch on the mock as well, in the case that
+                    # stands for an edition where it is needed.
+                    WarningAction = 'SilentlyContinue'
+                }
+                Export-TestEnvironmentReport @exportArgs
 
                 Should-Invoke ConvertTo-Csv -Times $Expected -Exactly -ParameterFilter { $NoTypeInformation }
                 Should-Invoke ConvertTo-Csv -Times (2 - $Expected) -Exactly -ParameterFilter { -not $NoTypeInformation }
