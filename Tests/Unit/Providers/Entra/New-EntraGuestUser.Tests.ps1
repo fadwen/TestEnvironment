@@ -262,6 +262,16 @@ Describe 'New-EntraGuestUser' -Tag 'Unit', 'Safety' {
                 }
             }
 
+            It 'has a membership sent again while the directory does not show the guest or the group yet' {
+                InModuleScope TestEnvironment {
+                    $null = New-EntraGuestUser -ErrorAction Stop
+
+                    Should-Invoke Invoke-EntraBatch -Times 1 -Exactly -ParameterFilter {
+                        $Activity -eq 'Adding external identities to groups' -and $RetryOnNotFound
+                    }
+                }
+            }
+
             It 'warns, and writes no error, for a group that was not seeded' {
                 InModuleScope TestEnvironment {
                     Mock Resolve-EntraSeededId { }
