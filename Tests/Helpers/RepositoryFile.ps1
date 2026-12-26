@@ -14,7 +14,8 @@ function Get-TestRepositoryFile {
     This walks the folder and does not enter .git or out directly under the root, nor any folder
     that has a .git entry of its own, which is what marks a worktree (a file) and a clone (a
     folder). It reads the folder and not git's index, so a script that is not yet committed is
-    still found.
+    still found. Hidden files and folders are read too: on Linux and macOS a name that starts with a
+    dot is hidden, and the scripts under .github would be left out there without a message.
 
     .PARAMETER RepositoryRoot
     The repository folder to walk. A path that names a file is refused.
@@ -69,8 +70,8 @@ function Get-TestRepositoryFile {
     while ($pending.Count -gt 0) {
         $folder = $pending.Pop()
         try {
-            $files = @(Get-ChildItem -LiteralPath $folder -Filter $Filter -File -ErrorAction Stop)
-            $children = @(Get-ChildItem -LiteralPath $folder -Directory -ErrorAction Stop)
+            $files = @(Get-ChildItem -LiteralPath $folder -Filter $Filter -File -Force -ErrorAction Stop)
+            $children = @(Get-ChildItem -LiteralPath $folder -Directory -Force -ErrorAction Stop)
         } catch {
             $PSCmdlet.ThrowTerminatingError($_)
         }

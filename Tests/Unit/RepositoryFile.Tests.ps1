@@ -60,6 +60,23 @@ Describe 'Get-TestRepositoryFile' -Tag 'Unit', 'Gate' {
             $names[0] | Should-Be 'Core/Get-Thing.ps1'
         }
 
+        It 'finds the scripts in a hidden folder, and a hidden script' {
+            & $script:newFile $script:root '.github/scripts/Invoke-Scan.ps1'
+            & $script:newFile $script:root 'Core/.hidden.ps1'
+            # A name that starts with a dot is hidden on Linux and macOS. On Windows it takes the
+            # attribute.
+            foreach ($name in '.github', 'Core/.hidden.ps1') {
+                $item = Get-Item -LiteralPath (Join-Path -Path $script:root -ChildPath $name) -Force
+                $item.Attributes = $item.Attributes -bor [System.IO.FileAttributes]::Hidden
+            }
+
+            $found = @(Get-TestRepositoryFile -RepositoryRoot $script:root)
+
+            $names = @(& $script:relativeNames $script:root $found)
+            $names | Should-BeCollection -Count 2
+            $names | Should-ContainCollection @('.github/scripts/Invoke-Scan.ps1', 'Core/.hidden.ps1')
+        }
+
         It 'keeps a folder named out that is not directly under the root' {
             & $script:newFile $script:root 'Tests/out/Get-Thing.ps1'
 

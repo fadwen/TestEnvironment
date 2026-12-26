@@ -98,6 +98,17 @@ Describe 'Measure-CommandStyle' -Tag 'Unit', 'Build' {
                 & $script:WriteFixture $fixture '.git/hooks/hook.ps1' @('gci .')
                 & $script:WriteFixture $fixture 'out/staged.ps1' @('gci .')
                 & $script:WriteFixture $fixture 'outline.ps1' @('gci .')
+                & $script:WriteFixture $fixture 'Tests/Stubs/stub.ps1' @('gci .')
+                & $script:WriteFixture $fixture 'module.psm1' @('gci .')
+                # A worktree has a .git file and a clone a .git folder. Both are other repositories.
+                & $script:WriteFixture $fixture '.claude/worktrees/copy/.git' @('gitdir: elsewhere')
+                & $script:WriteFixture $fixture '.claude/worktrees/copy/Core/copy.ps1' @('gci .')
+                & $script:WriteFixture $fixture 'vendor/other/.git/hooks/hook.ps1' @('gci .')
+                & $script:WriteFixture $fixture 'vendor/other/other.ps1' @('gci .')
+                # A name that starts with a dot is hidden on Linux and macOS. On Windows it takes the
+                # attribute, so that the listing meets a hidden folder on every platform.
+                $dotFolder = Get-Item -LiteralPath (Join-Path -Path $fixture -ChildPath '.github') -Force
+                $dotFolder.Attributes = $dotFolder.Attributes -bor [System.IO.FileAttributes]::Hidden
 
                 $script:Result = $null
                 if ($null -ne $script:Pwsh) {
@@ -164,7 +175,7 @@ Describe 'Measure-CommandStyle' -Tag 'Unit', 'Build' {
                     Should-BeLikeString "*'Use-Shared' is defined with different parameters*"
             }
 
-            It 'measures .github and outline.ps1, and leaves out .git and out' {
+            It 'measures .github and leaves out .git, out, the stubs, and a nested worktree and clone' {
                 if ($null -eq $script:Pwsh) {
                     Set-ItResult -Skipped -Because 'PowerShell 7 is not installed on this host'
                     return
@@ -173,9 +184,10 @@ Describe 'Measure-CommandStyle' -Tag 'Unit', 'Build' {
                 $found = @($script:Result.Calls |
                         Where-Object { $_ -notlike 'calls.ps1:*' -and $_ -notlike 'blocks.Tests.ps1:*' })
 
-                $found | Should-BeCollection -Count 2
+                $found | Should-BeCollection -Count 3 -Because ($found -join ', ')
                 $found | Should-ContainCollection @(
                     ('.github{0}scripts{0}workflow.ps1:1:Alias:gci' -f [System.IO.Path]::DirectorySeparatorChar)
+                    'module.psm1:1:Alias:gci'
                     'outline.ps1:1:Alias:gci'
                 )
             }
@@ -201,7 +213,7 @@ Describe 'Measure-CommandStyle' -Tag 'Unit', 'Build' {
                 @($script:Result.SummaryType)[0] | Should-Be 'TestEnvironment.Build.CommandStyleCount'
                 $expected = @(
                     '(root):Positional:Join-Path:2'
-                    '(root):Alias:gci:2'
+                    '(root):Alias:gci:3'
                     '(root):PesterBlock:It:1'
                     '.github:Alias:gci:1'
                 )

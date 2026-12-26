@@ -14,7 +14,9 @@ because it resolves every command that the repository calls, which takes about 2
 The files measured are the .ps1 and .psm1 files that git tracks under -Path, apart from the
 generated stubs under Tests/Stubs, so that the result does not depend on what else is in the working
 tree. A folder outside a git repository, or any folder where git is not installed, is walked
-instead, leaving out out/, .git and Tests/Stubs.
+instead, by the function the contract tests list the repository with. The walk leaves out .git and
+out/ directly under the folder, Tests/Stubs, and any folder below it that holds a git worktree or a
+clone, because such a folder is a second copy of the module or another repository.
 
 A call is counted when its name is an alias, when more than one argument binds by position, or when
 its one positional argument is not the first argument. A value counts as named only when the
@@ -105,16 +107,17 @@ if ($inRepository) {
         })
     $skipped = @($stubRoot)
 } else {
-    $candidates = @(Get-ChildItem -LiteralPath $measureRoot -Recurse -File -Include '*.ps1', '*.psm1' |
-            ForEach-Object { $_.FullName })
+    $helperRoot = Join-Path -Path (Join-Path -Path $repositoryRoot -ChildPath 'Tests') -ChildPath 'Helpers'
+    . (Join-Path -Path $helperRoot -ChildPath 'RepositoryFile.ps1')
+    $candidates = @(foreach ($filter in '*.ps1', '*.psm1') {
+            Get-TestRepositoryFile -RepositoryRoot $measureRoot -Filter $filter | ForEach-Object { $_.FullName }
+        })
     $skipped = @(
         $stubRoot
-        (Join-Path -Path $measureRoot -ChildPath 'out')
-        (Join-Path -Path $measureRoot -ChildPath '.git')
         (Join-Path -Path (Join-Path -Path $measureRoot -ChildPath 'Tests') -ChildPath 'Stubs')
     )
 }
-# A folder matches only with the separator after it, so that .git does not also take .github.
+# A folder matches only with the separator after it, so that Stubs does not also take StubsOfMine.
 $skippedFolders = @($skipped | ForEach-Object { $_.TrimEnd($separator) + $separator })
 $files = @($candidates | Where-Object {
         $filePath = $_
