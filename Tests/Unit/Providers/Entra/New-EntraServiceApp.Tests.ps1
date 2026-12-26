@@ -283,10 +283,28 @@ Describe 'New-EntraServiceApp' -Tag 'Unit', 'Safety' {
                 . (Join-Path -Path $script:ModuleRoot -ChildPath 'Tests/Helpers/AnsweringHost.ps1')
             }
 
-            It 'is asked once, and <Case>' -ForEach @(
-                @{ Case = 'a No changes nothing'; Answer = 'No'; Changes = 0; Removals = 0 }
-                @{ Case = 'a Yes covers the deletion, the new app and the old key'; Answer = 'Yes'
-                    Changes = 2; Removals = 1
+            It 'is asked once, names all that is deleted, and <Case>' -ForEach @(
+                @{ Case = 'a No changes nothing'; InTenant = $true; HasKey = $true; Answer = 'No'
+                    Expected = '*Delete the existing app client-1, create *remove*AB12AB12*private key*'
+                    Sent = @()
+                }
+                @{ Case = 'a Yes covers the deletion, the new app and the old key'; InTenant = $true
+                    HasKey = $true; Answer = 'Yes'
+                    Expected = '*Delete the existing app client-1, create *remove*AB12AB12*private key*'
+                    Sent = 'DELETE /applications/object-1', 'POST /applications', 'REMOVE'
+                }
+                @{ Case = 'a Yes removes the key of an app that is already gone, without -Force'; InTenant = $false
+                    HasKey = $true; Answer = 'Yes'
+                    Expected = '*"Create an application and *remove*AB12AB12*private key*'
+                    Sent = 'POST /applications', 'REMOVE'
+                }
+                @{ Case = 'a No keeps the key of an app that is already gone'; InTenant = $false; HasKey = $true
+                    Answer = 'No'; Expected = '*"Create an application and *remove*AB12AB12*private key*'
+                    Sent = @()
+                }
+                @{ Case = 'no certificate is named when none is removed'; InTenant = $true; HasKey = $false
+                    Answer = 'Yes'; Expected = '*Delete the existing app client-1, create an application*Contoso"*'
+                    Sent = 'DELETE /applications/object-1', 'POST /applications'
                 }
             ) {
                 # A mock cannot answer a prompt, so the command runs in a runspace whose host does, with
@@ -294,17 +312,19 @@ Describe 'New-EntraServiceApp' -Tag 'Unit', 'Safety' {
                 $recordPath = Join-Path -Path $TestDrive -ChildPath ('{0}.json' -f [guid]::NewGuid())
                 $record = @{
                     tenantId = 'tenant-1'; clientId = 'client-1'; certificateThumbprint = 'AB12' * 10
+                    keyProtection = $(if ($HasKey) { 'CertificateStore' } else { 'SecretStore' })
                 }
                 [System.IO.File]::WriteAllText($recordPath, ($record | ConvertTo-Json))
                 $manifest = (Get-Module -Name TestEnvironment).Path -replace '\.psm1$', '.psd1'
 
                 # A later question, which there must not be, is answered Yes.
-                $answers = @{ Answer = $Answer, 'Yes', 'Yes'; Argument = $manifest, $recordPath }
+                $answers = @{ Answer = $Answer, 'Yes', 'Yes'; Argument = $manifest, $recordPath, $InTenant }
                 $run = Invoke-WithAnswer @answers -ScriptBlock {
-                    param($Manifest, $RecordPath)
+                    param($Manifest, $RecordPath, $InTenant)
                     Import-Module -Name $Manifest
                     & (Get-Module -Name TestEnvironment) {
-                        param($RecordPath)
+                        param($RecordPath, $InTenant)
+                        $script:AppInTenant = $InTenant
                         $script:Sent = [System.Collections.Generic.List[string]]::new()
                         $script:RecordPathInModule = $RecordPath
                         $script:EntraConnection = @{
@@ -321,25 +341,26 @@ Describe 'New-EntraServiceApp' -Tag 'Unit', 'Safety' {
                             $script:Sent.Add("$Method $Path")
                             switch ("$Method $Path") {
                                 'GET /applications' {
-                                    [PSCustomObject]@{
-                                        id = 'object-1'; appId = 'client-1'; displayName = 'ZZ-TEST-ServiceApp'
+                                    if ($script:AppInTenant) {
+                                        [PSCustomObject]@{
+                                            id = 'object-1'; appId = 'client-1'; displayName = 'ZZ-TEST-ServiceApp'
+                                        }
                                     }
                                 }
                                 'POST /applications' { [PSCustomObject]@{ id = 'object-2'; appId = 'client-2' } }
                                 'POST /servicePrincipals' { [PSCustomObject]@{ id = 'principal-2' } }
                             }
                         }
-                        New-EntraServiceApp -Force -InformationAction Ignore -WarningAction SilentlyContinue
+                        $quiet = @{ InformationAction = 'Ignore'; WarningAction = 'SilentlyContinue' }
+                        New-EntraServiceApp -Force:$InTenant @quiet
                         $script:Sent
-                    } $RecordPath
+                    } $RecordPath $InTenant
                 }
 
                 $run.Question | Should-BeCollection -Count 1
-                $run.Question[0] | Should-BeLikeString '*Delete the existing app client-1*and create one*'
-                $sent = @($run.Output)
-                @($sent | Where-Object { $_ -in 'DELETE /applications/object-1', 'POST /applications' }).Count |
-                    Should-Be $Changes
-                @($sent | Where-Object { $_ -eq 'REMOVE' }).Count | Should-Be $Removals
+                $run.Question[0] | Should-BeLikeString $Expected
+                $changes = 'DELETE /applications/object-1', 'POST /applications', 'REMOVE'
+                (@($run.Output | Where-Object { $_ -in $changes }) -join '; ') | Should-Be ($Sent -join '; ')
             }
         }
 
