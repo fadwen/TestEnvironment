@@ -45,7 +45,8 @@ function ConvertTo-TestConsoleRow {
                 [System.StringComparer]::OrdinalIgnoreCase)
             foreach ($property in $row.PSObject.Properties) {
                 if ($property.Name -eq 'Unread') { continue }
-                $copy[$property.Name] = if ($unreadNames -contains $property.Name) { 'unknown' } else { $property.Value }
+                $isUnread = $unreadNames -contains $property.Name
+                $copy[$property.Name] = if ($isUnread) { 'unknown' } else { $property.Value }
             }
             [PSCustomObject]$copy
         }
