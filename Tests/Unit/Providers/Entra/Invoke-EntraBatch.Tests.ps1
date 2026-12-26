@@ -530,9 +530,73 @@ Describe 'Invoke-EntraBatch' -Tag 'Unit' {
 
                     $result.Count | Should-Be 1
                     $result[0].Success | Should-BeFalse
-                    $result[0].Error | Should-MatchString 'Still failing'
+                    $result[0].Error | Should-Be 'Still failing after 2 pass(es). Last answer: HTTP 429'
                     Should-Invoke Invoke-EntraRequest -Times 2 -Exactly
                     Should-Invoke Start-Sleep -Times 1 -Exactly
+                }
+            }
+
+            It 'keeps the last answer of a request that ran out of passes, not an earlier one' {
+                InModuleScope TestEnvironment {
+                    # Throttled first, then refused because the property has not replicated: the
+                    # second is what stopped it.
+                    $script:Pass = 0
+                    Mock Invoke-EntraRequest {
+                        $script:Pass++
+                        if ($script:Pass -eq 1) {
+                            return [PSCustomObject]@{ responses = @([PSCustomObject]@{ id = '0'; status = 429; body = $null }) }
+                        }
+                        $graphError = [PSCustomObject]@{
+                            code = 'Request_BadRequest'
+                            message = 'The following extension properties are not available: extension_1_x.'
+                        }
+                        $failed = [PSCustomObject]@{ id = '0'; status = 400; body = [PSCustomObject]@{ error = $graphError } }
+                        [PSCustomObject]@{ responses = @($failed) }
+                    }
+
+                    $batchArgs = @{
+                        Connection = $script:TestConnection
+                        MaxRetry = 2
+                        RetryOnErrorMatch = 'extension properties are not available'
+                        WarningAction = 'SilentlyContinue'
+                        Request = @([PSCustomObject]@{ Reference = 'r1'; Method = 'PATCH'; Url = '/users/1' })
+                    }
+                    $result = @(Invoke-EntraBatch @batchArgs)
+
+                    $result | Should-BeCollection -Count 1
+                    $result[0].Success | Should-BeFalse
+                    $result[0].Status | Should-Be 400
+                    $result[0].Body.error.code | Should-Be 'Request_BadRequest'
+                    $result[0].Error | Should-Be ('Still failing after 2 pass(es). Last answer: HTTP 400, ' +
+                        'Request_BadRequest: The following extension properties are not available: extension_1_x.')
+                }
+            }
+
+            It 'keeps the error of a batch call that failed on the last pass, with <Case>' -ForEach @(
+                @{ Case = 'a status'; Status = 503; Expected = 'HTTP 503, the batch call failed' }
+                @{ Case = 'no answer at all'; Status = 0; Expected = 'the batch call failed' }
+            ) {
+                InModuleScope TestEnvironment -Parameters @{ Status = $Status; Expected = $Expected } {
+                    param($Status, $Expected)
+                    $script:TestStatus = $Status
+                    Mock Invoke-EntraRequest {
+                        $failure = [System.Exception]::new('the batch call failed')
+                        $failure.Data['EntraMayHaveRun'] = $true
+                        $failure.Data['EntraStatusCode'] = $script:TestStatus
+                        throw $failure
+                    }
+
+                    $batchArgs = @{
+                        Connection = $script:TestConnection
+                        MaxRetry = 2
+                        WarningAction = 'SilentlyContinue'
+                        Request = @([PSCustomObject]@{ Reference = 'r1'; Method = 'GET'; Url = '/users/1' })
+                    }
+                    $result = @(Invoke-EntraBatch @batchArgs)
+
+                    $result | Should-BeCollection -Count 1
+                    $result[0].Status | Should-Be $Status
+                    $result[0].Error | Should-Be "Still failing after 2 pass(es). Last answer: $Expected"
                 }
             }
 

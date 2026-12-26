@@ -150,7 +150,8 @@ function Test-EntraEnvironment {
         if ($requests.Count -gt 0) {
             foreach ($result in (Invoke-EntraBatch -Request $requests.ToArray() -Connection $connection -Activity 'Reading memberships')) {
                 if (-not $result.Success) {
-                    Write-Warning "Could not read the members of '$($result.Reference)' (HTTP $($result.Status)). They are counted as missing."
+                    Write-Warning ("The members of '$($result.Reference)' could not be read and are counted as " +
+                        "missing: $($result.Error)")
                     continue
                 }
                 foreach ($member in @($result.Body.value)) {

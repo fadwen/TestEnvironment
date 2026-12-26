@@ -330,6 +330,12 @@ All notable changes to this module are recorded here. Format follows
 
 ### Fixed
 
+- **A Graph request that runs out of retries says why.** On Entra, a request in a batch that still failed
+  after the last pass was reported as `Still failing after 5 retry pass(es)`, with no status. The error
+  now carries the status and the text of Graph's last answer, so a throttled request can be told from
+  one that names an object Graph has not replicated yet. The error about users that could not be tagged
+  and the warning about members that could not be read name the reason too. (#420)
+
 - **The Active Directory steps keep nothing of a call once it has returned.** The user, device, group,
   service account and edge case steps and the teardown kept their counts and errors in the module's
   scope. The generated service account passwords stayed there too, in memory, until the module was

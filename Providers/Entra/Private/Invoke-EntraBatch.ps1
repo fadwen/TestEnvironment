@@ -87,7 +87,8 @@
 
     .OUTPUTS
         EntraBatchResult[], one per request, carrying Reference, Success, Status, Body and
-        Error.
+        Error. A request that still failed after the last pass carries the status, body and error
+        of its last answer, and its Error says how many passes it had.
 
     .EXAMPLE
         $requests = foreach ($u in $users) {
@@ -147,9 +148,11 @@
 
     $results = [System.Collections.Generic.List[object]]::new()
     # Each request travels in an envelope of its own, which remembers whether it may already
-    # have run: the caller's objects are not this function's to mark.
+    # have run and what its last answer was: the caller's objects are not this function's to mark.
     $pending = [System.Collections.Generic.List[object]]::new()
-    foreach ($item in $Request) { $pending.Add(@{ Request = $item; MayHaveRun = $false }) }
+    foreach ($item in $Request) {
+        $pending.Add(@{ Request = $item; MayHaveRun = $false; Status = 0; Body = $null; Error = $null })
+    }
 
     $attempt = 0
     $total = $pending.Count
@@ -250,6 +253,9 @@
                         continue
                     }
                     if ($batchMayHaveRun) { $envelope.MayHaveRun = $true }
+                    $envelope.Status = $batchStatus
+                    $envelope.Body = $null
+                    $envelope.Error = $batchError
                     $retryable.Add($envelope)
                 }
                 continue
@@ -312,6 +318,9 @@
                         }
                     }
                     if ($status -ge 500) { $envelope.MayHaveRun = $true }
+                    $envelope.Status = $status
+                    $envelope.Body = $item.body
+                    $envelope.Error = $errorText
                     $retryable.Add($envelope)
                     continue
                 }
@@ -358,15 +367,20 @@
     }
 
     # Anything still pending exhausted the retries. Reported as failures rather than dropped,
-    # so a caller counting results always gets one per request it sent.
+    # so a caller counting results always gets one per request it sent. The last answer is what
+    # tells throttling from an object that has not replicated, so it goes with the result.
     foreach ($envelope in $pending) {
+        # An answer without an error of its own is already described by its status.
+        $lastAnswer = if ($envelope.Status -eq 0 -or $envelope.Error -eq "HTTP $($envelope.Status)") {
+            $envelope.Error
+        } else { "HTTP $($envelope.Status), $($envelope.Error)" }
         $results.Add([PSCustomObject]@{
                 PSTypeName = 'EntraBatchResult'
                 Reference = $envelope.Request.Reference
                 Success = $false
-                Status = 0
-                Body = $null
-                Error = "Still failing after $MaxRetry retry pass(es)"
+                Status = $envelope.Status
+                Body = $envelope.Body
+                Error = "Still failing after $MaxRetry pass(es). Last answer: $lastAnswer"
             })
     }
 
