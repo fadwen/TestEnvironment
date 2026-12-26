@@ -85,11 +85,6 @@ All notable changes to this module are recorded here. Format follows
   question and `-WhatIf` name the certificate. To go on using an app that was deleted in the portal,
   answer No and restore the app there. (#427)
 
-- **`Test-TestEnvironment -Provider Entra` counts the guest that is a member.** One of the four seeded guests is
-  converted to a member on purpose, and the verification told guests from users by their type alone. In a
-  tenant that accepts the invitations it named that guest as an unexpected user and found one guest too
-  few, which no repair could put right. `Compare-TestEnvironment` took it for an employee as well. (#454)
-
 - **A replaced credential record no longer leaves its secret in the vault.** Each `New-TestServiceApp -Force
   -UseSecretStore` on Okta left the key of the app before, and on every provider a run with another
   `-VaultName`, or without `-UseSecretStore`, left the old token, password or client secret, which no
@@ -408,6 +403,11 @@ All notable changes to this module are recorded here. Format follows
   loop for a variable and a hashtable entry. (#147)
 
 ### Fixed
+
+- **`Test-TestEnvironment -Provider Entra` counts the guest that is a member.** One of the four seeded guests is
+  converted to a member on purpose, and the verification told guests from users by their type alone. In a
+  tenant that accepts the invitations it named that guest as an unexpected user and found one guest too
+  few, which no repair could put right. `Compare-TestEnvironment` took it for an employee as well. (#454)
 
 - **An Entra seed keeps all ten directory extensions.** Graph answered every creation on a new schema
   application with success and kept one to five of the ten, so a first seed left the others out with a
