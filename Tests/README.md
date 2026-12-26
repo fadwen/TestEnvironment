@@ -44,10 +44,11 @@ them, the dispatchers included, and `Get-TestConnectionChange` reads a test file
 the file's own mocks taken out.
 `UnitTestGate.ps1` holds every decision `Invoke-UnitTest.ps1` makes about a run - the Pester
 configuration, in which the TestRegistry plugin is off and the coverage report has a name of its own,
-the removal of the files the run wrote for itself, whether it passed, the coverage paths and floor, the time budget, the error preference it runs under, the warnings and
-errors no test captured, the process with a stand-in profile, and the module state the run left -
-as one function each; the script dot-sources it, and `Unit\UnitTestGate.Tests.ps1` proves that each one fails a run
-it should fail. `AnalyzerGate.ps1` does the same for `Invoke-ScriptAnalysis.ps1`, the analyzer step
+the removal of the files the run wrote for itself, whether it passed, the coverage paths and floor,
+the time budget, the error preference it runs under, the warnings and errors no test captured, the
+process with a stand-in profile, and the module state the run left - as one function each; the script
+dot-sources it, and `Unit\UnitTestGate.Tests.ps1` proves that each one fails a run it should fail.
+`AnalyzerGate.ps1` does the same for `Invoke-ScriptAnalysis.ps1`, the analyzer step
 of the quality gate: it runs PSScriptAnalyzer again when the analyzer itself ends with an error,
 never for a finding, says which of the two failed the step, and writes the warning of a run that
 recovered as an annotation GitHub Actions shows. It also lists the files the step analyzes, through
