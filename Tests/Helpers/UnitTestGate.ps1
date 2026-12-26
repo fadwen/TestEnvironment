@@ -157,6 +157,93 @@ function Resolve-UnitTestCoveragePath {
 }
 
 
+function Get-UnitTestConfiguration {
+    <#
+    .SYNOPSIS
+    Gets the Pester configuration of a unit run.
+
+    .DESCRIPTION
+    Runs started side by side on one computer must not share anything, or one fails for what
+    another does. So Pester's TestRegistry plugin, which is on by default, is turned off: every run
+    makes its keys under the one key HKCU:\Software\Pester, and no test here uses the drive it
+    offers. And the coverage report of each run has a file name of its own.
+
+    The order is shuffled with the seed that is given, and Pester returns its result.
+
+    .PARAMETER Path
+    The full path of the test file or folder to run.
+
+    .PARAMETER ShuffleSeed
+    The seed of the order.
+
+    .PARAMETER Verbosity
+    How much Pester writes while it runs.
+
+    .PARAMETER TagFilter
+    Runs only the tests that have one of these tags.
+
+    .PARAMETER CoveragePath
+    The files to measure coverage of. Coverage is off without it.
+
+    .PARAMETER MinimumCoverage
+    The figure that Pester reports the coverage against.
+
+    .EXAMPLE
+    Get-UnitTestConfiguration -Path $testPath -ShuffleSeed 1719944540
+
+    Gets the configuration of a run without coverage.
+
+    .INPUTS
+    None.
+
+    .OUTPUTS
+    PesterConfiguration.
+    #>
+    [CmdletBinding()]
+    [OutputType('PesterConfiguration')]
+    param(
+        [Parameter(Mandatory)]
+        [string]$Path,
+
+        [Parameter(Mandatory)]
+        [int]$ShuffleSeed,
+
+        [Parameter()]
+        [string]$Verbosity = 'Normal',
+
+        [Parameter()]
+        [string[]]$TagFilter,
+
+        [Parameter()]
+        [string[]]$CoveragePath,
+
+        [Parameter()]
+        [double]$MinimumCoverage
+    )
+
+    $configuration = New-PesterConfiguration
+    $configuration.Run.Path = $Path
+    $configuration.Run.PassThru = $true
+    $configuration.Run.Shuffle = $true
+    $configuration.Run.ShuffleSeed = $ShuffleSeed
+    $configuration.Output.Verbosity = $Verbosity
+    $configuration.TestRegistry.Enabled = $false
+    if ($TagFilter) {
+        $configuration.Filter.Tag = $TagFilter
+    }
+
+    if ($CoveragePath) {
+        $reportName = 'TestEnvironment-coverage-{0}.xml' -f [guid]::NewGuid().ToString('N')
+        $configuration.CodeCoverage.Enabled = $true
+        $configuration.CodeCoverage.Path = $CoveragePath
+        $configuration.CodeCoverage.CoveragePercentTarget = $MinimumCoverage
+        $configuration.CodeCoverage.OutputPath = Join-Path -Path ([System.IO.Path]::GetTempPath()) -ChildPath $reportName
+    }
+
+    $configuration
+}
+
+
 function Get-UnitTestDurationBudget {
     <#
     .SYNOPSIS
