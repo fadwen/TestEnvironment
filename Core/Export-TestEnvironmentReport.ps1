@@ -17,6 +17,11 @@ function Export-TestEnvironmentReport {
         one. JSON and HTML have none: JSON must not carry one (RFC 8259), and the HTML page names
         its charset itself. An empty section is an empty file, with nothing in it to misread.
 
+        A section that could not be read, which New-TestEnvironmentReport keeps as $null, is never
+        written as an empty one. JSON has null for it, the HTML heading says unknown in place of the
+        count with a warning under it, and its CSV file has the one column Unread with the name of
+        the section.
+
         JSON is the whole object. CSV is a folder with one file per section, named by the prefix
         and the section, an empty file for an empty section, so the folder always holds one file
         per section. HTML is one page with a heading and a table per section. In the CSV and HTML
@@ -132,7 +137,11 @@ function Export-TestEnvironmentReport {
             }
             foreach ($section in $sections) {
                 $file = Join-Path -Path $OutputPath -ChildPath ('{0}{1}.csv' -f $FilePrefix, $section)
-                $rows = @($Report.$section | ForEach-Object { & $flatten $_ })
+                $rows = @(if ($null -eq $Report.$section) {
+                        [PSCustomObject]@{ Unread = $section }
+                    } else {
+                        $Report.$section | ForEach-Object { & $flatten $_ }
+                    })
                 if ($rows.Count -gt 0) {
                     # CRLF on every platform, as RFC 4180 has it and as Export-Csv writes on Windows.
                     $csv = (@($rows | ConvertTo-Csv @convertToCsv) -join "`r`n") + "`r`n"
@@ -170,6 +179,11 @@ tr:nth-child(even) td { background: #fafbfc; }
             foreach ($line in $Note) { $body.Add(('<p>{0}</p>' -f (& $encode $line))) }
             foreach ($line in $Warning) { $body.Add(('<p class="warn">{0}</p>' -f (& $encode $line))) }
             foreach ($section in $sections) {
+                if ($null -eq $Report.$section) {
+                    $body.Add(('<h2>{0} (unknown)</h2>' -f (& $encode $section)))
+                    $body.Add('<p class="warn">This section could not be read.</p>')
+                    continue
+                }
                 $rows = @($Report.$section | ForEach-Object { & $flatten $_ })
                 $body.Add(('<h2>{0} ({1})</h2>' -f (& $encode $section), $rows.Count))
                 # ConvertTo-Html -Fragment encodes its input, so seeded names carrying accented
