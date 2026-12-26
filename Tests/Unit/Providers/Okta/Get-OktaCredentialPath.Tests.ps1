@@ -28,7 +28,7 @@ Describe 'Get-OktaCredentialPath' -Tag 'Unit', 'Private', 'Safety' {
 
         It 'derives the record path from the org host when the path is only white space' {
             InModuleScope TestEnvironment {
-                Mock Get-TestCredentialRoot { 'C:\root' }
+                Mock Get-TestCredentialRoot { 'TestDrive:/.testenvironment' }
                 Mock Test-Path { $false }
 
                 $resolved = Get-OktaCredentialPath -OrgUrl 'https://trial-1.okta.com' -Path '   '

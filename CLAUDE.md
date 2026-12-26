@@ -833,7 +833,12 @@ used only behind a capability `Get-TestRuntime` detected, the way `Invoke-TestWe
 module under 5.1 to catch it, and then runs the whole suite there, because 5.1 also differs at run
 time in ways a suite run on 7 cannot see: string bodies sent as Latin-1, responses decoded by their
 declared charset, a name above the basic plane measured one longer, a parameter the 7 suite passed
-that 5.1 does not have. The build script under `Build/` is 7.6-only, which is fine: it never ships.
+that 5.1 does not have. The `linux` job runs the suite as well, because the module behaves differently
+there on purpose - it refuses to save a secret that it cannot encrypt, and restricts files with chmod -
+and a Windows runner can only pretend. So a test says nothing about the platform unless the platform is
+its subject: one that saves a credential record calls `Set-TestStandInEncryption` from
+`Tests/Helpers/StandInEncryption.ps1`, one about a platform mocks `Get-TestRuntime`, and a path in a mock
+is under `TestDrive:`, never `C:\`, which `Join-Path` refuses there. The build script under `Build/` is 7.6-only, which is fine: it never ships.
 
 ## Checks
 

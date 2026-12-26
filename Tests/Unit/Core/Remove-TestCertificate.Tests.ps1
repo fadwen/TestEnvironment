@@ -1,5 +1,9 @@
 #Requires -Modules @{ ModuleName = 'Pester'; ModuleVersion = '6.3.0' }
 
+# Evaluated at discovery, because -Skip is decided before any BeforeAll runs. Remove-Item has
+# -DeleteKey from the certificate drive, which only Windows has, so a mock lacks it elsewhere.
+$script:OnWindows = ($PSVersionTable.PSEdition -eq 'Desktop') -or ($env:OS -eq 'Windows_NT')
+
 BeforeAll {
     $unitRoot = Split-Path -Path $PSScriptRoot -Parent
     $moduleRoot = Split-Path -Path (Split-Path -Path $unitRoot -Parent) -Parent
@@ -21,7 +25,7 @@ Describe 'Remove-TestCertificate' -Tag 'Unit', 'Private', 'Safety' {
 
     Context 'Core Functionality' {
 
-        It 'deletes the key with the certificate on Windows, by its thumbprint in the personal store' {
+        It 'deletes the key with the certificate on Windows, by its thumbprint in the personal store' -Skip:(-not $script:OnWindows) {
             InModuleScope TestEnvironment {
                 Remove-TestCertificate -Thumbprint ('AB12' * 10) -Confirm:$false | Should-BeTrue
 
@@ -70,7 +74,7 @@ Describe 'Remove-TestCertificate' -Tag 'Unit', 'Private', 'Safety' {
             }
         }
 
-        It 'ends with the error when the store refuses the removal' {
+        It 'ends with the error when the store refuses the removal' -Skip:(-not $script:OnWindows) {
             InModuleScope TestEnvironment {
                 Mock Remove-Item { throw 'Access is denied.' }
 

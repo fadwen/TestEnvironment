@@ -24,6 +24,7 @@ BeforeAll {
     if (-not (Get-Module TestEnvironment)) {
         Import-Module (Join-Path -Path $script:ModuleRoot -ChildPath 'TestEnvironment.psd1')
     }
+    . (Join-Path -Path $PSScriptRoot -ChildPath '../../../Helpers/StandInEncryption.ps1')
 }
 
 AfterAll {
@@ -31,7 +32,7 @@ AfterAll {
     # so that the file the shuffle runs next does not meet them.
     InModuleScope TestEnvironment {
         Remove-Variable -Scope Script -ErrorAction SilentlyContinue -Name @(
-            'OnWindows', 'TestRecord', 'TestVault'
+            'TestRecord', 'TestVault'
         )
     }
 }
@@ -40,6 +41,7 @@ AfterAll {
 Describe 'Export-FreeIPACredential' -Tag 'Unit', 'Private', 'Safety' {
 
     BeforeEach {
+        Set-TestStandInEncryption
         InModuleScope TestEnvironment {
             # The whole folder goes, not just the record, so every test starts from a profile
             # with no record folder, whichever ran before it: the ACL test has to see the export
@@ -47,7 +49,6 @@ Describe 'Export-FreeIPACredential' -Tag 'Unit', 'Private', 'Safety' {
             $script:TestRecord = Join-Path -Path (Join-Path -Path $TestDrive -ChildPath 'creds') -ChildPath 'ipa.example.com.freeipa.json'
             Remove-Item -LiteralPath (Split-Path -Path $script:TestRecord -Parent) -Recurse -Force -ErrorAction SilentlyContinue
             $script:TestVault = @{}
-            $script:OnWindows = ($PSVersionTable.PSEdition -eq 'Desktop') -or ($env:OS -eq 'Windows_NT')
             Mock Initialize-TestSecretVault { [PSCustomObject]@{ Available = $true } }
             Mock Set-TestVaultSecret { $script:TestVault[$SecretName] = ConvertFrom-TestSecureString -SecureString $Secret }
             Mock Get-TestVaultSecret { $script:TestVault[$SecretName] }
@@ -56,18 +57,14 @@ Describe 'Export-FreeIPACredential' -Tag 'Unit', 'Private', 'Safety' {
 
     Context 'Core Functionality' {
 
-        It 'never writes the password as plaintext where the platform can protect it, and reads it and the CA back unchanged' {
+        It 'never writes the password as plaintext, and reads it and the CA back unchanged' {
             InModuleScope TestEnvironment {
                 $written = Export-FreeIPACredential -Path $script:TestRecord -BaseUrl 'https://ipa.example.com' -Username 'zz-test-automation' -Password (ConvertTo-TestSecureString -PlainText 'SECRET-PASSWORD') -CaCertificate "-----BEGIN CERTIFICATE-----`nabc`n-----END CERTIFICATE-----" -Confirm:$false -WarningAction SilentlyContinue
                 $written | Should-HaveType 'TestCredentialRecordFile'
 
                 $text = [System.IO.File]::ReadAllText($script:TestRecord)
-                if ($script:OnWindows) {
-                    $written.Protection | Should-Be 'DPAPI'
-                    $text | Should-NotMatchString 'SECRET-PASSWORD'
-                } else {
-                    $written.Protection | Should-Be 'None'
-                }
+                $written.Protection | Should-Be 'DPAPI'
+                $text | Should-NotMatchString 'SECRET-PASSWORD'
                 $text | Should-MatchString '"provider": *"FreeIPA"'
 
                 $back = Import-FreeIPACredential -Path $script:TestRecord -WarningAction SilentlyContinue

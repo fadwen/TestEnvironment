@@ -95,6 +95,10 @@ $sets = [ordered]@{
         'Get-DnsServerResourceRecord', 'Get-DnsServerZone', 'Remove-DnsServerResourceRecord'
         'Remove-DnsServerZone'
     )
+    # No module of this name exists. PowerShell has these three commands on Windows only. Two of them
+    # are in Microsoft.PowerShell.Security, which Linux and macOS have without them, so a stub under
+    # that name would hide the rest of it there. On Windows the real commands are found first.
+    'WindowsOnlyCommand' = @('Get-Acl', 'Resolve-DnsName', 'Set-Acl')
 }
 
 $safeType = @(

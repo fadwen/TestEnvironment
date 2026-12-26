@@ -6,6 +6,9 @@
     still signs afterwards. What Import does with a file it cannot trust is in its own suite.
 #>
 
+# Evaluated at discovery, because -Skip is decided before any BeforeAll runs.
+$script:OnWindows = ($PSVersionTable.PSEdition -eq 'Desktop') -or ($env:OS -eq 'Windows_NT')
+
 BeforeAll {
     $unitRoot = Split-Path -Path (Split-Path -Path $PSScriptRoot -Parent) -Parent
     $script:ModuleRoot = Split-Path -Path (Split-Path -Path $unitRoot -Parent) -Parent
@@ -15,6 +18,7 @@ BeforeAll {
     if (-not (Get-Module TestEnvironment)) {
         Import-Module (Join-Path -Path $script:ModuleRoot -ChildPath 'TestEnvironment.psd1')
     }
+    . (Join-Path -Path $PSScriptRoot -ChildPath '../../../Helpers/StandInEncryption.ps1')
 
     $script:Scratch = Join-Path -Path ([System.IO.Path]::GetTempPath()) -ChildPath "okta-cred-$([Guid]::NewGuid())"
     New-Item -ItemType Directory -Path $script:Scratch -Force | Out-Null
@@ -43,6 +47,7 @@ AfterAll {
 Describe 'Export-OktaAppCredential' -Tag 'Unit', 'Private', 'Safety' {
 
     BeforeEach {
+        Set-TestStandInEncryption
         InModuleScope TestEnvironment {
             $script:Jwk = [ordered]@{
                 kty = 'RSA'; kid = 'test-kid'; alg = 'RS256'
@@ -154,26 +159,24 @@ Describe 'Export-OktaAppCredential' -Tag 'Unit', 'Private', 'Safety' {
             }
         }
 
-        It 'restricts the credential file to the current user' {
+        It 'restricts the credential file to the current user' -Skip:(-not $script:OnWindows) {
             InModuleScope TestEnvironment {
-                if ($PSVersionTable.PSEdition -eq 'Desktop' -or $IsWindows) {
-                    $path = Join-Path -Path $script:Scratch -ChildPath 'acl.json'
-                    $credentialArgs = @{
-                        Path = $path
-                        OrgUrl = 'https://trial-1.okta.com'
-                        ClientId = '0oaTEST'
-                        AppId = '0oaTEST'
-                        Label = 'Lab'
-                        Scopes = @('okta.users.manage')
-                        PrivateJwk = $script:Jwk
-                        Confirm = $false
-                    }
-                    $null = Export-OktaAppCredential @credentialArgs
-
-                    $acl = Get-Acl -Path $path
-                    $acl.AreAccessRulesProtected | Should-BeTrue
-                    @($acl.Access).Count | Should-Be 1
+                $path = Join-Path -Path $script:Scratch -ChildPath 'acl.json'
+                $credentialArgs = @{
+                    Path = $path
+                    OrgUrl = 'https://trial-1.okta.com'
+                    ClientId = '0oaTEST'
+                    AppId = '0oaTEST'
+                    Label = 'Lab'
+                    Scopes = @('okta.users.manage')
+                    PrivateJwk = $script:Jwk
+                    Confirm = $false
                 }
+                $null = Export-OktaAppCredential @credentialArgs
+
+                $acl = Get-Acl -Path $path
+                $acl.AreAccessRulesProtected | Should-BeTrue
+                @($acl.Access).Count | Should-Be 1
             }
         }
     }

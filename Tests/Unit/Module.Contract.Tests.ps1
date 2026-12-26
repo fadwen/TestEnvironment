@@ -3404,7 +3404,10 @@ function Set-Other($OtherSecret, $Other) { }
         $map.Count | Should-BeGreaterThan 80
         $map['get-content'] | Should-Be 'Path'
         $map['microsoft.powershell.management\get-content'] | Should-Be 'Path'
-        $map['Get-Acl'] | Should-Be 'Path'
+        # PowerShell has the cmdlet on Windows only.
+        $onWindows = $PSVersionTable.PSVersion.Major -lt 6 -or $IsWindows
+        $map.ContainsKey('Get-Acl') | Should-Be $onWindows
+        if ($onWindows) { $map['Get-Acl'] | Should-Be 'Path' }
         $map['Out-File'] | Should-Be 'FilePath'
         $map['Tee-Object'] | Should-Be 'FilePath'
         $map.ContainsKey('Split-Path') | Should-BeFalse

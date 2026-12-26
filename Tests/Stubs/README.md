@@ -18,6 +18,11 @@ with RSAT does not.
 The stubs do not weaken the suites. Every command a test relies on is still mocked; the
 stub only makes the command exist so the mock can be attached.
 
+`WindowsOnlyCommand` is not a module that exists. PowerShell has `Get-Acl`, `Set-Acl` and
+`Resolve-DnsName` on Windows only, in modules whose names exist on Linux and macOS as well or that
+Windows alone has, so their stand-ins are in a module with a name of its own. On Windows the real
+commands are found first.
+
 ## Provenance
 
 The `.psm1` files are **generated, not hand-written** - do not edit them directly. Each

@@ -24,6 +24,7 @@ BeforeAll {
     if (-not (Get-Module TestEnvironment)) {
         Import-Module (Join-Path -Path $script:ModuleRoot -ChildPath 'TestEnvironment.psd1')
     }
+    . (Join-Path -Path $PSScriptRoot -ChildPath '../../../Helpers/StandInEncryption.ps1')
 }
 
 AfterAll {
@@ -41,6 +42,7 @@ AfterAll {
 Describe 'Saved OneLogin app secrets' -Tag 'Unit', 'Private', 'Safety' {
 
     BeforeEach {
+        Set-TestStandInEncryption
         $root = Join-Path -Path $TestDrive -ChildPath ([Guid]::NewGuid().ToString('N'))
         $null = New-Item -ItemType Directory -Path $root
         InModuleScope TestEnvironment -Parameters @{ Root = $root } {

@@ -24,6 +24,7 @@ BeforeAll {
     if (-not (Get-Module TestEnvironment)) {
         Import-Module (Join-Path -Path $script:ModuleRoot -ChildPath 'TestEnvironment.psd1')
     }
+    . (Join-Path -Path $PSScriptRoot -ChildPath '../../../Helpers/StandInEncryption.ps1')
 }
 
 AfterAll {
@@ -31,7 +32,7 @@ AfterAll {
     # so that the file the shuffle runs next does not meet them.
     InModuleScope TestEnvironment {
         Remove-Variable -Scope Script -ErrorAction SilentlyContinue -Name @(
-            'OnWindows', 'TestRecord', 'TestVault'
+            'TestRecord', 'TestVault'
         )
     }
 }
@@ -40,6 +41,7 @@ AfterAll {
 Describe 'Export-AuthentikCredential' -Tag 'Unit', 'Private', 'Safety' {
 
     BeforeEach {
+        Set-TestStandInEncryption
         InModuleScope TestEnvironment {
             # The whole folder goes, not just the record, so every test starts from a profile
             # with no record folder, whichever ran before it: the ACL test has to see the export
@@ -47,8 +49,6 @@ Describe 'Export-AuthentikCredential' -Tag 'Unit', 'Private', 'Safety' {
             $script:TestRecord = Join-Path -Path (Join-Path -Path $TestDrive -ChildPath 'creds') -ChildPath 'auth.example.com.serviceaccount.json'
             Remove-Item -LiteralPath (Split-Path -Path $script:TestRecord -Parent) -Recurse -Force -ErrorAction SilentlyContinue
             $script:TestVault = @{}
-            # Module scope, because an InModuleScope block cannot see the test file's variables.
-            $script:OnWindows = ($PSVersionTable.PSEdition -eq 'Desktop') -or ($env:OS -eq 'Windows_NT')
             Mock Initialize-TestSecretVault { [PSCustomObject]@{ Available = $true } }
             Mock Set-TestVaultSecret { $script:TestVault[$SecretName] = ConvertFrom-TestSecureString -SecureString $Secret }
             Mock Get-TestVaultSecret { $script:TestVault[$SecretName] }
@@ -57,19 +57,14 @@ Describe 'Export-AuthentikCredential' -Tag 'Unit', 'Private', 'Safety' {
 
     Context 'Core Functionality' {
 
-        It 'never writes the token as plaintext where the platform can protect it, and reads it back unchanged' {
+        It 'never writes the token as plaintext, and reads it back unchanged' {
             InModuleScope TestEnvironment {
                 $written = Export-AuthentikCredential -Path $script:TestRecord -BaseUrl 'https://auth.example.com' -Username 'zz-test-automation' -UserPk 42 -Token (ConvertTo-TestSecureString -PlainText 'SECRET-TOKEN-VALUE') -Confirm:$false -WarningAction SilentlyContinue
                 $written | Should-HaveType 'TestCredentialRecordFile'
 
                 $text = [System.IO.File]::ReadAllText($script:TestRecord)
-                if ($script:OnWindows) {
-                    $written.Protection | Should-Be 'DPAPI'
-                    $text | Should-NotMatchString 'SECRET-TOKEN-VALUE'
-                } else {
-                    # Off Windows there is no DPAPI, and the fallback says so loudly.
-                    $written.Protection | Should-Be 'None'
-                }
+                $written.Protection | Should-Be 'DPAPI'
+                $text | Should-NotMatchString 'SECRET-TOKEN-VALUE'
 
                 $back = Import-AuthentikCredential -Path $script:TestRecord -WarningAction SilentlyContinue
                 $back.Token | Should-Be 'SECRET-TOKEN-VALUE'

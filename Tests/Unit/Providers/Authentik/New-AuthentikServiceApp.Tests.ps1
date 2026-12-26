@@ -16,6 +16,7 @@ BeforeAll {
     if (-not (Get-Module TestEnvironment)) {
         Import-Module (Join-Path -Path $script:ModuleRoot -ChildPath 'TestEnvironment.psd1')
     }
+    . (Join-Path -Path $PSScriptRoot -ChildPath '../../../Helpers/StandInEncryption.ps1')
 }
 
 AfterAll {
@@ -33,6 +34,7 @@ AfterAll {
 Describe 'New-AuthentikServiceApp' -Tag 'Unit', 'Public', 'Safety' {
 
     BeforeEach {
+        Set-TestStandInEncryption
         InModuleScope TestEnvironment {
             Mock Get-AuthentikConnection {
                 @{ BaseUrl = 'https://auth.example.com'; AuthorizationHeader = 'Bearer t'; AuthType = 'ApiToken'; Identity = $script:SignedInAs; Prefix = 'ZZ-TEST-'; EmailDomain = 'lab.example.com'; SeedTag = 'ZZ-TEST-seed'; SeedMarker = '[ZZ-TEST-seed]' }
@@ -297,6 +299,9 @@ Describe 'New-AuthentikServiceApp' -Tag 'Unit', 'Public', 'Safety' {
                                 SeedTag = 'ZZ-TEST-seed'; SeedMarker = '[ZZ-TEST-seed]'
                             }
                         }
+                        # A mock does not reach this runspace, and the subject is what comes after the
+                        # guard, which refuses off Windows.
+                        function script:Assert-TestSecretProtection { }
                         function script:Initialize-TestSecretVault { [PSCustomObject]@{ Available = $false } }
                         function script:Remove-AuthentikManagedRole { [PSCustomObject]@{ Message = $null } }
                         function script:Export-AuthentikCredential { $script:Sent.Add('RECORD') }

@@ -45,12 +45,15 @@ BeforeAll {
             function script:ConvertFrom-SecureString {
                 param($SecureString)
                 if ($script:EncryptionFails) { throw 'The system cannot find the file specified.' }
+                # Without DPAPI the real cmdlet only encodes, which the module does not accept.
+                if ($script:TestEnvironmentRuntime.Platform -ne 'Windows') { return 'encrypted' }
                 Microsoft.PowerShell.Security\ConvertFrom-SecureString -SecureString $SecureString
             }
-            # Off Windows, for the commands that must refuse to save a secret there.
+            # Each case says which platform the command is on, whichever the tests run on. Off Windows
+            # is for the commands that must refuse to save a secret there.
             function script:Get-TestRuntime {
-                if (-not $script:OffWindows) { return $script:TestEnvironmentRuntime }
-                [PSCustomObject]@{ Platform = 'Linux'; Capability = $script:TestEnvironmentRuntime.Capability }
+                $platform = if ($script:OffWindows) { 'Linux' } else { 'Windows' }
+                [PSCustomObject]@{ Platform = $platform; Capability = $script:TestEnvironmentRuntime.Capability }
             }
             function script:Get-AuthentikConnection {
                 @{ BaseUrl = 'https://auth.example.com'; Prefix = 'ZZ-TEST-'; SeedTag = 'ZZ-TEST-seed' }
