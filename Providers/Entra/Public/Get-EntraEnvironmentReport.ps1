@@ -20,6 +20,11 @@
         assignedByGroup. The report resolves that group id back to a name, because a report
         that hands you a bare GUID has made you do the interesting half of the work.
 
+        A value that Graph refused to give is reported as unknown and never as none or zero. A
+        warning says how many managers, licence states, member counts or app assignments could not
+        be read, with the first reason. In the report object such a value is $null, and the Unread
+        property of its row names it. The console prints it as unknown.
+
     .PARAMETER OutputFormat
         Console, JSON, HTML or CSV. The file formats are written by the one writer every
         provider shares; CSV is a folder with one file per section. -Format is kept as an alias.
@@ -168,35 +173,64 @@
     # takes twenty seconds, and it is the same six hundred requests either way.
     Write-Verbose "Reading managers and licence states for $($users.Count) user(s)"
 
-    $managerByUserId = @{}
-    if ($users.Count -gt 0) {
-        $managerRequests = foreach ($user in $users) {
-            [PSCustomObject]@{ Reference = $user.id; Method = 'GET'; Url = "/users/$($user.id)/manager?`$select=displayName" }
+    # What each request answered, by its reference, and which ones got no answer. A failed read is
+    # never dropped: these run in one go for every user and group, which is when Graph throttles,
+    # and a group of ninety shown with no members reads as an answer.
+    $readBatch = {
+        param([object[]]$BatchRequest, [string]$Activity, [string]$What, [int]$AbsentStatus)
+
+        $read = @{ Body = @{}; Unread = @{} }
+        if ($BatchRequest.Count -eq 0) { return $read }
+
+        $firstError = $null
+        foreach ($result in (Invoke-EntraBatch -Request $BatchRequest -Connection $connection -Activity $Activity)) {
+            if ($result.Success) {
+                $read.Body[$result.Reference] = $result.Body
+            } elseif ($AbsentStatus -eq 0 -or $result.Status -ne $AbsentStatus) {
+                $read.Unread[$result.Reference] = $true
+                if ($null -eq $firstError) { $firstError = $result.Error }
+            }
         }
-        foreach ($result in (Invoke-EntraBatch -Request @($managerRequests) -Connection $connection -Activity 'Reading managers')) {
-            # A user with no manager answers 404 here. Three of the core users are like that
-            # on purpose, so it is a value rather than a failure.
-            if ($result.Success -and $result.Body) { $managerByUserId[$result.Reference] = $result.Body.displayName }
+        if ($read.Unread.Count -gt 0) {
+            $unreadText = $What -f $read.Unread.Count, $BatchRequest.Count
+            Write-Warning "Could not read the $unreadText, reported as unknown. First error: $firstError"
         }
+        $read
     }
 
-    $licenseStatesByUserId = @{}
-    if ($users.Count -gt 0) {
-        $licenceRequests = foreach ($user in $users) {
-            [PSCustomObject]@{ Reference = $user.id; Method = 'GET'; Url = "/users/$($user.id)?`$select=licenseAssignmentStates" }
-        }
-        foreach ($result in (Invoke-EntraBatch -Request @($licenceRequests) -Connection $connection -Activity 'Reading licence states')) {
-            if ($result.Success -and $result.Body) { $licenseStatesByUserId[$result.Reference] = @($result.Body.licenseAssignmentStates) }
-        }
+    $managerRequests = foreach ($user in $users) {
+        [PSCustomObject]@{ Reference = $user.id; Method = 'GET'; Url = "/users/$($user.id)/manager?`$select=displayName" }
     }
+    $managerArgs = @{
+        BatchRequest = @($managerRequests)
+        Activity = 'Reading managers'
+        What = 'manager of {0} out of {1} user(s)'
+        # A user with no manager answers 404 here. Three of the core users are like that on
+        # purpose, so it is a value rather than a failure.
+        AbsentStatus = 404
+    }
+    $managerRead = & $readBatch @managerArgs
+
+    $licenceRequests = foreach ($user in $users) {
+        [PSCustomObject]@{ Reference = $user.id; Method = 'GET'; Url = "/users/$($user.id)?`$select=licenseAssignmentStates" }
+    }
+    $licenceArgs = @{
+        BatchRequest = @($licenceRequests)
+        Activity = 'Reading licence states'
+        What = 'licences of {0} out of {1} user(s)'
+    }
+    $licenceRead = & $readBatch @licenceArgs
 
     $userDetail = foreach ($user in $users) {
-        $manager = $managerByUserId[$user.id]
+        $managerBody = $managerRead.Body[$user.id]
+        $manager = if ($managerBody) { $managerBody.displayName } else { $null }
+        $licenceBody = $licenceRead.Body[$user.id]
+        $licenceStates = if ($licenceBody) { @($licenceBody.licenseAssignmentStates) } else { @() }
 
         # Resolved rather than counted. Graph reports an inherited licence and a directly
         # assigned one identically in assignedLicenses; only licenseAssignmentStates
         # distinguishes them, and only by naming the group id in assignedByGroup.
-        $licenseDetail = foreach ($state in @($licenseStatesByUserId[$user.id])) {
+        $licenseDetail = foreach ($state in $licenceStates) {
             if (-not $state) { continue }
             $skuName = if ($skuNameById.ContainsKey($state.skuId)) { $skuNameById[$state.skuId] } else { $state.skuId }
             $path = if ($state.assignedByGroup) {
@@ -214,7 +248,7 @@
             Department = $user.department
             UsageLocation = $user.usageLocation
             Manager = $manager
-            Licenses = @($licenseDetail)
+            Licenses = if ($licenceRead.Unread.ContainsKey($user.id)) { $null } else { , @($licenseDetail) }
 
             # All three, never one derived from the others. A caller that wants to know whether
             # this identity is external has to decide which question it is actually asking.
@@ -222,6 +256,11 @@
             ExternalUserState = $user.externalUserState
             IsExternalUpn = [bool]($user.userPrincipalName -like '*#EXT#@*')
             SeedProof = $user.SeedProof
+            # Which of the values above are unknown rather than empty.
+            Unread = @(
+                if ($managerRead.Unread.ContainsKey($user.id)) { 'Manager' }
+                if ($licenceRead.Unread.ContainsKey($user.id)) { 'Licenses' }
+            )
         }
     }
 
@@ -232,9 +271,7 @@
     Write-Verbose "Counting membership for $($groups.Count) group(s)"
 
     $countMembership = {
-        param($Relationship)
-        $counts = @{}
-        if ($groups.Count -eq 0) { return $counts }
+        param($Relationship, $What)
 
         $requests = foreach ($group in $groups) {
             [PSCustomObject]@{
@@ -246,18 +283,18 @@
                 Headers = @{ 'ConsistencyLevel' = 'eventual' }
             }
         }
-        foreach ($result in (Invoke-EntraBatch -Request @($requests) -Connection $connection -Activity "Counting $Relationship")) {
-            if ($result.Success) { $counts[$result.Reference] = [int]$result.Body }
-        }
-        return $counts
+        & $readBatch -BatchRequest @($requests) -Activity "Counting $Relationship" -What $What
     }
 
-    $directCounts = & $countMembership 'members'
-    $transitiveCounts = & $countMembership 'transitiveMembers'
+    $directRead = & $countMembership 'members' 'direct member count of {0} out of {1} group(s)'
+    $transitiveRead = & $countMembership 'transitiveMembers' 'transitive member count of {0} out of {1} group(s)'
 
     $groupDetail = foreach ($group in $groups) {
-        $direct = if ($directCounts.ContainsKey($group.id)) { $directCounts[$group.id] } else { 0 }
-        $transitive = if ($transitiveCounts.ContainsKey($group.id)) { $transitiveCounts[$group.id] } else { 0 }
+        # A count that was not read stays $null. A zero would say that the group is empty.
+        $direct = $null
+        if ($directRead.Body.ContainsKey($group.id)) { $direct = [int]$directRead.Body[$group.id] }
+        $transitive = $null
+        if ($transitiveRead.Body.ContainsKey($group.id)) { $transitive = [int]$transitiveRead.Body[$group.id] }
 
         [PSCustomObject]@{
             PSTypeName = 'EntraReportGroup'
@@ -272,12 +309,17 @@
                     if ($skuNameById.ContainsKey($_.skuId)) { $skuNameById[$_.skuId] } else { $_.skuId }
                 })
             SeedProof = $group.SeedProof
+            Unread = @(
+                if ($null -eq $direct) { 'DirectMembers' }
+                if ($null -eq $transitive) { 'TransitiveMembers' }
+            )
         }
     }
 
     $applicationDetail = foreach ($application in $applications) {
         $principal = $principals | Where-Object { $_.appId -eq $application.appId } | Select-Object -First 1
         $assignments = @()
+        $assignmentsRead = $true
         if ($principal) {
             try {
                 $requestArgs = @{
@@ -288,7 +330,9 @@
                 }
                 $assignments = @((Invoke-EntraRequest @requestArgs) | ForEach-Object { $_.principalDisplayName })
             } catch {
-                Write-Warning "Could not read assignments for '$($application.displayName)': $($_.Exception.Message)"
+                $assignmentsRead = $false
+                Write-Warning ("Could not read the assignments of '$($application.displayName)', so they are " +
+                    "reported as unknown: $($_.Exception.Message)")
             }
         }
 
@@ -298,9 +342,10 @@
             AppId = $application.appId
             HasServicePrincipal = [bool]$principal
             Hidden = (@($application.tags) -contains 'HideApp')
-            Assignments = $assignments
-            AssignmentCount = $assignments.Count
+            Assignments = if ($assignmentsRead) { , $assignments } else { $null }
+            AssignmentCount = if ($assignmentsRead) { $assignments.Count } else { $null }
             SeedProof = $application.SeedProof
+            Unread = @(if (-not $assignmentsRead) { 'Assignments', 'AssignmentCount' })
         }
     }
 
@@ -389,20 +434,31 @@
         Write-TestInformation ''
         Write-TestInformation 'Users'
         foreach ($u in $report.Users) {
-            Write-TestInformation ('  {0,-40} enabled={1,-5} manager={2}' -f $u.DisplayName, $u.Enabled, $(if ($u.Manager) { $u.Manager } else { '(none)' }))
+            $managerText = if ($u.Unread -contains 'Manager') {
+                'unknown'
+            } elseif ($u.Manager) {
+                $u.Manager
+            } else {
+                '(none)'
+            }
+            Write-TestInformation ('  {0,-40} enabled={1,-5} manager={2}' -f $u.DisplayName, $u.Enabled, $managerText)
+            if ($u.Unread -contains 'Licenses') { Write-TestInformation '      licence: unknown' }
             foreach ($licence in $u.Licenses) { Write-TestInformation "      licence: $licence" }
         }
         Write-TestInformation ''
         Write-TestInformation 'Groups'
         foreach ($g in $report.Groups) {
+            $directText = if ($null -eq $g.DirectMembers) { 'unknown' } else { $g.DirectMembers }
+            $transitiveText = if ($null -eq $g.TransitiveMembers) { 'unknown' } else { $g.TransitiveMembers }
             Write-TestInformation ('  {0,-40} {1,-9} direct={2,-3} transitive={3,-3}{4}' -f
-                $g.DisplayName, $g.Membership, $g.DirectMembers, $g.TransitiveMembers,
+                $g.DisplayName, $g.Membership, $directText, $transitiveText,
                 $(if ($g.Licenses) { " licences=$($g.Licenses -join ',')" } else { '' }))
         }
         Write-TestInformation ''
         Write-TestInformation 'Applications'
         foreach ($a in $report.Applications) {
-            Write-TestInformation ('  {0,-40} sp={1,-5} assignments={2}' -f $a.DisplayName, $a.HasServicePrincipal, $a.AssignmentCount)
+            $assignmentText = if ($null -eq $a.AssignmentCount) { 'unknown' } else { $a.AssignmentCount }
+            Write-TestInformation ('  {0,-40} sp={1,-5} assignments={2}' -f $a.DisplayName, $a.HasServicePrincipal, $assignmentText)
         }
         Write-TestInformation ''
         Write-TestInformation 'Conditional Access policies'

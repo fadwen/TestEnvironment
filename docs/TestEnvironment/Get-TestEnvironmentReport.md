@@ -109,7 +109,7 @@ The Authentik report, when -PassThru is supplied: Provider, Target, GeneratedOn,
 
 ### EntraEnvironmentReport
 
-The Entra report, when -PassThru is supplied: Provider, Target, GeneratedOn, the provider's own facts, Counts, Sections, and one property per section. Without -PassThru the report is written to the console or to the file named, and nothing reaches the pipeline.
+The Entra report, when -PassThru is supplied: Provider, Target, GeneratedOn, the provider's own facts, Counts, Sections, and one property per section. A manager, licence list, member count or app assignment that Graph refused to give is `$null`, and the Unread property of its row names it. Without -PassThru the report is written to the console or to the file named, and nothing reaches the pipeline.
 
 ### FreeIPAEnvironmentReport
 

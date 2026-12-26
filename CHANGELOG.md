@@ -360,6 +360,12 @@ All notable changes to this module are recorded here. Format follows
 
 ### Fixed
 
+- **The Entra report no longer shows a refused read as none or zero.** A manager, a licence state or a member
+  count that Graph did not give, as when it throttles, was dropped without a message, so a group of 90
+  could be reported with 0 members. A warning now says how many could not be read and why, the console
+  prints them as unknown, and in the report they are `$null`, named in a new `Unread` property of the user,
+  group or application. The assignments of an application are treated the same way. (#438)
+
 - **The scripts under `.github` are measured and tested on Linux and macOS too.** A name that starts with a
   dot is hidden there, so `Build/Measure-CommandStyle.ps1` left the folder out of its count in a working
   tree without git, and the contract tests and the analyzer gate did not read it, without a message.

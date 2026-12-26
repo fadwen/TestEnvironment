@@ -27,7 +27,7 @@ AfterAll {
     # so that the file the shuffle runs next does not meet them.
     InModuleScope TestEnvironment {
         Remove-Variable -Scope Script -ErrorAction SilentlyContinue -Name @(
-            'DenyFirstRole', 'Fixture', 'HostLines'
+            'DenyFirstRole', 'Fixture', 'HostLines', 'RefusedStatus', 'RefusedUrl'
         )
     }
 }
@@ -212,6 +212,144 @@ Describe 'Get-EntraEnvironmentReport' -Tag 'Unit', 'Public' {
                     $line = @($script:HostLines | Where-Object { $_ -like '*RoleAssignments*' })
                     $line | Should-BeCollection -Count 1
                     $line[0] | Should-BeLikeString '*RoleAssignments*unknown'
+                }
+            }
+        }
+
+        Context 'Reads that Graph refused' {
+
+            BeforeEach {
+                # The batch answers as it does by default, apart from the requests whose address
+                # matches $script:RefusedUrl. Those come back failed with $script:RefusedStatus.
+                InModuleScope TestEnvironment {
+                    $script:RefusedUrl = 'none'
+                    $script:RefusedStatus = 429
+                    Mock Invoke-EntraBatch {
+                        foreach ($item in @($Request)) {
+                            if ($item.Url -like $script:RefusedUrl) {
+                                [PSCustomObject]@{
+                                    Reference = $item.Reference; Success = $false; Status = $script:RefusedStatus
+                                    Body = $null; Error = "HTTP $($script:RefusedStatus), refused"
+                                }
+                                continue
+                            }
+                            $body = if ($item.Url -like '*/manager*') {
+                                [PSCustomObject]@{ displayName = 'Ada Whitfield' }
+                            } elseif ($item.Url -like '*licenseAssignmentStates*') {
+                                [PSCustomObject]@{
+                                    licenseAssignmentStates = @([PSCustomObject]@{ skuId = 'sku-1'; assignedByGroup = $null })
+                                }
+                            } else {
+                                3
+                            }
+                            [PSCustomObject]@{ Reference = $item.Reference; Success = $true; Status = 200; Body = $body; Error = $null }
+                        }
+                    }
+                }
+            }
+
+            It 'reports <Property> of a <Section> row as unknown with one warning, and the other rows as read' -ForEach @(
+                @{ Section = 'Users'; Property = 'Manager'; Url = '/users/u1/manager*'; Warning = '*manager of 1 out of 2 user(s)*'; Row = 0; Other = 1; Expected = 'Ada Whitfield' }
+                @{ Section = 'Users'; Property = 'Licenses'; Url = '/users/u1*licenseAssignmentStates'; Warning = '*licences of 1 out of 2 user(s)*'; Row = 0; Other = 1; Expected = 'sku-1 (Direct)' }
+                @{ Section = 'Groups'; Property = 'DirectMembers'; Url = '/groups/g1/members/*'; Warning = '*direct member count of 1 out of 2 group(s)*'; Row = 0; Other = 1; Expected = 3 }
+                @{ Section = 'Groups'; Property = 'TransitiveMembers'; Url = '/groups/g1/transitiveMembers/*'; Warning = '*transitive member count of 1 out of 2 group(s)*'; Row = 0; Other = 1; Expected = 3 }
+            ) {
+                InModuleScope TestEnvironment -Parameters $_ {
+                    param($Section, $Property, $Url, $Warning, $Row, $Other, $Expected)
+                    $script:Fixture.Groups += [PSCustomObject]@{
+                        id = 'g2'; displayName = 'ZZ-TEST-Sales'; groupTypes = @(); assignedLicenses = @()
+                    }
+                    $script:RefusedUrl = $Url
+
+                    $report = Get-EntraEnvironmentReport -PassThru -WarningVariable warnings -WarningAction SilentlyContinue
+
+                    $refused = @($report.$Section)[$Row]
+                    $null -eq $refused.$Property | Should-BeTrue
+                    @($refused.Unread) | Should-BeCollection @($Property)
+                    $read = @($report.$Section)[$Other]
+                    @($read.$Property) | Should-BeCollection @($Expected)
+                    @($read.Unread) | Should-BeCollection -Count 0
+                    $readWarnings = @($warnings | Where-Object { "$_" -like '*out of*' })
+                    $readWarnings | Should-BeCollection -Count 1
+                    "$($readWarnings[0])" | Should-BeLikeString $Warning
+                    "$($readWarnings[0])" | Should-BeLikeString '*HTTP 429, refused*'
+                }
+            }
+
+            It 'takes a 404 for a manager as no manager, without a warning' {
+                InModuleScope TestEnvironment {
+                    $script:RefusedUrl = '/users/u1/manager*'
+                    $script:RefusedStatus = 404
+
+                    $report = Get-EntraEnvironmentReport -PassThru -WarningVariable warnings -WarningAction SilentlyContinue
+
+                    $report.Users[0].Manager | Should-BeNull
+                    @($report.Users[0].Unread) | Should-BeCollection -Count 0
+                    @($warnings | Where-Object { "$_" -like '*out of*' }) | Should-BeCollection -Count 0
+                }
+            }
+
+            It 'takes a 404 for a member count as unknown, not as an empty group' {
+                InModuleScope TestEnvironment {
+                    $script:RefusedUrl = '/groups/g1/members/*'
+                    $script:RefusedStatus = 404
+
+                    $report = Get-EntraEnvironmentReport -PassThru -WarningVariable warnings -WarningAction SilentlyContinue
+
+                    $report.Groups[0].DirectMembers | Should-BeNull
+                    @($report.Groups[0].Unread) | Should-BeCollection @('DirectMembers')
+                    @($warnings | Where-Object { "$_" -like '*direct member count of 1 out of 1*HTTP 404*' }) |
+                        Should-BeCollection -Count 1
+                }
+            }
+
+            It 'keeps a user without a licence as an empty list' {
+                InModuleScope TestEnvironment {
+                    Mock Invoke-EntraBatch {
+                        foreach ($item in @($Request)) {
+                            [PSCustomObject]@{
+                                Reference = $item.Reference; Success = $true; Status = 200; Error = $null
+                                Body = [PSCustomObject]@{ displayName = 'Ada Whitfield'; licenseAssignmentStates = @() }
+                            }
+                        }
+                    }
+                    $script:Fixture.Groups = @()
+
+                    $report = Get-EntraEnvironmentReport -PassThru -WarningAction SilentlyContinue
+
+                    $null -eq $report.Users[0].Licenses | Should-BeFalse
+                    @($report.Users[0].Licenses) | Should-BeCollection -Count 0
+                }
+            }
+
+            It 'reports the assignments of an application as unknown when they could not be read' {
+                InModuleScope TestEnvironment {
+                    Mock Invoke-EntraRequest -ParameterFilter { $Path -like '*/appRoleAssignedTo' } { throw 'Too many requests' }
+
+                    $report = Get-EntraEnvironmentReport -PassThru -WarningVariable warnings -WarningAction SilentlyContinue
+
+                    $null -eq $report.Applications[0].Assignments | Should-BeTrue
+                    $null -eq $report.Applications[0].AssignmentCount | Should-BeTrue
+                    @($report.Applications[0].Unread) | Should-BeCollection @('Assignments', 'AssignmentCount')
+                    @($warnings | Where-Object { "$_" -like '*assignments of*Too many requests*' }) |
+                        Should-BeCollection -Count 1
+                }
+            }
+
+            It 'prints every value that was not read as unknown on the console' {
+                InModuleScope TestEnvironment {
+                    $script:RefusedUrl = '*'
+                    Mock Invoke-EntraRequest -ParameterFilter { $Path -like '*/appRoleAssignedTo' } { throw 'Too many requests' }
+                    $script:HostLines = [System.Collections.Generic.List[string]]::new()
+                    Mock Write-TestInformation { $script:HostLines.Add([string]$MessageData) }
+
+                    Get-EntraEnvironmentReport -WarningAction SilentlyContinue
+
+                    @($script:HostLines | Where-Object { $_ -like '*manager=unknown' }) | Should-BeCollection -Count 2
+                    @($script:HostLines | Where-Object { $_ -like '*licence: unknown' }) | Should-BeCollection -Count 2
+                    @($script:HostLines | Where-Object { $_ -like '*direct=unknown transitive=unknown*' }) |
+                        Should-BeCollection -Count 1
+                    @($script:HostLines | Where-Object { $_ -like '*assignments=unknown' }) | Should-BeCollection -Count 1
                 }
             }
         }
