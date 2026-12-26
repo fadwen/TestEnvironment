@@ -11,6 +11,7 @@ BeforeAll {
     if (-not (Get-Module -Name TestEnvironment)) {
         Import-Module -Name (Join-Path -Path $script:ModuleRoot -ChildPath 'TestEnvironment.psd1')
     }
+    . (Join-Path -Path $PSScriptRoot -ChildPath '../../Helpers/StandInEncryption.ps1')
 }
 
 AfterAll {
@@ -40,6 +41,7 @@ Describe 'The credential record of another account' -Tag 'Unit', 'Public', 'Safe
     }
 
     BeforeEach {
+        Set-TestStandInEncryption
         InModuleScope TestEnvironment {
             $script:RecordPath = Join-Path -Path $TestDrive -ChildPath 'record.json'
             $script:FirstAccount = 'exists'

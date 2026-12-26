@@ -12,6 +12,7 @@ BeforeAll {
     if (-not (Get-Module -Name TestEnvironment)) {
         Import-Module -Name (Join-Path -Path $moduleRoot -ChildPath 'TestEnvironment.psd1')
     }
+    . (Join-Path -Path $PSScriptRoot -ChildPath '../../../Helpers/StandInEncryption.ps1')
 }
 
 AfterAll {
@@ -27,6 +28,7 @@ AfterAll {
 Describe 'Export-PingOneCredential' -Tag 'Unit', 'Private', 'Safety' {
 
     BeforeEach {
+        Set-TestStandInEncryption
         InModuleScope TestEnvironment {
             $script:TestEnvironmentId = '0e2469df-9492-43bf-b8d6-8b9023795e55'
             $script:TestClientId = 'bb016fd3-0157-40ac-8ca3-74eda168d0d9'

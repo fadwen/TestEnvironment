@@ -1,7 +1,7 @@
 # GENERATED FILE - do not edit by hand. See Tests/Stubs/README.md.
 #
-# A stand-in for a module the CI runner does not have, so the suite can import
-# ADTestEnvironment and Pester can mock commands that would otherwise not exist.
+# A stand-in for commands that a host running the suites may not have, so they can run
+# there and Pester can mock commands that would otherwise not exist.
 # Every function is empty: it exists only to reproduce the real binding surface,
 # so a call the real cmdlet would reject fails here too. Parameter types are
 # carried over wherever the type ships with PowerShell itself.

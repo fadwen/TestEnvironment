@@ -8,6 +8,19 @@
     or an attribute written to an object of somebody else is the fault these tests look for.
 #>
 
+BeforeDiscovery {
+    # Read here, because -Skip is decided before any BeforeAll runs. .NET makes a security identifier
+    # on Windows only, and nothing can stand in for the type.
+    . (Join-Path -Path $PSScriptRoot -ChildPath '../../../Helpers/StandInEncryption.ps1')
+    $script:OnWindows = Test-TestWindowsHost
+    $script:RefusedCase = @(
+        @{ EdgeCase = 'AclDelegation'; Command = 'Get-Acl' }
+        @{ EdgeCase = 'AclDelegation'; Command = 'Set-Acl' }
+        @{ EdgeCase = 'OrphanedSid'; Command = 'Get-Acl' }
+        @{ EdgeCase = 'OrphanedSid'; Command = 'Set-Acl' }
+    )
+}
+
 BeforeAll {
     $moduleRoot = (Split-Path -Path (Split-Path -Path (Split-Path -Path (Split-Path -Path $PSScriptRoot -Parent) -Parent) -Parent) -Parent)
     . (Join-Path -Path $moduleRoot -ChildPath 'Tests/Stubs/Add-ADTestStubPath.ps1')
@@ -217,7 +230,7 @@ Describe 'New-ADTestEdgeCase' -Tag 'Unit', 'Public', 'Safety' {
             }
         }
 
-        It 'makes every edge case with nothing in the way, and reports none' {
+        It 'makes every edge case with nothing in the way, and reports none' -Skip:(-not $script:OnWindows) {
             InModuleScope TestEnvironment {
                 $result = New-ADTestEdgeCase -PassThru -Confirm:$false -ErrorAction Stop
 
@@ -234,12 +247,8 @@ Describe 'New-ADTestEdgeCase' -Tag 'Unit', 'Public', 'Safety' {
             @{ EdgeCase = 'FineGrainedPolicy'; Command = 'New-ADUser' }
             @{ EdgeCase = 'FineGrainedPolicy'; Command = 'Add-ADGroupMember' }
             @{ EdgeCase = 'AclDelegation'; Command = 'Get-ADGroup' }
-            @{ EdgeCase = 'AclDelegation'; Command = 'Get-Acl' }
-            @{ EdgeCase = 'AclDelegation'; Command = 'Set-Acl' }
             @{ EdgeCase = 'OrphanedSid'; Command = 'Get-ADDomain' }
             @{ EdgeCase = 'OrphanedSid'; Command = 'Get-ADGroup' }
-            @{ EdgeCase = 'OrphanedSid'; Command = 'Get-Acl' }
-            @{ EdgeCase = 'OrphanedSid'; Command = 'Set-Acl' }
             @{ EdgeCase = 'LegacyEncryption'; Command = 'Set-ADUser'; Target = 'EdgeCaseKerbRc4' }
             # The five accounts before this one were made, and are listed.
             @{ EdgeCase = 'LegacyEncryption'; Command = 'Get-ADUser'; Lost = 'EdgeCaseKerbDesOnly' }
@@ -272,6 +281,23 @@ Describe 'New-ADTestEdgeCase' -Tag 'Unit', 'Public', 'Safety' {
                 $result.Errors | Should-BeCollection -Count 1
                 $result.Errors[0] | Should-Be "${EdgeCase}: Access is denied."
                 @($result.Created | Where-Object { $_.Detail.Contains($Lost) }) | Should-BeCollection -Count 0
+            }
+        }
+
+        It 'reports <EdgeCase> as failed, and not as created, when <Command> is refused' -ForEach (
+            $script:RefusedCase
+        ) -Skip:(-not $script:OnWindows) {
+            InModuleScope TestEnvironment -Parameters @{ EdgeCase = $EdgeCase; Command = $Command } {
+                param($EdgeCase, $Command)
+                Mock $Command { Write-Error 'Access is denied.' }
+                $runArgs = @{
+                    EdgeCase = $EdgeCase; PassThru = $true; Confirm = $false; ErrorAction = 'SilentlyContinue'
+                }
+                $result = New-ADTestEdgeCase @runArgs
+
+                $result.Errors | Should-BeCollection -Count 1
+                $result.Errors[0] | Should-Be "${EdgeCase}: Access is denied."
+                $result.Created | Should-BeCollection -Count 0
             }
         }
 

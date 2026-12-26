@@ -23,9 +23,8 @@ param()
 BeforeAll {
     $unitRoot = Split-Path -Path $PSScriptRoot -Parent
     $script:ModuleRoot = Split-Path -Path (Split-Path -Path $unitRoot -Parent) -Parent
-    # Pester can only mock a command it can resolve, and the CI runner has neither SecretStore nor
-    # SecretManagement. The stubs supply the commands there, and this file adds them itself so
-    # that it does not depend on a file that ran before it. See Tests/Stubs/README.md.
+    # Pester can only mock a command it can resolve, and no CI runner has every module that these
+    # suites mock. The stubs supply the commands it lacks. See Tests/Stubs/README.md.
     . (Join-Path -Path $script:ModuleRoot -ChildPath 'Tests\Stubs\Add-ADTestStubPath.ps1')
 
     # Imported once per run, not once per file: a warm forced import costs about 190 ms, and 111

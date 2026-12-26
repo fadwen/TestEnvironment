@@ -23,6 +23,7 @@ BeforeAll {
     if (-not (Get-Module TestEnvironment)) {
         Import-Module (Join-Path -Path $script:ModuleRoot -ChildPath 'TestEnvironment.psd1')
     }
+    . (Join-Path -Path $PSScriptRoot -ChildPath '../../../Helpers/StandInEncryption.ps1')
     . (Join-Path -Path (Get-Module -Name TestEnvironment).ModuleBase -ChildPath 'Tests/Helpers/ModuleConnection.ps1')
     # The suite sets a provider connection in the module the whole run shares; AfterAll puts it back.
     $script:SavedModuleConnection = Save-TestModuleConnection
@@ -83,6 +84,10 @@ Describe 'Connect-FreeIPAEnvironment' -Tag 'Unit', 'Public', 'Safety' {
     }
 
     Context 'Core Functionality' {
+
+        BeforeEach {
+            Set-TestStandInEncryption
+        }
 
         It 'stores the connection with what the server said about itself' {
             InModuleScope TestEnvironment {

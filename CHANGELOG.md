@@ -327,6 +327,14 @@ All notable changes to this module are recorded here. Format follows
   asks for. Both test jobs call it, Pester is pinned to 6.3.0, which compares collections in order, and
   PSScriptAnalyzer to 1.25.0 in every job, and a pull request now rehearses the release with
   `./Build/Publish-Module.ps1 -WhatIf`. (#76)
+- **CI runs the unit suite on Linux as well.** The module refuses to save a secret there that it cannot
+  encrypt, and restricts its files with `chmod`; until now a test on Windows could only pretend to be
+  there. On Linux the suite now also sees the real refusal, and saves a secret in a real SecretStore
+  vault. (#436)
+- **The seed files in the package have CRLF line endings.** The generators write them so, but the
+  release was built from a checkout that had LF, and a file regenerated from the installed module
+  then differed in every line. `.gitattributes` now fixes them for every checkout. `Import-Csv` reads
+  both alike, so a seed is the same. (#436)
 - **The unit run has a time budget.** `Tests/Invoke-UnitTest.ps1` warns when the tests take longer
   than 0.18 seconds for each test that ran on PowerShell 7 or 0.20 on Windows PowerShell, the
   slowest of 585 runs measured on CI, and fails a quarter over that. The budget grows with the suite: a

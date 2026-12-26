@@ -23,7 +23,10 @@
 #   linux     Ubuntu. RequiredModules is empty precisely so the Entra and Okta providers can
 #             seed from a container with no RSAT. This proves the module imports and serves
 #             help where there is no Windows PowerShell, no RSAT, and a case-sensitive
-#             filesystem.
+#             filesystem, and runs the whole suite there. The module behaves differently on
+#             purpose: it refuses to save a secret that it cannot encrypt, restricts a file with
+#             chmod, and names other commands in its advice. On Windows a test can only tell the
+#             module that it is somewhere else.
 #
 #   help      Ubuntu. The command help gate: the PlatyPS Markdown under docs/ is valid and
 #             complete, the committed MAML in en-US/ was built from it, and Get-Help serves
@@ -187,7 +190,7 @@ jobs:
         run: ./Build/Publish-Module.ps1 -WhatIf
 
   linux:
-    name: 'Import on Linux'
+    name: 'Linux'
     runs-on: ubuntu-latest
 
     steps:
@@ -227,6 +230,25 @@ jobs:
           if ($noHelp) { throw "Commands serving no help on Linux: $($noHelp -join ', ')" }
 
           Write-Host "All $($actual.Count) commands exported with help; $($providers.Count) providers discovered with seed data."
+
+      # After the import above, which has to pass where none of these exist. The SecretStore
+      # modules are the real ones: Core/SecretStorageOffWindows.Tests.ps1 saves a secret in a
+      # vault with them, and leaves that test out where they are missing. RSAT stays a stub.
+      - name: Install test modules
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Install-PSResource -Name Pester -Version '6.3.0' -Scope CurrentUser -TrustRepository
+          Install-PSResource -Name Microsoft.PowerShell.SecretManagement -Version '1.1.2' -Scope CurrentUser -TrustRepository
+          Install-PSResource -Name Microsoft.PowerShell.SecretStore -Version '1.0.6' -Scope CurrentUser -TrustRepository
+
+      - name: Pester on Linux
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          # The same script as the Windows jobs, without coverage: the figure is measured once,
+          # in the tests job.
+          ./Tests/Invoke-UnitTest.ps1 -Verbosity Detailed
 
   help:
     name: 'Command help'

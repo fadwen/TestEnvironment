@@ -11,6 +11,12 @@
     on the shape of the result.
 #>
 
+BeforeDiscovery {
+    # Read here, because -Skip is decided before any BeforeAll runs.
+    . (Join-Path -Path $PSScriptRoot -ChildPath '../../Helpers/StandInEncryption.ps1')
+    $script:OnWindows = Test-TestWindowsHost
+}
+
 BeforeAll {
     $unitRoot = Split-Path -Path $PSScriptRoot -Parent
     $script:ModuleRoot = Split-Path -Path (Split-Path -Path $unitRoot -Parent) -Parent
@@ -62,7 +68,7 @@ Describe 'Protect-TestSecret' -Tag 'Unit', 'Private', 'Safety' {
 
     Context 'Core Functionality' {
 
-        It 'does not leave the plaintext recoverable by inspection' {
+        It 'does not leave the plaintext recoverable by inspection' -Skip:(-not $script:OnWindows) {
             InModuleScope TestEnvironment {
                 $secret = 'kty-RSA-d-VERYSECRETKEYMATERIAL'
                 $protected = Protect-TestSecret -Secret (ConvertTo-TestSecureString -PlainText $secret)
@@ -74,7 +80,7 @@ Describe 'Protect-TestSecret' -Tag 'Unit', 'Private', 'Safety' {
             }
         }
 
-        It 'round-trips exactly, including JSON punctuation and non-ASCII' {
+        It 'round-trips exactly, including JSON punctuation and non-ASCII' -Skip:(-not $script:OnWindows) {
             InModuleScope TestEnvironment {
                 $secret = '{"kty":"RSA","note":"a `$dollar, a ''quote'' and Z' + [string][char]0xFC + 'rich"}'
                 $protected = Protect-TestSecret -Secret (ConvertTo-TestSecureString -PlainText $secret)
@@ -84,25 +90,24 @@ Describe 'Protect-TestSecret' -Tag 'Unit', 'Private', 'Safety' {
             }
         }
 
-        It 'reports DPAPI on Windows so the caller can record what it wrote' {
+        It 'reports DPAPI so the caller can record what it wrote' -Skip:(-not $script:OnWindows) {
             # The Method is written into the credential file and drives how it is read back, so a
             # wrong value here is unrecoverable rather than merely inaccurate.
             InModuleScope TestEnvironment {
-                if ($PSVersionTable.PSEdition -eq 'Desktop' -or $IsWindows) {
-                    (Protect-TestSecret -Secret (ConvertTo-TestSecureString -PlainText 'x')).Method | Should-Be 'DPAPI'
-                }
+                (Protect-TestSecret -Secret (ConvertTo-TestSecureString -PlainText 'x')).Method | Should-Be 'DPAPI'
             }
         }
 
-        It 'never returns a value the plaintext can be read straight back out of' {
+        It 'never returns a value the plaintext can be read straight back out of' -Skip:(-not $script:OnWindows) {
             # The regression, found by running on Linux. ConvertFrom-SecureString does not throw
             # off Windows and does not encrypt either - it returns the UTF-16 bytes of the
             # plaintext as hex, so 'SECRETKEYMATERIAL' came back as 5300450043... and decoded
             # straight back. The module recorded Protection = DPAPI and Encrypted = True for a
             # credential sitting in effective plaintext.
             #
-            # This asserts the property rather than the platform, so it holds wherever it runs:
-            # if the Method says DPAPI, the value must not be a hex encoding of the plaintext.
+            # The refusal that replaced it off Windows is tested below, and on the platform itself in
+            # SecretStorageOffWindows.Tests.ps1. Here the value must not be a hex encoding of the
+            # plaintext.
             InModuleScope TestEnvironment {
                 $secret = 'SECRETKEYMATERIAL'
                 $protected = Protect-TestSecret -Secret (ConvertTo-TestSecureString -PlainText $secret)

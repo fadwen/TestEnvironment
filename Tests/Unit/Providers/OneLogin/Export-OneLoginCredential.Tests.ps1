@@ -14,6 +14,7 @@ BeforeAll {
     if (-not (Get-Module -Name TestEnvironment)) {
         Import-Module -Name (Join-Path -Path $moduleRoot -ChildPath 'TestEnvironment.psd1')
     }
+    . (Join-Path -Path $PSScriptRoot -ChildPath '../../../Helpers/StandInEncryption.ps1')
 }
 
 AfterAll {
@@ -30,6 +31,7 @@ AfterAll {
 Describe 'Export-OneLoginCredential' -Tag 'Unit', 'Private', 'Safety' {
 
     BeforeEach {
+        Set-TestStandInEncryption
         InModuleScope TestEnvironment {
             $folder = Join-Path -Path $TestDrive -ChildPath ([Guid]::NewGuid().ToString('N'))
             $script:RecordPath = Join-Path -Path $folder -ChildPath 'contoso.onelogin.json'

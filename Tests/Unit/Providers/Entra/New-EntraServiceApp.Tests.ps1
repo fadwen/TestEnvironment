@@ -21,6 +21,7 @@ BeforeAll {
     if (-not (Get-Module TestEnvironment)) {
         Import-Module (Join-Path -Path $script:ModuleRoot -ChildPath 'TestEnvironment.psd1')
     }
+    . (Join-Path -Path $PSScriptRoot -ChildPath '../../../Helpers/StandInEncryption.ps1')
     . (Join-Path -Path (Get-Module -Name TestEnvironment).ModuleBase -ChildPath 'Tests/Helpers/ModuleConnection.ps1')
     # The suite sets a provider connection in the module the whole run shares; AfterAll puts it back.
     $script:SavedModuleConnection = Save-TestModuleConnection
@@ -42,6 +43,7 @@ AfterAll {
 Describe 'New-EntraServiceApp' -Tag 'Unit', 'Safety' {
 
     BeforeEach {
+        Set-TestStandInEncryption
         InModuleScope TestEnvironment {
             $script:EntraConnection = @{
                 TenantId = '00000000-0000-0000-0000-000000000001'
@@ -378,6 +380,9 @@ Describe 'New-EntraServiceApp' -Tag 'Unit', 'Safety' {
                             TenantId = 'tenant-1'; TenantName = 'Contoso'; AuthMode = 'DeviceCode'
                             GraphBaseUri = 'https://graph.example.com'; Prefix = 'ZZ-TEST-'
                         }
+                        # A mock does not reach this runspace, and the guard refuses off Windows before
+                        # there is a question.
+                        function script:Assert-TestSecretProtection { }
                         function script:Get-TestCredentialPath { $script:RecordPathInModule }
                         function script:Get-EntraAccessToken { }
                         function script:Start-Sleep { }

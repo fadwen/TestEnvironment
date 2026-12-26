@@ -133,8 +133,23 @@ a failing order with the seed from the log or the failure message:
 ```
 
 The `desktop` job in CI imports the module under Windows PowerShell 5.1, checks its exports, and then runs
-the whole suite there, shuffled, against the generated stubs alone; the Linux job
-imports the module where none of the RSAT or SecretManagement modules can exist.
+the whole suite there, shuffled, against the generated stubs alone. The Linux job imports the module
+where none of the RSAT modules can exist, and then runs the suite there too, with the real
+SecretManagement and SecretStore.
+
+A test says nothing about the platform unless the platform is its subject:
+
+- A suite that saves a credential record, and is about the record or the account, calls
+  `Set-TestStandInEncryption` from `Helpers\StandInEncryption.ps1` in a `BeforeEach`. Off Windows the
+  module refuses to save a secret outside a vault, so the helper puts a stand-in in place of the
+  encryption there. On Windows it does nothing and the real encryption runs.
+- A test about one platform mocks `Get-TestRuntime`, which is the only place the module learns it from.
+- A test of what only Windows has, DPAPI or an access list, is left out elsewhere with `-Skip`. It asks
+  `Test-TestWindowsHost`, in the same helper, dot-sourced in `BeforeDiscovery`.
+- A path that a mock returns and the code under test joins or opens is under `TestDrive:`. `Join-Path`
+  refuses a drive that does not exist, and Linux has no `C:`. A path that is only passed on or printed
+  can be any text.
+- `Core\SecretStorageOffWindows.Tests.ps1` runs the refusal and a real SecretStore on Linux and macOS.
 
 ## What the suites pin
 
@@ -146,7 +161,7 @@ promise the README makes, or a regression for a bug that reached a real director
 | `Module.Contract.Tests.ps1` | Manifest validity, export agreement, one function per file, no cmdlet shadowing, no stray files at the module root, no duplicate function names across providers, that nothing provider-specific has crept into `Core`, and that no `Start-Job` body or `Invoke-TestParallel` block reads `$script:` state or, in a job, calls a module function - with every block a call is given found on the call or in a splatted table, an unreadable splat failing, and the number of calls pinned, and that no script that runs on Windows PowerShell builds a parameter default from `$PSScriptRoot`, which 5.1 leaves empty under `-File` |
 | `Core\SeedGeneratorHelper.Tests.ps1` | The helpers every seed generator shares: the login key, the stable hash and the sampling rule pinned for fixed inputs, a new person moving at most one member of a sampled group, files written as UTF-8 with a byte order mark and CRLF, every generator using the shared copies and writing no other way, and every provider's data regenerated and compared byte for byte with the committed files, on both editions |
 | `Core\SeedPeople.Tests.ps1` | The one file the shared people's names live in: unique ASCII keys, the writing-system cohort present, the decomposed name, ideographic space and astral surname kept by codepoint, every generator reading the file, and every provider's users file carrying each shared person under exactly the shared names |
-| `Core\Export-TestCredentialRecord.Tests.ps1` | The one credential record: the secret is never on disk readable where the platform can protect it, a vault pointer is written only after the vault is proven usable, the record is UTF-8 with no byte order mark, the folder and file are restricted to the current user, a record that lies about its protection or names no vault is refused, and every provider path helper builds on the one credential root |
+| `Core\Export-TestCredentialRecord.Tests.ps1` | The one credential record: the secret is never on disk readable, and the record is refused where nothing can encrypt it, a vault pointer is written only after the vault is proven usable, the record is UTF-8 with no byte order mark, the folder and file are restricted to the current user, a record that lies about its protection or names no vault is refused, and every provider path helper builds on the one credential root |
 | `Core\Assert-TestSecretProtection.Tests.ps1` | The check before a secret is made: it passes where a secret can be encrypted and with `-UseSecretStore`, and anywhere else, a Windows session without a working DPAPI included, ends with an error that names the switch |
 | `Core\Get-TestSecretStoreHint.Tests.ps1` | The advice to add `-UseSecretStore`: nothing on Windows, the switch on every other platform, and in each message that names a command which is refused there without it |
 | `Core\Protect-TestSecret.Tests.ps1` | That the plaintext is not recoverable from a protected value by inspection, the round trip is exact including non-ASCII, a platform without DPAPI, a Windows session that cannot encrypt and a value that came back unencrypted are refused with an error that names the vault, and a blob another user or machine wrote is explained rather than failing opaquely |
@@ -222,7 +237,7 @@ promise the README makes, or a regression for a bug that reached a real director
 | `Providers\Authentik\New-AuthentikBinding.Tests.ps1` | That every target and subject kind resolves to a seeded object, a user subject is sent as an integer, a rule is bound by its own pk, and a re-run finds the existing binding |
 | `Providers\Authentik\New-AuthentikToken.Tests.ps1` | That the secret is never requested or returned, and the three expiry states reach the API as a flag and an absolute time |
 | `Providers\Authentik\Get-AuthentikEnvironmentReport.Tests.ps1` | That every section is present in the one shared order, grants and policy bindings are folded in from each seeded target, an expired token is called expired whether the timestamp arrives as a DateTime or a string, and every file format writes UTF-8 |
-| `Providers\Authentik\Export-AuthentikCredential.Tests.ps1` | That the token is never written as plaintext where the platform can protect it, a SecretStore record holds only a pointer, the record and its folder are restricted to the current user, and a record reads back unchanged |
+| `Providers\Authentik\Export-AuthentikCredential.Tests.ps1` | That the token is never written as plaintext, a SecretStore record holds only a pointer, the record and its folder are restricted to the current user, and a record reads back unchanged |
 | `Providers\Authentik\Import-AuthentikCredential.Tests.ps1` | That a record another machine wrote, one with a field missing, and a missing record are each refused with an explanation, and that an unprotected token is warned about |
 | `Providers\Authentik\Get-AuthentikCredentialPath.Tests.ps1` | That a record is named by the host of its instance, and that text which is not a URL names none |
 | `Providers\Authentik\Disconnect-AuthentikEnvironment.Tests.ps1` | That the stored connection is cleared, not a copy of it, and is kept under `-WhatIf` |
@@ -236,7 +251,7 @@ promise the README makes, or a regression for a bug that reached a real director
 | `Providers\FreeIPA\Connect-FreeIPAEnvironment.Tests.ps1` | That nothing is stored until the login and the proving calls succeed, the password and client never come back on the pipeline, an expired bootstrap password is changed only when the new one is given, and an expired service account password is rotated and the record rewritten |
 | `Providers\FreeIPA\Disconnect-FreeIPAEnvironment.Tests.ps1` | That the stored connection is cleared, not a copy of it, and that nothing connected is no error |
 | `Providers\FreeIPA\Get-FreeIPAServiceApp.Tests.ps1` | That the status never carries the password, that it proves the stored password only when asked, and that a password which stopped working is reported rather than thrown |
-| `Providers\FreeIPA\Export-FreeIPACredential.Tests.ps1` | That the password is never on disk as plaintext where the platform can protect it, the pinned CA round-trips through the record, a SecretStore record holds only a pointer, and the record and its folder are restricted to the current user |
+| `Providers\FreeIPA\Export-FreeIPACredential.Tests.ps1` | That the password is never on disk as plaintext, the pinned CA round-trips through the record, a SecretStore record holds only a pointer, and the record and its folder are restricted to the current user |
 | `Providers\FreeIPA\Import-FreeIPACredential.Tests.ps1` | That a record another machine wrote, one with a field missing, and a missing record are each refused with an explanation |
 | `Providers\FreeIPA\Get-FreeIPACredentialPath.Tests.ps1` | That a record is named by the host of its server, and that text which is not a URL names none |
 | `Providers\FreeIPA\Get-FreeIPASeededObject.Tests.ps1` | That every type needs its evidence and not just its name, that users are filtered by the tag server-side and staged and preserved ones asked for separately, and that the service account is excluded unless asked for |

@@ -21,7 +21,8 @@
 
 BeforeDiscovery {
     # Read here, because -Skip is decided before any BeforeAll runs.
-    $script:OnWindows = ($PSVersionTable.PSEdition -eq 'Desktop') -or ($env:OS -eq 'Windows_NT')
+    . (Join-Path -Path $PSScriptRoot -ChildPath '../../Helpers/StandInEncryption.ps1')
+    $script:OnWindows = Test-TestWindowsHost
     $script:Failure = @(
         @{ Failure = 'has a required field missing'; Kind = 'Field'; WindowsOnly = $false }
         @{ Failure = 'yields an empty secret'; Kind = 'Empty'; WindowsOnly = $false }
@@ -98,7 +99,8 @@ BeforeAll {
     if (-not (Get-Module -Name TestEnvironment)) {
         Import-Module -Name (Join-Path -Path $moduleRoot -ChildPath 'TestEnvironment.psd1')
     }
-    $script:OnWindows = ($PSVersionTable.PSEdition -eq 'Desktop') -or ($env:OS -eq 'Windows_NT')
+    . (Join-Path -Path $PSScriptRoot -ChildPath '../../Helpers/StandInEncryption.ps1')
+    $script:OnWindows = Test-TestWindowsHost
 
     # Writes a record that fails in the way named, and returns the messages reading it produced:
     # the error when it threw, and every warning.
