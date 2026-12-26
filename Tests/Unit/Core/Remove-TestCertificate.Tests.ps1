@@ -62,7 +62,8 @@ Describe 'Remove-TestCertificate' -Tag 'Unit', 'Private', 'Safety' {
         ) {
             InModuleScope TestEnvironment -Parameters @{ Value = $Value } {
                 param($Value)
-                { Remove-TestCertificate -Thumbprint $Value -Confirm:$false } |
+                $removeArgs = @{ Thumbprint = $Value; Confirm = $false }
+                { Remove-TestCertificate @removeArgs } |
                     Should-Throw -FullyQualifiedErrorId 'ParameterArgumentValidationError,*'
 
                 Should-Invoke Remove-Item -Times 0 -Exactly
