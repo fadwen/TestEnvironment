@@ -20181,11 +20181,15 @@ and so is -VaultName or -VaultPassword without -UseSecretStore. Nothing is run t
 
 On Active Directory and Okta, users that a repair puts back without -AccountPassword get a newly
 generated password, which the users that were there do not have. Without -ExportPasswordFile it is only
-in SeedResult.Operations.Users.Results.GeneratedPassword. On Authentik and FreeIPA they get no password
-and cannot sign in. The options work only on the repair that creates the accounts: a later one leaves the
-password of an account that exists alone, so a password that was not kept has to be reset. The passwords of service accounts that an
+in SeedResult.Operations.Users.Results.GeneratedPassword. The passwords of service accounts that an
 Active Directory repair creates are always new, and without a file or a vault only in
-SeedResult.Operations.ServiceAccounts.Results.PasswordData. A warning says so in each case.
+SeedResult.Operations.ServiceAccounts.Results.PasswordData. A warning says so when a generated password
+is only in the result.
+
+On Authentik and FreeIPA, users that a repair puts back without -AccountPassword get no password and
+cannot sign in, and no warning says so. The options work only on the repair that creates the accounts: a
+later one leaves the password of an account that exists alone, so a password that was not kept or not
+given has to be reset.
 
 A seed that fails does not cost the repair its result. The second verification runs and the result is
 written. An error that ended the seed or the verification follows the result, as a non-terminating
@@ -20323,7 +20327,8 @@ the vault.</maml:para>
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="false" position="Named" aliases="none">
         <maml:name>VaultName</maml:name>
         <maml:description>
-          <maml:para>The vault to use with -UseSecretStore, without which it is refused. Without a name the seed's own default is used, ADTestEnvironment.</maml:para>
+          <maml:para>The vault to use with -UseSecretStore. It is refused without that switch. The default is
+ADTestEnvironment, the seed's own.</maml:para>
         </maml:description>
         <command:parameterValue required="true" variableLength="true">System.String</command:parameterValue>
         <dev:type>
