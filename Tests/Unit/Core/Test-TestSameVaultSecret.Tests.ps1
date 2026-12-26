@@ -43,7 +43,7 @@ Describe 'Test-TestSameVaultSecret' -Tag 'Unit', 'Safety' {
             @{ Case = 'two SecretStore vaults and two names'; Vault = 'Lab', 'Old'; Secret = 'key', 'other'
                 Expected = $false
             }
-            @{ Case = 'a new vault that is not registered yet'; Vault = 'Unregistered', 'Old'; Secret = 'key', 'key'
+            @{ Case = 'a new vault not registered yet'; Vault = 'Unregistered', 'Old'; Secret = 'key', 'key'
                 Expected = $true
             }
             @{ Case = 'an old vault that is not registered'; Vault = 'Lab', 'Unregistered'; Secret = 'key', 'key'
