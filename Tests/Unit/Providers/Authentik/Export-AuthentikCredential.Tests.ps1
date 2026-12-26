@@ -4,7 +4,8 @@
     The credential record is the one file this provider writes that an attacker would want.
     Pinned: the token never sits in it as plaintext, the record round-trips through Import
     unchanged, a SecretStore record holds only a pointer and the token comes back from the vault,
-    and the file and its folder are restricted to the current user. What Import does with a record it cannot use is in its own suite.
+    and the file and its folder are restricted to the current user. What Import does with a record
+    it cannot use is in its own suite.
 #>
 
 [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingConvertToSecureStringWithPlainText', '',
