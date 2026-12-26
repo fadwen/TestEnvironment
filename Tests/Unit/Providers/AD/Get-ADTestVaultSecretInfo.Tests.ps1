@@ -9,8 +9,8 @@
 BeforeAll {
     $providerTests = Split-Path -Path $PSScriptRoot -Parent
     $moduleRoot = Split-Path -Path (Split-Path -Path (Split-Path -Path $providerTests -Parent) -Parent) -Parent
-    # SecretManagement is absent on the CI runner, which leaves Pester with no command to mock.
-    # See Tests/Stubs/README.md.
+    # Pester can only mock a command it can resolve, and no CI runner has every module that these
+    # suites mock. The stubs supply the commands it lacks. See Tests/Stubs/README.md.
     . (Join-Path -Path $moduleRoot -ChildPath 'Tests\Stubs\Add-ADTestStubPath.ps1')
     if (-not (Get-Module -Name TestEnvironment)) {
         Import-Module -Name (Join-Path -Path $moduleRoot -ChildPath 'TestEnvironment.psd1')

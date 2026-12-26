@@ -3,9 +3,10 @@
 <#
     The one credential record every provider writes and reads. Pinned here once, so the
     per-provider suites can be about their own fields: the secret is never on disk readable, and is
-    refused where the platform cannot protect it, a vault pointer is written only after the vault is proven usable,
-    the record is UTF-8 without a byte order mark, and the folder and file are restricted to the
-    current user. What is refused on reading is in Import-TestCredentialRecord.Tests.ps1.
+    refused where the platform cannot protect it, a vault pointer is written only after the vault is
+    proven usable, the record is UTF-8 without a byte order mark, and the folder and file are
+    restricted to the current user. What is refused on reading is in
+    Import-TestCredentialRecord.Tests.ps1.
 #>
 
 BeforeDiscovery {

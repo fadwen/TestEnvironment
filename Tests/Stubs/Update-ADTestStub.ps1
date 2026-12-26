@@ -57,13 +57,6 @@ if (-not $PSBoundParameters.ContainsKey('OutputPath')) {
     $OutputPath = $PSScriptRoot
 }
 
-# SecretManagement is commonly installed only under the Windows PowerShell user path, which
-# pwsh does not read. Add it so this script can be run from either edition.
-$winPSModules = Join-Path -Path $HOME -ChildPath 'Documents\WindowsPowerShell\Modules'
-if (Test-Path -LiteralPath $winPSModules) {
-    $env:PSModulePath = $winPSModules + [IO.Path]::PathSeparator + $env:PSModulePath
-}
-
 Import-Module ActiveDirectory
 Import-Module Microsoft.PowerShell.SecretManagement
 Import-Module Microsoft.PowerShell.SecretStore
@@ -207,7 +200,8 @@ foreach ($moduleName in $sets.Keys) {
         # Without a byte order mark and with one kind of line ending, which is what git stores, so
         # that a stub whose cmdlets did not change is not a changed file.
         $target = $PSCmdlet.GetUnresolvedProviderPathFromPSPath($target)
-        [System.IO.File]::WriteAllText($target, ($lines -join "`n") + "`n", [System.Text.UTF8Encoding]::new($false))
+        $text = ($lines -join "`n") + "`n"
+        [System.IO.File]::WriteAllText($target, $text, [System.Text.UTF8Encoding]::new($false))
         Write-Verbose "Wrote $target"
     }
 }

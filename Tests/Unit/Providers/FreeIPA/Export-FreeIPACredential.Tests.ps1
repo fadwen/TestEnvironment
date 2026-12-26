@@ -2,10 +2,9 @@
 
 <#
     The credential record is the one file this provider writes that an attacker would want.
-    Pinned: the password never sits in it as plaintext, the
-    record round-trips through Import unchanged including the pinned CA, a SecretStore record
-    holds only a pointer and the password comes back from the vault, and the file and its
-    folder are restricted to the current user. The protection itself lives in Core and is
+    Pinned: the password never sits in it as plaintext, the record round-trips through Import
+    unchanged including the pinned CA, a SecretStore record holds only a pointer and the password
+    comes back from the vault, and the file and its folder are restricted to the current user. The protection itself lives in Core and is
     exercised through it. What Import does with a record it cannot use is in its own suite.
 #>
 
