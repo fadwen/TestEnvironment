@@ -30,7 +30,7 @@ AfterAll {
     # so that the file the shuffle runs next does not meet them.
     InModuleScope TestEnvironment {
         Remove-Variable -Scope Script -ErrorAction SilentlyContinue -Name @(
-            'OwnPassword', 'StepOrder'
+            'FailingStep', 'OwnPassword', 'StepOrder'
         )
     }
 }
@@ -386,6 +386,50 @@ Describe 'New-OktaEnvironment' -Tag 'Unit', 'Public' {
     }
 
     Context 'Error Handling' {
+
+        It 'says the password is lost under <Preference> with -PassThru <PassThru>: <Lost>, when <Case>' -Tag 'Safety' -ForEach @(
+            foreach ($case in @(
+                    @{ Case = 'one user was refused'; FailingStep = 'Users' }
+                    @{ Case = 'a later step fails'; FailingStep = 'Groups' }
+                )) {
+                foreach ($preference in 'Stop', 'Continue') {
+                    foreach ($withResult in $true, $false) {
+                        $lost = $preference -eq 'Stop' -or -not $withResult
+                        $case + @{ Preference = $preference; PassThru = $withResult; Lost = $lost }
+                    }
+                }
+            }
+        ) {
+            $case = @{ FailingStep = $FailingStep; Preference = $Preference; PassThru = $PassThru; Lost = $Lost }
+            InModuleScope TestEnvironment -Parameters $case {
+                param($FailingStep, $Preference, $PassThru, $Lost)
+                $script:FailingStep = $FailingStep
+                # The order of the real step: the result, then its errors.
+                Mock New-OktaUser {
+                    $errors = @(if ($script:FailingStep -eq 'Users') { 'Failed to create one user' })
+                    [PSCustomObject]@{ CreatedUsers = 7; UpdatedUsers = 0; GeneratedPassword = 'stand-in'; PasswordFile = $null; Errors = $errors }
+                    foreach ($message in $errors) { Write-Error $message }
+                }
+                if ($FailingStep -eq 'Groups') { Mock New-OktaGroup { throw 'The groups step failed.' } }
+                $warnings = [System.Collections.Generic.List[string]]::new()
+                Mock Write-Warning { $warnings.Add($Message) }
+                $received = [System.Collections.Generic.List[object]]::new()
+                $caught = $null
+                try {
+                    New-OktaEnvironment -PassThru:$PassThru -Confirm:$false -ErrorAction $Preference 2>&1 |
+                        ForEach-Object { $received.Add($_) }
+                } catch {
+                    $caught = $_
+                }
+
+                ($null -ne $caught) | Should-Be ($Preference -eq 'Stop')
+                $results = @($received | Where-Object { $_ -isnot [System.Management.Automation.ErrorRecord] })
+                $results.Count | Should-Be ([int]($PassThru -and $Preference -eq 'Continue'))
+                @($warnings | Where-Object { $_ -like 'The password generated for the seeded users was not kept*' }).Count |
+                    Should-Be ([int]$Lost)
+                if ($results) { $results[0].Operations.Users.Results.GeneratedPassword | Should-Be 'stand-in' }
+            }
+        }
 
         It 'counts a step that returns errors as failed, not successful' {
             # The regression this exists for. Every component collects what it could not do into

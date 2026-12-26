@@ -324,6 +324,21 @@ Describe 'New-OktaUser' -Tag 'Unit', 'Public' {
             }
         }
 
+        It 'keeps the password when every creation failed, because one of them may have made its user' -Tag 'Safety' {
+            InModuleScope TestEnvironment {
+                Mock Invoke-OktaRequest -ParameterFilter { $Method -eq 'POST' -and $Path -eq '/api/v1/users' } -MockWith {
+                    throw 'Okta POST /api/v1/users failed: The connection was closed.'
+                }
+
+                $output = @(New-OktaUser -UserCount 1 -PassThru -Confirm:$false -ErrorAction Continue 2>&1)
+                $results = @($output | Where-Object { $_ -isnot [System.Management.Automation.ErrorRecord] })
+
+                $results | Should-BeCollection -Count 1
+                $results[0].CreatedUsers | Should-Be 0
+                $results[0].GeneratedPassword | Should-HaveType ([System.Security.SecureString])
+            }
+        }
+
         It 'does the same work for a caller that asked to stop, and ends on the error after the result' {
             InModuleScope TestEnvironment {
                 $received = [System.Collections.Generic.List[object]]::new()

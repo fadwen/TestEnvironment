@@ -12,6 +12,11 @@ entra-test-environment*.html
 *TestReport*.json
 *TestReport*.csv
 
+# The plain-text password files of -ExportPasswordFile, written to the current location. The second
+# name is the one of earlier versions.
+TestAccountPW-*.txt
+ServiceAccountPW-*.txt
+
 # Certificates, if anyone ever points -CertificatePath at the module folder. The supported
 # path is a thumbprint from the certificate store precisely so this line is not load-bearing,
 # but a private key committed once is a key that has to be rotated, so belt and braces.

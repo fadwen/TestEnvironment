@@ -33,7 +33,9 @@ All notable changes to this module are recorded here. Format follows
   users that it creates, a different one each time. `-ExportPasswordFile` writes it as plain text to
   `TestAccountPW-<timestamp>.txt` in the current folder, restricted to the current user, and
   `-PassThru` returns it in `GeneratedPassword`; a run with neither warns that it was not kept. In an
-  AD seed the passwords of the service accounts go to the same file. A password of your own still goes
+  AD seed the passwords of the service accounts go to the same file. The password is kept also when a
+  creation failed in a way that may have left the user there. `Repair-TestEnvironment` puts lost users
+  back with a new password, returns it in its result and says so. A password of your own still goes
   in `-AccountPassword`, which `New-TestEnvironment` now takes on AD as well as on Okta: a script that
   signs in with one of the old passwords has to pass it there. A user that exists keeps the password
   it has. (#83)

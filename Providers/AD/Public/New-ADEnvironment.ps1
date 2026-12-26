@@ -302,6 +302,14 @@
             $userArguments = @{ PassThru = $true; ExportPasswordFile = [bool]$ExportPasswordFile }
             if ($Tier) { $userArguments['Tier'] = $Tier }
             if ($AccountPassword) { $userArguments['AccountPassword'] = $AccountPassword }
+            if ($ExportPasswordFile) {
+                # One file for the passwords of both steps, chosen before either runs: a user step
+                # that fails after it wrote the file returns no result to read the path from.
+                $fileName = 'TestAccountPW-{0}.txt' -f (Get-Date -Format 'yyyyMMdd-HHmmss')
+                $seedPasswordFile = Join-Path -Path (Get-Location).Path -ChildPath $fileName
+                $userArguments['ExportFilePath'] = $seedPasswordFile
+                $serviceAccountArguments['ExportFilePath'] = $seedPasswordFile
+            }
 
             # The companion policy carries the deny-logon rights the service accounts are
             # documented to have and that New-ADUser cannot express. It only makes sense once
@@ -372,11 +380,9 @@
                         param($userResults)
                         $fileProperty = $userResults.PSObject.Properties['PasswordFile']
                         $generatedProperty = $userResults.PSObject.Properties['GeneratedPassword']
-                        if ($null -ne $fileProperty -and $fileProperty.Value) {
-                            # The service account step adds its passwords to the same file.
-                            $serviceAccountArguments['ExportFilePath'] = $fileProperty.Value
-                        } elseif ($null -ne $generatedProperty -and $generatedProperty.Value -and
-                            -not $PassThru) {
+                        $hasFile = $null -ne $fileProperty -and $fileProperty.Value
+                        if ($null -ne $generatedProperty -and $generatedProperty.Value -and
+                            -not $hasFile -and -not $PassThru) {
                             # The step returned the password to this function, and it goes no
                             # further.
                             Write-TestUserPasswordWarning

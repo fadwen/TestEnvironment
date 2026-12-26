@@ -36,7 +36,7 @@ AfterAll {
     # so that the file the shuffle runs next does not meet them.
     InModuleScope TestEnvironment {
         Remove-Variable -Scope Script -ErrorAction SilentlyContinue -Name @(
-            'OwnPassword', 'Reachable', 'StepOrder'
+            'OwnPassword', 'Reachable', 'StepOrder', 'UserFilePath', 'UserStepFails'
         )
     }
 }
@@ -178,18 +178,28 @@ Describe 'New-ADEnvironment' -Tag 'Unit', 'Public' {
             }
         }
 
-        It 'has the service account step add to the file the users step wrote' {
-            InModuleScope TestEnvironment {
+        It 'gives the users and the service account step one password file when the users step <Case>' -ForEach @(
+            @{ Case = 'returns its result'; Fails = $false }
+            @{ Case = 'fails after it wrote the file'; Fails = $true }
+        ) {
+            InModuleScope TestEnvironment -Parameters @{ Fails = $Fails } {
+                param($Fails)
+                $script:UserStepFails = $Fails
+                $script:UserFilePath = $null
                 Mock New-ADTestUser {
-                    [PSCustomObject]@{ PasswordFile = 'C:\pw\run.txt'; GeneratedPassword = 'stand-in'; Errors = @() }
+                    $script:UserFilePath = $ExportFilePath
+                    if ($script:UserStepFails) { throw 'The manager pass failed.' }
+                    [PSCustomObject]@{ PasswordFile = $ExportFilePath; GeneratedPassword = 'stand-in'; Errors = @() }
                 }
 
-                $null = New-ADEnvironment -ExportPasswordFile -Confirm:$false -WarningVariable warnings -WarningAction SilentlyContinue
+                $null = New-ADEnvironment -ExportPasswordFile -Confirm:$false -ErrorAction Continue -WarningVariable warnings -WarningAction SilentlyContinue 2>&1
 
+                Split-Path -Path $script:UserFilePath -Leaf | Should-MatchString '^TestAccountPW-\d{8}-\d{6}\.txt$'
+                Split-Path -Path $script:UserFilePath -Parent | Should-Be (Get-Location).Path
                 Should-Invoke New-ADTestServiceAccount -Times 1 -Exactly -ExclusiveFilter {
-                    $ExportPasswordFile -and $ExportFilePath -eq 'C:\pw\run.txt'
+                    $ExportPasswordFile -and $ExportFilePath -eq $script:UserFilePath
                 }
-                @($warnings) | Should-BeCollection -Count 0
+                @($warnings | Where-Object { "$_" -like '*password*' }) | Should-BeCollection -Count 0
             }
         }
 

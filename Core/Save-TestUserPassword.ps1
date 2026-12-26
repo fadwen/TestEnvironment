@@ -20,6 +20,10 @@
         Write the password as plain text to a file in the current location, restricted to the
         current user.
 
+    .PARAMETER FilePath
+        The file to write to, or to add to when it is there, in place of a new one with a name of
+        its own. A seed passes the one that its service account step writes to as well.
+
     .PARAMETER ResultReturned
         The calling command returns its result, which holds the password in GeneratedPassword.
 
@@ -56,6 +60,9 @@
         [switch]$ExportPasswordFile,
 
         [Parameter()]
+        [string]$FilePath,
+
+        [Parameter()]
         [switch]$ResultReturned
     )
 
@@ -72,7 +79,9 @@
                 Department = $null
                 ExpirationDate = $null
             }
-            $passwordFile = Export-TestPasswordDocumentation -PasswordData @($entry) -ErrorAction Stop
+            $exportArgs = @{ PasswordData = @($entry); ErrorAction = 'Stop' }
+            if ($FilePath) { $exportArgs['FilePath'] = $FilePath }
+            $passwordFile = Export-TestPasswordDocumentation @exportArgs
             Write-Warning "The password of the seeded users was written as plain text to: $passwordFile"
         } catch {
             Write-Warning "The password file was not written: $($_.Exception.Message)"

@@ -21,7 +21,7 @@ Creates Active Directory test user accounts from CSV data
 
 ```
 New-ADTestUser [[-BatchSize] <int>] [[-ThrottleLimit] <int>] [[-AccountPassword] <securestring>]
- [[-Tier] <string[]>] [-IncludePhotos] [-PassThru] [-ExportPasswordFile] [-WhatIf] [-Confirm]
+ [[-Tier] <string[]>] [[-ExportFilePath] <string>] [-IncludePhotos] [-PassThru] [-ExportPasswordFile] [-WhatIf] [-Confirm]
 ```
 
 ## DESCRIPTION
@@ -148,12 +148,36 @@ AcceptedValues: []
 HelpMessage: ''
 ```
 
+### -ExportFilePath
+
+The file to write the password to under -ExportPasswordFile, or to add it to when the file is there.
+A whole seed passes one path to this command and to New-ADTestServiceAccount, so that one file holds
+every password. The file is restricted to the current user before anything is written. Without this
+parameter a new file is created.
+
+```yaml
+Type: System.String
+DefaultValue: ''
+SupportsWildcards: false
+Aliases: []
+ParameterSets:
+- Name: (All)
+  Position: 4
+  IsRequired: false
+  ValueFromPipeline: false
+  ValueFromPipelineByPropertyName: false
+  ValueFromRemainingArguments: false
+DontShow: false
+AcceptedValues: []
+HelpMessage: ''
+```
+
 ### -ExportPasswordFile
 
 Write the password that the run generated as plain text to a file in the current location, named
 TestAccountPW-<timestamp>.txt and restricted to the current user. Anyone who can open the file can
 read the password. Without this switch nothing is written to disk. A file that cannot be restricted to
-the current user is not written, and nor is one for a run that created no user.
+the current user is not written, and nor is one for a run that found every user there already.
 
 ```yaml
 Type: System.Management.Automation.SwitchParameter

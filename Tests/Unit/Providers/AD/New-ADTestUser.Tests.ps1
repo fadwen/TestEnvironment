@@ -23,7 +23,8 @@ AfterAll {
     # so that the file the shuffle runs next does not meet them.
     InModuleScope TestEnvironment {
         Remove-Variable -Scope Script -ErrorAction SilentlyContinue -Name @(
-            'FailOnce', 'FailuresLeft', 'LookupFailuresLeft', 'SentPasswords', 'FailingJobName'
+            'FailOnce', 'FailuresLeft', 'LookupFailuresLeft', 'SentPasswords', 'FailingJobName',
+            'UserExists'
         )
     }
 
@@ -170,6 +171,53 @@ Describe 'New-ADTestUser' -Tag 'Unit', 'Public' {
                 $r.GeneratedPassword | Should-BeNull
                 Should-NotInvoke Export-TestPasswordDocumentation
                 @($warnings) | Should-BeCollection -Count 0
+            }
+        }
+
+        It 'keeps the password when <Case>, although it counted no user as created' -Tag 'Safety' -ForEach @(
+            @{ Case = 'the answer to a creation was lost and the retry found the user'; Lost = $true; Skipped = 1 }
+            @{ Case = 'a batch job failed'; Lost = $false; Skipped = 0 }
+        ) {
+            InModuleScope TestEnvironment -Parameters @{ Lost = $Lost; Skipped = $Skipped } {
+                param($Lost, $Skipped)
+                Set-TestUserSeed
+                Mock Write-TestUserPasswordWarning { }
+                $script:UserExists = $false
+                if ($Lost) {
+                    Mock New-ADUser { $script:UserExists = $true; throw 'This is likely a transient condition.' }
+                    Mock Get-ADUser {
+                        if ($Filter -like 'Name -eq*' -or $script:UserExists) {
+                            [PSCustomObject]@{ DistinguishedName = 'CN=Ada Byron,DC=lab,DC=local' }
+                        }
+                    }
+                } else {
+                    Mock Start-Job {
+                        $state = if ($Name -like 'UserBatch_*') { 'Failed' } else { 'Completed' }
+                        [PSCustomObject]@{ Name = $Name; State = $state; Output = (& $ScriptBlock @ArgumentList) }
+                    }
+                }
+
+                $r = New-ADTestUser -PassThru -Confirm:$false
+                $r.CreatedUsers | Should-Be 0
+                $r.SkippedUsers | Should-Be $Skipped
+                $r.GeneratedPassword | Should-HaveType ([System.Security.SecureString])
+
+                $script:UserExists = $false
+                $null = New-ADTestUser -ExportPasswordFile -Confirm:$false -WarningAction SilentlyContinue
+                Should-Invoke Export-TestPasswordDocumentation -Times 1 -Exactly
+                $script:UserExists = $false
+                $null = New-ADTestUser -Confirm:$false
+                Should-Invoke Write-TestUserPasswordWarning -Times 1 -Exactly
+            }
+        }
+
+        It 'writes the password to the file it was given' {
+            InModuleScope TestEnvironment {
+                Set-TestUserSeed
+
+                $null = New-ADTestUser -ExportPasswordFile -ExportFilePath 'C:\pw\run.txt' -Confirm:$false -WarningAction SilentlyContinue
+
+                Should-Invoke Export-TestPasswordDocumentation -Times 1 -Exactly -ExclusiveFilter { $FilePath -eq 'C:\pw\run.txt' }
             }
         }
 

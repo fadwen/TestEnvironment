@@ -3594,6 +3594,14 @@ that exists already is skipped and keeps the password it has.</maml:para>
             <maml:name>System.String[]</maml:name>
           </dev:type>
         </command:parameter>
+        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="false" position="4" aliases="none">
+          <maml:name>ExportFilePath</maml:name>
+          <maml:description />
+          <command:parameterValue required="true" variableLength="false">string</command:parameterValue>
+          <dev:type>
+            <maml:name>System.String</maml:name>
+          </dev:type>
+        </command:parameter>
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="false" position="named" aliases="none">
           <maml:name>IncludePhotos</maml:name>
           <maml:description />
@@ -3664,13 +3672,26 @@ consume more resources.</maml:para>
           <maml:name>System.Management.Automation.SwitchParameter</maml:name>
         </dev:type>
       </command:parameter>
+      <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="false" position="4" aliases="none">
+        <maml:name>ExportFilePath</maml:name>
+        <maml:description>
+          <maml:para>The file to write the password to under -ExportPasswordFile, or to add it to when the file is there.
+A whole seed passes one path to this command and to New-ADTestServiceAccount, so that one file holds
+every password. The file is restricted to the current user before anything is written. Without this
+parameter a new file is created.</maml:para>
+        </maml:description>
+        <command:parameterValue required="true" variableLength="true">System.String</command:parameterValue>
+        <dev:type>
+          <maml:name>System.String</maml:name>
+        </dev:type>
+      </command:parameter>
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="false" position="Named" aliases="none">
         <maml:name>ExportPasswordFile</maml:name>
         <maml:description>
           <maml:para>Write the password that the run generated as plain text to a file in the current location, named
 TestAccountPW-&lt;timestamp&gt;.txt and restricted to the current user. Anyone who can open the file can
 read the password. Without this switch nothing is written to disk. A file that cannot be restricted to
-the current user is not written, and nor is one for a run that created no user.</maml:para>
+the current user is not written, and nor is one for a run that found every user there already.</maml:para>
         </maml:description>
         <dev:type>
           <maml:name>System.Management.Automation.SwitchParameter</maml:name>
@@ -15432,7 +15453,7 @@ makes Okta send a real activation email to the address on the profile.</maml:par
           <maml:para>Write the password that the run generated as plain text to a file in the current location, named
 TestAccountPW-&lt;timestamp&gt;.txt and restricted to the current user. Anyone who can open the file can
 read the password. Without this switch nothing is written to disk. A file that cannot be restricted to
-the current user is not written, and nor is one for a run that created no user.</maml:para>
+the current user is not written, and nor is one for a run that only updated users.</maml:para>
         </maml:description>
         <dev:type>
           <maml:name>System.Management.Automation.SwitchParameter</maml:name>
@@ -19517,7 +19538,7 @@ provider does not have fails at binding rather than being quietly dropped.</maml
         <maml:description>
           <maml:para>The AD seed result, when -PassThru is mirrored through and supplied: CorrelationId, StartTime, EndTime, Duration, Summary with the operation counts, and Operations with each step's Attempted, Success and Results. Nothing is written to the pipeline without -PassThru.
 
-Every step is run under -ErrorAction Stop as it is under Continue, unless the domain controller stopped answering. A step that wrote its result and then failed keeps that result in Operations, so the service account passwords it generated are there, and the deny-logon policy still follows it. The organisational unit step is the exception: under Stop it ends at the first unit it cannot create and returns no result, and the later steps run against the units that exist. The seed's own error for each failed step is written after the result. Under Continue a step also writes its own error for each object as it runs, so a failed object is named there and again in the seed's error. The same rule about -OutVariable and a pipeline applies as for EntraEnvironmentResult below.</maml:para>
+Every step is run under -ErrorAction Stop as it is under Continue, unless the domain controller stopped answering. A step that wrote its result and then failed keeps that result in Operations, so the passwords it generated for users or service accounts are there, and the deny-logon policy still follows it. The organisational unit step is the exception: under Stop it ends at the first unit it cannot create and returns no result, and the later steps run against the units that exist. The seed's own error for each failed step is written after the result. Under Continue a step also writes its own error for each object as it runs, so a failed object is named there and again in the seed's error. The same rule about -OutVariable and a pipeline applies as for EntraEnvironmentResult below.</maml:para>
         </maml:description>
       </command:returnValue>
       <command:returnValue>
@@ -20128,7 +20149,9 @@ module owns is teardown's job, with its confirmation, not repair's.
 
 The provider's own switches are not mirrored here: repair runs the steps with their defaults. On Active
 Directory that means no vault and no file: the passwords of service accounts that a repair created are
-only in SeedResult.
+only in SeedResult. On Active Directory and Okta, users that a repair puts back get a newly generated
+password, also when the seed was given one with -AccountPassword. It is only in
+SeedResult.Operations.Users.Results.GeneratedPassword, and a warning says so.
 
 A seed that fails does not cost the repair its result. The second verification runs and the result is
 written. An error that ended the seed or the verification follows the result, as a non-terminating

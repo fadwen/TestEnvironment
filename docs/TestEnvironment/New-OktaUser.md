@@ -141,7 +141,7 @@ HelpMessage: ''
 Write the password that the run generated as plain text to a file in the current location, named
 TestAccountPW-<timestamp>.txt and restricted to the current user. Anyone who can open the file can
 read the password. Without this switch nothing is written to disk. A file that cannot be restricted to
-the current user is not written, and nor is one for a run that created no user.
+the current user is not written, and nor is one for a run that only updated users.
 
 ```yaml
 Type: System.Management.Automation.SwitchParameter

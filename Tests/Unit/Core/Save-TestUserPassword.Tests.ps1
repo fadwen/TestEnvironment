@@ -40,6 +40,15 @@ Describe 'Save-TestUserPassword' -Tag 'Unit', 'Private', 'Safety' {
             }
         }
 
+        It 'writes to the file it is given' {
+            InModuleScope TestEnvironment {
+                $secret = ConvertTo-TestSecureString -PlainText 'example-value'
+                $null = Save-TestUserPassword -Password $secret -ExportPasswordFile -FilePath 'C:\pw\run.txt' -WarningAction SilentlyContinue
+
+                Should-Invoke Export-TestPasswordDocumentation -Times 1 -Exactly -ExclusiveFilter { $FilePath -eq 'C:\pw\run.txt' }
+            }
+        }
+
         It 'writes no file unless asked, and says the password is lost only when the result is not returned' {
             InModuleScope TestEnvironment {
                 $secret = ConvertTo-TestSecureString -PlainText 'example-value'

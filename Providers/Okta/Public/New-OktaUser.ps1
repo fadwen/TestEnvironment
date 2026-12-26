@@ -84,6 +84,11 @@
 
     $created = [System.Collections.Generic.List[object]]::new()
 
+    # Whether a user of this run may hold its password. True from the first creation that is sent,
+    # not from the first that succeeds: one whose answer was lost, or that Okta refuses only when it
+    # is sent again after an error, may have made the user.
+    $passwordInUse = $false
+
     foreach ($row in $rows) {
         $login = '{0}@{1}' -f $row.LoginPrefix, $connection.EmailDomain
 
@@ -189,6 +194,7 @@
                     Query = @{ activate = $activate.ToString().ToLowerInvariant() }
                     Body = $body
                 }
+                $passwordInUse = $true
                 $user = Invoke-OktaRequest @requestArgs
                 $result.CreatedUsers++
                 Write-Verbose "Created $login ($lifecycle)"
@@ -215,8 +221,8 @@
 
     $result.Users = $created.ToArray()
 
-    # A run that created nobody has a password that opens nothing.
-    if ($generatedPassword -and $result.CreatedUsers -gt 0) {
+    # A run that only updated users has a password that opens nothing.
+    if ($generatedPassword -and $passwordInUse) {
         $result.GeneratedPassword = $generatedPassword
         $saveArgs = @{
             Password = $generatedPassword

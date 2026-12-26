@@ -39,7 +39,12 @@
 
         [switch]$PassThru,
 
-        [switch]$ExportPasswordFile
+        [switch]$ExportPasswordFile,
+
+        # The file the seed chose before its steps ran, so that the service account step adds to
+        # the same one whether or not this step came to a result.
+        [Parameter()]
+        [string]$ExportFilePath
     )
 
     begin {
@@ -70,11 +75,15 @@
         }
 
         # The password of the run: the caller's, or one generated once the names it must not
-        # contain are known. $keepPassword is true from the first job that uses a generated one
-        # for as long as a failure would lose it: until it is in a file, or a warning has said
-        # that it is kept nowhere.
+        # contain are known. $passwordInUse is true from the first job that is given a generated
+        # one, because an account may hold it from then on, and turns false only when every user
+        # was found there already. The count of created users cannot decide it: a creation whose
+        # answer was lost is counted as skipped by the retry, and one in a job that failed is not
+        # counted at all. $keepPassword is true for as long as a failure would lose the password:
+        # until it is in a file, or a warning has said that it is kept nowhere.
         $userPassword = $AccountPassword
         $generatedPassword = $null
+        $passwordInUse = $false
         $keepPassword = $false
         $passwordFile = $null
 
@@ -348,7 +357,8 @@
                         $WhatIfPreference, $VerbosePreference, $userPassword,
                         $script:ADTestRootName, $seedMarker.Tag, $server)
                 }
-                $keepPassword = $null -ne $generatedPassword -and -not $WhatIfPreference
+                $passwordInUse = $null -ne $generatedPassword -and -not $WhatIfPreference
+                $keepPassword = $passwordInUse
                 $job = Start-Job @jobArgs
 
                 $processingJobs.Add($job)
@@ -394,6 +404,13 @@
                 }
             }
 
+            # Read before the retry, which counts a user it finds as skipped although the first
+            # attempt may have created it.
+            if ($usersSkipped -ge $totalUsers) {
+                $passwordInUse = $false
+                $keepPassword = $false
+            }
+
             # One more attempt for the users whose creation lost its connection, before the pass that
             # looks them up as managers.
             if ($userBatches.Count -gt 0) {
@@ -417,19 +434,18 @@
             }
 
             # Before the manager pass, so that a failure there does not cost the password of
-            # users that exist. A run that created nobody has a password that opens nothing.
-            if ($keepPassword) {
+            # users that exist.
+            if ($passwordInUse) {
                 $keepPassword = $false
-                if ($usersCreated -gt 0) {
-                    $saveArgs = @{
-                        Password = $generatedPassword
-                        ExportPasswordFile = $ExportPasswordFile
-                        ResultReturned = $PassThru
-                    }
-                    $passwordFile = Save-TestUserPassword @saveArgs
-                    # Only the result has it then, and a failure in the manager pass returns none.
-                    $keepPassword = $PassThru -and -not $passwordFile
+                $saveArgs = @{
+                    Password = $generatedPassword
+                    ExportPasswordFile = $ExportPasswordFile
+                    FilePath = $ExportFilePath
+                    ResultReturned = $PassThru
                 }
+                $passwordFile = Save-TestUserPassword @saveArgs
+                # Only the result has it then, and a failure in the manager pass returns none.
+                $keepPassword = $PassThru -and -not $passwordFile
             }
 
             # Second pass: Set manager relationships using batch processing
@@ -641,11 +657,7 @@
                 ThrottleLimit = $ThrottleLimit
                 PhotosAdded = if ($IncludePhotos) { $photosAdded } else { 0 }
                 ManagersSet = $managersSet
-                GeneratedPassword = if ($usersCreated -gt 0 -and -not $WhatIfPreference) {
-                    $generatedPassword
-                } else {
-                    $null
-                }
+                GeneratedPassword = if ($passwordInUse) { $generatedPassword } else { $null }
                 PasswordFile = $passwordFile
                 Errors = $errors.ToArray()
             }
@@ -694,7 +706,12 @@
 
             # Users may exist that have the generated password, and no result leaves this command.
             if ($keepPassword) {
-                $null = Save-TestUserPassword -Password $generatedPassword -ExportPasswordFile:$ExportPasswordFile
+                $saveArgs = @{
+                    Password = $generatedPassword
+                    ExportPasswordFile = $ExportPasswordFile
+                    FilePath = $ExportFilePath
+                }
+                $null = Save-TestUserPassword @saveArgs
             }
 
             Write-Error "Failed to create users: $($_.Exception.Message)" -ErrorAction Stop
