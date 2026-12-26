@@ -24,17 +24,11 @@
         [ValidateRange(1, 8)]
         [int]$ThrottleLimit = 4,
 
-        # Password every generated user is created with.
-        #
-        # A parameter rather than a literal buried in the job script block below, so a
-        # caller who wants something other than the documented default can say so without
-        # editing the module. The default is deliberately a known, weak, shared value: these
-        # are lab accounts and being able to sign in as one is usually the point. Anything
-        # random would have to be recorded somewhere to be usable, and this module already
-        # has a vault for the accounts where that matters - the service accounts.
+        # The one password every user of the run is created with. Without it the run generates
+        # one, which Save-TestUserPassword keeps where the caller asked.
         [Parameter()]
         [ValidateNotNull()]
-        [System.Security.SecureString]$AccountPassword = (ConvertTo-TestSecureString -PlainText 'Password123!'),
+        [System.Security.SecureString]$AccountPassword,
 
         # One tier or both. Core is the eleven people every provider holds, written in other
         # writing systems; Bulk is the three hundred generated for volume. Both by default, and
@@ -43,7 +37,9 @@
         [ValidateSet('Core', 'Bulk')]
         [string[]]$Tier,
 
-        [switch]$PassThru
+        [switch]$PassThru,
+
+        [switch]$ExportPasswordFile
     )
 
     begin {
@@ -72,6 +68,14 @@
         if ($script:ADConnection -and $script:ADConnection.PSObject.Properties['Server']) {
             $server = $script:ADConnection.Server
         }
+
+        # The password of the run: the caller's, or one generated once the names it must not
+        # contain are known. $keepPassword is true from the first job that uses a generated one
+        # until it has been handed to Save-TestUserPassword.
+        $userPassword = $AccountPassword
+        $generatedPassword = $null
+        $keepPassword = $false
+        $passwordFile = $null
 
         # Counters
         $usersCreated = 0
@@ -102,6 +106,19 @@
             $sortedUsers = @($selection.Users)
             Write-Verbose ("Loaded $($sortedUsers.Count) users from " +
                 "CSV$(if ($Tier) { ' in tier ' + ($Tier -join ', ') })")
+
+            if (-not $userPassword) {
+                # Windows complexity refuses a password that contains a part of the user's name, and
+                # one password serves every user here, so it may contain a part of nobody's.
+                $forbidden = @(
+                    foreach ($user in $sortedUsers) {
+                        Get-ADTestNameToken -DisplayName $user.Name -SamAccountName $user.SamAccountName
+                    }
+                )
+                $plainText = New-TestPassword -Length 16 -NotContaining $forbidden
+                $generatedPassword = ConvertTo-TestSecureString -PlainText $plainText
+                $userPassword = $generatedPassword
+            }
 
             $totalUsers = $sortedUsers.Count
             Write-TestMessage -Message "Processing $totalUsers users in batches of $BatchSize..." -Type Info
@@ -327,9 +344,10 @@
                         return $batchResults
                     }
                     ArgumentList = @($batch, $domain, $IncludePhotos, $imageFolder,
-                        $WhatIfPreference, $VerbosePreference, $AccountPassword,
+                        $WhatIfPreference, $VerbosePreference, $userPassword,
                         $script:ADTestRootName, $seedMarker.Tag, $server)
                 }
+                $keepPassword = $null -ne $generatedPassword -and -not $WhatIfPreference
                 $job = Start-Job @jobArgs
 
                 $processingJobs.Add($job)
@@ -385,7 +403,7 @@
                     NameProperty = 'Name'
                     ScriptBlock = $jobArgs.ScriptBlock
                     ArgumentList = @($domain, $IncludePhotos, $imageFolder,
-                        $WhatIfPreference, $VerbosePreference, $AccountPassword,
+                        $WhatIfPreference, $VerbosePreference, $userPassword,
                         $script:ADTestRootName, $seedMarker.Tag, $server)
                 }
                 $retry = Invoke-ADTestTransientRetry @retryArgs
@@ -394,6 +412,20 @@
                     $usersCreated += $retry.Result.Created
                     $usersSkipped += $retry.Result.Skipped
                     $photosAdded += $retry.Result.PhotosAdded
+                }
+            }
+
+            # Before the manager pass, so that a failure there does not cost the password of
+            # users that exist. A run that created nobody has a password that opens nothing.
+            if ($keepPassword) {
+                $keepPassword = $false
+                if ($usersCreated -gt 0) {
+                    $saveArgs = @{
+                        Password = $generatedPassword
+                        ExportPasswordFile = $ExportPasswordFile
+                        ResultReturned = $PassThru
+                    }
+                    $passwordFile = Save-TestUserPassword @saveArgs
                 }
             }
 
@@ -606,6 +638,12 @@
                 ThrottleLimit = $ThrottleLimit
                 PhotosAdded = if ($IncludePhotos) { $photosAdded } else { 0 }
                 ManagersSet = $managersSet
+                GeneratedPassword = if ($usersCreated -gt 0 -and -not $WhatIfPreference) {
+                    $generatedPassword
+                } else {
+                    $null
+                }
+                PasswordFile = $passwordFile
                 Errors = $errors.ToArray()
             }
 
@@ -619,6 +657,10 @@
                 Write-TestInformation "  Photos Added: $($results.PhotosAdded)" -ForegroundColor Green
             }
             Write-TestInformation "  Managers Set: $($results.ManagersSet)" -ForegroundColor Green
+
+            if ($passwordFile) {
+                Write-TestInformation "  Password File (plain text): $passwordFile" -ForegroundColor Yellow
+            }
 
             if ($results.Errors.Count -gt 0) {
                 Write-TestInformation "  Errors: $($results.Errors.Count)" -ForegroundColor Red
@@ -645,6 +687,12 @@
                     Remove-Job -Job $job -ErrorAction SilentlyContinue
                 }
                 $managerJobs.Clear()
+            }
+
+            # Jobs had started with the generated password, so users may exist that have it, and no
+            # result leaves this command.
+            if ($keepPassword) {
+                $null = Save-TestUserPassword -Password $generatedPassword -ExportPasswordFile:$ExportPasswordFile
             }
 
             Write-Error "Failed to create users: $($_.Exception.Message)" -ErrorAction Stop

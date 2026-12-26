@@ -219,6 +219,25 @@ Describe 'New-OktaEnvironment' -Tag 'Unit', 'Public' {
             }
         }
 
+        It 'passes the file switch on only when given, and says the password is lost only when it is' -Tag 'Safety' {
+            InModuleScope TestEnvironment {
+                Mock New-OktaUser {
+                    $file = if ($ExportPasswordFile) { 'C:\pw\run.txt' } else { $null }
+                    [PSCustomObject]@{ CreatedUsers = 8; UpdatedUsers = 0; GeneratedPassword = 'stand-in'; PasswordFile = $file; Errors = @() }
+                }
+
+                $null = New-OktaEnvironment -Confirm:$false -WarningVariable lost -WarningAction SilentlyContinue
+                Should-Invoke New-OktaUser -Times 1 -Exactly -ExclusiveFilter { -not $ExportPasswordFile }
+                $null = New-OktaEnvironment -PassThru -Confirm:$false -WarningVariable returned -WarningAction SilentlyContinue
+                $null = New-OktaEnvironment -ExportPasswordFile -Confirm:$false -WarningVariable written -WarningAction SilentlyContinue
+
+                @($lost | Where-Object { "$_" -like 'The password generated for the seeded users was not kept*' }) |
+                    Should-BeCollection -Count 1
+                @($returned) | Should-BeCollection -Count 0
+                @($written) | Should-BeCollection -Count 0
+            }
+        }
+
         It 'asks for headroom matching the requested user count' {
             InModuleScope TestEnvironment {
                 $null = New-OktaEnvironment -UserCount 4 -Confirm:$false

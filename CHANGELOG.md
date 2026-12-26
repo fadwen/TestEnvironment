@@ -27,6 +27,17 @@ All notable changes to this module are recorded here. Format follows
 
 ### Changed
 
+- **Breaking: the seeded users of AD and Okta get a generated password.** `New-ADTestUser` used
+  `Password123!` and `New-OktaUser` used `Okta-Lab-Passw0rd!2026` when they were given none, so anyone
+  who had read the source could sign in as a seeded user. A run now generates one password for all the
+  users that it creates, a different one each time. `-ExportPasswordFile` writes it as plain text to
+  `TestAccountPW-<timestamp>.txt` in the current folder, restricted to the current user, and
+  `-PassThru` returns it in `GeneratedPassword`; a run with neither warns that it was not kept. In an
+  AD seed the passwords of the service accounts go to the same file. A password of your own still goes
+  in `-AccountPassword`, which `New-TestEnvironment` now takes on AD as well as on Okta: a script that
+  signs in with one of the old passwords has to pass it there. A user that exists keeps the password
+  it has. (#83)
+
 - **Breaking on Linux and macOS: a secret is saved only with `-UseSecretStore`.** A credential record is
   encrypted with DPAPI, which only Windows has, and elsewhere the secret was written unencrypted with a
   warning. `New-TestServiceApp` on every provider, `Connect-TestEnvironment -SaveSecret` on
@@ -329,6 +340,10 @@ All notable changes to this module are recorded here. Format follows
   loop for a variable and a hashtable entry. (#147)
 
 ### Fixed
+
+- **`New-OktaUser` tries every user when the caller's error preference is `Stop`.** It ended at the
+  first user that Okta refused and returned nothing for the ones it had created. The errors are now
+  written after the result. (#83)
 
 - **A Graph request that runs out of retries says why.** On Entra, a request in a batch that still failed
   after the last pass was reported as `Still failing after 5 retry pass(es)`, with no status. The error

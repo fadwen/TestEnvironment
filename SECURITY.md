@@ -30,6 +30,11 @@ private key is written to the working tree, and the keys behind the certificates
 realm issue are discarded the moment the request is signed. The secrets it generates for OTP tokens, RADIUS proxies and
 identity providers are sent once and never kept or returned.
 
+The passwords of the users and service accounts that a seed creates are generated for each run. They are
+written as plain text only when the caller passes `-ExportPasswordFile`, to a file restricted to the
+current user. The exceptions are a password that the caller chose with `-AccountPassword`, which is
+never written, and the service account passwords that `-UseSecretStore` puts in a vault.
+
 ## Supported versions
 
 Only the latest release on the PowerShell Gallery receives fixes.

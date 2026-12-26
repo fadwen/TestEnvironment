@@ -34,7 +34,7 @@ Describe 'Save-ADTestServiceAccountPassword' -Tag 'Unit', 'Private', 'Safety' {
 
     BeforeEach {
         InModuleScope TestEnvironment {
-            Mock Export-ADTestPasswordDocumentation { 'C:\out\ServiceAccountPW.txt' }
+            Mock Export-TestPasswordDocumentation { 'C:\out\TestAccountPW.txt' }
             Mock Invoke-ADTestSecretStoreOrchestration { [PSCustomObject]@{ PasswordsStored = 2; Errors = @() } }
             $script:Entries = @(
                 @{ ServiceAccountName = 'ZZ-TEST-svc-a'; Password = ConvertTo-TestSecureString -PlainText 'example-a' }
@@ -49,7 +49,7 @@ Describe 'Save-ADTestServiceAccountPassword' -Tag 'Unit', 'Private', 'Safety' {
             InModuleScope TestEnvironment {
                 $result = Save-ADTestServiceAccountPassword -PasswordData $script:Entries -WarningVariable warnings -WarningAction SilentlyContinue
 
-                Should-NotInvoke Export-ADTestPasswordDocumentation
+                Should-NotInvoke Export-TestPasswordDocumentation
                 Should-NotInvoke Invoke-ADTestSecretStoreOrchestration
                 $result | Should-HaveType 'TestEnvironment.ADServiceAccountPasswordResult'
                 $result.PasswordFile | Should-BeNull
@@ -92,12 +92,22 @@ Describe 'Save-ADTestServiceAccountPassword' -Tag 'Unit', 'Private', 'Safety' {
             InModuleScope TestEnvironment {
                 $result = Save-ADTestServiceAccountPassword -PasswordData $script:Entries -ExportPasswordFile -WarningVariable warnings -WarningAction SilentlyContinue
 
-                Should-Invoke Export-ADTestPasswordDocumentation -Times 1 -Exactly -ParameterFilter { @($PasswordData).Count -eq 2 }
+                Should-Invoke Export-TestPasswordDocumentation -Times 1 -Exactly -ParameterFilter { @($PasswordData).Count -eq 2 }
                 Should-NotInvoke Invoke-ADTestSecretStoreOrchestration
-                $result.PasswordFile | Should-Be 'C:\out\ServiceAccountPW.txt'
+                $result.PasswordFile | Should-Be 'C:\out\TestAccountPW.txt'
                 $result.Kept | Should-BeTrue
-                @($warnings | Where-Object { "$_" -like '*plain text to: C:\out\ServiceAccountPW.txt' }) | Should-BeCollection -Count 1
+                @($warnings | Where-Object { "$_" -like '*plain text to: C:\out\TestAccountPW.txt' }) | Should-BeCollection -Count 1
                 @($warnings | Where-Object { "$_" -like '*were not kept*' }) | Should-BeCollection -Count 0
+            }
+        }
+
+        It 'adds to the file the user step wrote when it is given one' {
+            InModuleScope TestEnvironment {
+                $null = Save-ADTestServiceAccountPassword -PasswordData $script:Entries -ExportPasswordFile -ExportFilePath 'C:\out\run.txt' -WarningAction SilentlyContinue
+
+                Should-Invoke Export-TestPasswordDocumentation -Times 1 -Exactly -ExclusiveFilter {
+                    $FilePath -eq 'C:\out\run.txt' -and $NameProperty -eq 'ServiceAccountName'
+                }
             }
         }
 
@@ -118,7 +128,7 @@ Describe 'Save-ADTestServiceAccountPassword' -Tag 'Unit', 'Private', 'Safety' {
                     $VaultName -eq 'Lab' -and @($PasswordData).Count -eq 2 -and
                     [object]::ReferenceEquals($VaultPassword, $script:OwnPassword)
                 }
-                Should-NotInvoke Export-ADTestPasswordDocumentation
+                Should-NotInvoke Export-TestPasswordDocumentation
                 $result.SecretStoreResult.PasswordsStored | Should-Be 2
                 $result.PasswordFile | Should-BeNull
                 $result.Stored | Should-BeTrue
@@ -132,9 +142,9 @@ Describe 'Save-ADTestServiceAccountPassword' -Tag 'Unit', 'Private', 'Safety' {
                 $result = Save-ADTestServiceAccountPassword -PasswordData $script:Entries -UseSecretStore -ExportPasswordFile -WarningAction SilentlyContinue
 
                 Should-Invoke Invoke-ADTestSecretStoreOrchestration -Times 1 -Exactly
-                Should-Invoke Export-ADTestPasswordDocumentation -Times 1 -Exactly
+                Should-Invoke Export-TestPasswordDocumentation -Times 1 -Exactly
                 $result.SecretStoreResult.PasswordsStored | Should-Be 2
-                $result.PasswordFile | Should-Be 'C:\out\ServiceAccountPW.txt'
+                $result.PasswordFile | Should-Be 'C:\out\TestAccountPW.txt'
             }
         }
 
@@ -143,7 +153,7 @@ Describe 'Save-ADTestServiceAccountPassword' -Tag 'Unit', 'Private', 'Safety' {
                 $result = Save-ADTestServiceAccountPassword -PasswordData @() -UseSecretStore -ExportPasswordFile -WarningVariable warnings -WarningAction SilentlyContinue
 
                 Should-NotInvoke Invoke-ADTestSecretStoreOrchestration
-                Should-NotInvoke Export-ADTestPasswordDocumentation
+                Should-NotInvoke Export-TestPasswordDocumentation
                 $result.Kept | Should-BeFalse
                 @($warnings) | Should-BeCollection -Count 0
             }
@@ -154,7 +164,7 @@ Describe 'Save-ADTestServiceAccountPassword' -Tag 'Unit', 'Private', 'Safety' {
                 $result = Save-ADTestServiceAccountPassword -PasswordData $script:Entries -UseSecretStore -ExportPasswordFile -WhatIf -WarningVariable warnings -WarningAction SilentlyContinue
 
                 Should-NotInvoke Invoke-ADTestSecretStoreOrchestration
-                Should-NotInvoke Export-ADTestPasswordDocumentation
+                Should-NotInvoke Export-TestPasswordDocumentation
                 $result.Kept | Should-BeFalse
                 @($warnings) | Should-BeCollection -Count 0
             }
@@ -176,7 +186,7 @@ Describe 'Save-ADTestServiceAccountPassword' -Tag 'Unit', 'Private', 'Safety' {
 
                 $result = Save-ADTestServiceAccountPassword -PasswordData $script:Entries -UseSecretStore -WarningVariable warnings -WarningAction SilentlyContinue
 
-                Should-NotInvoke Export-ADTestPasswordDocumentation
+                Should-NotInvoke Export-TestPasswordDocumentation
                 $result.PasswordFile | Should-BeNull
                 $result.Kept | Should-BeFalse
                 @($warnings | Where-Object { "$_" -eq $Expected }) | Should-BeCollection -Count 1
@@ -214,8 +224,8 @@ Describe 'Save-ADTestServiceAccountPassword' -Tag 'Unit', 'Private', 'Safety' {
                 # No warning is written before this one, so none may be pointed at.
                 $text | Should-NotBeLikeString '*warnings above*'
                 if ($File) {
-                    $result.PasswordFile | Should-Be 'C:\out\ServiceAccountPW.txt'
-                    $text | Should-BeLikeString '*written as plain text to: C:\out\ServiceAccountPW.txt*'
+                    $result.PasswordFile | Should-Be 'C:\out\TestAccountPW.txt'
+                    $text | Should-BeLikeString '*written as plain text to: C:\out\TestAccountPW.txt*'
                     $text | Should-NotBeLikeString '*nowhere else*'
                     $text | Should-NotBeLikeString '*were not kept*'
                 } elseif ($Returned) {
@@ -235,8 +245,8 @@ Describe 'Save-ADTestServiceAccountPassword' -Tag 'Unit', 'Private', 'Safety' {
 
                 $result = Save-ADTestServiceAccountPassword -PasswordData $script:Entries -UseSecretStore -ExportPasswordFile -WarningAction SilentlyContinue
 
-                Should-Invoke Export-ADTestPasswordDocumentation -Times 1 -Exactly
-                $result.PasswordFile | Should-Be 'C:\out\ServiceAccountPW.txt'
+                Should-Invoke Export-TestPasswordDocumentation -Times 1 -Exactly
+                $result.PasswordFile | Should-Be 'C:\out\TestAccountPW.txt'
                 $result.Kept | Should-BeTrue
                 # Kept through the file alone: the vault did not take them.
                 $result.Stored | Should-BeFalse
@@ -356,7 +366,7 @@ Describe 'Save-ADTestServiceAccountPassword' -Tag 'Unit', 'Private', 'Safety' {
 
         It 'reports a file that could not be written and does not claim the passwords were kept' {
             InModuleScope TestEnvironment {
-                Mock Export-ADTestPasswordDocumentation { throw 'the file could not be restricted to the current user.' }
+                Mock Export-TestPasswordDocumentation { throw 'the file could not be restricted to the current user.' }
 
                 $result = Save-ADTestServiceAccountPassword -PasswordData $script:Entries -ExportPasswordFile -WarningVariable warnings -WarningAction SilentlyContinue
 

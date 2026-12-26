@@ -241,6 +241,12 @@ CREDENTIALS AND THE SECRETSTORE
     credential, but New-ADTestServiceAccount can store the passwords it
     generates in the SecretStore for Get-ADTestPasswordFromVault to read later.
 
+    The users an Active Directory or an Okta seed creates share one password,
+    which the seed generates. -ExportPasswordFile writes it as plain text to a
+    file in the current folder that only the current user can read, together
+    with the passwords of the AD service accounts, and -AccountPassword sets
+    one of your own.
+
     The SecretStore is configured per user, not per module. One machine has one
     store, shared by everything that has ever configured it. This module opens
     the store with its own default password and then with the defaults of the

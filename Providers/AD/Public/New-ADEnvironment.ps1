@@ -70,15 +70,21 @@
         Has no effect, and writes a warning. SecretStore has no vault for all users of a computer:
         the vault is always that of the current user. Kept so that an existing call still binds.
 
+    .PARAMETER AccountPassword
+        The password of every user this run creates, as a SecureString. Without it the run
+        generates one, a different one each time. The service accounts always get generated
+        passwords of their own.
+
     .PARAMETER ExportPasswordFile
-        Write the generated service account passwords as plain text to a file in the current
-        location, named ServiceAccountPW-<timestamp>.txt and restricted to the current user.
-        Anyone who can open the file can read every password in it. Without this switch nothing
-        is written to disk: the passwords go to the vault under -UseSecretStore, and otherwise
-        exist only in the result that -PassThru returns, under
-        Operations.ServiceAccounts.Results.PasswordData. The switch has to be on the run that
-        creates the accounts: a later run skips the accounts that exist and generates no
-        password. A run that kept the passwords nowhere warns, and says what to do.
+        Write the generated passwords, the one of the users and those of the service accounts,
+        as plain text to one file in the current location, named TestAccountPW-<timestamp>.txt
+        and restricted to the current user. Anyone who can open the file can read every password
+        in it. Without this switch nothing is written to disk: the service account passwords go
+        to the vault under -UseSecretStore, and otherwise the passwords exist only in the result
+        that -PassThru returns, under Operations.Users.Results.GeneratedPassword and
+        Operations.ServiceAccounts.Results.PasswordData. The password of the users is never in
+        the vault. The switch has to be on the run that creates the accounts: a later run skips
+        the accounts that exist. A run that kept the passwords nowhere warns, and says what to do.
 
     .PARAMETER Tier
         Seed only the Core users (the eleven people every provider holds) or only the Bulk users
@@ -105,7 +111,13 @@
     .EXAMPLE
         New-ADEnvironment -ExportPasswordFile
 
-        Creates the environment and writes the service account passwords to a plain-text file
+        Creates the environment and writes every generated password to a plain-text file
+
+    .EXAMPLE
+        $labPassword = Read-Host -Prompt 'Password for the seeded users' -AsSecureString
+        New-ADEnvironment -AccountPassword $labPassword
+
+        Creates the environment with a password of your own on every seeded user
 
     .EXAMPLE
         New-ADEnvironment -WhatIf
@@ -201,7 +213,11 @@
         # control entries and plants a SID that resolves to nothing. That should be asked
         # for, never inherited from a default.
         [Parameter()]
-        [switch]$IncludeEdgeCase
+        [switch]$IncludeEdgeCase,
+
+        [Parameter()]
+        [ValidateNotNull()]
+        [System.Security.SecureString]$AccountPassword
     )
 
     begin {
@@ -283,8 +299,9 @@
             }
             if ($VaultPassword) { $serviceAccountArguments['VaultPassword'] = $VaultPassword }
             $edgeCasesWanted = [bool]$IncludeEdgeCase
-            $userArguments = @{ PassThru = $true }
+            $userArguments = @{ PassThru = $true; ExportPasswordFile = [bool]$ExportPasswordFile }
             if ($Tier) { $userArguments['Tier'] = $Tier }
+            if ($AccountPassword) { $userArguments['AccountPassword'] = $AccountPassword }
 
             # The companion policy carries the deny-logon rights the service accounts are
             # documented to have and that New-ADUser cannot express. It only makes sense once
@@ -351,6 +368,20 @@
                     Key = 'Users'; Title = 'Step 2: Creating User Accounts'; Skipped = 'User Accounts'
                     Target = 'User Accounts'; Action = 'Create AD Test Users'
                     Run = { New-ADTestUser @userArguments }
+                    Then = {
+                        param($userResults)
+                        $fileProperty = $userResults.PSObject.Properties['PasswordFile']
+                        $generatedProperty = $userResults.PSObject.Properties['GeneratedPassword']
+                        if ($null -ne $fileProperty -and $fileProperty.Value) {
+                            # The service account step adds its passwords to the same file.
+                            $serviceAccountArguments['ExportFilePath'] = $fileProperty.Value
+                        } elseif ($null -ne $generatedProperty -and $generatedProperty.Value -and
+                            -not $PassThru) {
+                            # The step returned the password to this function, and it goes no
+                            # further.
+                            Write-TestUserPasswordWarning
+                        }
+                    }
                     Failed = 'User creation'; Lost = 'the users'
                     Report = {
                         param($r)

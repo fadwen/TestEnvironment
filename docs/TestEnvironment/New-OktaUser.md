@@ -21,7 +21,7 @@ Creates the seeded Okta users from Data\OktaUsers.csv
 
 ```
 New-OktaUser [[-UserCount] <int>] [[-AccountPassword] <securestring>] [[-Tier] <string[]>]
- [-SkipLifecycleStates] [-PassThru] [-WhatIf] [-Confirm]
+ [-SkipLifecycleStates] [-PassThru] [-ExportPasswordFile] [-WhatIf] [-Confirm]
 ```
 
 ## DESCRIPTION
@@ -52,6 +52,10 @@ Both of those were
 The function is re-runnable. An existing login is updated rather than duplicated, which matters when
 a seed run fails partway and you want to fix the cause and run it again rather than tear down first.
 
+Every user of a run gets the same password. Without -AccountPassword the run generates it, a
+different one each time. It is written to a file under -ExportPasswordFile and is in the result
+under -PassThru, in GeneratedPassword. A run with neither warns that the password was not kept.
+
 ## EXAMPLES
 
 ### Example 1: Creates all eight users in their CSV-defined lifecycle states
@@ -73,13 +77,22 @@ $password = Read-Host 'Lab password' -AsSecureString
 New-OktaUser -AccountPassword $password
 ```
 
+### Example 4: Creates the users and writes the password they share to a file
+
+```powershell
+New-OktaUser -ExportPasswordFile
+```
+
+The file is TestAccountPW-<timestamp>.txt in the current location, restricted to the current user. A
+warning names its path.
+
 ## PARAMETERS
 
 ### -AccountPassword
 
-Password for the seeded accounts, as a SecureString. Defaults to a known, shared, weak value. That
-is deliberate: these are lab accounts and being able to sign in as one is usually the point. Pass
-your own to override it.
+The password every user of this run is created with, as a SecureString. Without it the run generates
+one that holds no part of any seeded user's login or name. A password given here is neither written to
+a file nor returned. A user that exists already keeps the password it has.
 
 A password is always set, even on the staged user, because creating an Okta user without credentials
 makes Okta send a real activation email to the address on the profile.
@@ -111,6 +124,30 @@ DefaultValue: ''
 SupportsWildcards: false
 Aliases:
 - cf
+ParameterSets:
+- Name: (All)
+  Position: Named
+  IsRequired: false
+  ValueFromPipeline: false
+  ValueFromPipelineByPropertyName: false
+  ValueFromRemainingArguments: false
+DontShow: false
+AcceptedValues: []
+HelpMessage: ''
+```
+
+### -ExportPasswordFile
+
+Write the password that the run generated as plain text to a file in the current location, named
+TestAccountPW-<timestamp>.txt and restricted to the current user. Anyone who can open the file can
+read the password. Without this switch nothing is written to disk. A file that cannot be restricted to
+the current user is not written, and nor is one for a run that created no user.
+
+```yaml
+Type: System.Management.Automation.SwitchParameter
+DefaultValue: False
+SupportsWildcards: false
+Aliases: []
 ParameterSets:
 - Name: (All)
   Position: Named

@@ -60,7 +60,7 @@ Describe 'New-ADTestServiceAccount' -Tag 'Unit', 'Public', 'Safety' {
             Mock Set-ADObject { }
             Mock Set-ADUser { }
             Mock New-ADTestGroupPolicy { [PSCustomObject]@{ Warnings = @() } }
-            Mock Export-ADTestPasswordDocumentation { 'C:\out\ServiceAccountPW.txt' }
+            Mock Export-TestPasswordDocumentation { 'C:\out\TestAccountPW.txt' }
 
             $script:TestCreated = [System.Collections.Generic.List[object]]::new()
             Mock New-ADUser {
@@ -176,7 +176,7 @@ Describe 'New-ADTestServiceAccount' -Tag 'Unit', 'Public', 'Safety' {
             InModuleScope TestEnvironment {
                 $null = New-ADTestServiceAccount -Confirm:$false -WarningVariable warnings -WarningAction SilentlyContinue
 
-                Should-NotInvoke Export-ADTestPasswordDocumentation
+                Should-NotInvoke Export-TestPasswordDocumentation
                 $notKept = @($warnings | Where-Object { "$_" -like '*25 generated service account passwords were not kept*' })
                 $notKept | Should-BeCollection -Count 1
                 # No result was returned, so the warning may not send the reader to one.
@@ -210,10 +210,10 @@ Describe 'New-ADTestServiceAccount' -Tag 'Unit', 'Public', 'Safety' {
             InModuleScope TestEnvironment {
                 $result = New-ADTestServiceAccount -WarningAction SilentlyContinue -ExportPasswordFile -PassThru -Confirm:$false
 
-                Should-Invoke Export-ADTestPasswordDocumentation -Times 1 -Exactly -ParameterFilter {
+                Should-Invoke Export-TestPasswordDocumentation -Times 1 -Exactly -ParameterFilter {
                     @($PasswordData).Count -eq 25
                 }
-                $result.PasswordFile | Should-Be 'C:\out\ServiceAccountPW.txt'
+                $result.PasswordFile | Should-Be 'C:\out\TestAccountPW.txt'
             }
         }
 
@@ -228,7 +228,7 @@ Describe 'New-ADTestServiceAccount' -Tag 'Unit', 'Public', 'Safety' {
                 $result.SecretStoreResult.PasswordsStored | Should-Be 25
                 $result.VaultName | Should-Be 'Lab'
                 $result.PasswordFile | Should-BeNull
-                Should-NotInvoke Export-ADTestPasswordDocumentation
+                Should-NotInvoke Export-TestPasswordDocumentation
             }
         }
 
@@ -337,7 +337,7 @@ Describe 'New-ADTestServiceAccount' -Tag 'Unit', 'Public', 'Safety' {
 
                 $result.PasswordFile | Should-BeNull
                 @($result.PasswordData).Count | Should-Be 25
-                Should-NotInvoke Export-ADTestPasswordDocumentation
+                Should-NotInvoke Export-TestPasswordDocumentation
             }
         }
 
@@ -348,7 +348,7 @@ Describe 'New-ADTestServiceAccount' -Tag 'Unit', 'Public', 'Safety' {
                 $null = New-ADTestServiceAccount -WarningAction SilentlyContinue -UseSecretStore -VaultName 'Lab' -ExportPasswordFile -Confirm:$false
 
                 Should-Invoke Write-TestInformation -Times 1 -Exactly -ParameterFilter {
-                    "$MessageData" -like '*Password File (plain text): C:\out\ServiceAccountPW.txt'
+                    "$MessageData" -like '*Password File (plain text): C:\out\TestAccountPW.txt'
                 }
                 Should-NotInvoke Write-TestInformation -ParameterFilter { "$MessageData" -like '*Passwords Stored In Vault*' }
                 Should-NotInvoke Write-TestInformation -ParameterFilter { "$MessageData" -like '*Passwords Kept: none*' }
@@ -388,7 +388,7 @@ Describe 'New-ADTestServiceAccount' -Tag 'Unit', 'Public', 'Safety' {
                 $kept | Should-BeCollection -Count 23
                 ($kept -join ',') | Should-Be ($made -join ',')
                 $kept | Should-NotContainCollection @('svc-sqlengine')
-                Should-Invoke Export-ADTestPasswordDocumentation -Times 1 -Exactly -ParameterFilter {
+                Should-Invoke Export-TestPasswordDocumentation -Times 1 -Exactly -ParameterFilter {
                     @($PasswordData).Count -eq 23 -and
                     @($PasswordData | Where-Object { $_.ServiceAccountName -eq 'svc-sqlengine' }).Count -eq 0
                 }
@@ -452,7 +452,7 @@ Describe 'New-ADTestServiceAccount' -Tag 'Unit', 'Public', 'Safety' {
                     @($received[0].PasswordData) | Should-BeCollection -Count 24
                     @($received[0].Errors | Where-Object { $_ -like 'Service account creation error for svc-sqlengine:*' }) |
                         Should-BeCollection -Count 1
-                    Should-Invoke Export-ADTestPasswordDocumentation -Times 1 -Exactly -ParameterFilter {
+                    Should-Invoke Export-TestPasswordDocumentation -Times 1 -Exactly -ParameterFilter {
                         @($PasswordData).Count -eq 24
                     }
                 }
@@ -553,7 +553,7 @@ Describe 'New-ADTestServiceAccount' -Tag 'Unit', 'Public', 'Safety' {
                     $cleanup = 'Could not check whether a half-created account was left behind for svc-sqlengine:*contact the server*'
                     @($result.Errors | Where-Object { $_ -like $cleanup }) | Should-BeCollection -Count 1
                     @($result.Errors | Where-Object { $_ -like 'Could not remove*' }) | Should-BeCollection -Count 0
-                    Should-Invoke Export-ADTestPasswordDocumentation -Times 1 -Exactly -ParameterFilter {
+                    Should-Invoke Export-TestPasswordDocumentation -Times 1 -Exactly -ParameterFilter {
                         @($PasswordData).Count -eq 24
                     }
                 }

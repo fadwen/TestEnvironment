@@ -40,7 +40,16 @@
         How many of the eight users to create. Lower it if the tenant already holds users.
 
     .PARAMETER AccountPassword
-        Password for the seeded accounts. Defaults to a known, weak, shared lab value.
+        Password for every user this run creates, as a SecureString. Without it the run generates
+        one, a different one each time.
+
+    .PARAMETER ExportPasswordFile
+        Write the password generated for the users as plain text to a file in the current
+        location, named TestAccountPW-<timestamp>.txt and restricted to the current user. Anyone
+        who can open the file can read it. Without this switch it is written nowhere and exists
+        only in the result that -PassThru returns, under Operations.Users.Results.GeneratedPassword.
+        A run that kept it nowhere warns. A later run leaves the password of a user that exists
+        alone.
 
     .PARAMETER SkipLifecycleStates
         Create every user active rather than honouring the suspended and staged states
@@ -199,7 +208,10 @@
         [switch]$ShowProgress,
 
         [Parameter()]
-        [switch]$PassThru
+        [switch]$PassThru,
+
+        [Parameter()]
+        [switch]$ExportPasswordFile
     )
 
     begin {
@@ -284,7 +296,19 @@
                     if ($AccountPassword) { $userArgs.AccountPassword = $AccountPassword }
                     if ($SkipLifecycleStates) { $userArgs.SkipLifecycleStates = $true }
                     if ($Tier) { $userArgs.Tier = $Tier }
+                    if ($ExportPasswordFile) { $userArgs.ExportPasswordFile = $true }
                     New-OktaUser @userArgs
+                }
+                Then = {
+                    param($r)
+                    $fileProperty = $r.PSObject.Properties['PasswordFile']
+                    $generatedProperty = $r.PSObject.Properties['GeneratedPassword']
+                    $hasFile = $null -ne $fileProperty -and $fileProperty.Value
+                    if ($null -ne $generatedProperty -and $generatedProperty.Value -and
+                        -not $hasFile -and -not $PassThru) {
+                        # The step returned the password to this function, and it goes no further.
+                        Write-TestUserPasswordWarning
+                    }
                 }
                 Report = { param($r) "$($r.CreatedUsers) created, $($r.UpdatedUsers) updated" }
             }
@@ -389,6 +413,7 @@
             try {
                 $stepResult = & $step.Run
                 $results.Operations[$step.Key].Results = $stepResult
+                if ($step.ContainsKey('Then') -and $stepResult) { & $step.Then $stepResult }
 
                 # A step that did not throw has not necessarily worked. Every component function
                 # collects what it could not do into an Errors property and returns normally, so

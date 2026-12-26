@@ -163,10 +163,55 @@ Describe 'New-ADEnvironment' -Tag 'Unit', 'Public' {
             }
         }
 
+        It 'passes a password of the caller to the users step, and the file switch only when given' -Tag 'Safety' {
+            InModuleScope TestEnvironment {
+                $own = ConvertTo-TestSecureString -PlainText 'chosen-value'
+                $null = New-ADEnvironment -AccountPassword $own -Confirm:$false
+                Should-Invoke New-ADTestUser -Times 1 -Exactly -ExclusiveFilter {
+                    [object]::ReferenceEquals($AccountPassword, $own) -and -not $ExportPasswordFile
+                }
+
+                $null = New-ADEnvironment -ExportPasswordFile -Confirm:$false
+                Should-Invoke New-ADTestUser -Times 1 -Exactly -ParameterFilter {
+                    $null -eq $AccountPassword -and $ExportPasswordFile
+                }
+            }
+        }
+
+        It 'has the service account step add to the file the users step wrote' {
+            InModuleScope TestEnvironment {
+                Mock New-ADTestUser {
+                    [PSCustomObject]@{ PasswordFile = 'C:\pw\run.txt'; GeneratedPassword = 'stand-in'; Errors = @() }
+                }
+
+                $null = New-ADEnvironment -ExportPasswordFile -Confirm:$false -WarningVariable warnings -WarningAction SilentlyContinue
+
+                Should-Invoke New-ADTestServiceAccount -Times 1 -Exactly -ExclusiveFilter {
+                    $ExportPasswordFile -and $ExportFilePath -eq 'C:\pw\run.txt'
+                }
+                @($warnings) | Should-BeCollection -Count 0
+            }
+        }
+
+        It 'says the password of the users is lost only when it went to no file and no result' {
+            InModuleScope TestEnvironment {
+                Mock New-ADTestUser {
+                    [PSCustomObject]@{ PasswordFile = $null; GeneratedPassword = 'stand-in'; Errors = @() }
+                }
+
+                $null = New-ADEnvironment -Confirm:$false -WarningVariable lost -WarningAction SilentlyContinue
+                $null = New-ADEnvironment -PassThru -Confirm:$false -WarningVariable returned -WarningAction SilentlyContinue
+
+                @($lost | Where-Object { "$_" -like 'The password generated for the seeded users was not kept*' }) |
+                    Should-BeCollection -Count 1
+                @($returned) | Should-BeCollection -Count 0
+            }
+        }
+
         It 'asks the service account step for no password file unless -ExportPasswordFile is given' -Tag 'Safety' {
             InModuleScope TestEnvironment {
                 Mock New-ADTestServiceAccount { $script:StepOrder.Add('ServiceAccounts'); [PSCustomObject]@{ CreatedAccounts = 2; PasswordData = @(@{ Name = 'a' }, @{ Name = 'b' }); PasswordFile = $null; Errors = @() } }
-                Mock Export-ADTestPasswordDocumentation { 'C:\pw\ServiceAccountPW.txt' }
+                Mock Export-TestPasswordDocumentation { 'C:\pw\TestAccountPW.txt' }
                 Mock Invoke-ADTestSecretStoreOrchestration { [PSCustomObject]@{ PasswordsStored = 2; Errors = @() } }
 
                 $r = New-ADEnvironment -Skip Users, Devices, Groups, PasswordPolicies, Dns -PassThru -Confirm:$false
@@ -176,7 +221,7 @@ Describe 'New-ADEnvironment' -Tag 'Unit', 'Public' {
                 }
                 $r.Operations.ServiceAccounts.Results.PasswordFile | Should-BeNull
                 # The step keeps the passwords. The orchestrator once did it a second time itself.
-                Should-NotInvoke Export-ADTestPasswordDocumentation
+                Should-NotInvoke Export-TestPasswordDocumentation
                 Should-NotInvoke Invoke-ADTestSecretStoreOrchestration
             }
         }
@@ -189,7 +234,7 @@ Describe 'New-ADEnvironment' -Tag 'Unit', 'Public' {
                         TotalAccounts = 2
                         CreatedAccounts = 2
                         PasswordData = @(@{ Name = 'a' }, @{ Name = 'b' })
-                        PasswordFile = if ($ExportPasswordFile) { 'C:\pw\ServiceAccountPW.txt' } else { $null }
+                        PasswordFile = if ($ExportPasswordFile) { 'C:\pw\TestAccountPW.txt' } else { $null }
                         SecretStoreResult = if ($UseSecretStore) { [PSCustomObject]@{ PasswordsStored = 2; Errors = @() } } else { $null }
                         PasswordsStored = if ($UseSecretStore) { 2 } else { 0 }
                         UseSecretStore = [bool]$UseSecretStore
@@ -200,7 +245,7 @@ Describe 'New-ADEnvironment' -Tag 'Unit', 'Public' {
 
                 $r = New-ADEnvironment -Skip Users, Devices, Groups, PasswordPolicies, Dns -ExportPasswordFile -PassThru -Confirm:$false
                 Should-Invoke New-ADTestServiceAccount -Times 1 -Exactly -ParameterFilter { $ExportPasswordFile -and -not $UseSecretStore }
-                $r.Operations.ServiceAccounts.Results.PasswordFile | Should-Be 'C:\pw\ServiceAccountPW.txt'
+                $r.Operations.ServiceAccounts.Results.PasswordFile | Should-Be 'C:\pw\TestAccountPW.txt'
 
                 $script:OwnPassword = ConvertTo-TestSecureString -PlainText 'example-vault-value'
                 $vaultArgs = @{ UseSecretStore = $true; VaultName = 'Lab'; VaultPassword = $script:OwnPassword }
@@ -225,7 +270,7 @@ Describe 'New-ADEnvironment' -Tag 'Unit', 'Public' {
                         TotalAccounts = 2
                         CreatedAccounts = 2
                         PasswordData = @(@{ Name = 'a' }, @{ Name = 'b' })
-                        PasswordFile = 'C:\pw\ServiceAccountPW.txt'
+                        PasswordFile = 'C:\pw\TestAccountPW.txt'
                         SecretStoreResult = [PSCustomObject]@{ PasswordsStored = 2; Errors = @() }
                         PasswordsStored = 2
                         PasswordsKept = $true
@@ -252,7 +297,7 @@ Describe 'New-ADEnvironment' -Tag 'Unit', 'Public' {
                 # that result does not have and said 'Stored  passwords in vault'.
                 Should-Invoke Write-Verbose -Times 1 -Exactly -ParameterFilter { $Message -eq 'Stored 2 of 2 passwords in vault: Lab' }
                 Should-Invoke Write-Verbose -Times 1 -Exactly -ParameterFilter {
-                    $Message -eq 'Password file created: C:\pw\ServiceAccountPW.txt'
+                    $Message -eq 'Password file created: C:\pw\TestAccountPW.txt'
                 }
                 # Kept, so nothing is said about lost passwords.
                 @($warnings | Where-Object { "$_" -like '*cannot be recovered*' }) | Should-BeCollection -Count 0

@@ -23,7 +23,7 @@ AfterAll {
     # so that the file the shuffle runs next does not meet them.
     InModuleScope TestEnvironment {
         Remove-Variable -Scope Script -ErrorAction SilentlyContinue -Name @(
-            'FailOnce', 'FailuresLeft', 'LookupFailuresLeft'
+            'FailOnce', 'FailuresLeft', 'LookupFailuresLeft', 'SentPasswords', 'FailingJobName'
         )
     }
 
@@ -64,6 +64,7 @@ Describe 'New-ADTestUser' -Tag 'Unit', 'Public' {
                 Mock Get-ADOrganizationalUnit { [PSCustomObject]@{ Name = 'IT' } }
                 Mock Get-ADUser { if ($Filter -like 'Name -eq*') { [PSCustomObject]@{ DistinguishedName = 'CN=Grace Hopper,DC=lab,DC=local' } } }
                 Mock New-ADUser { & $script:FailOnce 'New-ADUser' }
+                Mock Export-TestPasswordDocumentation { 'C:\out\TestAccountPW.txt' }
                 Mock Set-ADUser { & $script:FailOnce 'Set-ADUser' }
             }
         }
@@ -90,6 +91,85 @@ Describe 'New-ADTestUser' -Tag 'Unit', 'Public' {
 
                 Should-Invoke Select-ADTestSeedUser -Times 1 -Exactly -ParameterFilter { @($Tier) -eq 'Core' -and $Path -like '*ADUsers.csv' }
                 Should-NotInvoke Start-Job
+            }
+        }
+
+        It 'creates every user of a run with one generated password, and another in the next run' -Tag 'Safety' {
+            InModuleScope TestEnvironment {
+                Set-TestUserSeed
+                Mock Select-ADTestSeedUser {
+                    $rows = foreach ($name in 'Ada Byron', 'Grace Hopper') {
+                        $sam = $name.Replace(' ', '.')
+                        [PSCustomObject]@{ Name = $name; SamAccountName = $sam; Manager = ''; Department = 'IT'; Enabled = 'TRUE' }
+                    }
+                    [PSCustomObject]@{ Users = @($rows); ManagerAssignments = @() }
+                }
+                $script:SentPasswords = [System.Collections.Generic.List[string]]::new()
+                Mock New-ADUser { $script:SentPasswords.Add((ConvertFrom-TestSecureString -SecureString $AccountPassword)) }
+                Mock New-TestPassword { "Generated-$([guid]::NewGuid().ToString('N'))" }
+
+                $first = New-ADTestUser -PassThru -Confirm:$false
+                $second = New-ADTestUser -PassThru -Confirm:$false
+
+                $script:SentPasswords | Should-BeCollection -Count 4
+                $script:SentPasswords[1] | Should-Be $script:SentPasswords[0]
+                $script:SentPasswords[2] | Should-NotBe $script:SentPasswords[0]
+                $first.GeneratedPassword | Should-HaveType ([System.Security.SecureString])
+                ConvertFrom-TestSecureString -SecureString $first.GeneratedPassword | Should-Be $script:SentPasswords[0]
+                ConvertFrom-TestSecureString -SecureString $second.GeneratedPassword | Should-Be $script:SentPasswords[2]
+                # Complexity refuses a password that holds a part of the user's name, and one
+                # password serves them all.
+                Should-Invoke New-TestPassword -Times 2 -Exactly -ExclusiveFilter {
+                    @('Ada', 'Byron', 'Ada.Byron', 'Grace', 'Hopper', 'Grace.Hopper' | Where-Object { $NotContaining -notcontains $_ }).Count -eq 0
+                }
+            }
+        }
+
+        It 'uses the password it was given, and neither returns nor writes it' {
+            InModuleScope TestEnvironment {
+                Set-TestUserSeed
+                Mock New-TestPassword { throw 'no password should be generated' }
+                $own = ConvertTo-TestSecureString -PlainText 'chosen-value'
+
+                $r = New-ADTestUser -AccountPassword $own -ExportPasswordFile -PassThru -Confirm:$false
+
+                Should-Invoke New-ADUser -Times 1 -Exactly -ExclusiveFilter {
+                    (ConvertFrom-TestSecureString -SecureString $AccountPassword) -ceq 'chosen-value'
+                }
+                $r.GeneratedPassword | Should-BeNull
+                $r.PasswordFile | Should-BeNull
+                Should-NotInvoke Export-TestPasswordDocumentation
+            }
+        }
+
+        It 'writes the generated password to a file only under -ExportPasswordFile' -Tag 'Safety' {
+            InModuleScope TestEnvironment {
+                Set-TestUserSeed
+
+                $without = New-ADTestUser -PassThru -Confirm:$false
+                Should-NotInvoke Export-TestPasswordDocumentation
+                $with = New-ADTestUser -ExportPasswordFile -PassThru -Confirm:$false -WarningAction SilentlyContinue
+
+                $without.PasswordFile | Should-BeNull
+                $with.PasswordFile | Should-Be 'C:\out\TestAccountPW.txt'
+                Should-Invoke Export-TestPasswordDocumentation -Times 1 -Exactly
+            }
+        }
+
+        It 'keeps no password for a run that <Case>' -ForEach @(
+            @{ Case = 'found every user there already'; Existing = $true; WhatIfRun = $false }
+            @{ Case = 'was a -WhatIf'; Existing = $false; WhatIfRun = $true }
+        ) {
+            InModuleScope TestEnvironment -Parameters @{ Existing = $Existing; WhatIfRun = $WhatIfRun } {
+                Set-TestUserSeed
+                if ($Existing) { Mock Get-ADUser { [PSCustomObject]@{ DistinguishedName = 'CN=Ada Byron,DC=lab,DC=local' } } }
+
+                $r = New-ADTestUser -ExportPasswordFile -PassThru -Confirm:$false -WhatIf:$WhatIfRun -WarningVariable warnings -WarningAction SilentlyContinue
+
+                Should-NotInvoke New-ADUser
+                $r.GeneratedPassword | Should-BeNull
+                Should-NotInvoke Export-TestPasswordDocumentation
+                @($warnings) | Should-BeCollection -Count 0
             }
         }
 
@@ -180,6 +260,32 @@ Describe 'New-ADTestUser' -Tag 'Unit', 'Public' {
                 $processingJobs | Should-BeCollection -Count 1
                 Should-NotInvoke Stop-Job
                 Should-NotInvoke Remove-Job
+            }
+        }
+
+        It 'has written the password when <Case> ends the step after users were created' -ForEach @(
+            @{ Case = 'the manager pass'; FailingJob = 'ManagerBatch_*' }
+            @{ Case = 'a later user batch'; FailingJob = 'UserBatch_2' }
+        ) {
+            InModuleScope TestEnvironment -Parameters @{ FailingJob = $FailingJob } {
+                Set-TestUserSeed
+                Mock Select-ADTestSeedUser {
+                    $rows = foreach ($name in 'Ada Byron', 'Grace Hopper') {
+                        [PSCustomObject]@{ Name = $name; SamAccountName = $name.Replace(' ', '.'); Manager = 'CN=Grace Hopper'; Department = 'IT'; Enabled = 'TRUE' }
+                    }
+                    [PSCustomObject]@{ Users = @($rows); ManagerAssignments = @($rows) }
+                }
+                Mock Stop-Job -RemoveParameterType Job { }
+                $script:FailingJobName = $FailingJob
+                Mock Start-Job {
+                    if ($Name -like $script:FailingJobName) { throw 'The job could not be started.' }
+                    [PSCustomObject]@{ Name = $Name; State = 'Completed'; Output = (& $ScriptBlock @ArgumentList) }
+                }
+
+                { New-ADTestUser -BatchSize 1 -ExportPasswordFile -Confirm:$false -WarningAction SilentlyContinue } |
+                    Should-Throw -ExceptionMessage '*could not be started*'
+
+                Should-Invoke Export-TestPasswordDocumentation -Times 1 -Exactly
             }
         }
 

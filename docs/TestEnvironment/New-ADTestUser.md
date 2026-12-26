@@ -21,7 +21,7 @@ Creates Active Directory test user accounts from CSV data
 
 ```
 New-ADTestUser [[-BatchSize] <int>] [[-ThrottleLimit] <int>] [[-AccountPassword] <securestring>]
- [[-Tier] <string[]>] [-IncludePhotos] [-PassThru] [-WhatIf] [-Confirm]
+ [[-Tier] <string[]>] [-IncludePhotos] [-PassThru] [-ExportPasswordFile] [-WhatIf] [-Confirm]
 ```
 
 ## DESCRIPTION
@@ -31,6 +31,11 @@ appropriate department OUs and configured with photos, manager relationships, an
 
 A user that lost the connection to the directory while it was created, or while its manager was set,
 is tried once more after the batches. What still failed is in Errors.
+
+Every user of a run gets the same password. Without -AccountPassword the run generates it, a
+different one each time. It is written to a file under -ExportPasswordFile and is in the result
+under -PassThru, in GeneratedPassword. A run with neither warns that the password was not kept. A user
+that exists already is skipped and keeps the password it has.
 
 ## EXAMPLES
 
@@ -58,21 +63,33 @@ New-ADTestUser -WhatIf
 $results = New-ADTestUser -PassThru -BatchSize 10
 ```
 
+### Example 5: Creates users and writes the password they share to a file
+
+```powershell
+New-ADTestUser -ExportPasswordFile
+```
+
+The file is TestAccountPW-<timestamp>.txt in the current location, restricted to the current user. A
+warning names its path.
+
+### Example 6: Creates users with a password of your own
+
+```powershell
+$password = Read-Host 'Lab password' -AsSecureString
+New-ADTestUser -AccountPassword $password
+```
+
 ## PARAMETERS
 
 ### -AccountPassword
 
-Password every generated user is created with.
-
-A parameter rather than a literal buried in the job script block below, so a caller who wants
-something other than the documented default can say so without editing the module. The default is
-deliberately a known, weak, shared value: these are lab accounts and being able to sign in as one is
-usually the point. Anything random would have to be recorded somewhere to be usable, and this module
-already has a vault for the accounts where that matters - the service accounts.
+The password every user of this run is created with, as a SecureString. Without it the run generates
+one that holds no part of any seeded user's name, because Windows password complexity refuses such a
+password. A password given here is neither written to a file nor returned.
 
 ```yaml
 Type: System.Security.SecureString
-DefaultValue: (ConvertTo-TestSecureString -PlainText 'Password123!')
+DefaultValue: ''
 SupportsWildcards: false
 Aliases: []
 ParameterSets:
@@ -119,6 +136,30 @@ DefaultValue: ''
 SupportsWildcards: false
 Aliases:
 - cf
+ParameterSets:
+- Name: (All)
+  Position: Named
+  IsRequired: false
+  ValueFromPipeline: false
+  ValueFromPipelineByPropertyName: false
+  ValueFromRemainingArguments: false
+DontShow: false
+AcceptedValues: []
+HelpMessage: ''
+```
+
+### -ExportPasswordFile
+
+Write the password that the run generated as plain text to a file in the current location, named
+TestAccountPW-<timestamp>.txt and restricted to the current user. Anyone who can open the file can
+read the password. Without this switch nothing is written to disk. A file that cannot be restricted to
+the current user is not written, and nor is one for a run that created no user.
+
+```yaml
+Type: System.Management.Automation.SwitchParameter
+DefaultValue: False
+SupportsWildcards: false
+Aliases: []
 ParameterSets:
 - Name: (All)
   Position: Named

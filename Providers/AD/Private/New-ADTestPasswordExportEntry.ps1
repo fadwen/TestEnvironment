@@ -5,7 +5,7 @@
 
     .DESCRIPTION
         Helper function to create a consistent password export entry object
-        that can be used with Export-ADTestPasswordDocumentation.
+        that can be used with Export-TestPasswordDocumentation.
 
     .PARAMETER ServiceAccountName
         Name of the service account

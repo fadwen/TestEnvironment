@@ -55,7 +55,7 @@ Describe 'Get-ADTestPasswordFromVault' -Tag 'Unit', 'Public', 'Safety' {
                 $message | Should-BeLikeString '*accounts that already exist stores nothing*'
                 $message | Should-BeLikeString '*Remove-TestEnvironment*'
                 # A private function that writes the plain-text file and never touches a vault.
-                $message | Should-NotBeLikeString '*Export-ADTestPasswordDocumentation*'
+                $message | Should-NotBeLikeString '*Export-TestPasswordDocumentation*'
                 Should-Invoke Get-SecretInfo -Times 0 -Exactly
                 Should-Invoke Get-Secret -Times 0 -Exactly
             }

@@ -166,7 +166,7 @@
                     if ($entry.Password -isnot [System.Security.SecureString] -or $entry.Password.Length -eq 0) {
                         $secretResult.ServiceAccount = $entry.ServiceAccountName
                         # One wording for an absent password, an empty one and one that is text,
-                        # the same as Export-ADTestPasswordDocumentation gives: a caller that
+                        # the same as Export-TestPasswordDocumentation gives: a caller that
                         # still passes text should not be sent looking for a missing value.
                         $skipMessage = ('Skipping entry whose Password is not a non-empty SecureString ' +
                             "for account: $($entry.ServiceAccountName)")

@@ -20,8 +20,9 @@ Creates Active Directory test service accounts from CSV data
 ### __AllParameterSets
 
 ```
-New-ADTestServiceAccount [[-VaultName] <string>] [[-VaultPassword] <securestring>] [-PassThru]
- [-UseSecretStore] [-GlobalVault] [-ExportPasswordFile] [-WhatIf] [-Confirm]
+New-ADTestServiceAccount [[-VaultName] <string>] [[-VaultPassword] <securestring>]
+ [[-ExportFilePath] <string>] [-PassThru] [-UseSecretStore] [-GlobalVault] [-ExportPasswordFile]
+ [-WhatIf] [-Confirm]
 ```
 
 ## DESCRIPTION
@@ -81,7 +82,7 @@ $results = New-ADTestServiceAccount -PassThru
 New-ADTestServiceAccount -ExportPasswordFile
 ```
 
-The file is ServiceAccountPW-<timestamp>.txt in the current location, restricted to the current
+The file is TestAccountPW-<timestamp>.txt in the current location, restricted to the current
 user. A warning names its path.
 
 ## PARAMETERS
@@ -108,10 +109,33 @@ AcceptedValues: []
 HelpMessage: ''
 ```
 
+### -ExportFilePath
+
+A password file to add to under -ExportPasswordFile, such as the one that New-ADTestUser returned in
+PasswordFile, so that one file holds every password of a seed. The file is restricted to the current
+user again before anything is added. Without this parameter a new file is created.
+
+```yaml
+Type: System.String
+DefaultValue: ''
+SupportsWildcards: false
+Aliases: []
+ParameterSets:
+- Name: (All)
+  Position: 2
+  IsRequired: false
+  ValueFromPipeline: false
+  ValueFromPipelineByPropertyName: false
+  ValueFromRemainingArguments: false
+DontShow: false
+AcceptedValues: []
+HelpMessage: ''
+```
+
 ### -ExportPasswordFile
 
 Write the generated passwords as plain text to a file in the current location, named
-ServiceAccountPW-<timestamp>.txt and restricted to the current user. Anyone who can open the file
+TestAccountPW-<timestamp>.txt and restricted to the current user. Anyone who can open the file
 can read every password in it. Without this switch nothing is written to disk. A file that cannot
 be restricted to the current user is not written. The switch has an effect only on the run that
 creates the accounts, because an account that already exists is skipped and gets no new password.
