@@ -69,6 +69,7 @@ Describe 'New-EntraServiceApp' -Tag 'Unit', 'Safety' {
             # calls it replaced could not be intercepted, and running these tests installed a
             # certificate into the developer's personal store every single time.
             Mock Save-TestCertificate { $true }
+            Mock Remove-TestCertificate { $true }
 
             Mock Invoke-EntraRequest {
                 $script:Calls.Add([PSCustomObject]@{
@@ -310,6 +311,97 @@ Describe 'New-EntraServiceApp' -Tag 'Unit', 'Safety' {
 
                     $create = $script:Calls | Where-Object { $_.Method -eq 'POST' -and $_.Path -eq '/applications' } | Select-Object -First 1
                     @($create.Body.tags) | Should-ContainCollection @('EntraEnvironmentServiceApp')
+                }
+            }
+        }
+
+        Context 'The certificate of the app that is replaced' {
+
+            BeforeEach {
+                # Set-Content is mocked, so the record on disk stays the old one and the calls tell the order.
+                $script:RecordPath = Join-Path -Path $TestDrive -ChildPath ('{0}.json' -f [guid]::NewGuid())
+                InModuleScope TestEnvironment -Parameters @{ RecordPath = $script:RecordPath } {
+                    param($RecordPath)
+                    $script:RecordPathInModule = $RecordPath
+                    Mock Get-TestCredentialPath { $script:RecordPathInModule }
+                    Mock Get-EntraCredentialRecordAccount { }
+                    Mock Set-Content { $script:Calls.Add([PSCustomObject]@{ Method = 'RECORD'; Path = ''; Body = $null }) }
+                    Mock Remove-TestCertificate {
+                        $script:Calls.Add([PSCustomObject]@{ Method = 'REMOVE'; Path = $Thumbprint; Body = $null })
+                        $true
+                    }
+                }
+            }
+
+            It 'removes the one the old record names, after the new record is written, when <Case>' -ForEach @(
+                @{ Case = 'the record says it is in the certificate store'; Protection = '"keyProtection":"CertificateStore",' }
+                @{ Case = 'the record is from before the vault existed'; Protection = '' }
+            ) {
+                $text = '{"tenantId":"00000000-0000-0000-0000-000000000001","clientId":"old",' + $Protection +
+                    '"certificateThumbprint":"AB12"}'
+                [System.IO.File]::WriteAllText($script:RecordPath, $text)
+                InModuleScope TestEnvironment {
+                    New-EntraServiceApp -Force -Confirm:$false 6>$null | Out-Null
+
+                    $last = @($script:Calls | Select-Object -Last 2)
+                    $last[0].Method | Should-Be 'RECORD'
+                    $last[1].Method | Should-Be 'REMOVE'
+                    $last[1].Path | Should-Be 'AB12'
+                    Should-Invoke Remove-TestCertificate -Times 1 -Exactly
+                }
+            }
+
+            It 'removes none when <Case>' -ForEach @(
+                @{ Case = 'the old key is in a vault'
+                    Text = '{"tenantId":"00000000-0000-0000-0000-000000000001","clientId":"old","keyProtection":"SecretStore","certificateThumbprint":"AB12"}'
+                }
+                @{ Case = 'the old record names none'
+                    Text = '{"tenantId":"00000000-0000-0000-0000-000000000001","clientId":"old"}'
+                }
+                @{ Case = 'the old record cannot be read'; Text = 'not json' }
+                @{ Case = 'there is no old record'; Text = '' }
+            ) {
+                if ($Text) { [System.IO.File]::WriteAllText($script:RecordPath, $Text) }
+                InModuleScope TestEnvironment {
+                    New-EntraServiceApp -Force -Confirm:$false 6>$null | Out-Null
+
+                    @($script:Calls | Where-Object { $_.Method -eq 'RECORD' }) | Should-BeCollection -Count 1
+                    Should-Invoke Remove-TestCertificate -Times 0 -Exactly
+                }
+            }
+
+            It 'keeps the old one when the new record cannot be written' {
+                $text = '{"tenantId":"00000000-0000-0000-0000-000000000001","clientId":"old","certificateThumbprint":"AB12"}'
+                [System.IO.File]::WriteAllText($script:RecordPath, $text)
+                InModuleScope TestEnvironment {
+                    Mock Set-Content { throw 'the disk is full' }
+
+                    { New-EntraServiceApp -Force -Confirm:$false -ErrorAction Stop 6>$null } |
+                        Should-Throw -FullyQualifiedErrorId 'EntraServiceAppRecordNotWritten,*'
+
+                    Should-Invoke Remove-TestCertificate -Times 0 -Exactly
+                }
+            }
+
+            It 'names the old one in a warning and still succeeds when it cannot be removed, under <Preference>' -ForEach @(
+                @{ Preference = 'Stop' }
+                @{ Preference = 'Continue' }
+            ) {
+                $text = '{"tenantId":"00000000-0000-0000-0000-000000000001","clientId":"old","certificateThumbprint":"AB12"}'
+                [System.IO.File]::WriteAllText($script:RecordPath, $text)
+                InModuleScope TestEnvironment -Parameters @{ Preference = $Preference } {
+                    param($Preference)
+                    Mock Remove-TestCertificate { throw 'Access is denied.' }
+
+                    $runArgs = @{
+                        Force = $true; PassThru = $true; Confirm = $false; ErrorAction = $Preference
+                        WarningAction = 'SilentlyContinue'; WarningVariable = 'removeWarning'
+                    }
+                    $app = New-EntraServiceApp @runArgs 6>$null
+
+                    $app.ClientId | Should-Be 'app-client-id'
+                    @($removeWarning | Where-Object { "$_" -like '*previous certificate AB12*Access is denied' }) |
+                        Should-BeCollection -Count 1
                 }
             }
         }

@@ -106,53 +106,6 @@ Describe 'Connect-EntraEnvironment' -Tag 'Unit', 'Public', 'Safety' {
             }
         }
 
-        It '<Outcome> <Case>' -ForEach @(
-            @{ Outcome = 'warns off Windows about'; Case = 'a key that the record says is in the certificate store'
-                Platform = 'Linux'; Record = '{"certificateThumbprint":"ab12","keyProtection":"CertificateStore"}'; Warnings = 1
-            }
-            @{ Outcome = 'warns off Windows about'; Case = 'the key of a record from before the vault existed'
-                Platform = 'macOS'; Record = '{"certificateThumbprint":"AB12"}'; Warnings = 1
-            }
-            @{ Outcome = 'says nothing on Windows about'; Case = 'a key in the certificate store'
-                Platform = 'Windows'; Record = '{"certificateThumbprint":"AB12"}'; Warnings = 0
-            }
-            @{ Outcome = 'says nothing off Windows about'; Case = 'a certificate the record does not name'
-                Platform = 'Linux'; Record = '{"certificateThumbprint":"CD34"}'; Warnings = 0
-            }
-            @{ Outcome = 'says nothing off Windows about'; Case = 'a key in a vault'
-                Platform = 'Linux'; Record = '{"certificateThumbprint":"AB12","keyProtection":"SecretStore"}'; Warnings = 0
-            }
-            @{ Outcome = 'connects off Windows without a word about'; Case = 'a record that cannot be read'
-                Platform = 'Linux'; Record = 'not json'; Warnings = 0
-            }
-        ) {
-            $recordPath = Join-Path -Path $TestDrive -ChildPath 'tenant.serviceapp.json'
-            [System.IO.File]::WriteAllText($recordPath, $Record)
-            $case = @{ Platform = $Platform; RecordPath = $recordPath; Warnings = $Warnings }
-            InModuleScope TestEnvironment -Parameters $case {
-                Mock Get-TestRuntime { [PSCustomObject]@{ Platform = $Platform } }
-                # By the id that Graph gave: a domain name is a legal -TenantId.
-                Mock Get-TestCredentialPath { $RecordPath } -ParameterFilter {
-                    $TenantId -eq '00000000-0000-0000-0000-000000000001'
-                }
-                $connect = @{
-                    TenantId = 'contoso.onmicrosoft.com'
-                    ClientId = '11111111-1111-1111-1111-111111111111'
-                    CertificateThumbprint = 'AB12'
-                    ErrorAction = 'Stop'
-                    WarningAction = 'SilentlyContinue'
-                    WarningVariable = 'connectWarning'
-                }
-                Connect-EntraEnvironment @connect
-
-                $script:EntraConnection.TenantName | Should-Be 'Contoso'
-                @($connectWarning) | Should-BeCollection -Count $Warnings
-                if ($Warnings) {
-                    "$($connectWarning[0])" | Should-BeLikeString '*New-TestServiceApp -Force -UseSecretStore.'
-                }
-            }
-        }
-
         It 'defaults to the routing domain when no suffix is given' {
             InModuleScope TestEnvironment {
                 $connect = @{

@@ -178,6 +178,33 @@ Describe 'Get-EntraBootstrapState' -Tag 'Unit' {
             }
         }
 
+        It 'suggests the replacement and no connect off Windows when the key is in the certificate store: <Case>' -ForEach @(
+            @{ Case = 'the app is in the tenant'; Readable = $true; Scenario = 'AppWithoutCredential'
+                Expected = @('New-TestServiceApp -UseSecretStore -Force')
+            }
+            @{ Case = 'the tenant cannot be read'; Readable = $false; Scenario = 'Unknown'
+                Expected = @('New-TestServiceApp -UseSecretStore', 'New-TestServiceApp -UseSecretStore -Force')
+            }
+        ) {
+            $case = @{ Readable = $Readable; Scenario = $Scenario; Expected = $Expected }
+            InModuleScope TestEnvironment -Parameters $case {
+                param($Readable, $Scenario, $Expected)
+                Mock Get-TestRuntime { [PSCustomObject]@{ Platform = 'Linux' } }
+                $script:TenantApps = @([PSCustomObject]@{
+                        id = 'obj'; appId = 'client-1'; displayName = 'ZZ-TEST-ServiceApp'
+                        tags = @('EntraEnvironmentServiceApp')
+                    })
+                if (-not $Readable) { Mock Invoke-EntraRequest { throw 'accessDenied' } }
+                @{ clientId = 'client-1'; certificateThumbprint = 'ABC123' } | ConvertTo-Json |
+                    Set-Content -LiteralPath $script:RecordPath
+
+                $state = Get-EntraBootstrapState
+
+                $state.Scenario | Should-Be $Scenario
+                $state.Commands | Should-BeCollection $Expected
+            }
+        }
+
         It 'names -UseSecretStore in both bootstrap commands off Windows when the tenant cannot be read' {
             InModuleScope TestEnvironment {
                 Mock Get-TestRuntime { [PSCustomObject]@{ Platform = 'Linux' } }
