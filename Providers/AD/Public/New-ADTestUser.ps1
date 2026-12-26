@@ -74,13 +74,16 @@
         }
 
         # Counters
-        $script:UsersCreated = 0
-        $script:UsersSkipped = 0
-        $script:PhotosAdded = 0
-        $script:ManagersSet = 0
-        $script:Errors = [System.Collections.Generic.List[string]]::new()
+        $usersCreated = 0
+        $usersSkipped = 0
+        $photosAdded = 0
+        $managersSet = 0
+        $errors = [System.Collections.Generic.List[string]]::new()
         # Untyped, so a suite can stand a recorded object in for a job.
-        $script:ProcessingJobs = [System.Collections.Generic.List[object]]::new()
+        $processingJobs = [System.Collections.Generic.List[object]]::new()
+        # Assigned here and not where the manager pass starts: the catch in process reads both
+        # lists, and a name that nothing has assigned yet is looked up in the caller's scopes.
+        $managerJobs = [System.Collections.Generic.List[object]]::new()
 
         Write-Verbose "Batch processing configuration: BatchSize=$BatchSize, ThrottleLimit=$ThrottleLimit"
     }
@@ -116,7 +119,7 @@
                 $batchNumber++
 
                 # Wait for available slot if at throttle limit
-                while ($script:ProcessingJobs.Count -ge $ThrottleLimit) {
+                while ($processingJobs.Count -ge $ThrottleLimit) {
                     Start-Sleep -Milliseconds 500
 
                     # One reading of the list, and the same jobs are received, removed and
@@ -130,12 +133,12 @@
                     # Failed and Stopped are drained for the same reason. They were never
                     # Completed, so the old code neither received nor removed them, and the
                     # final "while Count -gt 0" loop could not end.
-                    $finished = @($script:ProcessingJobs |
+                    $finished = @($processingJobs |
                             Where-Object { $_.State -in 'Completed', 'Failed', 'Stopped' })
                     if ($finished) {
                         foreach ($job in $finished) {
                             $result = Receive-Job -Job $job -ErrorAction SilentlyContinue
-                            $null = $script:ProcessingJobs.Remove($job)
+                            $null = $processingJobs.Remove($job)
                             Remove-Job -Job $job -Force
 
                             $batchErrorArgs = @{
@@ -144,15 +147,15 @@
                                 State = $job.State
                                 Result = $result
                             }
-                            $script:Errors.AddRange([string[]]@(Get-ADTestBatchError @batchErrorArgs))
+                            $errors.AddRange([string[]]@(Get-ADTestBatchError @batchErrorArgs))
                             if ($job.State -ne 'Completed') {
                                 continue
                             }
 
                             # Aggregate results
-                            $script:UsersCreated += $result.Created
-                            $script:UsersSkipped += $result.Skipped
-                            $script:PhotosAdded += $result.PhotosAdded
+                            $usersCreated += $result.Created
+                            $usersSkipped += $result.Skipped
+                            $photosAdded += $result.PhotosAdded
 
                             $completedBatches++
                         }
@@ -329,21 +332,21 @@
                 }
                 $job = Start-Job @jobArgs
 
-                $script:ProcessingJobs.Add($job)
+                $processingJobs.Add($job)
             }
 
             # Wait for all remaining jobs to complete
             Write-Verbose "Waiting for all batch jobs to complete..."
-            while ($script:ProcessingJobs.Count -gt 0) {
+            while ($processingJobs.Count -gt 0) {
                 Start-Sleep -Milliseconds 500
 
                 # Same single reading as the throttle loop above, for the same reason.
-                $finished = @($script:ProcessingJobs |
+                $finished = @($processingJobs |
                         Where-Object { $_.State -in 'Completed', 'Failed', 'Stopped' })
                 if ($finished) {
                     foreach ($job in $finished) {
                         $result = Receive-Job -Job $job -ErrorAction SilentlyContinue
-                        $null = $script:ProcessingJobs.Remove($job)
+                        $null = $processingJobs.Remove($job)
                         Remove-Job -Job $job -Force
 
                         $batchErrorArgs = @{
@@ -352,15 +355,15 @@
                             State = $job.State
                             Result = $result
                         }
-                        $script:Errors.AddRange([string[]]@(Get-ADTestBatchError @batchErrorArgs))
+                        $errors.AddRange([string[]]@(Get-ADTestBatchError @batchErrorArgs))
                         if ($job.State -ne 'Completed') {
                             continue
                         }
 
                         # Aggregate results
-                        $script:UsersCreated += $result.Created
-                        $script:UsersSkipped += $result.Skipped
-                        $script:PhotosAdded += $result.PhotosAdded
+                        $usersCreated += $result.Created
+                        $usersSkipped += $result.Skipped
+                        $photosAdded += $result.PhotosAdded
 
                         $completedBatches++
                     }
@@ -376,7 +379,7 @@
             # looks them up as managers.
             if ($userBatches.Count -gt 0) {
                 $retryArgs = @{
-                    Message = $script:Errors.ToArray()
+                    Message = $errors.ToArray()
                     Kind = 'User'
                     Row = $sortedUsers
                     NameProperty = 'Name'
@@ -386,11 +389,11 @@
                         $script:ADTestRootName, $seedMarker.Tag, $server)
                 }
                 $retry = Invoke-ADTestTransientRetry @retryArgs
-                $script:Errors = [System.Collections.Generic.List[string]]::new([string[]]$retry.Errors)
+                $errors = [System.Collections.Generic.List[string]]::new([string[]]$retry.Errors)
                 if ($null -ne $retry.Result) {
-                    $script:UsersCreated += $retry.Result.Created
-                    $script:UsersSkipped += $retry.Result.Skipped
-                    $script:PhotosAdded += $retry.Result.PhotosAdded
+                    $usersCreated += $retry.Result.Created
+                    $usersSkipped += $retry.Result.Skipped
+                    $photosAdded += $retry.Result.PhotosAdded
                 }
             }
 
@@ -415,7 +418,6 @@
                         "$managerBatchSize")
 
                     # Process manager batches with throttling
-                    $script:ManagerJobs = [System.Collections.Generic.List[object]]::new()
                     $managerBatchNumber = 0
                     $completedManagerBatches = 0
 
@@ -423,19 +425,19 @@
                         $managerBatchNumber++
 
                         # Wait for available slot if at throttle limit
-                        while ($script:ManagerJobs.Count -ge $ThrottleLimit) {
+                        while ($managerJobs.Count -ge $ThrottleLimit) {
                             Start-Sleep -Milliseconds 300
 
                             # The same single reading as the user batches above. This loop took two
                             # readings after the user loop was fixed, and lost the tally of every
                             # manager batch that finished between them: two runs over the same 311
                             # rows, 310 of which name a manager, reported 220 and 160 managers set.
-                            $finished = @($script:ManagerJobs |
+                            $finished = @($managerJobs |
                                     Where-Object { $_.State -in 'Completed', 'Failed', 'Stopped' })
                             if ($finished) {
                                 foreach ($job in $finished) {
                                     $result = Receive-Job -Job $job -ErrorAction SilentlyContinue
-                                    $null = $script:ManagerJobs.Remove($job)
+                                    $null = $managerJobs.Remove($job)
                                     Remove-Job -Job $job -Force
 
                                     $batchErrorArgs = @{
@@ -444,13 +446,13 @@
                                         State = $job.State
                                         Result = $result
                                     }
-                                    $script:Errors.AddRange([string[]]@(Get-ADTestBatchError @batchErrorArgs))
+                                    $errors.AddRange([string[]]@(Get-ADTestBatchError @batchErrorArgs))
                                     if ($job.State -ne 'Completed') {
                                         continue
                                     }
 
                                     # Aggregate results
-                                    $script:ManagersSet += $result.ManagersSet
+                                    $managersSet += $result.ManagersSet
 
                                     $completedManagerBatches++
                                 }
@@ -527,21 +529,21 @@
                         }
                         $job = Start-Job @managerJobArgs
 
-                        $script:ManagerJobs.Add($job)
+                        $managerJobs.Add($job)
                     }
 
                     # Wait for all manager assignment jobs to complete
                     Write-Verbose "Waiting for all manager assignment jobs to complete..."
-                    while ($script:ManagerJobs.Count -gt 0) {
+                    while ($managerJobs.Count -gt 0) {
                         Start-Sleep -Milliseconds 300
 
                         # Same single reading as the throttle loop above, for the same reason.
-                        $finished = @($script:ManagerJobs |
+                        $finished = @($managerJobs |
                                 Where-Object { $_.State -in 'Completed', 'Failed', 'Stopped' })
                         if ($finished) {
                             foreach ($job in $finished) {
                                 $result = Receive-Job -Job $job -ErrorAction SilentlyContinue
-                                $null = $script:ManagerJobs.Remove($job)
+                                $null = $managerJobs.Remove($job)
                                 Remove-Job -Job $job -Force
 
                                 $batchErrorArgs = @{
@@ -550,13 +552,13 @@
                                     State = $job.State
                                     Result = $result
                                 }
-                                $script:Errors.AddRange([string[]]@(Get-ADTestBatchError @batchErrorArgs))
+                                $errors.AddRange([string[]]@(Get-ADTestBatchError @batchErrorArgs))
                                 if ($job.State -ne 'Completed') {
                                     continue
                                 }
 
                                 # Aggregate results
-                                $script:ManagersSet += $result.ManagersSet
+                                $managersSet += $result.ManagersSet
 
                                 $completedManagerBatches++
                             }
@@ -570,7 +572,7 @@
                     }
 
                     $retryArgs = @{
-                        Message = $script:Errors.ToArray()
+                        Message = $errors.ToArray()
                         Kind = 'Manager'
                         Row = $usersWithManagers
                         NameProperty = 'Name'
@@ -579,9 +581,9 @@
                             "OU=$($script:ADTestRootName),$($domain.DomainDN)", $server)
                     }
                     $retry = Invoke-ADTestTransientRetry @retryArgs
-                    $script:Errors = [System.Collections.Generic.List[string]]::new([string[]]$retry.Errors)
+                    $errors = [System.Collections.Generic.List[string]]::new([string[]]$retry.Errors)
                     if ($null -ne $retry.Result) {
-                        $script:ManagersSet += $retry.Result.ManagersSet
+                        $managersSet += $retry.Result.ManagersSet
                     }
 
                     Write-Verbose "Manager assignment processing completed"
@@ -597,14 +599,14 @@
                 PSTypeName = 'ADTestUserResult'
                 CorrelationId = $correlationId
                 TotalUsers = $totalUsers
-                CreatedUsers = $script:UsersCreated
-                SkippedUsers = $script:UsersSkipped
+                CreatedUsers = $usersCreated
+                SkippedUsers = $usersSkipped
                 BatchesProcessed = $userBatches.Count
                 BatchSize = $BatchSize
                 ThrottleLimit = $ThrottleLimit
-                PhotosAdded = if ($IncludePhotos) { $script:PhotosAdded } else { 0 }
-                ManagersSet = $script:ManagersSet
-                Errors = $script:Errors.ToArray()
+                PhotosAdded = if ($IncludePhotos) { $photosAdded } else { 0 }
+                ManagersSet = $managersSet
+                Errors = $errors.ToArray()
             }
 
             # Display summary
@@ -625,34 +627,24 @@
 
         } catch {
             # Cleanup any remaining jobs on error
-            if ($script:ProcessingJobs.Count -gt 0) {
-                Write-Verbose ("Cleaning up $($script:ProcessingJobs.Count) user creation background jobs due " +
+            if ($processingJobs.Count -gt 0) {
+                Write-Verbose ("Cleaning up $($processingJobs.Count) user creation background jobs due " +
                     "to error")
-                foreach ($job in $script:ProcessingJobs) {
+                foreach ($job in $processingJobs) {
                     Stop-Job -Job $job -ErrorAction SilentlyContinue
                     Remove-Job -Job $job -ErrorAction SilentlyContinue
                 }
-                $script:ProcessingJobs.Clear()
+                $processingJobs.Clear()
             }
 
-            # Cleanup manager assignment jobs if they exist.
-            #
-            # Guarded on the variable itself. This used to read
-            #   if (Get-Variable -Name 'script:ManagerJobs' -ErrorAction SilentlyContinue
-            #       -and $script:ManagerJobs.Count -gt 0)
-            # where -and binds as a PARAMETER to Get-Variable rather than as an operator.
-            # Get-Variable has no -and, so this line threw "A parameter cannot be found that
-            # matches parameter name 'and'" every time the handler ran - replacing the real
-            # failure with a confusing one and leaking the jobs it exists to stop. The
-            # scope-qualified name would not have resolved through -Name either.
-            if ($script:ManagerJobs -and $script:ManagerJobs.Count -gt 0) {
-                Write-Verbose ("Cleaning up $($script:ManagerJobs.Count) manager assignment background jobs due " +
+            if ($managerJobs.Count -gt 0) {
+                Write-Verbose ("Cleaning up $($managerJobs.Count) manager assignment background jobs due " +
                     "to error")
-                foreach ($job in $script:ManagerJobs) {
+                foreach ($job in $managerJobs) {
                     Stop-Job -Job $job -ErrorAction SilentlyContinue
                     Remove-Job -Job $job -ErrorAction SilentlyContinue
                 }
-                $script:ManagerJobs.Clear()
+                $managerJobs.Clear()
             }
 
             Write-Error "Failed to create users: $($_.Exception.Message)" -ErrorAction Stop

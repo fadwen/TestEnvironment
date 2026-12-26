@@ -151,9 +151,9 @@
             Write-Warning $script:ADTestGlobalVaultWarning
         }
 
-        # Module scope outlives the call, so a run that was cancelled would otherwise leave
-        # this set and silently cancel the next one.
-        $script:RemoveCancelled = $false
+        # process reads this on every run and sets it only on a refusal. Unassigned, the name would
+        # be looked up in the caller's scopes, and a value there would cancel this run.
+        $removeCancelled = $false
 
         # Refused before anything is read or deleted. One asks to keep the accounts and the other
         # to delete their passwords, and no later run could undo a wrong guess.
@@ -200,7 +200,7 @@
                 # objects, reported no errors, and handed back Cancelled = $true.
                 #
                 # The decision is recorded instead, and process{} honours it.
-                $script:RemoveCancelled = $true
+                $removeCancelled = $true
             }
         }
 
@@ -217,23 +217,23 @@
         $ConfirmPreference = 'None'
 
         # Counters
-        $script:UsersRemoved = 0
-        $script:ContactsRemoved = 0
-        $script:DevicesRemoved = 0
-        $script:GroupsRemoved = 0
-        $script:OUsRemoved = 0
-        $script:PoliciesRemoved = 0
-        $script:GroupPoliciesRemoved = 0
-        $script:DnsZonesRemoved = 0
-        $script:VaultsRemoved = 0
-        $script:SecretsRemoved = 0
-        $script:Errors = [System.Collections.Generic.List[string]]::new()
+        $usersRemoved = 0
+        $contactsRemoved = 0
+        $devicesRemoved = 0
+        $groupsRemoved = 0
+        $ousRemoved = 0
+        $policiesRemoved = 0
+        $groupPoliciesRemoved = 0
+        $dnsZonesRemoved = 0
+        $vaultsRemoved = 0
+        $secretsRemoved = 0
+        $errors = [System.Collections.Generic.List[string]]::new()
     }
 
     process {
         # The one place the confirmation gate is enforced. Returning from begin{} did not
         # reach here, which is exactly how a cancelled run still emptied the directory.
-        if ($script:RemoveCancelled) {
+        if ($removeCancelled) {
             # Emitted only under -PassThru, exactly like the completed path. The old code
             # returned its hashtable either way, so a cancelled run put an object on the
             # pipeline that a caller of the same command with the same switches would never
@@ -276,7 +276,7 @@
                 Write-Verbose "No $Subject found: the container is not there"
             } else {
                 Write-Warning "Error searching for ${Subject}: $($Failure.Exception.Message)"
-                $script:Errors.Add("$Label search error: $($Failure.Exception.Message)")
+                $errors.Add("$Label search error: $($Failure.Exception.Message)")
             }
         }
 
@@ -294,7 +294,7 @@
                 $false
             } catch {
                 Write-Warning "Failed to load the $ModuleName module: $($_.Exception.Message)"
-                $script:Errors.Add("$Label removal error: $($_.Exception.Message)")
+                $errors.Add("$Label removal error: $($_.Exception.Message)")
                 $false
             }
         }
@@ -369,10 +369,10 @@
                             try {
                                 Remove-ADUser -Identity $user.DistinguishedName -Confirm:$false -ErrorAction Stop
                                 Write-Verbose "Removed user: $($user.Name)"
-                                $script:UsersRemoved++
+                                $usersRemoved++
                             } catch {
                                 Write-Warning "Failed to remove user $($user.Name): $($_.Exception.Message)"
-                                $script:Errors.Add("User removal error: $($user.Name)")
+                                $errors.Add("User removal error: $($user.Name)")
                             }
                         }
                     }
@@ -400,10 +400,10 @@
                             try {
                                 Remove-ADComputer -Identity $device.DistinguishedName -Confirm:$false -ErrorAction Stop
                                 Write-Verbose "Removed device: $($device.Name)"
-                                $script:DevicesRemoved++
+                                $devicesRemoved++
                             } catch {
                                 Write-Warning "Failed to remove device $($device.Name): $($_.Exception.Message)"
-                                $script:Errors.Add("Device removal error: $($device.Name)")
+                                $errors.Add("Device removal error: $($device.Name)")
                             }
                         }
                     }
@@ -436,11 +436,11 @@
                                 }
                                 Remove-ADUser @removeAccountArgs
                                 Write-Verbose "Removed service account: $($serviceAccount.Name)"
-                                $script:UsersRemoved++
+                                $usersRemoved++
                             } catch {
                                 Write-Warning ("Failed to remove service account $($serviceAccount.Name): " +
                                     "$($_.Exception.Message)")
-                                $script:Errors.Add("Service account removal error: $($serviceAccount.Name)")
+                                $errors.Add("Service account removal error: $($serviceAccount.Name)")
                             }
                         }
                     }
@@ -473,10 +473,10 @@
                             try {
                                 Remove-ADGroup -Identity $group.DistinguishedName -Confirm:$false -ErrorAction Stop
                                 Write-Verbose "Removed group: $($group.Name)"
-                                $script:GroupsRemoved++
+                                $groupsRemoved++
                             } catch {
                                 Write-Warning "Failed to remove group $($group.Name): $($_.Exception.Message)"
-                                $script:Errors.Add("Group removal error: $($group.Name)")
+                                $errors.Add("Group removal error: $($group.Name)")
                             }
                         }
                     }
@@ -508,10 +508,10 @@
                             try {
                                 Remove-ADObject -Identity $contact.DistinguishedName -Confirm:$false -ErrorAction Stop
                                 Write-Verbose "Removed contact: $($contact.Name)"
-                                $script:ContactsRemoved++
+                                $contactsRemoved++
                             } catch {
                                 Write-Warning "Failed to remove contact $($contact.Name): $($_.Exception.Message)"
-                                $script:Errors.Add("Contact removal error: $($contact.Name)")
+                                $errors.Add("Contact removal error: $($contact.Name)")
                             }
                         }
                     }
@@ -561,11 +561,11 @@
                                 }
                                 Remove-ADFineGrainedPasswordPolicy @adFineGrainedPasswordPolicyArgs
                                 Write-Verbose "Removed password settings object: $($policy.Name)"
-                                $script:PoliciesRemoved++
+                                $policiesRemoved++
                             } catch {
                                 Write-Warning ("Failed to remove password policy $($policy.Name): " +
                                     "$($_.Exception.Message)")
-                                $script:Errors.Add("Password policy removal error: $($policy.Name)")
+                                $errors.Add("Password policy removal error: $($policy.Name)")
                             }
                         }
                     }
@@ -599,7 +599,7 @@
                         $skipMsg = "A GPO named '$($policy.Name)' exists but does not carry " +
                         'this module marker, so it was left alone'
                         Write-Warning $skipMsg
-                        $script:Errors.Add($skipMsg)
+                        $errors.Add($skipMsg)
                     } elseif ($PSCmdlet.ShouldProcess($policy.Name, 'Remove Group Policy object')) {
                         # Unlink first where the target still exists. Remove-GPO drops the links
                         # too, but doing it explicitly keeps the intent readable and survives a
@@ -640,12 +640,12 @@
                         }
 
                         Remove-GPO -Guid $testGpo.Id -ErrorAction Stop
-                        $script:GroupPoliciesRemoved++
+                        $groupPoliciesRemoved++
                         Write-Verbose "Removed Group Policy: $($policy.Name)"
                     }
                 } catch {
                     Write-Warning "Failed to remove test Group Policy: $($_.Exception.Message)"
-                    $script:Errors.Add("Group Policy removal error: $($_.Exception.Message)")
+                    $errors.Add("Group Policy removal error: $($_.Exception.Message)")
                 }
 
             }
@@ -690,7 +690,7 @@
                         } catch {
                             Write-Warning ("The DNS zone '$zoneName' was not removed if it is there, because " +
                                 "its directory object could not be looked up: $($_.Exception.Message)")
-                            $script:Errors.Add("DNS zone search error: $zoneName")
+                            $errors.Add("DNS zone search error: $zoneName")
                             continue
                         }
 
@@ -698,7 +698,7 @@
                             if ($zoneObject -and $zoneObject.adminDescription -eq $seedTag) {
                                 Write-Warning ("The DNS zone '$zoneName' was not removed, because the DNS " +
                                     "server did not answer: $($serverFailure.Exception.Message)")
-                                $script:Errors.Add("DNS zone search error: $zoneName")
+                                $errors.Add("DNS zone search error: $zoneName")
                             } else {
                                 Write-Verbose "The DNS server did not answer, and no seeded $zoneName exists"
                             }
@@ -715,7 +715,7 @@
                             try {
                                 Remove-DnsServerZone -Name $zoneName -Force @dnsTarget -ErrorAction Stop
                                 Write-Verbose "Removed DNS zone: $zoneName"
-                                $script:DnsZonesRemoved++
+                                $dnsZonesRemoved++
 
                                 # Creating a child zone leaves a delegation in the parent, and
                                 # removing the child does not take it with it. Left behind it
@@ -754,18 +754,18 @@
                                     } catch {
                                         Write-Warning ("The zone $zoneName was removed but its delegation in " +
                                             "$($domain.DNSName) was not: $($_.Exception.Message)")
-                                        $script:Errors.Add("DNS delegation removal error: $label")
+                                        $errors.Add("DNS delegation removal error: $label")
                                     }
                                 }
                             } catch {
                                 Write-Warning "Failed to remove DNS zone ${zoneName}: $($_.Exception.Message)"
-                                $script:Errors.Add("DNS zone removal error: $zoneName")
+                                $errors.Add("DNS zone removal error: $zoneName")
                             }
                         }
                     }
                 } catch {
                     Write-Warning "Failed to remove the seeded DNS zones: $($_.Exception.Message)"
-                    $script:Errors.Add("DNS zone removal error: $($_.Exception.Message)")
+                    $errors.Add("DNS zone removal error: $($_.Exception.Message)")
                 }
             }
 
@@ -961,7 +961,7 @@
                                     }
                                     Remove-ADOrganizationalUnit @removeUnitArgs
                                     Write-Verbose "Removed OU: $ouPath"
-                                    $script:OUsRemoved++
+                                    $ousRemoved++
                                 }
                             } catch {
                                 # Only warn for actual failures, not missing OUs
@@ -969,14 +969,14 @@
                                     Write-Verbose "OU not found (already removed): $ouPath"
                                 } else {
                                     Write-Warning "Failed to remove OU $ouPath : $($_.Exception.Message)"
-                                    $script:Errors.Add("OU removal error: $ouPath")
+                                    $errors.Add("OU removal error: $ouPath")
                                 }
                             }
                         }
                     } catch {
                         # Every lookup above handles a missing unit itself, so this is a failure.
                         Write-Warning "Error during OU removal: $($_.Exception.Message)"
-                        $script:Errors.Add("OU removal process error: $($_.Exception.Message)")
+                        $errors.Add("OU removal process error: $($_.Exception.Message)")
                     }
                 }
             }
@@ -1007,7 +1007,7 @@
                     } catch {
                         $vaultLookupFailed = $true
                         Write-Warning "Error looking for SecretStore vault '$VaultName': $($_.Exception.Message)"
-                        $script:Errors.Add("SecretStore vault search error: $($_.Exception.Message)")
+                        $errors.Add("SecretStore vault search error: $($_.Exception.Message)")
                     }
 
                     # Same fix as the AD guards above. This one mattered doubly: with -Force the
@@ -1035,9 +1035,9 @@
                         $vaultResult = Remove-ADTestSecretVault @removeADTestSecretVaultArgs2
 
                         # Counted on its own: a vault stays registered when some of its secrets are left.
-                        $script:SecretsRemoved += $vaultResult.SecretsRemoved
+                        $secretsRemoved += $vaultResult.SecretsRemoved
                         if ($vaultResult.VaultRemoved) {
-                            $script:VaultsRemoved++
+                            $vaultsRemoved++
                             Write-TestInformation "  Removed SecretStore vault: $VaultName" -ForegroundColor Green
                             Write-TestInformation ("  Removed $($vaultResult.SecretsRemoved) stored " +
                                 'secrets') -ForegroundColor Green
@@ -1053,13 +1053,13 @@
                         if ($vaultResult.Errors.Count -gt 0) {
                             $vaultResult.Errors | ForEach-Object {
                                 Write-Warning "Vault removal error: $_"
-                                $script:Errors.Add("Vault removal: $_")
+                                $errors.Add("Vault removal: $_")
                             }
                         }
                     }
                 } catch {
                     Write-Warning "Error during vault removal: $($_.Exception.Message)"
-                    $script:Errors.Add("Vault removal process error: $($_.Exception.Message)")
+                    $errors.Add("Vault removal process error: $($_.Exception.Message)")
                 }
             }
 
@@ -1070,25 +1070,25 @@
                 # Present on both paths, so a caller can branch on one key without having to
                 # know which shape it was handed.
                 Cancelled = $false
-                UsersRemoved = $script:UsersRemoved
-                ContactsRemoved = $script:ContactsRemoved
-                DevicesRemoved = $script:DevicesRemoved
-                GroupsRemoved = $script:GroupsRemoved
-                OUsRemoved = $script:OUsRemoved
-                PoliciesRemoved = $script:PoliciesRemoved
-                GroupPoliciesRemoved = $script:GroupPoliciesRemoved
-                DnsZonesRemoved = $script:DnsZonesRemoved
-                VaultsRemoved = $script:VaultsRemoved
-                SecretsRemoved = $script:SecretsRemoved
+                UsersRemoved = $usersRemoved
+                ContactsRemoved = $contactsRemoved
+                DevicesRemoved = $devicesRemoved
+                GroupsRemoved = $groupsRemoved
+                OUsRemoved = $ousRemoved
+                PoliciesRemoved = $policiesRemoved
+                GroupPoliciesRemoved = $groupPoliciesRemoved
+                DnsZonesRemoved = $dnsZonesRemoved
+                VaultsRemoved = $vaultsRemoved
+                SecretsRemoved = $secretsRemoved
                 OUsRequested = $RemoveOUs
-                Errors = $script:Errors.ToArray()
+                Errors = $errors.ToArray()
                 # Every removed object that the summary lists above it. The password settings
                 # objects, DNS zones and Group Policy object were once left out, so a full
                 # teardown printed a total six lower than its own lines added up to.
-                TotalRemoved = ($script:UsersRemoved + $script:ContactsRemoved + $script:DevicesRemoved +
-                    $script:GroupsRemoved + $script:OUsRemoved +
-                    $script:PoliciesRemoved + $script:DnsZonesRemoved +
-                    $script:GroupPoliciesRemoved + $script:VaultsRemoved)
+                TotalRemoved = ($usersRemoved + $contactsRemoved + $devicesRemoved +
+                    $groupsRemoved + $ousRemoved +
+                    $policiesRemoved + $dnsZonesRemoved +
+                    $groupPoliciesRemoved + $vaultsRemoved)
             }
 
             # Display summary

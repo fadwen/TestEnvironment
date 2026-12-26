@@ -49,10 +49,10 @@
         $domain = Get-ADTestDomain
 
         # Counters
-        $script:ServiceAccountsCreated = 0
-        $script:ServiceAccountsSkipped = 0
-        $script:Errors = [System.Collections.Generic.List[string]]::new()
-        $script:PasswordExports = [System.Collections.Generic.List[object]]::new()
+        $serviceAccountsCreated = 0
+        $serviceAccountsSkipped = 0
+        $errors = [System.Collections.Generic.List[string]]::new()
+        $passwordExports = [System.Collections.Generic.List[object]]::new()
     }
 
     process {
@@ -102,7 +102,7 @@
             }
             $ownerUpdate = Update-ADTestOwner @ownerArgs
             foreach ($failure in $ownerUpdate.Failures) {
-                $script:Errors.Add($failure.Exception.Message)
+                $errors.Add($failure.Exception.Message)
                 $passOn.Add($failure)
             }
 
@@ -119,7 +119,7 @@
                         "'$($serviceAccount.SamAccountName)'") -ErrorAction SilentlyContinue
                     if ($existingAccount) {
                         Write-Verbose "Service account $($serviceAccount.SamAccountName) already exists, skipping"
-                        $script:ServiceAccountsSkipped++
+                        $serviceAccountsSkipped++
                         continue
                     }
 
@@ -206,7 +206,7 @@
                     } catch {
                         Write-Warning ("OU not found: $ouPath. Skipping service account creation for " +
                             "$($serviceAccount.SamAccountName). Please ensure OU structure is created first.")
-                        $script:ServiceAccountsSkipped++
+                        $serviceAccountsSkipped++
                         continue
                     }
 
@@ -307,8 +307,8 @@
                         }
 
                         Write-Verbose "Service account $($serviceAccount.SamAccountName) created successfully"
-                        $script:PasswordExports.Add($passwordExportEntry)
-                        $script:ServiceAccountsCreated++
+                        $passwordExports.Add($passwordExportEntry)
+                        $serviceAccountsCreated++
                     } else {
                         Write-TestInformation ("Would create service account: " +
                             "$($serviceAccount.SamAccountName)") -ForegroundColor Green
@@ -319,7 +319,7 @@
                     $failure = $_
                     $accountError = ("Service account creation error for $($serviceAccount.SamAccountName): " +
                         "$($failure.Exception.Message)")
-                    $script:Errors.Add($accountError)
+                    $errors.Add($accountError)
                     $notCreatedMessage = ("Failed to create service account $($serviceAccount.SamAccountName): " +
                         "$($failure.Exception.Message)")
                     $notCreated = [System.InvalidOperationException]::new($notCreatedMessage, $failure.Exception)
@@ -370,7 +370,7 @@
                         }
                         $accountError = ("$cleanupFailure $($serviceAccount.SamAccountName): " +
                             "$($_.Exception.Message)")
-                        $script:Errors.Add($accountError)
+                        $errors.Add($accountError)
                     }
                 }
             }
@@ -380,7 +380,7 @@
             # Keep the passwords where the caller asked: a vault, a file, or neither. Nothing is
             # written to disk unless -ExportPasswordFile was given.
             $keepParams = @{
-                PasswordData = $script:PasswordExports.ToArray()
+                PasswordData = $passwordExports.ToArray()
                 UseSecretStore = $UseSecretStore
                 VaultName = $VaultName
                 ExportPasswordFile = $ExportPasswordFile
@@ -399,17 +399,17 @@
                 PSTypeName = 'ADTestServiceAccountResult'
                 CorrelationId = $correlationId
                 TotalAccounts = $totalAccounts
-                CreatedAccounts = $script:ServiceAccountsCreated
-                SkippedAccounts = $script:ServiceAccountsSkipped
+                CreatedAccounts = $serviceAccountsCreated
+                SkippedAccounts = $serviceAccountsSkipped
                 OwnersUpdated = @($ownerUpdate.Updated).Count
-                PasswordData = $script:PasswordExports.ToArray()
+                PasswordData = $passwordExports.ToArray()
                 PasswordFile = if ($passwordFile) { $passwordFile } else { $null }
                 SecretStoreResult = if ($secretStoreResult) { $secretStoreResult } else { $null }
                 PasswordsKept = $kept.Kept
                 PasswordsStored = $kept.StoredCount
                 UseSecretStore = $UseSecretStore
                 VaultName = if ($UseSecretStore) { $VaultName } else { $null }
-                Errors = $script:Errors.ToArray()
+                Errors = $errors.ToArray()
             }
 
             # The summary, when no result was asked for. The result itself is written after

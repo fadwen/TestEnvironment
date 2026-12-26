@@ -28,8 +28,8 @@
 
         $wanted = { param($name) $EdgeCase -contains 'All' -or $EdgeCase -contains $name }
 
-        $script:Created = [System.Collections.Generic.List[object]]::new()
-        $script:EdgeErrors = [System.Collections.Generic.List[string]]::new()
+        $created = [System.Collections.Generic.List[object]]::new()
+        $edgeErrors = [System.Collections.Generic.List[string]]::new()
 
         # A failed edge case costs the others nothing: its error is kept, named after the edge case and
         # with the error ID it had, and written once the result has gone.
@@ -37,7 +37,7 @@
         $fail = {
             param([string]$Name, [System.Management.Automation.ErrorRecord]$Cause)
             $message = "${Name}: $($Cause.Exception.Message)"
-            $script:EdgeErrors.Add($message)
+            $edgeErrors.Add($message)
             $passOn.Add([System.Management.Automation.ErrorRecord]::new(
                     [System.InvalidOperationException]::new($message, $Cause.Exception),
                     ($Cause.FullyQualifiedErrorId -split ',')[0], $Cause.CategoryInfo.Category, $Name))
@@ -117,7 +117,7 @@
                     $acl.AddAccessRule($rule)
                     Set-Acl -Path "AD:\$delegatedOU" -AclObject $acl -ErrorAction Stop
 
-                    $script:Created.Add([PSCustomObject]@{
+                    $created.Add([PSCustomObject]@{
                             EdgeCase = 'AclDelegation'
                             Detail = "$delegateName granted GenericAll over $delegatedOU (inherited by 3 objects)"
                         })
@@ -171,7 +171,7 @@
                         $acl.AddAccessRule($rule)
                         Set-Acl -Path "AD:\$($target.DistinguishedName)" -AclObject $acl -ErrorAction Stop
 
-                        $script:Created.Add([PSCustomObject]@{
+                        $created.Add([PSCustomObject]@{
                                 EdgeCase = 'OrphanedSid'
                                 Detail = "$domainSid-$orphanRid planted on $($target.Name)"
                             })
@@ -246,7 +246,7 @@
                         }
                         Set-ADUser @userArgs
 
-                        $script:Created.Add([PSCustomObject]@{
+                        $created.Add([PSCustomObject]@{
                                 EdgeCase = 'LegacyEncryption'
                                 Detail = "$($account.Sam): msDS-SupportedEncryptionTypes = $($account.Enc)"
                             })
@@ -282,7 +282,7 @@
                     }
                     Set-ADUser @userArgs
 
-                    $script:Created.Add([PSCustomObject]@{
+                    $created.Add([PSCustomObject]@{
                             EdgeCase = 'LegacyEncryption'
                             Detail = "${desOnlySam}: USE_DES_KEY_ONLY (0x200000) set in userAccountControl"
                         })
@@ -358,7 +358,7 @@
                     }
                     $null = New-ADTestEdgeUser @pwSmartcard
 
-                    $script:Created.Add([PSCustomObject]@{
+                    $created.Add([PSCustomObject]@{
                             EdgeCase = 'PasswordExpiry'
                             Detail = 'Four accounts covering expires / never / must-change / smart-card'
                         })
@@ -400,7 +400,7 @@
                         New-ADTestEdgeGroup @groupArgs
                     }
 
-                    $script:Created.Add([PSCustomObject]@{
+                    $created.Add([PSCustomObject]@{
                             EdgeCase = 'AmbiguousName'
                             Detail = "'$ambiguousName' exists twice (EdgeCaseAmbiguousA, EdgeCaseAmbiguousB)"
                         })
@@ -422,7 +422,7 @@
                     }
                     $moveOU = New-ADTestEdgeOU @ouArgs
 
-                    $script:Created.Add([PSCustomObject]@{
+                    $created.Add([PSCustomObject]@{
                             EdgeCase = 'MoveTarget'
                             Detail = "Empty OU available at $moveOU"
                         })
@@ -497,7 +497,7 @@
                     }
                     Add-ADGroupMember @memberArgs
 
-                    $script:Created.Add([PSCustomObject]@{
+                    $created.Add([PSCustomObject]@{
                             EdgeCase = 'CommaName'
                             Detail = "'Acme, Inc Contractors' and 'Nakamura, Yuki' created with escaped commas"
                         })
@@ -521,7 +521,7 @@
                     }
                     $null = New-ADTestEdgeUser @userArgs
 
-                    $script:Created.Add([PSCustomObject]@{
+                    $created.Add([PSCustomObject]@{
                             EdgeCase = 'MissingUpn'
                             Detail = 'EdgeCaseNoUpn has no userPrincipalName'
                         })
@@ -609,7 +609,7 @@
                         Set-ADObject @memberArgs
                     }
 
-                    $script:Created.Add([PSCustomObject]@{
+                    $created.Add([PSCustomObject]@{
                             EdgeCase = 'MixedMembership'
                             Detail = "'EdgeCase Mixed Members' holds a computer, a contact and a user"
                         })
@@ -701,7 +701,7 @@
                     }
                     Add-ADFineGrainedPasswordPolicySubject @subjectArgs
 
-                    $script:Created.Add([PSCustomObject]@{
+                    $created.Add([PSCustomObject]@{
                             EdgeCase = 'FineGrainedPolicy'
                             Detail = "'$policyName' (1 day max age) applied to $fgppSubjectSam"
                         })
@@ -770,7 +770,7 @@
                         }
                     }
 
-                    $script:Created.Add([PSCustomObject]@{
+                    $created.Add([PSCustomObject]@{
                             EdgeCase = 'GovernanceAttribute'
                             Detail = ('extensionName / info / wWWHomePage populated on 2 of 3 ' +
                                 'groups under OU=Governance')
@@ -801,20 +801,20 @@
                 CorrelationId = $correlationId
                 EdgeCaseRoot = $edgeOU
                 Requested = $EdgeCase
-                Created = $script:Created
-                Errors = @($script:EdgeErrors)
+                Created = $created
+                Errors = @($edgeErrors)
             }
 
             Write-TestMessage -Message "Edge Case Creation Summary" -Type Success
             Write-TestInformation "  Root: $edgeOU" -ForegroundColor Cyan
 
-            foreach ($item in $script:Created) {
+            foreach ($item in $created) {
                 Write-TestInformation "  [$($item.EdgeCase)] $($item.Detail)" -ForegroundColor Green
             }
 
-            if ($script:EdgeErrors.Count -gt 0) {
-                Write-TestInformation "  Errors: $($script:EdgeErrors.Count)" -ForegroundColor Red
-                $script:EdgeErrors | ForEach-Object { Write-TestInformation "    - $_" -ForegroundColor Red }
+            if ($edgeErrors.Count -gt 0) {
+                Write-TestInformation "  Errors: $($edgeErrors.Count)" -ForegroundColor Red
+                $edgeErrors | ForEach-Object { Write-TestInformation "    - $_" -ForegroundColor Red }
             }
 
             Write-TestInformation ''

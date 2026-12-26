@@ -162,6 +162,27 @@ Describe 'New-ADTestUser' -Tag 'Unit', 'Public' {
 
     Context 'Error Handling' {
 
+        It 'leaves jobs alone that a caller keeps under the name of one of its own lists' {
+            # The seed data cannot be read, so the manager pass is never reached. A list that is
+            # assigned only there would be the caller's one, and its jobs would be stopped.
+            InModuleScope TestEnvironment {
+                Set-TestUserSeed
+                Mock Select-ADTestSeedUser { throw 'The seed data cannot be read.' }
+                Mock Stop-Job -RemoveParameterType Job { }
+                $managerJobs = [System.Collections.Generic.List[object]]::new()
+                $managerJobs.Add([PSCustomObject]@{ Name = 'a job of the caller'; State = 'Running' })
+                $processingJobs = [System.Collections.Generic.List[object]]::new()
+                $processingJobs.Add([PSCustomObject]@{ Name = 'another one'; State = 'Running' })
+
+                { New-ADTestUser -Confirm:$false } | Should-Throw -ExceptionMessage '*seed data cannot be read*'
+
+                $managerJobs | Should-BeCollection -Count 1
+                $processingJobs | Should-BeCollection -Count 1
+                Should-NotInvoke Stop-Job
+                Should-NotInvoke Remove-Job
+            }
+        }
+
         It 'creates no user outside the seed when the OU cannot be read' {
             InModuleScope TestEnvironment {
                 Set-TestUserSeed

@@ -994,54 +994,6 @@ function Get-UnitTestModuleBaseline {
 }
 
 
-function Get-UnitTestModuleStateAllowance {
-    <#
-    .SYNOPSIS
-    Names the module variables a run may leave changed, each with its reason.
-
-    .DESCRIPTION
-    The variables listed here change during a run by design, and the state check passes over
-    them. Each entry carries the reason it is allowed; an entry without one is not, and an entry
-    whose reason has gone away is removed. The Active Directory steps keep the counters of one
-    call in module scope, which #405 moves into the functions; until then a run that calls those
-    steps unmocked leaves them behind, and the check cannot tell them from a test's leftovers.
-
-    .EXAMPLE
-    (Get-UnitTestModuleStateAllowance).Keys
-
-    Lists the names the check passes over.
-
-    .INPUTS
-    None.
-
-    .OUTPUTS
-    System.Collections.Specialized.OrderedDictionary. Variable name to its reason.
-    #>
-    [CmdletBinding()]
-    [OutputType([System.Collections.Specialized.OrderedDictionary])]
-    param()
-
-    $counters = [ordered]@{
-        'New-ADTestUser' = 'Errors', 'ManagerJobs', 'ManagersSet', 'PhotosAdded', 'ProcessingJobs',
-        'UsersCreated', 'UsersSkipped'
-        'New-ADTestDevice' = 'DevicesCreated', 'DevicesSkipped', 'OwnersNotFound'
-        'New-ADTestSecurityGroups' = 'GroupsCreated', 'GroupsNested', 'GroupsSkipped', 'MembersAdded'
-        'New-ADTestServiceAccount' = 'PasswordExports', 'ServiceAccountsCreated', 'ServiceAccountsSkipped'
-        'New-ADTestEdgeCase' = 'Created', 'EdgeErrors'
-        'Remove-ADEnvironment' = 'ContactsRemoved', 'DevicesRemoved', 'DnsZonesRemoved',
-        'GroupPoliciesRemoved', 'GroupsRemoved', 'OUsRemoved', 'PoliciesRemoved', 'RemoveCancelled',
-        'SecretsRemoved', 'UsersRemoved', 'VaultsRemoved'
-    }
-    $allowance = [ordered]@{}
-    foreach ($command in $counters.Keys) {
-        foreach ($name in $counters[$command]) {
-            $allowance[$name] = "a counter of one call that $command keeps in module scope (#405)"
-        }
-    }
-    $allowance
-}
-
-
 function Get-UnitTestModuleStateFailure {
     <#
     .SYNOPSIS
@@ -1052,8 +1004,8 @@ function Get-UnitTestModuleStateFailure {
     it sees, and under a shuffled order that is a failure in another file on another day. The
     contract test that reads each test file's syntax tree catches the writes it can name; this
     compares the result. Each variable the run added, changed or removed is named with the type
-    of its value now, apart from those Get-UnitTestModuleStateAllowance passes over. Returns the
-    failure message, or $null when the state matches.
+    of its value now. No variable is passed over: a command keeps the counts of one call in
+    variables of its own. Returns the failure message, or $null when the state matches.
 
     .PARAMETER Baseline
     The state of a fresh import, from Get-UnitTestModuleBaseline.
@@ -1061,13 +1013,10 @@ function Get-UnitTestModuleStateFailure {
     .PARAMETER State
     The state after the run, from Get-UnitTestModuleState.
 
-    .PARAMETER Allowance
-    The names to pass over, from Get-UnitTestModuleStateAllowance.
-
     .EXAMPLE
-    Get-UnitTestModuleStateFailure -Baseline $baseline -State $state -Allowance $allowance
+    Get-UnitTestModuleStateFailure -Baseline $baseline -State $state
 
-    Returns $null when the two match outside the allowance, and a message naming each difference.
+    Returns $null when the two match, and a message naming each difference.
 
     .INPUTS
     None.
@@ -1082,10 +1031,7 @@ function Get-UnitTestModuleStateFailure {
         [hashtable]$Baseline,
 
         [Parameter(Mandatory)]
-        [hashtable]$State,
-
-        [Parameter(Mandatory)]
-        [System.Collections.IDictionary]$Allowance
+        [hashtable]$State
     )
 
     $names = [System.Collections.Generic.SortedSet[string]]::new([System.StringComparer]::Ordinal)
@@ -1094,9 +1040,6 @@ function Get-UnitTestModuleStateFailure {
     }
 
     $differences = foreach ($name in $names) {
-        if ($Allowance.Contains($name)) {
-            continue
-        }
         $type = ''
         if ($State.ContainsKey($name)) {
             $type = ($State[$name] -split '[:\[{]', 2)[0]
@@ -1116,8 +1059,7 @@ function Get-UnitTestModuleStateFailure {
 
     "The run left $($differences.Count) module variable(s) other than a fresh import leaves them: " +
         ($differences -join ', ') + '. A test that writes a module variable puts it back, in AfterEach ' +
-        'or AfterAll; a variable that changes by design is added to Get-UnitTestModuleStateAllowance ' +
-        'with its reason.'
+        'or AfterAll, and a command keeps the counts of one call in variables of its own.'
 }
 
 
@@ -1128,7 +1070,7 @@ function Get-UnitTestModuleStateCheck {
 
     .DESCRIPTION
     Runs the whole state check: a fresh import in a runspace of its own as the baseline, the
-    state of the loaded module, and the comparison outside Get-UnitTestModuleStateAllowance.
+    state of the loaded module, and the comparison of the two.
     Returns the failure message, or $null when the state matches. A baseline that cannot be made
     is a failure message too, naming the reason, and not an error, so the runner that calls this
     still reports the time budget and the coverage it measured. Two places call it: the runner
@@ -1171,7 +1113,6 @@ function Get-UnitTestModuleStateCheck {
     $stateParameters = @{
         Baseline = $baseline
         State = Get-UnitTestModuleState -Module $Module
-        Allowance = Get-UnitTestModuleStateAllowance
     }
     Get-UnitTestModuleStateFailure @stateParameters
 }
