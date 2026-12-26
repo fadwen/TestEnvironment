@@ -290,6 +290,37 @@ Describe 'New-EntraGuestUser' -Tag 'Unit', 'Safety' {
 
     Context 'Error Handling' {
 
+        It 'returns what it seeded, then the error, when no unit can be listed, under <Preference>' -ForEach @(
+            @{ Preference = 'Continue' }
+            @{ Preference = 'Stop' }
+        ) {
+            InModuleScope TestEnvironment -Parameters @{ Preference = $Preference } {
+                param($Preference)
+                Mock Get-EntraSeededObject { throw 'HTTP 503 reading units' } -ParameterFilter {
+                    $Type -eq 'AdministrativeUnits'
+                }
+                $runArgs = @{
+                    GuestKey = 'glocal'; SkipGroups = $true
+                    PassThru = $true; Confirm = $false; ErrorAction = $Preference
+                }
+                $received = [System.Collections.Generic.List[object]]::new()
+                $ended = $false
+                try {
+                    New-EntraGuestUser @runArgs 2>&1 | ForEach-Object { $received.Add($_) }
+                } catch {
+                    $ended = $true
+                    $received.Add($_)
+                }
+
+                $ended | Should-Be ($Preference -eq 'Stop')
+                $received | Should-BeCollection -Count 2
+                @($received[0] | ForEach-Object { $_.PSObject.TypeNames[0] }) |
+                    Should-All { $_ -eq 'EntraGuestUser' }
+                $received[1].FullyQualifiedErrorId | Should-BeLikeString 'EntraContainmentFailed,*'
+                "$($received[1])" | Should-BeLikeString '*were not placed in*HTTP 503 reading units*'
+            }
+        }
+
         Context 'Refusals' {
 
             It 'reports an invitation the tenant does not allow as an error that names the permission' {

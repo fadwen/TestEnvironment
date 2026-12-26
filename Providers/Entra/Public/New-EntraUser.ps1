@@ -258,24 +258,18 @@
 
     # --- Phase 4: containment ----------------------------------------------------------
     if ($idByKey.Count -gt 0) {
-        $unit = @(Get-EntraSeededObject -Type AdministrativeUnits -Connection $connection) |
-            Where-Object { $_.displayName -eq ('{0}Users' -f $marker.Prefix) } | Select-Object -First 1
-
-        if ($unit) {
-            $memberArgs = @{
-                UnitId = $unit.id
-                UnitName = $unit.displayName
+        # Kept like the others: the result and the errors above it are written whatever happens here.
+        try {
+            $containmentArgs = @{
+                Type = 'Users'
                 ObjectId = @($idByKey.Values)
+                What = 'users'
                 Connection = $connection
-                Activity = 'Placing users in their administrative unit'
                 ShowProgress = $ShowProgress
             }
-            $placed = Add-EntraUnitMember @memberArgs
-            Write-Verbose "Placed $placed user(s) in '$($unit.displayName)'"
-        } else {
-            Write-Warning ("No $($marker.Prefix)Users administrative unit exists, so the seeded users are not " +
-                "contained. Teardown will fall back to matching on the prefixed UPN. Run " +
-                "New-EntraAdministrativeUnit first.")
+            Add-EntraSeedContainment @containmentArgs
+        } catch {
+            $passOn.Add($_)
         }
     }
 

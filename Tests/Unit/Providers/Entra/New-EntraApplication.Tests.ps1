@@ -154,6 +154,34 @@ Describe 'New-EntraApplication' -Tag 'Unit', 'Public' {
 
     Context 'Error Handling' {
 
+        It 'returns what it seeded, then the error, when no unit can be listed, under <Preference>' -ForEach @(
+            @{ Preference = 'Continue' }
+            @{ Preference = 'Stop' }
+        ) {
+            InModuleScope TestEnvironment -Parameters @{ Preference = $Preference } {
+                param($Preference)
+                Mock Get-EntraSeededObject { throw 'HTTP 503 reading units' } -ParameterFilter {
+                    $Type -eq 'AdministrativeUnits'
+                }
+                $runArgs = @{ PassThru = $true; Confirm = $false; ErrorAction = $Preference }
+                $received = [System.Collections.Generic.List[object]]::new()
+                $ended = $false
+                try {
+                    New-EntraApplication @runArgs 2>&1 | ForEach-Object { $received.Add($_) }
+                } catch {
+                    $ended = $true
+                    $received.Add($_)
+                }
+
+                $ended | Should-Be ($Preference -eq 'Stop')
+                $received | Should-BeCollection -Count 2
+                @($received[0] | ForEach-Object { $_.PSObject.TypeNames[0] }) |
+                    Should-All { $_ -eq 'EntraApplication' }
+                $received[1].FullyQualifiedErrorId | Should-BeLikeString 'EntraContainmentFailed,*'
+                "$($received[1])" | Should-BeLikeString '*were not placed in*HTTP 503 reading units*'
+            }
+        }
+
         It 'reports a service principal Graph refused as an error and still returns the application' {
             InModuleScope TestEnvironment {
                 $script:TestPrincipalRefusal = 'Authorization_RequestDenied: Insufficient privileges'

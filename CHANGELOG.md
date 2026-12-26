@@ -90,6 +90,14 @@ All notable changes to this module are recorded here. Format follows
   tenant that accepts the invitations it named that guest as an unexpected user and found one guest too
   few, which no repair could put right. `Compare-TestEnvironment` took it for an employee as well. (#454)
 
+- **An Entra step no longer loses its result when the administrative units cannot be listed.** Placing the
+  objects in their unit is the last thing the user, guest, group, device and application steps do. When
+  Graph refused the listing of the units, the step ended there: its result was lost, and so was every
+  error that the user step had kept until then. Both are written now, and the refusal is one more error. The
+  schema application of the directory extensions is used even when it could not be placed. The Active
+  Directory group step had the same fault in the lookups for its nested groups; one that fails is now an
+  entry in `Errors`. (#453)
+
 - **A replaced credential record no longer leaves its secret in the vault.** Each `New-TestServiceApp -Force
   -UseSecretStore` on Okta left the key of the app before, and on every provider a run with another
   `-VaultName`, or without `-UseSecretStore`, left the old token, password or client secret, which no

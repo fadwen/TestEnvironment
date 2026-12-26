@@ -206,6 +206,7 @@ promise the README makes, or a regression for a bug that reached a real director
 | `Providers\Entra\Invoke-EntraRequest.Tests.ps1` | UTF-8 both ways, query encoding, pagination and its loop guard, both retry policies, and that the inner exception is set rather than stringified |
 | `Providers\Entra\Invoke-EntraBatch.Tests.ps1` | Chunking at twenty, correlation by id rather than position, per-response status, and that only the throttled request is retried |
 | `Providers\Entra\Get-EntraSeededObject.Tests.ps1` | That the container is authoritative, that the fallback still runs when it is gone, and that neither claims **anybody else's** objects |
+| `Providers\Entra\Add-EntraSeedContainment.Tests.ps1` | That objects go into the unit of their type, that a unit that does not exist is a warning, and that a refused lookup or placement ends with one error the step can keep |
 | `Providers\Entra\New-EntraGroup.Tests.ps1` | That a dynamic rule without the seed prefix is refused, that an uncreatable group kind is refused, that nesting is built and groups are contained |
 | `Providers\Entra\New-EntraConditionalAccessPolicy.Tests.ps1` | That every policy is report-only, that no parameter can enable one, that an unscoped policy is refused, and that `includeLocations` survives JSON as an array |
 | `Providers\Entra\Split-EntraOwnedObject.Tests.ps1` | That an app the connected identity does not own is set aside before anything is deleted, and that one whose owners cannot be read is attempted |

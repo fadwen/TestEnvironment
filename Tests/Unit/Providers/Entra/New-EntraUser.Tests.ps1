@@ -226,6 +226,36 @@ Describe 'New-EntraUser' -Tag 'Unit', 'Public' {
 
     Context 'Error Handling' {
 
+        It 'writes the created user and the refused one when no unit can be listed, under <Preference>' -ForEach @(
+            @{ Preference = 'Continue'; Ids = 'EntraUserNotCreated', 'EntraContainmentFailed' }
+            @{ Preference = 'Stop'; Ids = @('EntraUserNotCreated') }
+        ) {
+            InModuleScope TestEnvironment -Parameters @{ Preference = $Preference; Ids = $Ids } {
+                param($Preference, $Ids)
+                $script:CreateRefusal = 'Request_BadRequest: The specified password is too short.'
+                Mock Get-EntraSeededObject { throw 'HTTP 503 reading units' } -ParameterFilter {
+                    $Type -eq 'AdministrativeUnits'
+                }
+                $received = [System.Collections.Generic.List[object]]::new()
+                $ended = $false
+                try {
+                    New-EntraUser -PassThru -Confirm:$false -ErrorAction $Preference 2>&1 |
+                        ForEach-Object { $received.Add($_) }
+                } catch {
+                    $ended = $true
+                    $received.Add($_)
+                }
+
+                $ended | Should-Be ($Preference -eq 'Stop')
+                $received | Should-BeCollection -Count (1 + $Ids.Count)
+                $received[0].Key | Should-Be 'zmueller'
+                $errorIds = $received | Select-Object -Skip 1 |
+                    ForEach-Object { ($_.FullyQualifiedErrorId -split ',')[0] }
+                @($errorIds) | Should-BeCollection $Ids
+                "$($received[1])" | Should-BeLikeString "Could not create user 'hkobayashi'*"
+            }
+        }
+
         It 'reports a user Graph refused for any other reason as an error' {
             InModuleScope TestEnvironment {
                 $script:CreateRefusal = 'Request_BadRequest: The specified password does not comply with password complexity requirements.'

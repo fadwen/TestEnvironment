@@ -26,7 +26,7 @@ AfterAll {
     # so that the file the shuffle runs next does not meet them.
     InModuleScope TestEnvironment {
         Remove-Variable -Scope Script -ErrorAction SilentlyContinue -Name @(
-            'Added', 'Root', 'Rows', 'TestCreated'
+            'Added', 'Root', 'Rows', 'TestCreated', 'TestLostLookup'
         )
     }
 }
@@ -219,6 +219,53 @@ Describe 'New-ADTestSecurityGroups' -Tag 'Unit', 'Public', 'Safety' {
                     $received[0].CreatedGroups | Should-Be 2
                     $received[0].MembersAdded | Should-Be 3
                     @($received[0].Errors) | Should-BeCollection -Count 1
+                }
+            }
+        }
+
+        Context 'A lookup that fails while the groups are nested' {
+
+            It 'keeps the result and the refused group when the <Side> is not read, under <Preference>' -ForEach @(
+                @{ Side = 'child'; Group = 'ZZ-TEST-Sales Management'; Preference = 'Continue' }
+                @{ Side = 'child'; Group = 'ZZ-TEST-Sales Management'; Preference = 'Stop' }
+                @{ Side = 'parent'; Group = 'ZZ-TEST-Sales'; Preference = 'Continue' }
+                @{ Side = 'parent'; Group = 'ZZ-TEST-Sales'; Preference = 'Stop' }
+            ) {
+                $case = @{ Side = $Side; Group = $Group; Preference = $Preference }
+                InModuleScope TestEnvironment -Parameters $case {
+                    param($Side, $Group, $Preference)
+                    Mock New-ADGroup {
+                        if ($Name -like '*Site Access') { throw 'The server is unwilling to process the request' }
+                        $script:TestCreated.Add($Name)
+                    }
+                    # Once: the membership pass after it asks for the same groups.
+                    $script:TestLostLookup = $Group
+                    Mock Get-ADGroup {
+                        $script:TestLostLookup = ''
+                        throw 'Unable to contact the server'
+                    } -ParameterFilter {
+                        $script:TestLostLookup -and $script:TestCreated -contains $script:TestLostLookup -and
+                        $script:TestCreated.Count -eq 2 -and $Filter -eq "Name -eq '$($script:TestLostLookup)'"
+                    }
+                    $runArgs = @{
+                        PassThru = $true; Confirm = $false; ErrorAction = $Preference
+                        WarningAction = 'SilentlyContinue'
+                    }
+                    $received = [System.Collections.Generic.List[object]]::new()
+                    try {
+                        New-ADTestSecurityGroups @runArgs 2>&1 | ForEach-Object { $received.Add($_) }
+                    } catch {
+                        $received.Add($_)
+                    }
+
+                    $received | Should-BeCollection -Count 2
+                    $received[0].CreatedGroups | Should-Be 2
+                    $received[0].GroupsNested | Should-Be 0
+                    $received[0].MembersAdded | Should-Be 3
+                    @($received[0].Errors | Where-Object {
+                            $_ -like "Nesting skipped: $Side*could not be looked up: Unable to contact the server"
+                        }) | Should-BeCollection -Count 1
+                    $received[1].FullyQualifiedErrorId | Should-BeLikeString 'ADTestSecurityGroupNotCreated,*'
                 }
             }
         }

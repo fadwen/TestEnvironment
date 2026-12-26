@@ -280,6 +280,37 @@ Describe 'New-EntraGroup' -Tag 'Unit', 'Safety' {
 
     Context 'Error Handling' {
 
+        It 'returns what it seeded, then the error, when no unit can be listed, under <Preference>' -ForEach @(
+            @{ Preference = 'Continue' }
+            @{ Preference = 'Stop' }
+        ) {
+            InModuleScope TestEnvironment -Parameters @{ Preference = $Preference } {
+                param($Preference)
+                Mock Get-EntraSeededObject { throw 'HTTP 503 reading units' } -ParameterFilter {
+                    $Type -eq 'AdministrativeUnits'
+                }
+                $runArgs = @{
+                    GroupKey = 'dyn-engineering'; SkipMembership = $true
+                    PassThru = $true; Confirm = $false; ErrorAction = $Preference
+                }
+                $received = [System.Collections.Generic.List[object]]::new()
+                $ended = $false
+                try {
+                    New-EntraGroup @runArgs 2>&1 | ForEach-Object { $received.Add($_) }
+                } catch {
+                    $ended = $true
+                    $received.Add($_)
+                }
+
+                $ended | Should-Be ($Preference -eq 'Stop')
+                $received | Should-BeCollection -Count 2
+                @($received[0] | ForEach-Object { $_.PSObject.TypeNames[0] }) |
+                    Should-All { $_ -eq 'EntraGroup' }
+                $received[1].FullyQualifiedErrorId | Should-BeLikeString 'EntraContainmentFailed,*'
+                "$($received[1])" | Should-BeLikeString '*were not placed in*HTTP 503 reading units*'
+            }
+        }
+
         Context 'Dynamic membership' {
 
             It 'refuses a rule that does not scope itself to the prefix' {

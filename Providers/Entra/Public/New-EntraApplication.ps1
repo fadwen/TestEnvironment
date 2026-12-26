@@ -209,28 +209,25 @@
     # Applications go in an administrative unit like everything else. Their service principals
     # cannot - Graph accepts only users, groups, devices and applications as unit members - so
     # those stay identified by the name prefix and their seed tag.
+    $containmentError = $null
     if ($created.Count -gt 0) {
-        $unit = @(Get-EntraSeededObject -Type AdministrativeUnits -Connection $connection) |
-            Where-Object { $_.displayName -eq ('{0}Applications' -f $marker.Prefix) } | Select-Object -First 1
-
-        if ($unit) {
-            $memberArgs = @{
-                UnitId = $unit.id
-                UnitName = $unit.displayName
+        try {
+            $containmentArgs = @{
+                Type = 'Applications'
                 ObjectId = @($created.Id)
+                What = 'applications'
                 Connection = $connection
-                Activity = 'Placing applications in their administrative unit'
                 ShowProgress = $ShowProgress
             }
-            $placed = Add-EntraUnitMember @memberArgs
-            Write-Verbose "Placed $placed application(s) in '$($unit.displayName)'"
-        } else {
-            Write-Warning ("No $($marker.Prefix)Applications administrative unit exists, so the created " +
-                "applications are not contained. Run New-EntraAdministrativeUnit first.")
+            Add-EntraSeedContainment @containmentArgs
+        } catch {
+            # Written after the result, which is what says what was created.
+            $containmentError = $_
         }
     }
 
     Write-TestProgress -Activity 'Seeding applications' -Completed -ShowProgress:$ShowProgress
 
-    if ($PassThru) { return $created.ToArray() }
+    if ($PassThru) { $created.ToArray() }
+    if ($null -ne $containmentError) { $PSCmdlet.WriteError($containmentError) }
 }

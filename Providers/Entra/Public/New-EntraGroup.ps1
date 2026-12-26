@@ -235,44 +235,41 @@
     }
 
     # --- Phase 3: containment ----------------------------------------------------------
+    $containmentError = $null
     if ($idByKey.Count -gt 0) {
-        $unit = @(Get-EntraSeededObject -Type AdministrativeUnits -Connection $connection) |
-            Where-Object { $_.displayName -eq ('{0}Groups' -f $marker.Prefix) } | Select-Object -First 1
-
-        if ($unit) {
-            $memberArgs = @{
-                UnitId = $unit.id
-                UnitName = $unit.displayName
+        try {
+            $containmentArgs = @{
+                Type = 'Groups'
                 ObjectId = @($idByKey.Values)
+                What = 'groups'
                 Connection = $connection
-                Activity = 'Placing groups in their administrative unit'
                 ShowProgress = $ShowProgress
             }
-            $placed = Add-EntraUnitMember @memberArgs
-            Write-Verbose "Placed $placed group(s) in '$($unit.displayName)'"
-        } else {
-            Write-Warning ("No $($marker.Prefix)Groups administrative unit exists, so the created groups are not " +
-                "contained. Run New-EntraAdministrativeUnit first.")
+            Add-EntraSeedContainment @containmentArgs
+        } catch {
+            # Written after the result, which is what says what was created.
+            $containmentError = $_
         }
     }
 
     Write-TestProgress -Activity 'Seeding groups' -Completed -ShowProgress:$ShowProgress
 
     if ($PassThru) {
-        return @(foreach ($key in $idByKey.Keys) {
-                $definition = $definitionByKey[$key]
-                [PSCustomObject]@{
-                    PSTypeName = 'EntraGroup'
-                    Key = $key
-                    Id = $idByKey[$key]
-                    DisplayName = '{0}{1}' -f $marker.Prefix, $definition.DisplayName
-                    GroupKind = $definition.GroupKind
-                    MembershipType = $definition.MembershipType
-                    MembershipRule = $definition.MembershipRule
-                    RoleAssignable = [bool]::Parse($definition.IsAssignableToRole)
-                    Tier = $definition.Tier
-                    Purpose = $definition.Purpose
-                }
-            })
+        foreach ($key in $idByKey.Keys) {
+            $definition = $definitionByKey[$key]
+            [PSCustomObject]@{
+                PSTypeName = 'EntraGroup'
+                Key = $key
+                Id = $idByKey[$key]
+                DisplayName = '{0}{1}' -f $marker.Prefix, $definition.DisplayName
+                GroupKind = $definition.GroupKind
+                MembershipType = $definition.MembershipType
+                MembershipRule = $definition.MembershipRule
+                RoleAssignable = [bool]::Parse($definition.IsAssignableToRole)
+                Tier = $definition.Tier
+                Purpose = $definition.Purpose
+            }
+        }
     }
+    if ($null -ne $containmentError) { $PSCmdlet.WriteError($containmentError) }
 }

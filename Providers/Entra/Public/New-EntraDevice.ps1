@@ -134,24 +134,20 @@
     }
 
     # --- Containment -------------------------------------------------------------------
+    $containmentError = $null
     if ($idByKey.Count -gt 0) {
-        $unit = @(Get-EntraSeededObject -Type AdministrativeUnits -Connection $connection) |
-            Where-Object { $_.displayName -eq ('{0}Devices' -f $marker.Prefix) } | Select-Object -First 1
-
-        if ($unit) {
-            $memberArgs = @{
-                UnitId = $unit.id
-                UnitName = $unit.displayName
+        try {
+            $containmentArgs = @{
+                Type = 'Devices'
                 ObjectId = @($idByKey.Values)
+                What = 'devices'
                 Connection = $connection
-                Activity = 'Placing devices in their administrative unit'
                 ShowProgress = $ShowProgress
             }
-            $placed = Add-EntraUnitMember @memberArgs
-            Write-Verbose "Placed $placed device(s) in '$($unit.displayName)'"
-        } else {
-            Write-Warning ("No $($marker.Prefix)Devices administrative unit exists, so the seeded devices found are not " +
-                "contained. Run New-EntraAdministrativeUnit first.")
+            Add-EntraSeedContainment @containmentArgs
+        } catch {
+            # Written after the result, which is what says what was created.
+            $containmentError = $_
         }
     }
 
@@ -175,4 +171,5 @@
             }
         }
     }
+    if ($null -ne $containmentError) { $PSCmdlet.WriteError($containmentError) }
 }

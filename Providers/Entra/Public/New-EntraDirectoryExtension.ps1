@@ -96,22 +96,22 @@
                 Write-Warning ("The schema application was created but is not readable yet. Its extension " +
                     "attributes may not all be created; run this command again once the directory has settled.")
             }
-
-            $unit = @(Get-EntraSeededObject -Type AdministrativeUnits -Connection $connection) |
-                Where-Object { $_.displayName -eq ('{0}Applications' -f $marker.Prefix) } | Select-Object -First 1
-            if ($unit) {
-                $memberArgs = @{
-                    UnitId = $unit.id
-                    UnitName = $unit.displayName
-                    ObjectId = @($created.id)
-                    Connection = $connection
-                    Activity = 'Placing the schema application'
-                }
-                Add-EntraUnitMember @memberArgs | Out-Null
-            }
         } catch {
             Write-Error "Failed to create the schema application '${schemaAppName}': $($_.Exception.Message)" -ErrorAction Stop
             return
+        }
+
+        # The application is there and can own the attributes, whether or not it could be contained.
+        try {
+            $containmentArgs = @{
+                Type = 'Applications'
+                ObjectId = @($schemaApp.id)
+                What = 'schema applications'
+                Connection = $connection
+            }
+            Add-EntraSeedContainment @containmentArgs
+        } catch {
+            $passOn.Add($_)
         }
     } else {
         Write-Verbose "Reusing schema application '$schemaAppName' ($($schemaApp.id))"
