@@ -79,6 +79,18 @@ function Repair-TestEnvironment {
             }
             $PSCmdlet.ThrowTerminatingError((New-TestErrorRecord @errorArgs))
         }
+        $vaultOptions = @('VaultName', 'VaultPassword' | Where-Object { $passwordArguments.ContainsKey($_) })
+        if ($vaultOptions.Count -gt 0 -and -not $UseSecretStore) {
+            $given = @($vaultOptions | ForEach-Object { "-$_" }) -join ' and '
+            $errorArgs = @{
+                Message = ("$given was given without -UseSecretStore, so no password would go to a vault " +
+                    'and nothing was run. Add -UseSecretStore.')
+                ErrorId = 'RepairVaultWithoutSecretStore'
+                Category = [System.Management.Automation.ErrorCategory]::InvalidArgument
+                TargetObject = $provider
+            }
+            $PSCmdlet.ThrowTerminatingError((New-TestErrorRecord @errorArgs))
+        }
 
         Write-TestMessage -Message "Repairing the $provider seed" -Type Header
         $before = & $verify -Quiet -SkipMembership:$SkipMembership
@@ -181,8 +193,9 @@ function Repair-TestEnvironment {
                 $userResult.GeneratedPassword -and -not $inFile) {
                 Write-Warning ('The users that this repair created have a new generated password, not the one ' +
                     'of the users that were there. It is only in SeedResult.Operations.Users.Results.' +
-                    'GeneratedPassword of the result. Give the password with -AccountPassword, or have it ' +
-                    'written to a file with -ExportPasswordFile.')
+                    'GeneratedPassword of the result: take it from there now, or reset it later. ' +
+                    '-AccountPassword and -ExportPasswordFile work only on the repair that creates the ' +
+                    'users, because a later one leaves the password of a user that exists alone.')
             }
         }
         if ($operations -is [System.Collections.IDictionary] -and $operations.Contains('ServiceAccounts') -and
@@ -196,9 +209,10 @@ function Repair-TestEnvironment {
             if ($generated -gt 0 -and -not $accountResult.PasswordFile) {
                 $unstored = $generated - [int]$accountResult.PasswordsStored
                 if ($unstored -gt 0) {
-                    Write-Warning ("The new passwords of $unstored service account(s) that this repair created are " +
-                        'only in SeedResult.Operations.ServiceAccounts.Results.PasswordData of the result. ' +
-                        '-ExportPasswordFile writes them to a file, and -UseSecretStore keeps them in a vault.')
+                    # The account step has said what can be done, and here only where its result is.
+                    Write-Warning ("The new passwords of $unstored service account(s) are only in " +
+                        'SeedResult.Operations.ServiceAccounts.Results.PasswordData of the result of this ' +
+                        'repair.')
                 }
             }
         }

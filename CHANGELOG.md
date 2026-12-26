@@ -26,12 +26,13 @@ All notable changes to this module are recorded here. Format follows
   schema. (#269)
 
 - **`Repair-TestEnvironment` takes the password options of a seed.** `-AccountPassword` gives the users that
-  a repair creates the password the lab uses, on AD, Okta, Authentik and FreeIPA; until now they got a
-  new one, and the lab had two. `-ExportPasswordFile` writes generated passwords to a file on AD and
-  Okta, and `-UseSecretStore`, `-VaultName` and `-VaultPassword` keep those of the service accounts in the
-  vault on AD. An option that the connected provider does not use is an error and nothing runs. The
-  warning about a new password that is only in the result is left out when it is in a file, and there is
-  one for the service accounts too. (#439)
+  a repair creates the password the lab uses, on AD, Okta, Authentik and FreeIPA. Until now they got a
+  new one on AD and Okta, so the lab had two, and none on Authentik and FreeIPA, so they could not sign
+  in. `-ExportPasswordFile` writes generated passwords to a file on AD and Okta, and `-UseSecretStore`,
+  `-VaultName` and `-VaultPassword` keep those of the service accounts in the vault on AD. An option that
+  the connected provider does not use is an error and nothing runs, and so is `-VaultName` or
+  `-VaultPassword` without `-UseSecretStore`. The warning about a new password that is only in the result
+  is left out when it is in a file, and there is one for the service accounts too. (#439)
 
 - **`Test-TestEnvironment -Provider Entra` checks the directory extensions.** Each of the ten attributes
   has to exist, and every seeded user and group has to hold the values the seed gives all of them. Until
@@ -39,6 +40,11 @@ All notable changes to this module are recorded here. Format follows
   re-runs the extension step for a failed one. (#429)
 
 ### Changed
+
+- **A second Authentik seed with `-AccountPassword` no longer resets the password of users that exist.**
+  `New-AuthentikUser` set it on every user it touched, so one run with the option also let the users sign
+  in that a seed without a password had left unable to. It now sets it only on the users it creates, as
+  the AD, Okta and FreeIPA steps do. To change the password of a seeded user, reset it in Authentik. (#439)
 
 - **Breaking: the seeded users of AD and Okta get a generated password.** `New-ADTestUser` used
   `Password123!` and `New-OktaUser` used `Okta-Lab-Passw0rd!2026` when they were given none, so anyone
@@ -48,10 +54,10 @@ All notable changes to this module are recorded here. Format follows
   `-PassThru` returns it in `GeneratedPassword`; a run with neither warns that it was not kept. In an
   AD seed the passwords of the service accounts go to the same file. The password is kept also when a
   creation failed in a way that may have left the user there. `Repair-TestEnvironment` puts lost users
-  back with a new password, returns it in its result and says so. A password of your own still goes
-  in `-AccountPassword`, which `New-TestEnvironment` now takes on AD as well as on Okta: a script that
-  signs in with one of the old passwords has to pass it there. A user that exists keeps the password
-  it has. (#83)
+  back with a new password, returns it in its result and says so, unless it is given the password. A
+  password of your own still goes in `-AccountPassword`, which `New-TestEnvironment` and
+  `Repair-TestEnvironment` now take on AD as well as on Okta: a script that signs in with one of the old
+  passwords has to pass it there. A user that exists keeps the password it has. (#83)
 
 - **Breaking on Linux and macOS: a secret is saved only with `-UseSecretStore`.** A credential record is
   encrypted with DPAPI, which only Windows has, and elsewhere the secret was written unencrypted with a

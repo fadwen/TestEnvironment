@@ -57,11 +57,13 @@ Repair runs the steps with their defaults, apart from what becomes of passwords.
 the seed was given, so give the repair the same: -AccountPassword on Active Directory, Okta, Authentik
 and FreeIPA; -ExportPasswordFile on Active Directory and Okta; -UseSecretStore, -VaultName and
 -VaultPassword on Active Directory. One that the connected provider's repair does not take is an error,
-and nothing is run.
+and so is -VaultName or -VaultPassword without -UseSecretStore. Nothing is run then.
 
 On Active Directory and Okta, users that a repair puts back without -AccountPassword get a newly
 generated password, which the users that were there do not have. Without -ExportPasswordFile it is only
-in SeedResult.Operations.Users.Results.GeneratedPassword. The passwords of service accounts that an
+in SeedResult.Operations.Users.Results.GeneratedPassword. On Authentik and FreeIPA they get no password
+and cannot sign in. The options work only on the repair that creates the accounts: a later one leaves the
+password of an account that exists alone, so a password that was not kept has to be reset. The passwords of service accounts that an
 Active Directory repair creates are always new, and without a file or a vault only in
 SeedResult.Operations.ServiceAccounts.Results.PasswordData. A warning says so in each case.
 
@@ -138,8 +140,10 @@ Use case: A seed that stored the service account passwords in the vault, where t
 ### -AccountPassword
 
 The password of the users that the repair creates, on Active Directory, Okta, Authentik and FreeIPA, as
-a SecureString. Without it Active Directory and Okta generate one, and on Authentik the users cannot
-sign in. A user that exists keeps the password it has on Active Directory and Okta.
+a SecureString. Without it Active Directory and Okta generate one, and on Authentik and FreeIPA the users
+cannot sign in. A user that exists keeps the password it has. On FreeIPA only the users whose row in the
+seed data asks for a password get it, and one whose row says MustChange has to change it at the first
+sign-in.
 
 ```yaml
 Type: System.Security.SecureString
@@ -228,7 +232,7 @@ HelpMessage: ''
 
 ### -VaultName
 
-The vault to use with -UseSecretStore. Without it the seed's own default is used, ADTestEnvironment.
+The vault to use with -UseSecretStore, without which it is refused. Without a name the seed's own default is used, ADTestEnvironment.
 
 ```yaml
 Type: System.String
