@@ -42,7 +42,8 @@ All notable changes to this module are recorded here. Format follows
   which .NET keeps on Linux as files that hold their keys unencrypted. A key that an earlier version put
   there could never be used to connect, because the module finds a certificate by its thumbprint on
   Windows only. A connect now says that, and names `New-TestServiceApp -Force -UseSecretStore`, which
-  replaces the app and removes the old certificate with its key. The commands that
+  replaces the app and removes the old certificate with its key. That replacement now asks one question
+  for the deletion and the new app together, so a No changes nothing. The commands that
   `Connect-TestEnvironment -Provider Entra -Interactive` suggests carry the switch where it is
   required. (#427)
 

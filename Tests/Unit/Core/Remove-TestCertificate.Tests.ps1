@@ -23,10 +23,10 @@ Describe 'Remove-TestCertificate' -Tag 'Unit', 'Private', 'Safety' {
 
         It 'deletes the key with the certificate on Windows, by its thumbprint in the personal store' {
             InModuleScope TestEnvironment {
-                Remove-TestCertificate -Thumbprint 'AB12' -Confirm:$false | Should-BeTrue
+                Remove-TestCertificate -Thumbprint ('AB12' * 10) -Confirm:$false | Should-BeTrue
 
                 Should-Invoke Remove-Item -Times 1 -Exactly -ExclusiveFilter {
-                    $LiteralPath -eq 'Cert:\CurrentUser\My\AB12' -and $DeleteKey
+                    $LiteralPath -eq ('Cert:\CurrentUser\My\' + ('AB12' * 10)) -and $DeleteKey
                 }
             }
         }
@@ -35,7 +35,7 @@ Describe 'Remove-TestCertificate' -Tag 'Unit', 'Private', 'Safety' {
             InModuleScope TestEnvironment {
                 Mock Test-Path { $false }
 
-                Remove-TestCertificate -Thumbprint 'AB12' -Confirm:$false | Should-BeFalse
+                Remove-TestCertificate -Thumbprint ('AB12' * 10) -Confirm:$false | Should-BeFalse
 
                 Should-Invoke Remove-Item -Times 0 -Exactly
             }
@@ -43,7 +43,7 @@ Describe 'Remove-TestCertificate' -Tag 'Unit', 'Private', 'Safety' {
 
         It 'removes nothing under -WhatIf' {
             InModuleScope TestEnvironment {
-                Remove-TestCertificate -Thumbprint 'AB12' -WhatIf | Should-BeFalse
+                Remove-TestCertificate -Thumbprint ('AB12' * 10) -WhatIf | Should-BeFalse
 
                 Should-Invoke Remove-Item -Times 0 -Exactly
             }
@@ -52,11 +52,28 @@ Describe 'Remove-TestCertificate' -Tag 'Unit', 'Private', 'Safety' {
 
     Context 'Error Handling' {
 
+        It 'takes nothing but a thumbprint, and removes nothing for <Value>' -ForEach @(
+            # The first two name the store itself in a path.
+            @{ Value = '.' }
+            @{ Value = '\' }
+            @{ Value = 'AB12' }
+            @{ Value = ('AB12' * 10) + '\..' }
+            @{ Value = ('AB12' * 10) + "`n" }
+        ) {
+            InModuleScope TestEnvironment -Parameters @{ Value = $Value } {
+                param($Value)
+                { Remove-TestCertificate -Thumbprint $Value -Confirm:$false } |
+                    Should-Throw -FullyQualifiedErrorId 'ParameterArgumentValidationError,*'
+
+                Should-Invoke Remove-Item -Times 0 -Exactly
+            }
+        }
+
         It 'ends with the error when the store refuses the removal' {
             InModuleScope TestEnvironment {
                 Mock Remove-Item { throw 'Access is denied.' }
 
-                { Remove-TestCertificate -Thumbprint 'AB12' -Confirm:$false } |
+                { Remove-TestCertificate -Thumbprint ('AB12' * 10) -Confirm:$false } |
                     Should-Throw -ExceptionMessage 'Access is denied.'
             }
         }
