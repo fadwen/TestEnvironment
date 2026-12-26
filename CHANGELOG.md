@@ -35,8 +35,8 @@ All notable changes to this module are recorded here. Format follows
   is left out when it is in a file, and there is one for the service accounts too. (#439)
 
 - **`Test-TestEnvironment -Provider Entra` checks the directory extensions.** Each of the ten attributes
-  has to exist, and every seeded user and group has to hold the values the seed gives all of them. Until
-  now a seed that lost four attributes, or wrote no value at all, passed. `Repair-TestEnvironment`
+  has to exist, and every seeded user, guest and group has to hold the values the seed gives all of
+  them. Until now a seed that lost four attributes, or wrote no value at all, passed. `Repair-TestEnvironment`
   re-runs the extension step for a failed one. (#429)
 
 ### Changed
@@ -87,9 +87,10 @@ All notable changes to this module are recorded here. Format follows
 - **`New-TestServiceApp` on Entra names the vault key that it replaces.** The key of an app that is gone from
   the tenant, or that `-Force` replaces, was written over in its vault without a word, although an app
   deleted in the portal can be restored for 30 days and would need it. The question and `-WhatIf` now say
-  so. When the new key goes to another vault or to the certificate store, the old key and the password
-  that unwraps it stayed behind with no record that named them; they are now removed once the new record is
-  written, and a warning names them when that fails. (#440)
+  so, also for another `-VaultName`, because every SecretStore vault of a user is one store. When the new
+  key goes to the certificate store, the old key and the password that unwraps it stayed behind with no
+  record that named them; they are now removed once the new record is written, and a warning names them
+  when that fails. A store with a password of its own needs `-VaultPassword` for it. (#440)
 
 - **The compiled help is built with PlatyPS 1.0.4 exactly.** `Build/Build-Help.ps1` accepted any version
   from 1.0.3 up and used the newest one installed, while CI installed 1.0.3. The script and the
@@ -391,17 +392,24 @@ All notable changes to this module are recorded here. Format follows
   warning, and one that was lost late cost every object all its values. The step now waits until the
   directory agrees on what exists, creates the lost ones again until all are there, and writes values
   only for an attribute that Graph names as available three times in a row. An attribute that is lost
-  in every round is an error that names it. A first seed takes some minutes longer. (#429)
+  in every round is an error that names it, and so is one that never becomes available, which was a
+  warning. A second run gives every object the same values as the first: on PowerShell 7 it gave nearly
+  all of them other ones. A first seed takes some minutes longer. (#429)
 
 - **The Entra report no longer shows a refused read as none or zero.** A manager, a licence state or a member
   count that Graph did not give, as when it throttles, was dropped without a message, so a group of 90
   could be reported with 0 members. A warning now says how many could not be read and why, the console
   prints them as unknown, and in the report they are `$null`, named in a new `Unread` property of the user,
-  group or application. The assignments of an application are treated the same way. (#438)
+  group or application. The assignments of an application are treated the same way. The role
+  eligibilities, when their read is refused, are unknown everywhere: the section and its number in
+  `Counts` are `$null` where they were empty and 0, the HTML heading says unknown, and the CSV file of
+  the section has one column, `Unread`, instead of being empty. (#438)
 
 - **The scripts under `.github` are measured and tested on Linux and macOS too.** A name that starts with a
   dot is hidden there, so `Build/Measure-CommandStyle.ps1` left the folder out of its count in a working
   tree without git, and the contract tests and the analyzer gate did not read it, without a message.
+  The count now finds its files as those tests do, so it leaves out a worktree or a clone that lies
+  inside the repository.
   `Build/Publish-Module.ps1` now names a hidden file in its list of what it staged. (#437)
 
 - **`New-OktaUser` tries every user when the caller's error preference is `Stop`.** It ended at the

@@ -267,9 +267,16 @@
     if ($createdAny -and -not $WhatIfPreference) {
         $lost = @()
         $live = $null
+        # By property name: what was declined, the last failure of what was refused, and what is not
+        # sent again. A refusal for want of a right does not change by asking again. Any other failure
+        # can, because Graph took the same request a moment ago.
+        $isDeclined = @{}
+        $refusal = @{}
+        $isGivenUp = @{}
         foreach ($round in 0..$created.Count) {
             try {
-                $listed = @(Get-EntraExtensionProperty -ApplicationId $schemaApp.id -Connection $connection -Settled)
+                $listArgs = @{ ApplicationId = $schemaApp.id; Connection = $connection; Settled = $true }
+                $listed = @(Get-EntraExtensionProperty @listArgs)
             } catch {
                 Write-Warning "Could not confirm which extension properties exist: $($_.Exception.Message)"
                 $live = $null
@@ -283,34 +290,65 @@
                 Write-Verbose "All $($created.Count) extension(s) confirmed present"
                 break
             }
-            if ($round -eq $created.Count) { break }
+            $toCreate = @($lost | Where-Object { -not $isGivenUp.ContainsKey($_.PropertyName) })
+            if ($toCreate.Count -eq 0 -or $round -eq $created.Count) { break }
 
-            Write-Verbose "The directory did not keep $($lost.Count) extension(s); creating them again (round $($round + 1))"
-            foreach ($missingExtension in $lost) {
+            Write-Verbose ("The directory did not keep $($lost.Count) extension(s); creating " +
+                "$($toCreate.Count) again (round $($round + 1))")
+            foreach ($missingExtension in $toCreate) {
+                $propertyName = $missingExtension.PropertyName
                 $definition = $definitions | Where-Object { $_.Key -eq $missingExtension.Key } | Select-Object -First 1
                 $again = "Create $($definition.DataType) extension on $($definition.TargetObject) again"
-                if (-not $PSCmdlet.ShouldProcess($definition.Name, $again)) { continue }
+                if (-not $PSCmdlet.ShouldProcess($definition.Name, $again)) {
+                    $isDeclined[$propertyName] = $true
+                    $isGivenUp[$propertyName] = $true
+                    continue
+                }
+                $refusal.Remove($propertyName)
                 try {
                     $missingExtension.Id = & $createProperty $definition
                 } catch {
                     Write-Verbose "Recreating '$($definition.Name)' failed: $($_.Exception.Message)"
+                    $refusal[$propertyName] = $_
+                    $status = [int]$_.Exception.Data['EntraStatusCode']
+                    if ($status -in 401, 403) { $isGivenUp[$propertyName] = $true }
                 }
             }
+            if (@($toCreate | Where-Object { -not $isGivenUp.ContainsKey($_.PropertyName) }).Count -eq 0) { break }
         }
 
         if ($null -ne $live) {
             foreach ($extension in $created) {
-                if ($live.ContainsKey($extension.PropertyName)) { $extension.Id = $live[$extension.PropertyName].id }
+                $kept = $live[$extension.PropertyName]
+                if ($null -ne $kept) { $extension.Id = $kept.id }
             }
         }
         if ($null -ne $live -and $lost.Count -gt 0) {
             # Left out of the values below: one attribute that does not exist fails the whole
             # request, and so costs an object all its values.
-            $lostNames = $lost.Name -join ', '
-            $message = ("$($lost.Count) extension attribute(s) do not exist, although Graph answered their " +
-                "creation with success: $lostNames. Run New-EntraDirectoryExtension again; it creates " +
-                'what is missing.')
-            & $keepError $message 'EntraExtensionNotKept' $lostNames $null
+            foreach ($item in @($lost | Where-Object { $refusal.ContainsKey($_.PropertyName) })) {
+                $record = $refusal[$item.PropertyName]
+                $message = ("The directory did not keep extension '$($item.Name)', and it could not be created " +
+                    "again: $($record.Exception.Message)")
+                & $keepError $message 'EntraExtensionNotCreated' $item.Name $record.Exception
+            }
+            $declinedItems = @($lost | Where-Object { $isDeclined.ContainsKey($_.PropertyName) })
+            if ($declinedItems.Count -gt 0) {
+                # The caller's own answer, so it is said and is not an error.
+                Write-Warning ("$($declinedItems.Count) extension attribute(s) do not exist, because the " +
+                    'directory did not keep them and creating them again was declined: ' +
+                    "$($declinedItems.Name -join ', ').")
+            }
+            $notKept = @($lost | Where-Object {
+                    -not $refusal.ContainsKey($_.PropertyName) -and -not $isDeclined.ContainsKey($_.PropertyName)
+                })
+            if ($notKept.Count -gt 0) {
+                $lostNames = $notKept.Name -join ', '
+                $message = ("$($notKept.Count) extension attribute(s) do not exist, although Graph answered " +
+                    "their creation with success: $lostNames. Run New-EntraDirectoryExtension again; it " +
+                    'creates what is missing.')
+                & $keepError $message 'EntraExtensionNotKept' $lostNames $null
+            }
             $surviving = @($created | Where-Object { $live.ContainsKey($_.PropertyName) })
             $created.Clear()
             foreach ($item in $surviving) { $created.Add($item) }
@@ -356,7 +394,8 @@
                 $available = Invoke-EntraRequest @requestArgs
                 $availableNames = @($available.value | ForEach-Object { $_.name })
                 foreach ($name in @($answersInRow.Keys)) {
-                    $answersInRow[$name] = if ($availableNames -contains $name) { $answersInRow[$name] + 1 } else { 0 }
+                    $isNamed = $availableNames -contains $name
+                    $answersInRow[$name] = if ($isNamed) { $answersInRow[$name] + 1 } else { 0 }
                 }
             } catch {
                 Write-Verbose "Could not read available extension properties: $($_.Exception.Message)"
@@ -373,9 +412,14 @@
 
         $unusable = @($created | Where-Object { $answersInRow[$_.PropertyName] -lt $wantedAnswers })
         if ($unusable.Count -gt 0) {
-            Write-Warning ("$($unusable.Count) extension attribute(s) exist but are not yet available to write to: " +
-                "$($unusable.Name -join ', '). The definitions are correct and Entra is still provisioning them. " +
-                "Run New-EntraDirectoryExtension again in a few minutes to populate the values; it is idempotent.")
+            # An error, because the seed then lacks these values on every object, and a warning left the
+            # step reported as completed.
+            $unusableNames = $unusable.Name -join ', '
+            $message = ("$($unusable.Count) extension attribute(s) exist but are not yet available to write to: " +
+                "$unusableNames. No object has a value for them. The definitions are correct and Entra is " +
+                'still provisioning them. Run New-EntraDirectoryExtension again in a few minutes; it writes ' +
+                'the same values to the same objects.')
+            & $keepError $message 'EntraExtensionNotAvailable' $unusableNames $null
 
             # Excluded from this pass rather than attempted. One unavailable attribute in a
             # PATCH body fails the whole request, so leaving it in would cost the values of
@@ -395,7 +439,23 @@
             if ($applicable.Count -eq 0) { continue }
 
             $type = switch ($target) { 'User' { 'Users' } 'Group' { 'Groups' } 'Device' { 'Devices' } }
-            $objects = @(Get-EntraSeededObject -Type $type -Connection $connection)
+            try {
+                $found = @(Get-EntraSeededObject -Type $type -Connection $connection -ErrorAction Stop)
+            } catch {
+                # The other types still get their values, and the errors kept so far are still written.
+                $message = "No seeded $($target.ToLower()) received extension values: $($_.Exception.Message)"
+                & $keepError $message 'EntraExtensionValuesNotWritten' $type $_.Exception
+                continue
+            }
+
+            # In a stable order, because the number of an object is part of its values. The listing gives
+            # the objects in the order of a hashtable, which on PowerShell 7 differs in every process, so
+            # a second run, or a repair of one object, would give nearly every other one a new value.
+            $nameProperty = if ($target -eq 'User') { 'userPrincipalName' } else { 'displayName' }
+            $inOrder = [System.Collections.Generic.SortedDictionary[string, object]]::new(
+                [System.StringComparer]::OrdinalIgnoreCase)
+            foreach ($object in $found) { $inOrder['{0}|{1}' -f $object.$nameProperty, $object.id] = $object }
+            $objects = @($inOrder.Values)
 
             if ($target -eq 'Device') {
                 # Windows only, and this is Entra's rule rather than a choice. Verified live:
@@ -465,7 +525,13 @@
                 Activity = 'Writing extension values'
                 ShowProgress = $ShowProgress
             }
-            $results = @(Invoke-EntraBatch @batchArgs)
+            $results = @()
+            try {
+                $results = @(Invoke-EntraBatch @batchArgs)
+            } catch {
+                $message = "The extension values could not be written: $($_.Exception.Message)"
+                & $keepError $message 'EntraExtensionValuesNotWritten' $schemaAppName $_.Exception
+            }
 
             $failed = @($results | Where-Object { -not $_.Success })
             if ($failed.Count -gt 0) {
