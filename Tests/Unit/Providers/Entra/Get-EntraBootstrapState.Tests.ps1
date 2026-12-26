@@ -58,6 +58,9 @@ Describe 'Get-EntraBootstrapState' -Tag 'Unit' {
             Remove-Item -LiteralPath $script:RecordPath -Force -ErrorAction SilentlyContinue
             Mock Get-TestCredentialPath { $script:RecordPath }
 
+            # The commands differ by platform, and the suite may run on any of them.
+            Mock Get-TestRuntime { [PSCustomObject]@{ Platform = 'Windows' } }
+
             # What the tenant holds. The service app is recognised by its tag, not its name,
             # and an untagged app with the prefix is a seeded object, not a bootstrap.
             $script:TenantApps = @()
