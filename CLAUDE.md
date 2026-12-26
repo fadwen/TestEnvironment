@@ -670,6 +670,10 @@ not name is refused before the first verification, because ignored it would be m
 accounts exist, and no later run gives those a password. Okta's map leaves out the vault options although
 its seed has them: only the service app step uses them, and no check belongs to that step. A contract
 test holds each map to the parameters of its seed.
+`LateReadDelay`, on Entra alone, says how often and how long a check that fails right after the repair is
+read again, because Graph can answer from a copy that is behind. A check that has passed is never judged
+again: the next answer can come from an older copy. Waited for is only what time can change, so a stray
+object, or a guest whose invitation the step has just reported as refused, costs no two minutes.
 `Repair-TestEnvironment.Tests.ps1` reads each verifier's source and fails a map that does not cover
 every judged check, so a new check has to say which step puts it back.
 

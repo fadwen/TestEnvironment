@@ -90,6 +90,11 @@ All notable changes to this module are recorded here. Format follows
   tenant that accepts the invitations it named that guest as an unexpected user and found one guest too
   few, which no repair could put right. `Compare-TestEnvironment` took it for an employee as well. (#454)
 
+- **`Repair-TestEnvironment` no longer reports an Entra tenant as not repaired because the directory was
+  behind.** It verified as soon as its steps had ended, and Entra can answer from a copy that does not have
+  the last writes yet. A check that still fails is now read again for up to two minutes. The other
+  providers do not wait. (#444)
+
 - **The Entra seed no longer loses managers to the delay of the directory, and verification notices one that
   is missing.** The managers are set moments after the users are created. Entra answered 404 for a user that
   had not reached every copy of the directory yet, and the seed did not ask again. It does now.

@@ -220,6 +220,43 @@ function Repair-TestEnvironment {
         $verifyCall = Invoke-TestResultCall -Call { & $verify -Quiet -SkipMembership:$SkipMembership }
         $after = $verifyCall.Result
         if ($null -ne $verifyCall.Failure) { $passOn.Add($verifyCall.Failure) }
+
+        # A directory that answers from several copies may not show yet what the repair wrote. Waited for
+        # is only what time can change: not an object the data does not describe, not a check no step owns,
+        # and not one whose step has just said what it could not do, such as invite a guest.
+        $late = @()
+        if ($null -ne $after -and $map.ContainsKey('LateReadDelay')) {
+            $failedSteps = @()
+            if ($null -ne $seedCall.Result -and $seedCall.Result.PSObject.Properties['Steps']) {
+                $failedSteps = @($seedCall.Result.Steps | Where-Object { $_.Status -eq 'Failed' } |
+                        ForEach-Object { $_.Step })
+            }
+            $late = @($after.Checks | Where-Object {
+                    $_.Passed -eq $false -and $map.Step.ContainsKey($_.Name) -and
+                    $failedSteps -notcontains $map.Step[$_.Name] -and
+                    (@($_.Missing).Count -gt 0 -or @($_.Unexpected).Count -eq 0)
+                } | ForEach-Object { $_.Name })
+        }
+        if ($late.Count -gt 0) {
+            $seconds = ($map.LateReadDelay | Measure-Object -Sum).Sum
+            $line = ('Still failing: {0}. {1} can answer from a copy that does not have the repair yet, so this ' +
+                'is read again for up to {2} seconds.') -f ($late -join ', '), $provider, $seconds
+            Write-TestMessage -Message $line -Type Info
+            $lateVerifyArgs = @{
+                Quiet = $true
+                SkipMembership = $SkipMembership -or $late -notcontains 'Group memberships'
+                ErrorAction = 'Stop'
+            }
+            $lateArgs = @{
+                Verification = $after
+                CheckName = $late
+                Delay = $map.LateReadDelay
+                Call = { & $verify @lateVerifyArgs }
+            }
+            $lateResult = Wait-TestLateCheck @lateArgs
+            $after = $lateResult.Verification
+            if ($null -ne $lateResult.Failure) { $passOn.Add($lateResult.Failure) }
+        }
         $result.After = $after
         $result.Repaired = $null -ne $after -and [bool]$after.Passed
 

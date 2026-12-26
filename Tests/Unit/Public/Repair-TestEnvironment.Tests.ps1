@@ -197,6 +197,7 @@ AfterAll {
     # so that the file the shuffle runs next does not meet them.
     InModuleScope TestEnvironment {
         Remove-Variable -Scope Script -ErrorAction SilentlyContinue -Name @(
+            'EntraRead', 'EntraSteps',
             'Failing', 'FileName', 'Generated', 'HasResult', 'MissingCheck', 'OwnPassword', 'Passing', 'Ran',
             'Stored', 'Verdicts', 'Verifications'
         )
@@ -390,6 +391,110 @@ Describe 'Repair-TestEnvironment' -Tag 'Unit', 'Public' {
             }
         }
 
+        Context 'A directory that shows the repair late' {
+
+            BeforeEach {
+                InModuleScope TestEnvironment {
+                    $script:ActiveProvider = 'Entra'
+                    Mock Start-Sleep { }
+                    $script:EntraRead = 0
+                    $script:EntraSteps = @([PSCustomObject]@{ Step = 'Groups'; Status = 'Completed' })
+                    Mock New-EntraEnvironment { [PSCustomObject]@{ Steps = $script:EntraSteps } }
+                    Mock Test-EntraEnvironment {
+                        $script:EntraRead++
+                        $verdict = $script:Verdicts[[Math]::Min($script:EntraRead, $script:Verdicts.Count) - 1]
+                        New-TestEnvironmentVerification -Provider 'Entra' -Target 't' -Check $verdict -Quiet
+                    }
+                }
+            }
+
+            It 'is repaired when a later read passes, and skips the memberships that had passed' {
+                InModuleScope TestEnvironment {
+                    $lost = New-TestEnvironmentCheck -Name 'Groups' -Expected 'a' -Found @()
+                    $there = New-TestEnvironmentCheck -Name 'Groups' -Expected 'a' -Found 'a'
+                    foreach ($check in $lost, $lost, $there) { $script:Verdicts.Add(@($check)) }
+
+                    $result = Repair-TestEnvironment
+
+                    $result.Repaired | Should-BeTrue
+                    $result.After.Passed | Should-BeTrue
+                    Should-Invoke Start-Sleep -Times 1 -Exactly
+                    Should-Invoke Test-EntraEnvironment -Times 3 -Exactly
+                    Should-Invoke Test-EntraEnvironment -Times 1 -Exactly -ParameterFilter { $SkipMembership }
+                    Should-Invoke Write-TestMessage -Times 1 -Exactly -ParameterFilter {
+                        $Message -eq 'Repaired: every check passes.'
+                    }
+                }
+            }
+
+            It 'reads the memberships again when they are what fails' {
+                InModuleScope TestEnvironment {
+                    $lostArgs = @{ Name = 'Group memberships'; Expected = 'a <- b'; MissingOnly = $true }
+                    $lost = New-TestEnvironmentCheck @lostArgs
+                    $there = New-TestEnvironmentCheck @lostArgs -Found 'a <- b'
+                    foreach ($check in $lost, $lost, $there) { $script:Verdicts.Add(@($check)) }
+
+                    (Repair-TestEnvironment).Repaired | Should-BeTrue
+
+                    Should-Invoke Test-EntraEnvironment -Times 0 -Exactly -ParameterFilter { $SkipMembership }
+                }
+            }
+
+            It 'ends within two minutes of waiting when the check never passes' {
+                InModuleScope TestEnvironment {
+                    $script:Verdicts.Add(@(New-TestEnvironmentCheck -Name 'Groups' -Expected 'a' -Found @()))
+
+                    $result = Repair-TestEnvironment
+
+                    $result.Repaired | Should-BeFalse
+                    @($result.After.Checks[0].Missing) | Should-BeCollection @('a')
+                    $delay = $script:EntraRepairStep.LateReadDelay
+                    ($delay | Measure-Object -Sum).Sum | Should-BeLessThanOrEqual 120
+                    Should-Invoke Start-Sleep -Times $delay.Count -Exactly
+                }
+            }
+
+            It 'does not wait for <Case>' -ForEach @(
+                @{ Case = 'an object the data does not describe'; Found = 'a', 'stray'; Status = 'Completed' }
+                @{ Case = 'a check whose step reported an error'; Found = @(); Status = 'Failed' }
+            ) {
+                InModuleScope TestEnvironment -Parameters @{ Found = $Found; Status = $Status } {
+                    param($Found, $Status)
+                    $script:EntraSteps[0].Status = $Status
+                    $script:Verdicts.Add(@(New-TestEnvironmentCheck -Name 'Groups' -Expected 'a' -Found $Found))
+
+                    (Repair-TestEnvironment).Repaired | Should-BeFalse
+
+                    Should-Invoke Start-Sleep -Times 0 -Exactly
+                    Should-Invoke Test-EntraEnvironment -Times 2 -Exactly
+                }
+            }
+
+            It 'writes the result and then the error of a later read that failed, under <Preference>' -ForEach @(
+                @{ Preference = 'Stop' }
+                @{ Preference = 'Continue' }
+            ) {
+                InModuleScope TestEnvironment -Parameters @{ Preference = $Preference } {
+                    param($Preference)
+                    $script:Verdicts.Add(@(New-TestEnvironmentCheck -Name 'Groups' -Expected 'a' -Found @()))
+                    Mock Test-EntraEnvironment { throw 'The service did not answer.' } -ParameterFilter {
+                        $script:EntraRead -eq 2
+                    }
+                    $received = [System.Collections.Generic.List[object]]::new()
+                    try {
+                        Repair-TestEnvironment -ErrorAction $Preference 2>&1 | ForEach-Object { $received.Add($_) }
+                    } catch {
+                        $received.Add($_)
+                    }
+
+                    $received | Should-BeCollection -Count 2
+                    $received[0].Repaired | Should-BeFalse
+                    @($received[0].After.Checks[0].Missing) | Should-BeCollection @('a')
+                    $received[1].Exception.Message | Should-Be 'The service did not answer.'
+                }
+            }
+        }
+
         It 'names the steps and runs none of them under -WhatIf' {
             InModuleScope TestEnvironment {
                 $script:Verdicts.Add($script:Failing)
@@ -406,11 +511,15 @@ Describe 'Repair-TestEnvironment' -Tag 'Unit', 'Public' {
 
         It 'says so when the second verification still fails' {
             InModuleScope TestEnvironment {
+                Mock Start-Sleep { }
                 $script:Verdicts.Add($script:Failing)
                 $script:Verdicts.Add($script:Failing)
                 $result = Repair-TestEnvironment
                 $result.Repaired | Should-BeFalse
                 Should-Invoke Write-TestMessage -Times 1 -Exactly -ParameterFilter { $Type -eq 'Warning' -and $Message -like 'Not repaired: 2 check(s) still fail*' }
+                # A provider whose reads are not behind is asked twice and never waited for.
+                Should-Invoke Test-PingOneEnvironment -Times 2 -Exactly
+                Should-Invoke Start-Sleep -Times 0 -Exactly
             }
         }
 

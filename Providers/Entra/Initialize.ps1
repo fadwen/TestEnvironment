@@ -25,6 +25,10 @@ $script:EntraRepairStep = @{
         'Directory extension values' = 'DirectoryExtensions'
     }
     Always = @('AdministrativeUnits', 'Containment')
+    # Seconds before each further look at a check that fails right after a repair. Graph answers a read
+    # from any copy of the directory. Measured on a tenant: one missed a value that had just been
+    # written, and 30 seconds later it was there.
+    LateReadDelay = @(10, 20, 30, 60)
 }
 
 # A directory extension whose row says core gets a value on this many users, the first rows of
