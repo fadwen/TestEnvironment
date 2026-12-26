@@ -112,13 +112,15 @@ function Get-EntraBootstrapState {
     $keyReadable = [bool]($record -and ($keyProtection -eq 'SecretStore' -or $platform -eq 'Windows'))
 
     # --- The scenario ----------------------------------------------------------------------
-    $connectCommand = if (-not $keyReadable) {
-        $null
-    } elseif ($keyProtection -eq 'SecretStore') {
-        "Connect-TestEnvironment -Provider Entra -TenantId $tenantId -UseSecretStore"
-    } else {
-        ("Connect-TestEnvironment -Provider Entra -TenantId $tenantId -ClientId $($record.clientId) " +
-            "-CertificateThumbprint $($record.certificateThumbprint)")
+    $connectCommand = $null
+    if ($keyReadable) {
+        $connectCommand = "Connect-TestEnvironment -Provider Entra -TenantId $tenantId"
+        if ($keyProtection -eq 'SecretStore') {
+            $connectCommand += ' -UseSecretStore'
+        } else {
+            $connectCommand += " -ClientId $($record.clientId)"
+            $connectCommand += " -CertificateThumbprint $($record.certificateThumbprint)"
+        }
     }
 
     $scenario = if (-not $tenantChecked) {
