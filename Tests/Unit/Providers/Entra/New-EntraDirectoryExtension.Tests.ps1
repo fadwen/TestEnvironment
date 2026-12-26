@@ -382,6 +382,47 @@ Describe 'New-EntraDirectoryExtension' -Tag 'Unit', 'Public', 'Safety' {
     }
 
     Context 'Error Handling' {
+        It 'leaves out what was declined, and says so, when the listing after the answer fails' {
+            $manifest = (Get-Module -Name TestEnvironment).Path -replace '\.psm1$', '.psd1'
+            . (Join-Path -Path (Split-Path -Path $manifest -Parent) -ChildPath 'Tests/Helpers/AnsweringHost.ps1')
+
+            # Two creations, then the same two again: No to the first, and Yes to the second, after
+            # which there is another listing.
+            $run = Invoke-WithAnswer -Answer 'Yes', 'Yes', 'No', 'Yes' -Argument @(, $manifest) -ScriptBlock {
+                param($Manifest)
+                Import-Module -Name $Manifest
+                & (Get-Module -Name TestEnvironment) {
+                    $script:EntraConnection = @{
+                        TenantId = 'tenant-1'; TenantName = 'Contoso'; UpnSuffix = 'x'
+                        GraphBaseUri = 'https://graph.example.com'; Prefix = 'ZZ-TEST-'
+                    }
+                    $script:Created = 0
+                    function script:Get-EntraSeededObject {
+                        [PSCustomObject]@{ id = 'schema'; appId = 'app'; displayName = 'ZZ-TEST-Schema' }
+                    }
+                    function script:Get-EntraExtensionProperty {
+                        if ($script:Created -gt 2) { throw 'HTTP 503' }
+                    }
+                    function script:Invoke-EntraRequest {
+                        param($Method, $Path)
+                        if ($Path -eq '/servicePrincipals') { return [PSCustomObject]@{ id = 'principal' } }
+                        if ($Method -eq 'POST') { $script:Created++; [PSCustomObject]@{ id = 'property' } }
+                    }
+                    $runArgs = @{
+                        ExtensionKey = 'seedtag', 'badgeid'; SkipValues = $true; PassThru = $true; Confirm = $true
+                    }
+                    New-EntraDirectoryExtension @runArgs -ErrorAction Stop 3>&1 |
+                        ForEach-Object { if ($_.PSObject.Properties['Name']) { $_.Name } else { "$_" } }
+                }
+            }
+
+            $run.Question | Should-BeCollection -Count 4
+            $run.Output | Should-BeCollection -Count 3
+            $run.Output[0] | Should-BeLikeString 'Could not confirm which extension properties exist: *503*'
+            $run.Output[1] | Should-BeLikeString '1 extension attribute(s) do not exist, *declined: labSeedTag.'
+            $run.Output[2] | Should-Be 'labBadgeId'
+        }
+
         It 'names the extensions that no round kept in one error' {
             InModuleScope TestEnvironment {
                 Set-TestLossyDirectory -KeepPerRound 0
@@ -427,6 +468,88 @@ Describe 'New-EntraDirectoryExtension' -Tag 'Unit', 'Public', 'Safety' {
                     "could not be created again: HTTP $Status, refused")
                 $output | Should-BeCollection -Count 10
                 $script:TestLastPosts | Should-Be (1 + $Asked)
+            }
+        }
+
+        It 'reports the refusal, and leaves the extension out, when the listing after it fails <Case>' -ForEach @(
+            @{ Case = 'with values'; SkipValues = $false; Patches = 2 }
+            @{ Case = 'under -SkipValues'; SkipValues = $true; Patches = 0 }
+        ) {
+            InModuleScope TestEnvironment -Parameters @{ SkipValues = $SkipValues; Patches = $Patches } {
+                param($SkipValues, $Patches)
+                Set-TestLossyDirectory -KeepPerRound 9
+                $script:TestLastPosts = 0
+                Mock Invoke-EntraRequest {
+                    $script:TestLastPosts++
+                    if ($script:TestLastPosts -eq 1) { return [PSCustomObject]@{ id = 'lost' } }
+                    $exception = [System.InvalidOperationException]::new('HTTP 503, no creation')
+                    $exception.Data['EntraStatusCode'] = 503
+                    throw $exception
+                } -ParameterFilter {
+                    $Method -eq 'POST' -and $Path -like '*/extensionProperties' -and $Body.name -eq 'labAssetTag'
+                }
+                # The outage that refuses the second creation refuses the listing after it too. A device has
+                # no other extension, so only the user and the group get values.
+                Mock Invoke-EntraRequest {
+                    throw 'HTTP 503, no listing'
+                } -ParameterFilter {
+                    $Method -eq 'GET' -and $Path -like '*/extensionProperties' -and $script:TestLastPosts -ge 2
+                }
+
+                $runArgs = @{
+                    PassThru = $true; SkipValues = $SkipValues; Confirm = $false; ErrorAction = 'Continue'
+                    WarningVariable = 'warnings'; WarningAction = 'SilentlyContinue'
+                }
+                $output = @(New-EntraDirectoryExtension @runArgs 2>&1)
+
+                $errors = @($output | Where-Object { $_ -is [System.Management.Automation.ErrorRecord] })
+                $errors | Should-BeCollection -Count 1
+                $errors[0].FullyQualifiedErrorId | Should-Be 'EntraExtensionNotCreated,New-EntraDirectoryExtension'
+                "$($errors[0])" | Should-Be ("The directory did not keep extension 'labAssetTag', and it " +
+                    'could not be created again: HTTP 503, no creation')
+                $results = @($output | Where-Object { $_ -isnot [System.Management.Automation.ErrorRecord] })
+                $results | Should-BeCollection -Count 9
+                $results | Should-All { $_.Name -ne 'labAssetTag' }
+                @($warnings) | Should-BeCollection -Count 1
+                "$($warnings[0])" | Should-BeLikeString 'Could not confirm which extension properties exist: *'
+                @($script:TestWrites | Where-Object { $_ -like 'PATCH *' }) | Should-BeCollection -Count $Patches
+            }
+        }
+
+        It 'keeps an extension that was refused, then listed, when a later listing fails' {
+            InModuleScope TestEnvironment {
+                # Both are lost at first. Creating one again is refused although it took effect, which the
+                # next listing shows. The other is lost once more, so there is a listing after that one.
+                $script:TestListing = 0
+                $script:TestLastPosts = 0
+                Mock Invoke-EntraRequest {
+                    $script:TestLastPosts++
+                    if ($script:TestLastPosts -eq 3) {
+                        $exception = [System.InvalidOperationException]::new('HTTP 503, but it was made')
+                        $exception.Data['EntraStatusCode'] = 503
+                        throw $exception
+                    }
+                    [PSCustomObject]@{ id = 'property' }
+                } -ParameterFilter { $Method -eq 'POST' -and $Path -like '*/extensionProperties' }
+                Mock Get-EntraExtensionProperty {
+                    $script:TestListing++
+                    $compact = '11111111222233334444555555555555'
+                    switch ($script:TestListing) {
+                        { $_ -le 2 } { return }
+                        3 { return [PSCustomObject]@{ id = 'kept'; name = "extension_${compact}_labSeedTag" } }
+                        default { throw 'HTTP 503, no listing' }
+                    }
+                }
+
+                $runArgs = @{
+                    ExtensionKey = 'seedtag', 'badgeid'; PassThru = $true; SkipValues = $true; Confirm = $false
+                    ErrorAction = 'Continue'; WarningAction = 'SilentlyContinue'
+                }
+                $output = @(New-EntraDirectoryExtension @runArgs 2>&1)
+
+                $output | Should-All { $_ -isnot [System.Management.Automation.ErrorRecord] }
+                $output.Name | Should-BeCollection @('labSeedTag', 'labBadgeId')
+                $script:TestListing | Should-Be 4
             }
         }
 

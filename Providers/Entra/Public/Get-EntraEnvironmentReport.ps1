@@ -24,8 +24,11 @@
         warning for each kind says how many managers, licence states, member counts or app
         assignments could not be read, with the first reason. In the report object such a value is
         $null, and the Unread property of its row names it. The role eligibilities are read in one
-        request, so when it is refused the whole section and its count are $null. The console and
-        the HTML page show unknown for each of them.
+        request, so when it is refused the whole section and its count are $null.
+
+        The console prints unknown for each of them. The tables of the HTML page and the CSV files
+        leave the cell of such a value empty and name it in the Unread column. A section that was
+        not read is headed unknown on the page, and its CSV file has the one column Unread.
 
     .PARAMETER OutputFormat
         Console, JSON, HTML or CSV. The file formats are written by the one writer every
@@ -454,11 +457,13 @@
             $countText = if ($null -eq $property.Value) { 'unknown' } else { $property.Value }
             Write-TestInformation ('  {0,-26} {1}' -f $property.Name, $countText)
         }
+        # Directly below RoleEligibilities, the last of the counts, because the two are compared: who can
+        # activate a role, and who holds one.
+        $assigned = if ($null -eq $report.RoleAssignments) { 'unknown' } else { $report.RoleAssignments }
+        Write-TestInformation ('  {0,-26} {1}' -f 'RoleAssignments', $assigned)
         foreach ($name in 'ServicePrincipals', 'GuestsByUserType', 'GuestsByExternalUpn', 'GuestsPendingAcceptance') {
             Write-TestInformation ('  {0,-26} {1}' -f $name, $report.$name)
         }
-        $assigned = if ($null -eq $report.RoleAssignments) { 'unknown' } else { $report.RoleAssignments }
-        Write-TestInformation ('  {0,-26} {1}' -f 'RoleAssignments', $assigned)
         Write-TestInformation ''
         Write-TestInformation 'Users'
         foreach ($u in $report.Users) {
