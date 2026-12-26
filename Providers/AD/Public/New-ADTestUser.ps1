@@ -71,7 +71,8 @@
 
         # The password of the run: the caller's, or one generated once the names it must not
         # contain are known. $keepPassword is true from the first job that uses a generated one
-        # until it has been handed to Save-TestUserPassword.
+        # for as long as a failure would lose it: until it is in a file, or a warning has said
+        # that it is kept nowhere.
         $userPassword = $AccountPassword
         $generatedPassword = $null
         $keepPassword = $false
@@ -426,6 +427,8 @@
                         ResultReturned = $PassThru
                     }
                     $passwordFile = Save-TestUserPassword @saveArgs
+                    # Only the result has it then, and a failure in the manager pass returns none.
+                    $keepPassword = $PassThru -and -not $passwordFile
                 }
             }
 
@@ -689,8 +692,7 @@
                 $managerJobs.Clear()
             }
 
-            # Jobs had started with the generated password, so users may exist that have it, and no
-            # result leaves this command.
+            # Users may exist that have the generated password, and no result leaves this command.
             if ($keepPassword) {
                 $null = Save-TestUserPassword -Password $generatedPassword -ExportPasswordFile:$ExportPasswordFile
             }

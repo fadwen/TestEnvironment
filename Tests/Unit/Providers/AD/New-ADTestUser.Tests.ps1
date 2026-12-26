@@ -289,6 +289,26 @@ Describe 'New-ADTestUser' -Tag 'Unit', 'Public' {
             }
         }
 
+        It 'says once that the password is lost when the manager pass fails and <Case>' -ForEach @(
+            @{ Case = 'the result was to hold it'; PassThru = $true }
+            @{ Case = 'no result was asked for'; PassThru = $false }
+        ) {
+            InModuleScope TestEnvironment -Parameters @{ PassThru = $PassThru } {
+                Set-TestUserSeed
+                Mock Stop-Job -RemoveParameterType Job { }
+                Mock Write-TestUserPasswordWarning { }
+                Mock Start-Job {
+                    if ($Name -like 'ManagerBatch_*') { throw 'The job could not be started.' }
+                    [PSCustomObject]@{ Name = $Name; State = 'Completed'; Output = (& $ScriptBlock @ArgumentList) }
+                }
+
+                { New-ADTestUser -PassThru:$PassThru -Confirm:$false } |
+                    Should-Throw -ExceptionMessage '*could not be started*'
+
+                Should-Invoke Write-TestUserPasswordWarning -Times 1 -Exactly
+            }
+        }
+
         It 'creates no user outside the seed when the OU cannot be read' {
             InModuleScope TestEnvironment {
                 Set-TestUserSeed
