@@ -38,7 +38,8 @@ without -PassThru. The Entra provider still answers to -Format and -Path, the na
 Every provider returns the same shape: Provider, Target and GeneratedOn, then the facts about the
 estate as a whole that only that provider has - a prefix, a licence ceiling, a UPN suffix - then
 Counts, one number per section, Sections, the section names in the order they are rendered, and
-one property per section holding its rows. The file formats are written by one writer for every
+one property per section holding its rows. A section that could not be read has `$null` for its
+count and its rows, so it is not taken for an empty one, whose count is 0. The file formats are written by one writer for every
 provider, as UTF-8: JSON is the whole object, CSV is a folder with one file per section named
 <Provider>Lab<Section>.csv, and HTML is one page with a heading and a table per section. The
 console format stays each provider's own, because what a person wants to see differs by directory.
@@ -79,8 +80,9 @@ $report.Counts
 
 Output: The report object, and the same content written to the file.
 
-Use case: Diffing the estate before and after a change. Counts is one number per section for every
-provider, so a script that checks it does not care which directory is connected.
+Use case: Diffing the estate before and after a change. Counts has one entry per section for every
+provider, so a script that checks it does not care which directory is connected. An entry is a
+number, or `$null` for a section that could not be read, which says nothing about a change.
 
 ## PARAMETERS
 
@@ -109,7 +111,7 @@ The Authentik report, when -PassThru is supplied: Provider, Target, GeneratedOn,
 
 ### EntraEnvironmentReport
 
-The Entra report, when -PassThru is supplied: Provider, Target, GeneratedOn, the provider's own facts, Counts, Sections, and one property per section. Without -PassThru the report is written to the console or to the file named, and nothing reaches the pipeline.
+The Entra report, when -PassThru is supplied: Provider, Target, GeneratedOn, the provider's own facts, Counts, Sections, and one property per section. A manager, licence list, member count or app assignment that Graph refused to give is `$null`, and the Unread property of its row names it. When the role eligibilities could not be read, the RoleEligibilities section, its entry in Counts and RoleEligibilityCount are `$null`, and not empty or 0. Without -PassThru the report is written to the console or to the file named, and nothing reaches the pipeline.
 
 ### FreeIPAEnvironmentReport
 
