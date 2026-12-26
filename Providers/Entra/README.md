@@ -180,6 +180,13 @@ new record is written: with `-Force`, which replaces the app, and without it whe
 gone from the tenant. An app deleted in the portal can be restored for 30 days and would need that key,
 so the question and `-WhatIf` name the certificate.
 
+A key that the old record keeps in a vault is named in the question too. With `-UseSecretStore` the new
+key is written over it, also under another `-VaultName`, because SecretStore has one store for each user
+and two vault names are two names for it. When the new key goes to the certificate store, the old key
+and the password that unwraps it are removed from their vault; so they are when one of the two vaults
+belongs to another extension than SecretStore. If your SecretStore has a password of its own, pass
+`-VaultPassword` for that removal too, also without `-UseSecretStore`.
+
 ```powershell
 Connect-TestEnvironment -Provider Entra -TenantId $tenantId -Interactive
 New-TestServiceApp -UseSecretStore
