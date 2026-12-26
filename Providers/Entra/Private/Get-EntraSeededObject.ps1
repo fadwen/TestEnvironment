@@ -200,7 +200,10 @@
                         Connection = $activeConnection
                         Paginate = $true
                         ConsistencyLevel = $true
-                        Query = @{ '$filter' = "startswith($nameProperty,'$prefix')"; '$select' = $shape.Users.Select }
+                        Query = @{
+                    '$filter' = "startswith($nameProperty,'$prefix')"
+                    '$select' = $shape.Users.Select
+                }
                     }
                     Invoke-EntraRequest @requestArgs
                 }

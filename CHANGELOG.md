@@ -26,8 +26,8 @@ All notable changes to this module are recorded here. Format follows
   schema. (#269)
 
 - **`Test-TestEnvironment -Provider Entra` checks the directory extensions.** Each of the ten attributes
-  has to exist, and every seeded user and group has to hold the values the seed gives all of them. Until
-  now a seed that lost four attributes, or wrote no value at all, passed. `Repair-TestEnvironment`
+  has to exist, and every seeded user, guest and group has to hold the values the seed gives all of
+  them. Until now a seed that lost four attributes, or wrote no value at all, passed. `Repair-TestEnvironment`
   re-runs the extension step for a failed one. (#429)
 
 ### Changed
@@ -377,7 +377,9 @@ All notable changes to this module are recorded here. Format follows
   warning, and one that was lost late cost every object all its values. The step now waits until the
   directory agrees on what exists, creates the lost ones again until all are there, and writes values
   only for an attribute that Graph names as available three times in a row. An attribute that is lost
-  in every round is an error that names it. A first seed takes some minutes longer. (#429)
+  in every round is an error that names it, and so is one that never becomes available, which was a
+  warning. A second run gives every object the same values as the first: on PowerShell 7 it gave nearly
+  all of them other ones. A first seed takes some minutes longer. (#429)
 
 - **The Entra report no longer shows a refused read as none or zero.** A manager, a licence state or a member
   count that Graph did not give, as when it throttles, was dropped without a message, so a group of 90
