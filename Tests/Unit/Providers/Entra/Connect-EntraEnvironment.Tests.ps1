@@ -130,7 +130,6 @@ Describe 'Connect-EntraEnvironment' -Tag 'Unit', 'Public', 'Safety' {
             [System.IO.File]::WriteAllText($recordPath, $Record)
             $case = @{ Platform = $Platform; RecordPath = $recordPath; Warnings = $Warnings }
             InModuleScope TestEnvironment -Parameters $case {
-                param($Platform, $RecordPath, $Warnings)
                 Mock Get-TestRuntime { [PSCustomObject]@{ Platform = $Platform } }
                 # By the id that Graph gave: a domain name is a legal -TenantId.
                 Mock Get-TestCredentialPath { $RecordPath } -ParameterFilter {
