@@ -447,14 +447,14 @@ Describe 'New-EntraDirectoryExtension' -Tag 'Unit', 'Public', 'Safety' {
                     $caught = $_
                 }
 
-                $isError = { $_ -is [System.Management.Automation.ErrorRecord] }
                 @($received | Where-Object { $_ -isnot [System.Management.Automation.ErrorRecord] }) |
                     Should-BeCollection -Count 9
                 @($script:TestWrites | Where-Object { $_ -like 'PATCH *' }) | Should-BeCollection -Count $Patches
                 if ($Preference -eq 'Stop') {
                     "$caught" | Should-Be "Failed to create extension 'labSeedTag': refused"
                 } else {
-                    $errors = @($received | Where-Object $isError)
+                    $errors = @($received |
+                            Where-Object { $_ -is [System.Management.Automation.ErrorRecord] })
                     $errors | Should-BeCollection -Count 2
                     "$($errors[0])" | Should-Be "Failed to create extension 'labSeedTag': refused"
                     "$($errors[1])" | Should-Be $Text
