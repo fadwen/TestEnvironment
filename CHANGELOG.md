@@ -55,7 +55,8 @@ All notable changes to this module are recorded here. Format follows
   which .NET keeps on Linux as files that hold their keys unencrypted. A key that an earlier version put
   there could never be used to connect, because the module finds a certificate by its thumbprint on
   Windows only. A connect now says that, and names `New-TestServiceApp -Force -UseSecretStore`, which
-  replaces the app and removes the old certificate with its key. The commands that
+  replaces the app and removes the old certificate with its key. That replacement now asks one question
+  for the deletion and the new app together, so a No changes nothing. The commands that
   `Connect-TestEnvironment -Provider Entra -Interactive` suggests carry the switch where it is
   required. (#427)
 
@@ -316,11 +317,12 @@ All notable changes to this module are recorded here. Format follows
 - **Unit runs side by side no longer wait for each other.** PowerShell 7 makes a telemetry ID in the
   empty profile that the runner gives its process, under a mutex that every process of the user
   shares, so one stuck run kept every later one from starting. `Tests/Invoke-UnitTest.ps1` turns
-  telemetry off for that process. (#417) They no longer share anything else either: Pester's
-  `TestRegistry:` drive, whose key under `HKCU:\Software\Pester` one run could delete under another, is
-  off for the whole suite, and each `-Coverage` run writes a report with a name of its own and removes it
-  after reading the figures. `TestEnvironment-coverage.xml` is therefore no longer left in the temporary
-  folder. (#428)
+  telemetry off for that process. (#417) They no longer share anything else either. Pester's
+  `TestRegistry:` drive is off for the whole suite, because all runs made its keys under the one key
+  `HKCU:\Software\Pester`, where runs side by side on Windows PowerShell could fail a whole file with
+  "No more data is available". Each `-Coverage` run writes a report with a name of its own and removes
+  it when the run ends, so `TestEnvironment-coverage.xml` is no longer left in the temporary folder.
+  (#428)
 - **The unit run fails when a test leaves module state behind.** After the tests,
   `Tests/Invoke-UnitTest.ps1` compares the variables the loaded module keeps with those of a fresh
   import, by content, and fails the run on any that a test added, changed or removed and did not put

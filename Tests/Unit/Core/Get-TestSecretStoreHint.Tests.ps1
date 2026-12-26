@@ -199,7 +199,9 @@ Describe 'Get-TestSecretStoreHint' -Tag 'Unit', 'Private', 'Safety' {
                 Call = {
                     param($Folder)
                     $recordPath = Join-Path -Path $Folder -ChildPath 'vault.json'
-                    $record = @{ clientId = 'c1'; keyProtection = 'SecretStore'; vaultName = 'Lab'; secretName = 's1' }
+                    $record = @{
+                        clientId = 'c1'; keyProtection = 'SecretStore'; vaultName = 'Lab'; secretName = 's1'
+                    }
                     [System.IO.File]::WriteAllText($recordPath, ($record | ConvertTo-Json))
                     Mock Get-TestCredentialPath { $recordPath }
                     # SecretManagement is not installed.

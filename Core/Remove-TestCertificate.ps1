@@ -17,7 +17,7 @@ function Remove-TestCertificate {
         for.
 
     .PARAMETER Thumbprint
-        The thumbprint of the certificate to remove
+        The thumbprint of the certificate to remove, 40 hexadecimal digits
 
     .INPUTS
         None.
@@ -41,11 +41,15 @@ function Remove-TestCertificate {
     [CmdletBinding(SupportsShouldProcess)]
     [OutputType([bool])]
     param(
+        # It comes from a file and becomes part of the path that is deleted, where '.' would name the
+        # whole store.
         [Parameter(Mandatory = $true)]
+        [ValidatePattern('^[0-9A-Fa-f]{40}\z')]
         [string]$Thumbprint
     )
 
-    if (-not $PSCmdlet.ShouldProcess('Cert:\CurrentUser\My', "Remove certificate $Thumbprint and its private key")) {
+    $action = "Remove certificate $Thumbprint and its private key"
+    if (-not $PSCmdlet.ShouldProcess('Cert:\CurrentUser\My', $action)) {
         return $false
     }
 

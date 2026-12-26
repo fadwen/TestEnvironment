@@ -44,10 +44,11 @@ them, the dispatchers included, and `Get-TestConnectionChange` reads a test file
 the file's own mocks taken out.
 `UnitTestGate.ps1` holds every decision `Invoke-UnitTest.ps1` makes about a run - the Pester
 configuration, in which the TestRegistry plugin is off and the coverage report has a name of its own,
-the removal of the files the run wrote for itself, whether it passed, the coverage paths and floor, the time budget, the error preference it runs under, the warnings and
-errors no test captured, the process with a stand-in profile, and the module state the run left -
-as one function each; the script dot-sources it, and `Unit\UnitTestGate.Tests.ps1` proves that each one fails a run
-it should fail. `AnalyzerGate.ps1` does the same for `Invoke-ScriptAnalysis.ps1`, the analyzer step
+the removal of the files the run wrote for itself, whether it passed, the coverage paths and floor,
+the time budget, the error preference it runs under, the warnings and errors no test captured, the
+process with a stand-in profile, and the module state the run left - as one function each; the script
+dot-sources it, and `Unit\UnitTestGate.Tests.ps1` proves that each one fails a run it should fail.
+`AnalyzerGate.ps1` does the same for `Invoke-ScriptAnalysis.ps1`, the analyzer step
 of the quality gate: it runs PSScriptAnalyzer again when the analyzer itself ends with an error,
 never for a finding, says which of the two failed the step, and writes the warning of a run that
 recovered as an annotation GitHub Actions shows. It also lists the files the step analyzes, through
@@ -63,7 +64,9 @@ the AD provider's data into a new folder with only the first rows of `ADDevices.
 AD steps and the verifier write or read several DNS records and a computer for every device and a
 test that proves something about one device gets the same answer from a few dozen;
 `Providers\AD\New-ADTestDnsZone.Tests.ps1` and `Providers\AD\Test-ADEnvironment.Tests.ps1`
-dot-source it.
+dot-source it. `AnsweringHost.ps1` holds `Invoke-WithAnswer`, which runs a script block in a runspace
+whose host answers the confirmation prompts, and gives back the text of each one. A mock cannot answer
+a prompt, so a test of what a command does when a person says No uses it.
 
 Every file imports the module only if it is not already loaded, and none removes it afterwards. A
 warm forced import costs about 190 ms and 111 files paid it, a quarter of the run. The trade is that
