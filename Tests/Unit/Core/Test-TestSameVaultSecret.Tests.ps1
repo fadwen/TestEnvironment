@@ -79,9 +79,10 @@ Describe 'Test-TestSameVaultSecret' -Tag 'Unit', 'Safety' {
                 Mock Get-TestSecretVault { throw 'The registry cannot be read.' }
                 $entries = @{
                     VaultName = 'Lab'; SecretName = 'key'; OtherVaultName = 'Old'; OtherSecretName = 'key'
+                    ErrorAction = $Preference
                 }
 
-                { Test-TestSameVaultSecret @entries -ErrorAction $Preference } |
+                { Test-TestSameVaultSecret @entries } |
                     Should-Throw -ExceptionMessage 'The registry cannot be read.'
             }
         }

@@ -751,8 +751,8 @@ What they cannot do: there is **no enum type** and **no multi-valued type**.
 >    attribute appears there, writes fail. One answer that names an attribute can come from a copy of
 >    the directory that is ahead of the one that takes the write, so three in a row are asked for. An
 >    attribute that is still not available is named in an error, because no object then has a value for
->    it. **Run the command again**: it writes the same values to the same objects, whatever order the
->    directory lists them in.
+>    it. **Run the command again**: the number in a value is the object's row in the seed data, so it
+>    writes the same values to the same objects.
 > 3. **Directory extensions can only be written to Windows devices.** A PATCH against a macOS,
 >    iOS or Android device object is refused with *"Properties other than AccountEnabled and
 >    ExtensionAttribute1..15 can be modified only on windows devices"*, so non-Windows devices are
