@@ -149,6 +149,19 @@ Describe 'Get-EntraEnvironmentReport' -Tag 'Unit', 'Public' {
                     }
                 }
             }
+
+            It 'counts none, and asks about no role, in a tenant that was seeded without the roles' {
+                InModuleScope TestEnvironment {
+                    $script:Fixture.DirectoryRoles = @()
+
+                    $report = Get-EntraEnvironmentReport -PassThru -WarningAction SilentlyContinue
+
+                    $report.RoleAssignments | Should-Be 0
+                    Should-NotInvoke Invoke-EntraRequest -ParameterFilter {
+                        $Path -eq '/roleManagement/directory/roleAssignments'
+                    }
+                }
+            }
         }
 
         It 'still binds the names it had before the surface was unified' {
