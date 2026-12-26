@@ -121,9 +121,10 @@ encryption, for the certificate store either, so saving any of them there withou
 before anything is created. [SECURITY.md](SECURITY.md) says more.
 
 The users that an AD or an Okta seed creates share one password, which the seed generates. To sign in
-as one of them, pass `-ExportPasswordFile` to the seed that creates them, which writes it as plain text
-to a file in the current folder that only you can read, or choose the password yourself with
-`-AccountPassword`. On AD the same file holds the passwords of the service accounts.
+as one of them, pass `-ExportPasswordFile` to the seed or the repair that creates them, which writes it
+as plain text to a file in the current folder that only you can read, or choose the password yourself
+with `-AccountPassword`. On AD the same file holds the passwords of the service accounts. A run that
+finds a user leaves its password alone, on every provider.
 
 SecretStore is shared in two ways that are not obvious. Its configuration is **per user, not per
 vault**, so a store that anything else has already configured keeps that password, and this

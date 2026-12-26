@@ -78,6 +78,7 @@ BeforeAll {
         'Get-ADObject' = 'ActiveDirectory'
         'Get-ADUser' = 'ActiveDirectory'
         'Get-GPO' = 'GroupPolicy'
+        'Get-Secret' = 'Microsoft.PowerShell.SecretManagement'
         'Install-PSResource' = 'Microsoft.PowerShell.PSResourceGet'
         'Invoke-ScriptAnalyzer' = 'PSScriptAnalyzer'
     }

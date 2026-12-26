@@ -653,6 +653,11 @@ the mobile devices. The AD owner checks read who should own an object from the d
 exists, because the directory clears `managedBy` and `manager` with the person: the first verification
 then names them beside the missing person, and one repair puts both back. `Update-ADTestOwner` writes
 them, for the devices, groups and service accounts steps alike, and only on an object with the tag.
+`Parameter` names the password options of the seed that a repair passes on. An option that the map does
+not name is refused before the first verification, because ignored it would be missed only when the
+accounts exist, and no later run gives those a password. Okta's map leaves out the vault options although
+its seed has them: only the service app step uses them, and no check belongs to that step. A contract
+test holds each map to the parameters of its seed.
 `Repair-TestEnvironment.Tests.ps1` reads each verifier's source and fails a map that does not cover
 every judged check, so a new check has to say which step puts it back.
 

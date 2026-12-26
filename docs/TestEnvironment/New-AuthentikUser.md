@@ -93,7 +93,8 @@ Use case: A fast rebuild when the thing under test is behaviour rather than scal
 ### -AccountPassword
 
 A password to set on every created user. Without it the users exist but cannot sign in, which is
-enough for directory-shaped testing and is the safe default on an instance real people use.
+enough for directory-shaped testing and is the safe default on an instance real people use. A user that
+exists keeps the password it has, or stays without one.
 
 ```yaml
 Type: System.Security.SecureString
