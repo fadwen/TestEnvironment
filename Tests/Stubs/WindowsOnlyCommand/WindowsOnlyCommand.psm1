@@ -17,6 +17,8 @@
     Justification = 'Mirrors the real cmdlet parameter set; the stub stores nothing.')]
 [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingPlainTextForPassword', '',
     Justification = 'Mirrors the real cmdlet parameter set; the stub stores nothing.')]
+[Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidOverwritingBuiltInCmdlets', '',
+    Justification = 'A stub has the name of the cmdlet that it stands in for.')]
 param()
 
 function Get-Acl {
