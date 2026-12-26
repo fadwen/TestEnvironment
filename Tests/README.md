@@ -42,8 +42,9 @@ left in module scope is not touched; `Get-TestModuleConnectionGraph` and
 `Get-TestModuleConnectionWriter` give the functions that write one and every function that calls
 them, the dispatchers included, and `Get-TestConnectionChange` reads a test file against that with
 the file's own mocks taken out.
-`UnitTestGate.ps1` holds every decision `Invoke-UnitTest.ps1` makes about a run - whether it passed,
-the coverage paths and floor, the time budget, the error preference it runs under, the warnings and
+`UnitTestGate.ps1` holds every decision `Invoke-UnitTest.ps1` makes about a run - the Pester
+configuration, in which the TestRegistry plugin is off and the coverage report has a name of its own,
+the removal of the files the run wrote for itself, whether it passed, the coverage paths and floor, the time budget, the error preference it runs under, the warnings and
 errors no test captured, the process with a stand-in profile, and the module state the run left -
 as one function each; the script dot-sources it, and `Unit\UnitTestGate.Tests.ps1` proves that each one fails a run
 it should fail. `AnalyzerGate.ps1` does the same for `Invoke-ScriptAnalysis.ps1`, the analyzer step
@@ -92,6 +93,10 @@ module function called unmocked or a name built at run time.
 .\Tests\Invoke-UnitTest.ps1 -TagFilter 'Destructive'  # the teardown paths
 .\Tests\Invoke-UnitTest.ps1 -Coverage                 # coverage by area, and the floor CI enforces
 ```
+
+Runs can be started side by side, from one checkout or several: each has its own process, profile and
+report file. For that reason a test cannot use Pester's `TestRegistry:` drive, which the runner turns
+off, because its key in the registry belongs to the user and not to the run.
 
 `Safety` is for a test that fails when the module could touch something it did not create, or could
 leak a secret: the proof of ownership, a property with no parameter to loosen it, the limit on what

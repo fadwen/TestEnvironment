@@ -297,7 +297,11 @@ All notable changes to this module are recorded here. Format follows
 - **Unit runs side by side no longer wait for each other.** PowerShell 7 makes a telemetry ID in the
   empty profile that the runner gives its process, under a mutex that every process of the user
   shares, so one stuck run kept every later one from starting. `Tests/Invoke-UnitTest.ps1` turns
-  telemetry off for that process. (#417)
+  telemetry off for that process. (#417) They no longer share anything else either: Pester's
+  `TestRegistry:` drive, whose key under `HKCU:\Software\Pester` one run could delete under another, is
+  off for the whole suite, and each `-Coverage` run writes a report with a name of its own and removes it
+  after reading the figures. `TestEnvironment-coverage.xml` is therefore no longer left in the temporary
+  folder. (#428)
 - **The unit run fails when a test leaves module state behind.** After the tests,
   `Tests/Invoke-UnitTest.ps1` compares the variables the loaded module keeps with those of a fresh
   import, by content, and fails the run on any that a test added, changed or removed and did not put
