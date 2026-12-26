@@ -170,8 +170,10 @@ Two options, and the record on disk is the authority on which is in use — so
 
 The certificate store is the right default on Windows. On Linux .NET keeps it as files that hold
 their keys unencrypted, so off Windows **`New-TestServiceApp` is refused without `-UseSecretStore`**,
-before anything is created. A key that an earlier version stored there still connects, with a
-warning that names the command to replace it.
+before anything is created. A key that an earlier version stored there is not read, and
+`-CertificateThumbprint` works on Windows only. Connect with `-Interactive` and run
+`New-TestServiceApp -Force -UseSecretStore`: it replaces the app, keeps the new key in the vault and
+removes the old certificate with its key. `-Force` removes the old certificate on Windows too.
 
 ```powershell
 Connect-TestEnvironment -Provider Entra -TenantId $tenantId -Interactive

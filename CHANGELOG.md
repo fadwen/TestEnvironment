@@ -40,10 +40,16 @@ All notable changes to this module are recorded here. Format follows
 
   The private key of the Entra service app is one of these secrets. It goes to the certificate store,
   which .NET keeps on Linux as files that hold their keys unencrypted. A key that an earlier version put
-  there still connects, now with a warning that names the command to replace it. The commands that
+  there could never be used to connect, because the module finds a certificate by its thumbprint on
+  Windows only. A connect now says that, and names `New-TestServiceApp -Force -UseSecretStore`, which
+  replaces the app and removes the old certificate with its key. The commands that
   `Connect-TestEnvironment -Provider Entra -Interactive` suggests carry the switch where it is
   required. (#427)
 
+- **The compiled help is built with PlatyPS 1.0.4 exactly.** `Build/Build-Help.ps1` accepted any version
+  from 1.0.3 up and used the newest one installed, while CI installed 1.0.3. The script and the
+  workflows now name one version, so a contributor has to install 1.0.4 before the help builds; a
+  newer version can stay beside it. The compiled help does not change. (#426)
 - **The path commands and `Where-Object` are called with named parameters throughout.** A contract
   test refuses a positional argument to `Join-Path`, `Split-Path` or `Where-Object` in the module, its
   scripts and its tests, and another in every documented example, apart from one script block given to

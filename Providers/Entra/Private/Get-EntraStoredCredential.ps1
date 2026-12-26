@@ -64,10 +64,25 @@
 
     $protection = Get-EntraKeyProtection -Record $record
 
+    $platform = (Get-TestRuntime).Platform
+    if ($protection -ne 'SecretStore' -and $platform -ne 'Windows') {
+        Write-Error ("The private key of this service app is in the certificate store, where an earlier " +
+            "version of the module put it on $platform. The module reads a key from that store on Windows " +
+            "only, because elsewhere it cannot rely on the store to encrypt one, and on Linux it does not. " +
+            "Connect with -Interactive and run New-TestServiceApp -Force -UseSecretStore, which replaces " +
+            "the app and removes the old key.") -ErrorAction Stop
+        return
+    }
+
     $certificate = switch ($protection) {
         'SecretStore' {
-            $encoded = Get-TestVaultSecret -VaultName $record.vaultName -SecretName $record.secretName -VaultPassword $VaultPassword
-            $password = Get-TestVaultSecret -VaultName $record.vaultName -SecretName "$($record.secretName)-password" -VaultPassword $VaultPassword
+            $vaultArgs = @{
+                VaultName = $record.vaultName
+                VaultPassword = $VaultPassword
+                RewriteHint = 'Re-run New-TestServiceApp -Force.' + (Get-TestSecretStoreHint)
+            }
+            $encoded = Get-TestVaultSecret -SecretName $record.secretName @vaultArgs
+            $password = Get-TestVaultSecret -SecretName "$($record.secretName)-password" @vaultArgs
 
             $pfx = [Convert]::FromBase64String($encoded)
             try {

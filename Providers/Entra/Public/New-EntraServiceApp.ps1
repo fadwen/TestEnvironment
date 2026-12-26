@@ -233,6 +233,24 @@
         }
         Assert-TestCredentialRecordFree @recordArgs
 
+        # The key of the app that the record names, read before the record is written over. The check
+        # above let the record go because that app is gone or is replaced here, so its key is of no
+        # use, and outside Windows it is a file that anyone who can read it can use.
+        $oldThumbprint = ''
+        if (Test-Path -LiteralPath $recordArgs.Path) {
+            try {
+                $oldRecord = Get-Content -LiteralPath $recordArgs.Path -Raw -Encoding UTF8 -ErrorAction Stop |
+                    ConvertFrom-Json -ErrorAction Stop
+                $oldField = $oldRecord.PSObject.Properties['certificateThumbprint']
+                if ($null -ne $oldField -and (Get-EntraKeyProtection -Record $oldRecord) -eq 'CertificateStore') {
+                    $oldThumbprint = [string]$oldField.Value
+                }
+            } catch {
+                # Only with -Force, which writes over a record that cannot be read. It names no key.
+                Write-Verbose "The previous record names no certificate: $(Get-TestErrorMessage -ErrorRecord $_)"
+            }
+        }
+
         # --- The vault, before anything is created -----------------------------------------
         # Checked up front rather than at the point the key is stored. A vault that cannot be
         # opened is a very likely failure - SecretStore configuration is per user and shared with
@@ -592,6 +610,21 @@
                 InnerException = $_.Exception
             }
             $PSCmdlet.ThrowTerminatingError((New-TestErrorRecord @errorArgs))
+        }
+
+        # Last, when the new key and its record are saved. A key that stays behind is reported and
+        # fails nothing: the new app works.
+        if ($oldThumbprint) {
+            try {
+                if (Remove-TestCertificate -Thumbprint $oldThumbprint -Confirm:$false) {
+                    Write-Verbose "Removed the previous certificate $oldThumbprint and its key"
+                } else {
+                    Write-Verbose "The previous certificate $oldThumbprint was not in the store"
+                }
+            } catch {
+                Write-Warning ("Could not remove the previous certificate $oldThumbprint, whose private key is " +
+                    "still in the personal certificate store of this user: $(Get-TestErrorMessage -ErrorRecord $_)")
+            }
         }
     } catch {
         $PSCmdlet.ThrowTerminatingError($_)

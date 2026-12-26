@@ -351,6 +351,34 @@ Describe 'Remove-EntraEnvironment' -Tag 'Unit', 'Destructive', 'Safety' {
             }
         }
 
+        Context 'The service app' {
+
+            It 'names the bootstrap that works on <Platform> once the credential is gone' -ForEach @(
+                @{ Platform = 'Windows'; Expected = '*run New-TestServiceApp to bootstrap again.' }
+                @{ Platform = 'Linux'; Expected = '*run New-TestServiceApp to bootstrap again. Add -UseSecretStore*' }
+            ) {
+                InModuleScope TestEnvironment -Parameters @{ Platform = $Platform; Expected = $Expected } {
+                    param($Platform, $Expected)
+                    $runtime = [PSCustomObject]@{ Platform = $Platform }
+                    Mock Get-TestRuntime { $runtime }
+                    Mock Invoke-EntraRequest {
+                        [PSCustomObject]@{
+                            id = 'sa1'; appId = 'client-1'; displayName = 'ENTRALAB-ServiceApp'
+                            tags = @('EntraEnvironmentServiceApp')
+                        }
+                    } -ParameterFilter { $Method -eq 'GET' -and $Path -eq '/applications' }
+
+                    $runArgs = @{
+                        Force = $true; RemoveServiceApp = $true
+                        WarningAction = 'SilentlyContinue'; WarningVariable = 'teardownWarning'
+                    }
+                    $null = Remove-EntraEnvironment @runArgs
+
+                    @($teardownWarning | Where-Object { "$_" -like $Expected }) | Should-BeCollection -Count 1
+                }
+            }
+        }
+
         Context 'Keep' {
 
             It 'leaves a kept layer entirely alone' {
