@@ -40,6 +40,11 @@ application, and also without -Force when the application is already gone from t
 application deleted in the portal can be restored for 30 days and would need that key, so the question
 and -WhatIf name the certificate.
 
+When the previous record keeps its key in a vault, the question and -WhatIf name that key as well. The new
+key is written over it when it goes to the same vault. When it goes to another vault or to the
+certificate store, the old key and the password that unwraps it are removed from their vault once the new
+record is written.
+
 ## EXAMPLES
 
 ### Example 1: Runs against the connected provider

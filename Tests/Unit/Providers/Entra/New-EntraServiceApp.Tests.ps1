@@ -31,7 +31,7 @@ AfterAll {
     # so that the file the shuffle runs next does not meet them.
     InModuleScope TestEnvironment {
         Remove-Variable -Scope Script -ErrorAction SilentlyContinue -Name @(
-            'Calls', 'Consented', 'VaultWrites', 'RecordPathInModule'
+            'Calls', 'Consented', 'VaultWrites', 'RecordPathInModule', 'OwnPassword'
         )
     }
 
@@ -70,6 +70,8 @@ Describe 'New-EntraServiceApp' -Tag 'Unit', 'Safety' {
             # certificate into the developer's personal store every single time.
             Mock Save-TestCertificate { $true }
             Mock Remove-TestCertificate { $true }
+            # Nor the vaults of the person who runs it.
+            Mock Remove-TestVaultSecret { $true }
 
             Mock Invoke-EntraRequest {
                 $script:Calls.Add([PSCustomObject]@{
@@ -306,6 +308,27 @@ Describe 'New-EntraServiceApp' -Tag 'Unit', 'Safety' {
                     Answer = 'Yes'; Expected = '*Delete the existing app client-1, create an application*Contoso"*'
                     Sent = 'DELETE /applications/object-1', 'POST /applications'
                 }
+                @{ Case = 'a Yes covers the vault key of an app that is gone, which is written over'
+                    InTenant = $false; HasKey = $false; Vault = 'ENTRAENVIRONMENT'; UseSecretStore = $true
+                    Answer = 'Yes'
+                    Expected = ('*"Create an application and *write the new private key over the private key of ' +
+                        "the previous app, 'EntraEnvironment-tenant-1' in vault 'ENTRAENVIRONMENT'*")
+                    Sent = 'POST /applications', 'STORE EntraEnvironment-tenant-1',
+                    'STORE EntraEnvironment-tenant-1-password'
+                }
+                @{ Case = 'a No keeps the vault key of an app that is gone'
+                    InTenant = $false; HasKey = $false; Vault = 'EntraEnvironment'; UseSecretStore = $true
+                    Answer = 'No'; Expected = '*write the new private key over*'; Sent = @()
+                }
+                @{ Case = 'a Yes covers the removal of a key in another vault'
+                    InTenant = $false; HasKey = $false; Vault = 'OldVault'; UseSecretStore = $true
+                    Answer = 'Yes'
+                    Expected = ("*then remove the private key of the previous app, 'EntraEnvironment-tenant-1' " +
+                        "in vault 'OldVault'*")
+                    Sent = 'POST /applications', 'STORE EntraEnvironment-tenant-1',
+                    'STORE EntraEnvironment-tenant-1-password', 'DROP EntraEnvironment-tenant-1',
+                    'DROP EntraEnvironment-tenant-1-password'
+                }
             ) {
                 # A mock cannot answer a prompt, so the command runs in a runspace whose host does, with
                 # stand-ins for Graph and the certificate store.
@@ -314,16 +337,20 @@ Describe 'New-EntraServiceApp' -Tag 'Unit', 'Safety' {
                     tenantId = 'tenant-1'; clientId = 'client-1'; certificateThumbprint = 'AB12' * 10
                     keyProtection = $(if ($HasKey) { 'CertificateStore' } else { 'SecretStore' })
                 }
+                if ($Vault) {
+                    $record['vaultName'] = $Vault
+                    $record['secretName'] = 'EntraEnvironment-tenant-1'
+                }
                 [System.IO.File]::WriteAllText($recordPath, ($record | ConvertTo-Json))
                 $manifest = (Get-Module -Name TestEnvironment).Path -replace '\.psm1$', '.psd1'
 
                 # A later question, which there must not be, is answered Yes.
-                $answers = @{ Answer = $Answer, 'Yes', 'Yes'; Argument = $manifest, $recordPath, $InTenant }
+                $answers = @{ Answer = $Answer, 'Yes', 'Yes'; Argument = $manifest, $recordPath, $InTenant, [bool]$UseSecretStore }
                 $run = Invoke-WithAnswer @answers -ScriptBlock {
-                    param($Manifest, $RecordPath, $InTenant)
+                    param($Manifest, $RecordPath, $InTenant, $UseSecretStore)
                     Import-Module -Name $Manifest
                     & (Get-Module -Name TestEnvironment) {
-                        param($RecordPath, $InTenant)
+                        param($RecordPath, $InTenant, $UseSecretStore)
                         $script:AppInTenant = $InTenant
                         $script:Sent = [System.Collections.Generic.List[string]]::new()
                         $script:RecordPathInModule = $RecordPath
@@ -336,6 +363,18 @@ Describe 'New-EntraServiceApp' -Tag 'Unit', 'Safety' {
                         function script:Start-Sleep { }
                         function script:Save-TestCertificate { $true }
                         function script:Remove-TestCertificate { $script:Sent.Add('REMOVE'); $true }
+                        function script:Initialize-TestSecretVault { [PSCustomObject]@{ Available = $true } }
+                        function script:Set-TestVaultSecret {
+                            param($VaultName, $SecretName, $Secret, [switch]$Confirm)
+                            $null = $VaultName, $Secret, $Confirm
+                            $script:Sent.Add("STORE $SecretName")
+                        }
+                        function script:Remove-TestVaultSecret {
+                            param($VaultName, $SecretName, $VaultPassword, [switch]$Confirm)
+                            $null = $VaultName, $VaultPassword, $Confirm
+                            $script:Sent.Add("DROP $SecretName")
+                            $true
+                        }
                         function script:Invoke-EntraRequest {
                             param($Method, $Path)
                             $script:Sent.Add("$Method $Path")
@@ -352,15 +391,16 @@ Describe 'New-EntraServiceApp' -Tag 'Unit', 'Safety' {
                             }
                         }
                         $quiet = @{ InformationAction = 'Ignore'; WarningAction = 'SilentlyContinue' }
-                        New-EntraServiceApp -Force:$InTenant @quiet
+                        New-EntraServiceApp -Force:$InTenant -UseSecretStore:$UseSecretStore @quiet
                         $script:Sent
-                    } $RecordPath $InTenant
+                    } $RecordPath $InTenant $UseSecretStore
                 }
 
                 $run.Question | Should-BeCollection -Count 1
                 $run.Question[0] | Should-BeLikeString $Expected
-                $changes = 'DELETE /applications/object-1', 'POST /applications', 'REMOVE'
-                (@($run.Output | Where-Object { $_ -in $changes }) -join '; ') | Should-Be ($Sent -join '; ')
+                $changes = @($run.Output |
+                        Where-Object { $_ -match '^(DELETE|POST) /applications|^(REMOVE|STORE|DROP)\b' })
+                ($changes -join '; ') | Should-Be ($Sent -join '; ')
             }
         }
 
@@ -497,6 +537,105 @@ Describe 'New-EntraServiceApp' -Tag 'Unit', 'Safety' {
 
                     $app.ClientId | Should-Be 'app-client-id'
                     $pattern = "*previous certificate '$('AB12' * 10)'*Access is denied"
+                    @($removeWarning | Where-Object { "$_" -like $pattern }) | Should-BeCollection -Count 1
+                }
+            }
+        }
+
+        Context 'The vault key of the app that is replaced' {
+
+            BeforeEach {
+                # Set-Content is mocked, so the record on disk stays the old one and the calls tell the order.
+                $script:RecordPath = Join-Path -Path $TestDrive -ChildPath ('{0}.json' -f [guid]::NewGuid())
+                $script:OldRecord = @{
+                    tenantId = '00000000-0000-0000-0000-000000000001'; clientId = 'old'
+                    keyProtection = 'SecretStore'; vaultName = 'OldVault'; secretName = 'old-key'
+                }
+                InModuleScope TestEnvironment -Parameters @{ RecordPath = $script:RecordPath } {
+                    param($RecordPath)
+                    $script:RecordPathInModule = $RecordPath
+                    Mock Get-TestCredentialPath { $script:RecordPathInModule }
+                    Mock Get-EntraCredentialRecordAccount { }
+                    Mock Initialize-TestSecretVault { [PSCustomObject]@{ Available = $true } }
+                    Mock Set-TestVaultSecret { $true }
+                    Mock Set-Content { $script:Calls.Add([PSCustomObject]@{ Method = 'RECORD'; Path = ''; Body = $null }) }
+                    Mock Remove-TestVaultSecret {
+                        $script:Calls.Add([PSCustomObject]@{ Method = 'DROP'; Path = "$VaultName/$SecretName"; Body = $null })
+                        $true
+                    }
+                }
+            }
+
+            It 'is removed with its password after the new record is written, when the new key goes to <Case>' -ForEach @(
+                @{ Case = 'the certificate store'; Arguments = @{} }
+                @{ Case = 'another vault'; Arguments = @{ UseSecretStore = $true; VaultName = 'NewVault' } }
+                @{ Case = 'the same vault under another name'; Arguments = @{ UseSecretStore = $true; VaultName = 'OldVault' } }
+            ) {
+                [System.IO.File]::WriteAllText($script:RecordPath, ($script:OldRecord | ConvertTo-Json))
+                InModuleScope TestEnvironment -Parameters @{ Arguments = $Arguments } {
+                    param($Arguments)
+                    $script:OwnPassword = ConvertTo-TestSecureString -PlainText 'example-vault-value'
+
+                    $runArgs = @{ Force = $true; Confirm = $false; VaultPassword = $script:OwnPassword }
+                    New-EntraServiceApp @runArgs @Arguments 6>$null | Out-Null
+
+                    $last = @($script:Calls | Select-Object -Last 3)
+                    $last[0].Method | Should-Be 'RECORD'
+                    $last[1].Path | Should-Be 'OldVault/old-key'
+                    $last[2].Path | Should-Be 'OldVault/old-key-password'
+                    Should-Invoke Remove-TestVaultSecret -Times 2 -Exactly -ExclusiveFilter {
+                        [object]::ReferenceEquals($VaultPassword, $script:OwnPassword) -and $Confirm -eq $false
+                    }
+                }
+            }
+
+            It 'is not removed when <Case>' -ForEach @(
+                @{ Case = 'the new key was written over it'
+                    Change = @{ vaultName = 'NewVault'; secretName = 'entraenvironment-00000000-0000-0000-0000-000000000001' }
+                }
+                # -Force passes this record without a look at whether its app still exists.
+                @{ Case = 'the old record names no tenant'; Change = @{ tenantId = '' } }
+                @{ Case = 'the old record names no secret'; Change = @{ secretName = '' } }
+            ) {
+                foreach ($name in $Change.Keys) { $script:OldRecord[$name] = $Change[$name] }
+                [System.IO.File]::WriteAllText($script:RecordPath, ($script:OldRecord | ConvertTo-Json))
+                InModuleScope TestEnvironment {
+                    New-EntraServiceApp -Force -UseSecretStore -VaultName 'NewVault' -Confirm:$false 6>$null | Out-Null
+
+                    @($script:Calls | Where-Object { $_.Method -eq 'RECORD' }) | Should-BeCollection -Count 1
+                    Should-Invoke Remove-TestVaultSecret -Times 0 -Exactly
+                }
+            }
+
+            It 'stays when the new record cannot be written' {
+                [System.IO.File]::WriteAllText($script:RecordPath, ($script:OldRecord | ConvertTo-Json))
+                InModuleScope TestEnvironment {
+                    Mock Set-Content { throw 'the disk is full' }
+
+                    { New-EntraServiceApp -Force -Confirm:$false -ErrorAction Stop 6>$null } |
+                        Should-Throw -FullyQualifiedErrorId 'EntraServiceAppRecordNotWritten,*'
+
+                    Should-Invoke Remove-TestVaultSecret -Times 0 -Exactly
+                }
+            }
+
+            It 'is named in a warning when it cannot be removed, and the run still succeeds, under <Preference>' -ForEach @(
+                @{ Preference = 'Stop' }
+                @{ Preference = 'Continue' }
+            ) {
+                [System.IO.File]::WriteAllText($script:RecordPath, ($script:OldRecord | ConvertTo-Json))
+                InModuleScope TestEnvironment -Parameters @{ Preference = $Preference } {
+                    param($Preference)
+                    Mock Remove-TestVaultSecret { throw 'A valid password is required.' }
+
+                    $runArgs = @{
+                        Force = $true; PassThru = $true; Confirm = $false; ErrorAction = $Preference
+                        WarningAction = 'SilentlyContinue'; WarningVariable = 'removeWarning'
+                    }
+                    $app = New-EntraServiceApp @runArgs 6>$null
+
+                    $app.ClientId | Should-Be 'app-client-id'
+                    $pattern = "*from vault 'OldVault'*'old-key' and 'old-key-password'*valid password is required*"
                     @($removeWarning | Where-Object { "$_" -like $pattern }) | Should-BeCollection -Count 1
                 }
             }

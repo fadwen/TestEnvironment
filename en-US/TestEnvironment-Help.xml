@@ -19713,7 +19713,12 @@ On Entra, when the previous credential record keeps its key in the certificate s
 and its private key are removed once the new record is written. That is so when -Force replaces the
 application, and also without -Force when the application is already gone from the tenant. An
 application deleted in the portal can be restored for 30 days and would need that key, so the question
-and -WhatIf name the certificate.</maml:para>
+and -WhatIf name the certificate.
+
+When the previous record keeps its key in a vault, the question and -WhatIf name that key as well. The new
+key is written over it when it goes to the same vault. When it goes to another vault or to the
+certificate store, the old key and the password that unwraps it are removed from their vault once the new
+record is written.</maml:para>
     </maml:description>
     <command:syntax>
       <command:syntaxItem>

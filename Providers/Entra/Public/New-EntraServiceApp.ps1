@@ -48,6 +48,11 @@
         question and -WhatIf name the certificate. The key stays when the record does not name this
         tenant.
 
+        A key that the old record keeps in a vault goes the same way, and the question and -WhatIf name
+        it too. The new key is written over it when it goes to the same vault. When it goes anywhere
+        else, the old key and the password that unwraps it are removed from their vault once the new
+        record is written, because no record names them any more.
+
         > **RoleManagement.ReadWrite.Directory is privileged.** It is included by default
         > because the module seeds custom directory roles, and it permits creating and
         > assigning directory roles - an escalation path. Pass -Scope without it, and skip the
@@ -84,7 +89,8 @@
         The vault to use with -UseSecretStore. Defaults to EntraEnvironment.
 
     .PARAMETER VaultPassword
-        With -UseSecretStore, the vault's password, when it is not the module default.
+        The password of the SecretStore, when it is not the module default. It is used with
+        -UseSecretStore, and also without it when the old record keeps its key in a vault.
 
     .INPUTS
         None.
@@ -245,7 +251,10 @@
         # use, and outside Windows it is a file that anyone who can read it can use. With -Force the
         # check also passes a record that does not name this tenant, without a look at its app. The key
         # of that one is left alone.
+        $secretName = "EntraEnvironment-$($connection.TenantId)"
         $oldThumbprint = ''
+        $oldSecret = $null
+        $isOverwritten = $false
         if (Test-Path -LiteralPath $recordArgs.Path) {
             try {
                 $oldRecord = Get-Content -LiteralPath $recordArgs.Path -Raw -Encoding UTF8 -ErrorAction Stop |
@@ -253,14 +262,26 @@
                 $oldTenant = $oldRecord.PSObject.Properties['tenantId']
                 $isChecked = $null -ne $oldTenant -and [string]::Equals([string]$oldTenant.Value,
                     [string]$connection.TenantId, [System.StringComparison]::OrdinalIgnoreCase)
+                $oldProtection = Get-EntraKeyProtection -Record $oldRecord
                 $oldField = $oldRecord.PSObject.Properties['certificateThumbprint']
-                if ($isChecked -and $null -ne $oldField -and
-                    (Get-EntraKeyProtection -Record $oldRecord) -eq 'CertificateStore') {
+                if ($isChecked -and $null -ne $oldField -and $oldProtection -eq 'CertificateStore') {
                     $oldThumbprint = [string]$oldField.Value
+                }
+                $oldVaultField = $oldRecord.PSObject.Properties['vaultName']
+                $oldNameField = $oldRecord.PSObject.Properties['secretName']
+                if ($isChecked -and $oldProtection -eq 'SecretStore' -and
+                    $null -ne $oldVaultField -and $oldVaultField.Value -and
+                    $null -ne $oldNameField -and $oldNameField.Value) {
+                    $oldSecret = @{ VaultName = [string]$oldVaultField.Value; Name = [string]$oldNameField.Value }
+                    # SecretManagement takes the names of vaults and of SecretStore secrets in any case.
+                    $ignoreCase = [System.StringComparison]::OrdinalIgnoreCase
+                    $isOverwritten = ($UseSecretStore -and
+                        [string]::Equals($oldSecret.VaultName, $VaultName, $ignoreCase) -and
+                        [string]::Equals($oldSecret.Name, $secretName, $ignoreCase))
                 }
             } catch {
                 # Only with -Force, which writes over a record that cannot be read. It names no key.
-                Write-Verbose "The previous record names no certificate: $(Get-TestErrorMessage -ErrorRecord $_)"
+                Write-Verbose "The previous record names no key: $(Get-TestErrorMessage -ErrorRecord $_)"
             }
         }
 
@@ -277,6 +298,14 @@
         if ($oldThumbprint) {
             $action += (", then remove the previous certificate $oldThumbprint and its private key " +
                 'from this computer')
+        }
+        if ($null -ne $oldSecret) {
+            $oldSecretText = "the private key of the previous app, '$($oldSecret.Name)' in vault '$($oldSecret.VaultName)'"
+            if ($isOverwritten) {
+                $action += ", and write the new private key over $oldSecretText"
+            } else {
+                $action += ", then remove $oldSecretText"
+            }
         }
         if (-not $PSCmdlet.ShouldProcess($appName, $action)) {
             return
@@ -527,7 +556,6 @@
         # --- Store the certificate and the record -------------------------------------------
         $storedThumbprint = $certificate.Thumbprint
         $keyProtection = 'CertificateStore'
-        $secretName = "EntraEnvironment-$($connection.TenantId)"
 
         if ($UseSecretStore) {
             # The portable path, and the only one off Windows: the check above refuses the
@@ -648,6 +676,27 @@
                 Write-Warning ("Could not remove the previous certificate '$oldThumbprint', whose private key " +
                     "may still be in the personal certificate store of this user: " +
                     (Get-TestErrorMessage -ErrorRecord $_))
+            }
+        }
+        if ($null -ne $oldSecret -and -not $isOverwritten) {
+            # The key and the password that unwraps it are two secrets.
+            $oldNames = $oldSecret.Name, "$($oldSecret.Name)-password"
+            try {
+                foreach ($oldName in $oldNames) {
+                    $removeArgs = @{
+                        VaultName = $oldSecret.VaultName
+                        SecretName = $oldName
+                        VaultPassword = $VaultPassword
+                        Confirm = $false
+                    }
+                    if (Remove-TestVaultSecret @removeArgs) {
+                        Write-Verbose "Removed '$oldName' of the previous app from vault '$($oldSecret.VaultName)'"
+                    }
+                }
+            } catch {
+                Write-Warning ("Could not remove the private key of the previous app from vault " +
+                    "'$($oldSecret.VaultName)', and no record names it any more. Remove " +
+                    "'$($oldNames -join "' and '")' with Remove-Secret: $(Get-TestErrorMessage -ErrorRecord $_)")
             }
         }
     } catch {

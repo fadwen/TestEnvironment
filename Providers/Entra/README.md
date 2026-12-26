@@ -180,6 +180,10 @@ new record is written: with `-Force`, which replaces the app, and without it whe
 gone from the tenant. An app deleted in the portal can be restored for 30 days and would need that key,
 so the question and `-WhatIf` name the certificate.
 
+A key that the old record keeps in a vault is named in the question too. The new key is written over it when
+it goes to the same vault; when it goes to another vault or to the certificate store, the old key and the
+password that unwraps it are removed from their vault.
+
 ```powershell
 Connect-TestEnvironment -Provider Entra -TenantId $tenantId -Interactive
 New-TestServiceApp -UseSecretStore
