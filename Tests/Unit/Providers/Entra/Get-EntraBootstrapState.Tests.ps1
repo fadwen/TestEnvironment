@@ -180,7 +180,7 @@ Describe 'Get-EntraBootstrapState' -Tag 'Unit' {
             }
         }
 
-        It 'suggests no connect off Windows for a key in the certificate store, only its replacement: <Case>' -ForEach @(
+        It 'suggests only the replacement off Windows for a key in the certificate store: <Case>' -ForEach @(
             @{ Case = 'the app is in the tenant'; Readable = $true; Scenario = 'AppWithoutCredential'
                 Expected = @('New-TestServiceApp -UseSecretStore -Force')
             }
