@@ -22,7 +22,10 @@ function Connect-FreeIPAEnvironment {
         credential cannot log in until it is changed: -NewPassword changes it as part of
         connecting. And the realm's policy expires the service account's password on its own
         schedule, so a service account whose password has expired is rotated to a new random
-        one and the record rewritten, with a warning, rather than failing.
+        one and the record rewritten, with a warning, rather than failing. The exception is a
+        record that holds its password unencrypted, which an earlier version wrote off Windows:
+        the new password could not be saved there, so the connect fails, the password stays as it
+        was, and the error names the command that replaces the account's credential.
 
         A FreeIPA server almost always presents a certificate from the realm's own CA. Pass
         that CA's PEM with -CertificateAuthorityPath and the connection trusts exactly it and
@@ -195,6 +198,29 @@ function Connect-FreeIPAEnvironment {
                 # The realm's policy expired it. Rotated rather than reported, because the
                 # account is the module's own and the record is the only place the password
                 # lives; the record is rewritten with the same protection it had.
+                # Checked before the password is changed: a record that an earlier version wrote off
+                # Windows holds it unencrypted, and the new one could not be written there. This
+                # command has no -UseSecretStore, which the check's own error asks for, so the
+                # error is one that names what does work.
+                try {
+                    Assert-TestSecretProtection -UseSecretStore:($record.Protection -eq 'SecretStore')
+                } catch {
+                    # The catch below never sees an error that this command itself ends on, so the
+                    # client is released here and the message is whole.
+                    $http.Client.Dispose()
+                    $message = ("Could not authenticate to $normalisedUrl as ${username}: the realm has " +
+                        'expired the password. It was not changed, because the new one could not be ' +
+                        'encrypted in the credential record. Connect with -Credential as an administrator ' +
+                        'and run New-TestServiceApp -Force -UseSecretStore: that replaces the account ' +
+                        'and keeps its new password in a SecretStore vault.')
+                    $errorArgs = @{
+                        ErrorId = 'FreeIPAPasswordNotRotated'
+                        Category = 'SecurityError'
+                        TargetObject = $username
+                        InnerException = $_.Exception
+                    }
+                    $PSCmdlet.ThrowTerminatingError((New-TestErrorRecord -Message $message @errorArgs))
+                }
                 $fresh = New-TestPassword -Length 32
                 $changeArgs = @{
                     Connection = $candidate
@@ -278,8 +304,16 @@ function Connect-FreeIPAEnvironment {
         }
     } catch {
         $http.Client.Dispose()
-        throw ([System.Exception]::new(
-                "Could not authenticate to $normalisedUrl as ${username}: $($_.Exception.Message)", $_.Exception))
+        # Not a throw: for a caller with -ErrorAction SilentlyContinue and no try, PowerShell steps
+        # over one, and the lines below would store the connection that was refused.
+        $errorArgs = @{
+            Message = "Could not authenticate to $normalisedUrl as ${username}: $($_.Exception.Message)"
+            ErrorId = 'FreeIPAConnectFailed'
+            Category = 'AuthenticationError'
+            TargetObject = $normalisedUrl
+            InnerException = $_.Exception
+        }
+        $PSCmdlet.ThrowTerminatingError((New-TestErrorRecord @errorArgs))
     }
 
     $script:FreeIPAConnection = $candidate

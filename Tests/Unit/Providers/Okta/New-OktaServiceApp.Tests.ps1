@@ -249,21 +249,6 @@ Describe 'New-OktaServiceApp' -Tag 'Unit', 'Public', 'Safety' {
                 }
             }
 
-            It 'says so when the private key ends up unencrypted' {
-                # An unprotected key is a state the user can fix, but only if they are told they
-                # are in it. Recording it only in the file would not reach anyone.
-                InModuleScope TestEnvironment {
-                    Mock Export-OktaAppCredential {
-                        @{ Protection = 'None'; VaultName = $null; FileProtected = $true }
-                    }
-
-                    $r = New-OktaServiceApp -PassThru -Confirm:$false -WarningAction SilentlyContinue
-
-                    @($r.Warnings | Where-Object { $_ -match 'UNENCRYPTED' }) |
-                        Should-BeCollection -Count 1
-                }
-            }
-
             It 'says so when the file could not be locked down' {
                 InModuleScope TestEnvironment {
                     Mock Export-OktaAppCredential {

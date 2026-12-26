@@ -169,6 +169,26 @@ Describe 'Export-TestCredentialRecord' -Tag 'Unit', 'Private', 'Safety' {
 
     Context 'Error Handling' {
 
+        It 'makes no folder and no file where the platform cannot encrypt the secret' {
+            InModuleScope TestEnvironment {
+                Mock Get-TestRuntime { [PSCustomObject]@{ Platform = 'Linux' } }
+                $folder = Join-Path -Path (Split-Path -Path $script:TestRecord -Parent) -ChildPath 'never-made'
+                $exportArgs = @{
+                    Path = Join-Path -Path $folder -ChildPath 'record.json'
+                    Record = $script:Fields
+                    Secret = ConvertTo-TestSecureString -PlainText 'tok'
+                    SecretField = 'tokenProtected'
+                    SecretName = 'Lab-x'
+                    Confirm = $false
+                }
+
+                { Export-TestCredentialRecord @exportArgs } |
+                    Should-Throw -FullyQualifiedErrorId 'TestSecretNotEncryptable,*'
+
+                Test-Path -LiteralPath $folder | Should-BeFalse
+            }
+        }
+
         It 'refuses to write anything when the vault is not usable, so no record ever names a secret that was not stored' {
             InModuleScope TestEnvironment {
                 Mock Initialize-TestSecretVault { [PSCustomObject]@{ Available = $false } }

@@ -28,7 +28,8 @@ function New-FreeIPAServiceApp {
         holds the only copy of its credential.
 
     .PARAMETER UseSecretStore
-        Keep the password in a SecretStore vault rather than in the record.
+        Keep the password in a SecretStore vault rather than in the record. Required off Windows, where
+        the record cannot be encrypted and the command ends with an error without this.
 
     .PARAMETER VaultName
         The vault to use with -UseSecretStore.
@@ -118,6 +119,9 @@ function New-FreeIPAServiceApp {
             $errorArgs = @{ ErrorId = 'FreeIPAServiceAccountExists'; Category = 'ResourceExists'; TargetObject = $username }
             $PSCmdlet.ThrowTerminatingError((New-TestErrorRecord -Message $message @errorArgs))
         }
+
+        # Before anything is created: off Windows the record cannot hold the secret.
+        Assert-TestSecretProtection -UseSecretStore:$UseSecretStore
 
         # --- The record of another account --------------------------------------------------------
         # The file is named after the host alone. An account made under another prefix has its only

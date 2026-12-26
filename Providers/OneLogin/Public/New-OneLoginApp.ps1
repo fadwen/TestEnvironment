@@ -63,6 +63,12 @@ function New-OneLoginApp {
     $takesSecret = { param($row) $row.Connector -eq 'OIDC' -and @('Basic', 'Post') -contains $row.TokenAuth }
     $savedAppIds = @{}
     if ($SaveAppSecret) {
+        # Before any app is created: its secret is shown once, and off Windows no record can hold it.
+        try {
+            Assert-TestSecretProtection -UseSecretStore:$UseSecretStore
+        } catch {
+            $PSCmdlet.ThrowTerminatingError($_)
+        }
         foreach ($record in @(Get-OneLoginAppSecretRecord -Subdomain $connection.Subdomain)) { $savedAppIds[$record.AppId] = $true }
     }
 

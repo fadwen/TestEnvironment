@@ -54,13 +54,13 @@ function Connect-PingOneEnvironment {
     .PARAMETER SaveSecret
         Write the secret to this machine's record once the connection has been proved, so later
         runs can use -UseStoredSecret. Nothing is written if the connection fails. The record is
-        restricted to the current user. The secret in it is protected with DPAPI on Windows; where
-        the platform cannot protect it, the command warns and the record says so, and
-        -UseSecretStore is the way to keep it encrypted.
+        restricted to the current user, and the secret in it is encrypted with DPAPI, which only
+        Windows has. Elsewhere the command ends with an error before it connects unless
+        -UseSecretStore is given as well.
 
     .PARAMETER UseSecretStore
         With -SaveSecret, keep the secret in a SecretStore vault rather than in the record. The
-        only encrypted option off Windows.
+        only way to save it off Windows.
 
     .PARAMETER VaultPassword
         The vault's password, when the secret is in a vault whose password is not a default.
@@ -170,6 +170,15 @@ function Connect-PingOneEnvironment {
     $correlationId = [Guid]::NewGuid()
     Write-Verbose "Starting Connect-PingOneEnvironment - CorrelationId: $correlationId"
 
+    # Before the connection is made: off Windows the record cannot hold the secret.
+    if ($SaveSecret) {
+        try {
+            Assert-TestSecretProtection -UseSecretStore:$UseSecretStore
+        } catch {
+            $PSCmdlet.ThrowTerminatingError($_)
+        }
+    }
+
     $tokenEnvironmentId = $AuthEnvironmentId
     if (-not $tokenEnvironmentId) { $tokenEnvironmentId = $EnvironmentId }
 
@@ -187,7 +196,7 @@ function Connect-PingOneEnvironment {
         if ($stored.ClientId -and $stored.ClientId -ne $ClientId) {
             throw ("The stored secret for environment $EnvironmentId at $($stored.Path) belongs to " +
                 "client $($stored.ClientId), not $ClientId. Connect once with -ClientSecret and " +
-                '-SaveSecret to store the secret of this client.')
+                '-SaveSecret to store the secret of this client.' + (Get-TestSecretStoreHint))
         }
         $secret = $stored.ClientSecret
     }

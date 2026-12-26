@@ -422,7 +422,8 @@ discovery finds nothing.
 
 FreeIPA expires every password an administrator sets on the spot. The bootstrap changes the
 service account's password as the user immediately, pushes its expiry ten years out, and
-`Connect-FreeIPAEnvironment` rotates it and rewrites the record if a realm expires it anyway. A
+`Connect-FreeIPAEnvironment` rotates it and rewrites the record if a realm expires it anyway, unless
+the new password could not be encrypted there: then it fails before it changes the password. A
 seeded user whose row says `Current` gets a temporary password and then the real one through the
 change-password endpoint; `MustChange` is what an admin-set password already is.
 
@@ -696,6 +697,19 @@ deleted the file. `Unlock-TestSecretStore` holds the one list of default passwor
 removing and the two functions that set a vault up try, and it tries them on a locked store only:
 SecretStore keeps a password it has declined, so offering one to a store its user had already opened
 locks it, and one offered to a store that was never set up creates it.
+
+A record holds a secret only where DPAPI can encrypt it, which is Windows, and not every session there:
+one without a loaded user profile cannot. `Protect-TestSecret` is the one place that decides, by
+encrypting. `Core/Assert-TestSecretProtection.ps1` is the guard in front of a change, and it asks
+`Protect-TestSecret` with a throwaway value unless `-UseSecretStore` was given. It once compared the
+platform's name instead, and a Windows session that could not encrypt then deleted the old account,
+made the new one and lost its credential. A command calls the guard before it creates or rotates
+anything: a secret that cannot be saved is lost, and the account that it belongs to is left behind. A
+record that an earlier version wrote unprotected is still read, with a warning. A message that tells a
+person to save a credential again ends with `Get-TestSecretStoreHint`, which names the switch where the
+command is refused without it. The guard ends the command only where a `try` is up the stack, so a
+caller without one wraps the call and raises the error again; the tests of it run in a runspace without
+a `try` for that reason.
 
 ### Help is compiled, and stale help beats correct help
 

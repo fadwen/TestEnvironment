@@ -134,7 +134,7 @@ FreeIPA's API is JSON-RPC behind a session cookie that a password login sets. Th
 credential is any administrator; `New-TestServiceApp` then creates `zz-test-automation`, a user
 with no shell in the admins group, and writes the record `Connect-TestEnvironment -ServiceAccount`
 reads from `~/.testenvironment/`. The password in it is DPAPI-protected on Windows, or goes to the
-SecretStore with `-UseSecretStore`.
+SecretStore with `-UseSecretStore`, which is required on Linux and macOS.
 
 Two things FreeIPA does to passwords are handled rather than left to surprise. Every password an
 administrator sets is expired the moment it is set, so the bootstrap changes the service account's
@@ -142,6 +142,9 @@ password as the user immediately, and a fresh administrator credential that has 
 needs `-NewPassword` on the connect to do the same. And the realm's password policy expires the
 service account's password on its own schedule, so the bootstrap pushes its expiry ten years out,
 and a connect that meets an expired one anyway rotates it and rewrites the record with a warning.
+A record that an earlier version wrote on Linux or macOS holds the password unencrypted, and a new one
+could not be saved there. That connect fails and changes nothing: connect with an administrator's
+credential and run `New-TestServiceApp -Force -UseSecretStore`.
 
 A FreeIPA server presents a certificate from the realm's own CA. Pass that CA's PEM with
 `-CertificateAuthorityPath` and the connection trusts exactly it and nothing else, without

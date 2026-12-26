@@ -1,14 +1,19 @@
 #Requires -Modules @{ ModuleName = 'Pester'; ModuleVersion = '6.3.0' }
 
 <#
-    The guards in front of a deletion in New-FreeIPAServiceApp and New-OktaServiceApp, and the
-    creation steps of New-EntraServiceApp, for a caller with -ErrorAction SilentlyContinue and no
-    try around the call. PowerShell steps over a throw there: the next statement deleted the account
-    in use, or wrote a credential record that names no app.
+    What stands in front of a change that cannot be taken back, for a caller with -ErrorAction
+    SilentlyContinue and no try around the call. PowerShell steps over a throw there: the next
+    statement deleted the account in use, or wrote a credential record that names no app.
+
+    The first block holds the guards in front of a deletion in New-FreeIPAServiceApp and
+    New-OktaServiceApp and the creation steps of New-EntraServiceApp. The Authentik bootstrap has
+    its own tests of those. The second holds every command that saves a secret, on Authentik,
+    FreeIPA, Okta, OneLogin and PingOne: where the secret cannot be encrypted, the command is
+    refused before its first change.
 
     Pester runs every test inside a try, where a throw is never stepped over. These run in a
     runspace of their own, with the functions the command calls replaced in its own copy of the
-    module, because a mock does not reach it. The Authentik bootstrap has its own such tests.
+    module, because a mock does not reach it.
 #>
 
 BeforeDiscovery {
@@ -36,13 +41,76 @@ BeforeAll {
                 if ($script:AuthType) { $authType = $script:AuthType }
                 @{ OrgUrl = 'https://lab.example.com'; Prefix = 'ZZ-TEST'; AuthType = $authType }
             }
+            # Windows where DPAPI does not work, as in a session whose user profile is not loaded.
+            function script:ConvertFrom-SecureString {
+                param($SecureString)
+                if ($script:EncryptionFails) { throw 'The system cannot find the file specified.' }
+                Microsoft.PowerShell.Security\ConvertFrom-SecureString -SecureString $SecureString
+            }
+            # Off Windows, for the commands that must refuse to save a secret there.
+            function script:Get-TestRuntime {
+                if (-not $script:OffWindows) { return $script:TestEnvironmentRuntime }
+                [PSCustomObject]@{ Platform = 'Linux'; Capability = $script:TestEnvironmentRuntime.Capability }
+            }
+            function script:Get-AuthentikConnection {
+                @{ BaseUrl = 'https://auth.example.com'; Prefix = 'ZZ-TEST-'; SeedTag = 'ZZ-TEST-seed' }
+            }
+            function script:Test-AuthentikOwnAccount { $false }
+            function script:Invoke-AuthentikRequest { param($Method, $Path) $script:Sent.Add("$Method $Path") }
+            function script:Get-OneLoginConnection {
+                @{ Subdomain = 'contoso'; Prefix = 'ZZ-TEST-'; EmailDomain = 'lab.example.com' }
+            }
+            function script:Get-OneLoginSeededObject { }
+            function script:Invoke-OneLoginRequest { param($Method, $Path) $script:Sent.Add("$Method $Path") }
+            function script:Export-OneLoginCredential { $script:Sent.Add('RECORD') }
+            function script:Export-PingOneCredential { $script:Sent.Add('RECORD') }
+            function script:Invoke-PingOneRequest {
+                param($Method, $Path)
+                $script:Sent.Add("$Method $Path")
+                [PSCustomObject]@{
+                    name = 'lab'; type = 'SANDBOX'
+                    organization = [PSCustomObject]@{ id = 'o1' }; license = [PSCustomObject]@{ id = 'l1' }
+                }
+            }
+            function script:Invoke-TestSeedStep {
+                param($Name, $StepType)
+                $script:Sent.Add("STEP $Name")
+                [PSCustomObject]@{
+                    PSTypeName = 'TestSeedStepCall'
+                    Step = [PSCustomObject]@{
+                        PSTypeName = $StepType
+                        Name = $Name
+                        Attempted = $true
+                        Success = $true
+                        Result = $null
+                        Errors = @()
+                    }
+                    ErrorRecord = @()
+                }
+            }
             function script:Initialize-TestSecretVault { [PSCustomObject]@{ Available = [bool]$script:VaultUsable } }
             function script:Set-TestVaultSecret {
                 $script:Sent.Add('VAULT')
                 if ($script:Fails -eq 'VAULT') { throw 'the vault refused the secret' }
             }
             function script:New-OktaRsaKeyPair { @{ PublicJwk = @{ kid = 'k' }; PrivateJwk = @{ kid = 'k' } } }
-            function script:Set-FreeIPAPassword { }
+            function script:Set-FreeIPAPassword { $script:Sent.Add('PASSWORD') }
+            function script:New-FreeIPAHttpClient {
+                [PSCustomObject]@{ Client = [System.IO.MemoryStream]::new(); Cookies = $null }
+            }
+            function script:Connect-FreeIPASession {
+                [PSCustomObject]@{ Success = $false; Reason = 'password-expired' }
+            }
+            function script:Import-FreeIPACredential {
+                [PSCustomObject]@{
+                    BaseUrl = 'https://ipa.example.com'
+                    Username = 'zz-test-automation'
+                    Password = 'old-value'
+                    CaCertificate = $null
+                    Protection = 'None'
+                    VaultName = $null
+                }
+            }
             function script:Export-FreeIPACredential { $script:Sent.Add('RECORD') }
             function script:Export-OktaAppCredential { $script:Sent.Add('RECORD') }
             function script:Get-EntraConnection {
@@ -217,6 +285,136 @@ Describe 'Replacing a service app under SilentlyContinue' -Tag 'Unit', 'Public',
             if ($Says) {
                 $script:Shell.Streams.Error[0].Exception.Message | Should-BeLikeString $Says
             }
+        }
+    }
+}
+
+Describe 'Saving a secret that cannot be encrypted' -Tag 'Unit', 'Public', 'Safety' {
+
+    BeforeAll {
+        $script:RunWithoutEncryption = {
+            param([string]$Command, [hashtable]$AppArgs, [string]$Where)
+            $script:Shell.Commands.Clear()
+            $script:Shell.Streams.ClearStreams()
+            $run = {
+                param($Command, $AppArgs, $Where)
+                & (Get-Module -Name TestEnvironment) {
+                    param($Command, $AppArgs, $Where)
+                    $script:Fails = ''
+                    $script:AuthType = ''
+                    $script:VaultUsable = $true
+                    $script:Sent = [System.Collections.Generic.List[string]]::new()
+                    $script:OffWindows = $Where -eq 'off Windows'
+                    $script:EncryptionFails = $Where -ne 'off Windows'
+                    $secret = ConvertTo-TestSecureString -PlainText 'example-client-value'
+                    if ($AppArgs.ContainsKey('SaveSecret')) { $AppArgs['ClientSecret'] = $secret }
+                    # No try, not even one with only a finally: under a try anywhere up the stack an
+                    # error ends the command, and a guard that fails to stop it would still pass.
+                    & $Command @AppArgs -ErrorAction SilentlyContinue
+                } $Command $AppArgs $Where
+            }
+            $null = $script:Shell.AddScript($run.ToString()).AddArgument($Command).AddArgument($AppArgs).AddArgument(
+                $Where).Invoke()
+            $script:Shell.Commands.Clear()
+            $read = {
+                & (Get-Module -Name TestEnvironment) {
+                    $script:OffWindows = $false
+                    $script:EncryptionFails = $false
+                    $script:Sent
+                }
+            }
+            @($script:Shell.AddScript($read.ToString()).Invoke() | ForEach-Object { "$_" })
+        }
+        $script:HasFreeIPAConnection = {
+            $script:Shell.Commands.Clear()
+            $read = '& (Get-Module -Name TestEnvironment) { $null -ne $script:FreeIPAConnection }'
+            $script:Shell.AddScript($read).Invoke()[0]
+        }
+        # The refusal has an ID of its own for each reason.
+        $script:RefusalId = @{
+            'off Windows' = 'TestSecretNotEncryptable'
+            'on Windows without DPAPI' = 'TestSecretEncryptionFailed'
+        }
+        $script:RefusalCount = {
+            param([string]$Where)
+            $id = $script:RefusalId[$Where]
+            @($script:Shell.Streams.Error | Where-Object { $_.FullyQualifiedErrorId -like "$id*" }).Count
+        }
+    }
+
+    Context 'Error Handling, a login that the realm refuses' {
+
+        It 'Connect-FreeIPAEnvironment gives the error and stores no connection' {
+            $password = [System.Security.SecureString]::new()
+            $password.AppendChar('x')
+            $connectArgs = @{
+                BaseUrl = 'https://ipa.example.com'
+                Credential = [pscredential]::new('admin', $password)
+            }
+
+            $sent = @(& $script:RunWithoutEncryption 'Connect-FreeIPAEnvironment' $connectArgs 'off Windows')
+
+            $sent | Should-BeCollection -Count 0
+            @($script:Shell.Streams.Error |
+                    Where-Object { $_.FullyQualifiedErrorId -like 'FreeIPAConnectFailed*' }) |
+                Should-BeCollection -Count 1
+            & $script:HasFreeIPAConnection | Should-BeFalse
+        }
+    }
+
+    Context 'Error Handling, <Where>' -ForEach @(
+        @{ Where = 'off Windows' }
+        @{ Where = 'on Windows without DPAPI' }
+    ) {
+
+        It 'Connect-FreeIPAEnvironment leaves an expired password alone and stores no connection' {
+            $connectArgs = @{ BaseUrl = 'https://ipa.example.com'; ServiceAccount = $true }
+
+            $sent = @(& $script:RunWithoutEncryption 'Connect-FreeIPAEnvironment' $connectArgs $Where)
+
+            $sent | Should-BeCollection -Count 0
+            $refusal = @($script:Shell.Streams.Error |
+                    Where-Object { $_.FullyQualifiedErrorId -like 'FreeIPAPasswordNotRotated*' })
+            $refusal | Should-BeCollection -Count 1
+            $refusal[0].Exception.Message |
+                Should-BeLikeString '*was not changed*-Credential*New-TestServiceApp -Force -UseSecretStore*'
+            & $script:HasFreeIPAConnection | Should-BeFalse
+        }
+
+        It '<Command> <Case> is refused before it changes anything, and goes on with -UseSecretStore' -ForEach @(
+            @{ Command = 'New-AuthentikServiceApp'; Case = 'without a vault'; AppArgs = @{ Confirm = $false } }
+            @{ Command = 'New-FreeIPAServiceApp'; Case = 'replacing an account'
+                AppArgs = @{ Force = $true; Confirm = $false }
+            }
+            @{ Command = 'New-OktaServiceApp'; Case = 'replacing an app'; AppArgs = @{ Force = $true; Confirm = $false } }
+            @{ Command = 'Connect-OneLoginEnvironment'; Case = '-SaveSecret'; NoRequest = $true
+                AppArgs = @{ Subdomain = 'contoso'; ClientId = 'abc123'; SaveSecret = $true }
+            }
+            @{ Command = 'Connect-PingOneEnvironment'; Case = '-SaveSecret'; NoRequest = $true
+                AppArgs = @{
+                    EnvironmentId = '11111111-1111-1111-1111-111111111111'
+                    ClientId = '22222222-2222-2222-2222-222222222222'
+                    SaveSecret = $true
+                }
+            }
+            @{ Command = 'New-OneLoginApp'; Case = '-SaveAppSecret'; AppArgs = @{ SaveAppSecret = $true; Confirm = $false } }
+            @{ Command = 'New-OneLoginEnvironment'; Case = '-SaveAppSecret'; NoRequest = $true
+                AppArgs = @{ SaveAppSecret = $true; Confirm = $false }
+            }
+        ) {
+            $isRead = { $_ -like 'GET *' -or $_ -eq 'user_show' }
+
+            # A copy each time: the run adds to the table, which the other condition is given too.
+            $refused = @(& $script:RunWithoutEncryption $Command $AppArgs.Clone() $Where)
+            & $script:RefusalCount $Where | Should-Be 1
+            @($refused | Where-Object { -not (& $isRead) }) | Should-BeCollection -Count 0
+            if ($NoRequest) { $refused | Should-BeCollection -Count 0 }
+
+            $vaultArgs = $AppArgs.Clone()
+            $vaultArgs['UseSecretStore'] = $true
+            $sent = @(& $script:RunWithoutEncryption $Command $vaultArgs $Where)
+            & $script:RefusalCount $Where | Should-Be 0
+            @($sent | Where-Object { -not (& $isRead) }).Count | Should-BeGreaterThan 0
         }
     }
 }

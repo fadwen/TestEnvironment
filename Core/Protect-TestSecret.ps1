@@ -1,15 +1,17 @@
 function Protect-TestSecret {
     <#
     .SYNOPSIS
-        Encrypts a secret for disk where the platform can, and says so where it cannot
+        Encrypts a secret for disk with DPAPI, and refuses where it cannot
 
     .DESCRIPTION
         A provider's durable credential - a service account token, a service account password -
         has to be written somewhere. On Windows it is protected with DPAPI through
         ConvertFrom-SecureString, which ties it to the user and machine that wrote it. Anywhere
         else ConvertFrom-SecureString returns a hex encoding of the plaintext rather than
-        anything encrypted, so this refuses to call the result protected: it warns, returns the
-        value with Method None, and points at -UseSecretStore, which is the portable path.
+        anything encrypted, so this ends with an error there that names -UseSecretStore, which
+        is the portable path. Windows can fail to encrypt too, for example in a session whose user
+        profile is not loaded, and that ends with an error of the same kind. No secret is returned
+        that is not encrypted.
 
         The result is checked rather than trusted. The protected value must differ from the
         input and from the plaintext's UTF-16 bytes written as hex, because that is exactly what
@@ -18,8 +20,7 @@ function Protect-TestSecret {
         Shared by every provider that keeps a credential record, so the check lives once.
 
         The secret arrives as a SecureString and DPAPI takes it as one, so on Windows the plain
-        value exists here only for that check. Where there is no DPAPI the plain value is what
-        the record holds, and it is read out for the return value alone.
+        value exists here only for that check.
 
     .PARAMETER Secret
         The secret to protect. An empty one is refused.
@@ -28,7 +29,7 @@ function Protect-TestSecret {
         None.
 
     .OUTPUTS
-        TestProtectedSecret with Method (DPAPI or None) and Value.
+        TestProtectedSecret with Method, always DPAPI, and Value.
 
     .EXAMPLE
         $protected = Protect-TestSecret -Secret $token
@@ -51,39 +52,48 @@ function Protect-TestSecret {
         [System.Security.SecureString]$Secret
     )
 
-    try {
-        $onWindows = (Get-TestRuntime).Platform -eq 'Windows'
-        if (-not $onWindows) {
-            throw 'DPAPI is only available on Windows.'
-        }
-
-        $protected = ConvertFrom-SecureString -SecureString $Secret -ErrorAction Stop
-        $plainText = ConvertFrom-TestSecureString -SecureString $Secret
-
-        if ([string]::IsNullOrWhiteSpace($protected) -or $protected -eq $plainText) {
-            throw 'ConvertFrom-SecureString did not return a protected value.'
-        }
-
-        # Without DPAPI the cmdlet returns the UTF-16 bytes of the plaintext as hex and nothing
-        # else, so that is what is compared, exactly. Asking whether the decoded value merely
-        # contains the plaintext also matched a real DPAPI blob, at random: a 230-byte blob read
-        # as UTF-16 held a given character about once in a thousand, and a one-character secret
-        # was then written unprotected.
-        $unencrypted = [System.BitConverter]::ToString(
-            [System.Text.Encoding]::Unicode.GetBytes($plainText)).Replace('-', '')
-        if ([string]::Equals($protected, $unencrypted, [System.StringComparison]::OrdinalIgnoreCase)) {
-            throw 'the protected value is the plaintext encoded as hex.'
-        }
-
-        return [PSCustomObject]@{ PSTypeName = 'TestProtectedSecret'; Method = 'DPAPI'; Value = $protected }
-    } catch {
-        Write-Warning ("This platform cannot encrypt the credential at rest with DPAPI " +
-            "($($_.Exception.Message)). The secret will be written UNPROTECTED, guarded only by " +
-            'file permissions. Pass -UseSecretStore for encrypted storage here.')
-        return [PSCustomObject]@{
-            PSTypeName = 'TestProtectedSecret'
-            Method = 'None'
-            Value = (ConvertFrom-TestSecureString -SecureString $Secret)
-        }
+    if ((Get-TestRuntime).Platform -ne 'Windows') {
+        $message = ('A secret can be encrypted in a credential record on Windows only, so this one was ' +
+            'not saved. Pass -UseSecretStore to keep it in a SecretStore vault, which works on every platform.')
+        $errorArgs = @{ ErrorId = 'TestSecretNotEncryptable'; Category = 'NotImplemented' }
+        $PSCmdlet.ThrowTerminatingError((New-TestErrorRecord -Message $message @errorArgs))
     }
+
+    try {
+        $protected = ConvertFrom-SecureString -SecureString $Secret -ErrorAction Stop
+    } catch {
+        $message = ("Windows could not encrypt the secret, so it was not saved: $($_.Exception.Message) " +
+            'Pass -UseSecretStore to keep it in a SecretStore vault.')
+        $errorArgs = @{
+            ErrorId = 'TestSecretEncryptionFailed'
+            Category = 'SecurityError'
+            InnerException = $_.Exception
+        }
+        $PSCmdlet.ThrowTerminatingError((New-TestErrorRecord -Message $message @errorArgs))
+    }
+
+    try {
+        $plainText = ConvertFrom-TestSecureString -SecureString $Secret
+    } catch {
+        $PSCmdlet.ThrowTerminatingError($_)
+    }
+
+    # Without DPAPI the cmdlet returns the UTF-16 bytes of the plaintext as hex and nothing
+    # else, so that is what is compared, exactly. Asking whether the decoded value merely
+    # contains the plaintext also matched a real DPAPI blob, at random: a 230-byte blob read
+    # as UTF-16 held a given character about once in a thousand.
+    $unencrypted = [System.BitConverter]::ToString(
+        [System.Text.Encoding]::Unicode.GetBytes($plainText)).Replace('-', '')
+    $ignoreCase = [System.StringComparison]::OrdinalIgnoreCase
+    $isPlain = ([string]::IsNullOrWhiteSpace($protected) -or
+        [string]::Equals($protected, $plainText, [System.StringComparison]::Ordinal) -or
+        [string]::Equals($protected, $unencrypted, $ignoreCase))
+    if ($isPlain) {
+        $message = ('ConvertFrom-SecureString did not encrypt the secret, so it was not saved. ' +
+            'Pass -UseSecretStore to keep it in a SecretStore vault.')
+        $errorArgs = @{ ErrorId = 'TestSecretNotEncrypted'; Category = 'SecurityError' }
+        $PSCmdlet.ThrowTerminatingError((New-TestErrorRecord -Message $message @errorArgs))
+    }
+
+    [PSCustomObject]@{ PSTypeName = 'TestProtectedSecret'; Method = 'DPAPI'; Value = $protected }
 }

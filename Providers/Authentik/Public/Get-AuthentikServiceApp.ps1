@@ -82,7 +82,7 @@ function Get-AuthentikServiceApp {
 
     if (-not (Test-Path -LiteralPath $recordPath)) {
         Write-Warning ("No credential record at $recordPath. Run New-TestServiceApp after connecting with an " +
-            'API token.')
+            'API token.' + (Get-TestSecretStoreHint))
         return
     }
 

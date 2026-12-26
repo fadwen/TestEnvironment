@@ -215,6 +215,40 @@ Describe 'Connect-FreeIPAEnvironment' -Tag 'Unit', 'Public', 'Safety' {
 
     Context 'Error Handling' {
 
+        It 'leaves an expired password alone where the new one could not be encrypted (<Case>)' -ForEach @(
+            @{ Case = 'off Windows'; Platform = 'Linux' }
+            @{ Case = 'Windows without a working DPAPI'; Platform = 'Windows' }
+        ) {
+            # A record an earlier version wrote off Windows. Changed first, the only copy of the
+            # new password would have been in this session.
+            InModuleScope TestEnvironment -Parameters @{ Platform = $Platform } {
+                param($Platform)
+                $runtime = [PSCustomObject]@{ Platform = $Platform }
+                Mock Get-TestRuntime { $runtime }
+                Mock ConvertFrom-SecureString { throw 'The system cannot find the file specified.' }
+                Mock Get-FreeIPACredentialPath { 'C:\record.json' }
+                Mock Import-FreeIPACredential {
+                    [PSCustomObject]@{
+                        BaseUrl = 'https://ipa.example.com'
+                        Username = 'zz-test-automation'
+                        Password = 'old-pw'
+                        CaCertificate = '-----BEGIN CERTIFICATE-----x'
+                        Protection = 'None'
+                        VaultName = $null
+                    }
+                }
+                Mock Connect-FreeIPASession { [PSCustomObject]@{ Success = $false; Reason = 'password-expired' } }
+
+                # This command has no -UseSecretStore, so the advice is the command that has.
+                { Connect-FreeIPAEnvironment -BaseUrl https://ipa.example.com -ServiceAccount } |
+                    Should-Throw -FullyQualifiedErrorId 'FreeIPAPasswordNotRotated,*' -ExceptionMessage (
+                        'Could not authenticate*expired*not changed*-Credential*New-TestServiceApp -Force -UseSecretStore*')
+
+                Should-NotInvoke Set-FreeIPAPassword
+                Should-NotInvoke Export-FreeIPACredential
+            }
+        }
+
         It 'stores nothing when the login is refused' {
             InModuleScope TestEnvironment {
                 Mock Connect-FreeIPASession { [PSCustomObject]@{ Success = $false; Reason = 'invalid-password' } }
