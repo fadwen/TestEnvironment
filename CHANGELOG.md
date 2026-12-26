@@ -25,6 +25,12 @@ All notable changes to this module are recorded here. Format follows
   owns a failed one, and always the attribute step, because a user type put back has an empty
   schema. (#269)
 
+- **`Test-TestEnvironment -Provider Entra` checks the directory extensions.** Each of the ten attributes
+  has to exist, every seeded user, guest and group has to hold the values the seed gives all of them,
+  and the first nine users the six that only they get. Until now a seed that lost four attributes, or
+  wrote no value at all, passed. `Repair-TestEnvironment` re-runs the extension step for a failed
+  one. (#429)
+
 ### Changed
 
 - **Breaking: the seeded users of AD and Okta get a generated password.** `New-ADTestUser` used
@@ -367,6 +373,16 @@ All notable changes to this module are recorded here. Format follows
   loop for a variable and a hashtable entry. (#147)
 
 ### Fixed
+
+- **An Entra seed keeps all ten directory extensions.** Graph answered every creation on a new schema
+  application with success and kept one to five of the ten, so a first seed left the others out with a
+  warning, and one that was lost late cost every object all its values. The step now waits until the
+  directory agrees on what exists, creates the lost ones again until all are there, and writes values
+  only for an attribute that Graph names as available three times in a row. An attribute that is lost
+  in every round is an error that names it, and so is one that never becomes available, which was a
+  warning. The number in a value such as `BADGE-12` is now the object's row in the seed data, so a second
+  run and a repair give every object the values it had: on PowerShell 7 nearly all of them got other
+  ones. A first seed takes some minutes longer. (#429)
 
 - **The Entra report no longer shows a refused read as none or zero.** A manager, a licence state or a member
   count that Graph did not give, as when it throttles, was dropped without a message, so a group of 90

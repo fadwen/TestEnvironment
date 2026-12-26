@@ -298,6 +298,23 @@ Describe 'Get-EntraSeededObject' -Tag 'Unit', 'Safety' {
 
         Context 'Query construction' {
 
+            It 'asks for the extra properties of <Type> on both routes, beside its own' -ForEach @(
+                @{ Type = 'Users'; Requests = 3 }
+                @{ Type = 'Groups'; Requests = 2 }
+            ) {
+                InModuleScope TestEnvironment -Parameters @{ Type = $Type; Requests = $Requests } {
+                    param($Type, $Requests)
+                    $readArgs = @{
+                    Type = $Type; Property = 'extension_1_a', 'extension_1_b'; Connection = $script:TestConnection
+                }
+                $null = Get-EntraSeededObject @readArgs
+
+                    Should-Invoke Invoke-EntraRequest -Times $Requests -Exactly -ParameterFilter {
+                        $Query -and $Query['$select'] -like 'id,displayName,*,extension_1_a,extension_1_b'
+                    }
+                }
+            }
+
             It 'asks the container before it asks the directory' {
                 InModuleScope TestEnvironment {
                     Get-EntraSeededObject -Type Groups -Connection $script:TestConnection | Out-Null

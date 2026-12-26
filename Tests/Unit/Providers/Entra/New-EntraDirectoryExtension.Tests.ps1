@@ -19,6 +19,39 @@ BeforeAll {
     . (Join-Path -Path (Get-Module -Name TestEnvironment).ModuleBase -ChildPath 'Tests/Helpers/ModuleConnection.ps1')
     # The suite sets a provider connection in the module the whole run shares; AfterAll puts it back.
     $script:SavedModuleConnection = Save-TestModuleConnection
+
+    InModuleScope TestEnvironment {
+        # A directory that answers every creation with success and keeps only some: a listing after a
+        # round of creations settles which, as two copies do when one overwrites the other.
+        function script:Set-TestLossyDirectory {
+            param([int]$KeepPerRound, [string]$ExistingName)
+
+            $script:TestKeepPerRound = $KeepPerRound
+            $script:TestExisting = $ExistingName
+            $script:TestKept = [System.Collections.Generic.List[string]]::new()
+            $script:TestPending = [System.Collections.Generic.List[string]]::new()
+
+            Mock Invoke-EntraRequest {
+                $fullName = 'extension_11111111222233334444555555555555_{0}' -f $Body.name
+                $script:TestWrites.Add("POST $($Body.name)")
+                $script:TestPending.Add($fullName)
+                if ($Body.name -eq $script:TestExisting) {
+                    $exception = [System.InvalidOperationException]::new('HTTP 409')
+                    $exception.Data['EntraStatusCode'] = 409
+                    throw $exception
+                }
+                [PSCustomObject]@{ id = "first-$fullName"; name = $fullName }
+            } -ParameterFilter { $Method -eq 'POST' -and $Path -like '*/extensionProperties' }
+
+            Mock Invoke-EntraRequest {
+                foreach ($name in @($script:TestPending | Select-Object -First $script:TestKeepPerRound)) {
+                    $script:TestKept.Add($name)
+                }
+                $script:TestPending.Clear()
+                foreach ($name in $script:TestKept) { [PSCustomObject]@{ id = "id-$name"; name = $name } }
+            } -ParameterFilter { $Method -eq 'GET' -and $Path -like '*/extensionProperties' }
+        }
+    }
 }
 
 AfterAll {
@@ -26,8 +59,11 @@ AfterAll {
     # so that the file the shuffle runs next does not meet them.
     InModuleScope TestEnvironment {
         Remove-Variable -Scope Script -ErrorAction SilentlyContinue -Name @(
-            'TestExtensionsPresent', 'TestPrincipalPattern', 'TestWrites'
+            'TestAnswer', 'TestAnswersBeforeWrite', 'TestBodies', 'TestExisting', 'TestExtensionsPresent',
+            'TestKept', 'TestKeepPerRound', 'TestLastPosts', 'TestListing', 'TestPending',
+            'TestPrincipalPattern', 'TestStatus', 'TestWrites'
         )
+        Remove-Item -LiteralPath 'function:Set-TestLossyDirectory' -ErrorAction SilentlyContinue
     }
 
     Restore-TestModuleConnection -Saved $script:SavedModuleConnection
@@ -66,9 +102,9 @@ Describe 'New-EntraDirectoryExtension' -Tag 'Unit', 'Public', 'Safety' {
                             displayName = 'ENTRALAB-Schema'
                         }
                     }
-                    'Users' { [PSCustomObject]@{ id = 'u1' } }
-                    'Groups' { [PSCustomObject]@{ id = 'g1' } }
-                    'Devices' { [PSCustomObject]@{ id = 'd1'; operatingSystem = 'Windows' } }
+                    'Users' { [PSCustomObject]@{ id = 'u1'; userPrincipalName = 'one@contoso.onmicrosoft.com' } }
+                    'Groups' { [PSCustomObject]@{ id = 'g1'; displayName = 'One' } }
+                    'Devices' { [PSCustomObject]@{ id = 'd1'; displayName = 'One'; operatingSystem = 'Windows' } }
                 }
             }
 
@@ -160,9 +196,457 @@ Describe 'New-EntraDirectoryExtension' -Tag 'Unit', 'Public', 'Safety' {
             }
         }
 
-        It 'warns, and writes no error, for an extension the directory has not listed yet' {
+        It 'creates again what the directory did not keep, until every extension exists' {
             InModuleScope TestEnvironment {
-                # The listing leaves out the first seeded extension every time it is read.
+                Set-TestLossyDirectory -KeepPerRound 4
+
+                $runArgs = @{
+                    PassThru = $true; Confirm = $false; ErrorAction = 'Continue'
+                    WarningVariable = 'warnings'; WarningAction = 'SilentlyContinue'
+                }
+                $output = @(New-EntraDirectoryExtension @runArgs 2>&1)
+
+                $output | Should-BeCollection -Count 10
+                $output | Should-All { $_ -isnot [System.Management.Automation.ErrorRecord] }
+                $warnings | Should-BeCollection -Count 0
+                # Ten, then the six and the two that the rounds before had lost.
+                @($script:TestWrites | Where-Object { $_ -like 'POST *' }) | Should-BeCollection -Count 18
+                # The id is that of the property that lasted, not of the one that was lost.
+                $output | Should-All { $_.Id -eq "id-$($_.PropertyName)" }
+                @($script:TestWrites | Where-Object { $_ -like 'PATCH *' }) | Should-BeCollection -Count 3
+            }
+        }
+
+        It 'takes an extension that Graph says exists as created' {
+            InModuleScope TestEnvironment {
+                Set-TestLossyDirectory -KeepPerRound 10 -ExistingName 'labBadgeId'
+
+                $runArgs = @{ PassThru = $true; SkipValues = $true; Confirm = $false; ErrorAction = 'Continue' }
+                $output = @(New-EntraDirectoryExtension @runArgs 2>&1)
+
+                $output | Should-BeCollection -Count 10
+                $output | Should-All { $_ -isnot [System.Management.Automation.ErrorRecord] }
+                $existing = @($output | Where-Object { $_.Name -eq 'labBadgeId' })
+                $existing.Id | Should-BeLikeString 'id-extension_*_labBadgeId'
+            }
+        }
+
+        It 'writes no value for an extension until three answers in a row name it as available' {
+            InModuleScope TestEnvironment {
+                $script:TestAnswer = 0
+                $script:TestAnswersBeforeWrite = $null
+                Mock Invoke-EntraRequest {
+                    $script:TestAnswer++
+                    $compact = '11111111222233334444555555555555'
+                    # The third answer comes from a copy of the directory that is behind.
+                    $skip = if ($script:TestAnswer -eq 3) { 1 } else { 0 }
+                    $rows = @(Get-EntraSeedData -Name 'EntraDirectoryExtensions' | Select-Object -Skip $skip)
+                    $available = @($rows | ForEach-Object {
+                            [PSCustomObject]@{ name = 'extension_{0}_{1}' -f $compact, $_.Name }
+                        })
+                    [PSCustomObject]@{ value = $available }
+                } -ParameterFilter { $Path -eq '/directoryObjects/getAvailableExtensionProperties' }
+                Mock Invoke-EntraBatch {
+                    $script:TestAnswersBeforeWrite = $script:TestAnswer
+                }
+
+                $runArgs = @{
+                    PassThru = $true; Confirm = $false; ErrorAction = 'Stop'
+                    WarningVariable = 'warnings'; WarningAction = 'SilentlyContinue'
+                }
+                $output = @(New-EntraDirectoryExtension @runArgs)
+
+                $script:TestAnswersBeforeWrite | Should-Be 6
+                $output | Should-BeCollection -Count 10
+                $warnings | Should-BeCollection -Count 0
+            }
+        }
+
+        It 'gives an object the values of its row, whatever the order of the listing and whoever is missing' {
+            InModuleScope TestEnvironment {
+                $script:TestListing = @{
+                    Users = @(
+                        foreach ($row in Get-EntraSeedData -Name EntraUsers | Select-Object -First 12) {
+                            [PSCustomObject]@{ id = "u-$($row.Key)"; userPrincipalName = "ENTRALAB-$($row.Key)@x" }
+                        }
+                        # The first guest was invited, and Entra made the UPN. The last one was created.
+                        [PSCustomObject]@{
+                            id = 'u-gpending'; userPrincipalName = 'entralab-gpending_example.com#EXT#@x'
+                        }
+                        [PSCustomObject]@{ id = 'u-glocal'; userPrincipalName = 'ENTRALAB-glocal@x' }
+                    )
+                    Groups = @(
+                        foreach ($row in Get-EntraSeedData -Name EntraGroups | Select-Object -First 5) {
+                            [PSCustomObject]@{ id = "g-$($row.Key)"; displayName = "ENTRALAB-$($row.DisplayName)" }
+                        }
+                    )
+                    Devices = @(
+                        foreach ($row in Get-EntraSeedData -Name EntraDevices | Select-Object -First 5) {
+                            [PSCustomObject]@{
+                                id = "d-$($row.Key)"; displayName = "ENTRALAB-$($row.DisplayName)"
+                                operatingSystem = 'Windows'
+                            }
+                        }
+                    )
+                }
+                Mock Get-EntraSeededObject { $script:TestListing["$Type"] } -ParameterFilter {
+                    $Type -in 'Users', 'Groups', 'Devices'
+                }
+                Mock Invoke-EntraBatch {
+                    $script:TestBodies = @($Request | ForEach-Object {
+                            $values = $_.Body
+                            $text = $values.Keys | Sort-Object | ForEach-Object { "$_=$($values[$_])" }
+                            "$($_.Url) $($text -join ';')"
+                        } | Sort-Object)
+                }
+
+                New-EntraDirectoryExtension -Confirm:$false -ErrorAction Stop
+                $first = $script:TestBodies
+                foreach ($type in 'Users', 'Groups', 'Devices') { [array]::Reverse($script:TestListing[$type]) }
+                New-EntraDirectoryExtension -Confirm:$false -ErrorAction Stop
+                $reversed = $script:TestBodies
+                $script:TestListing.Users = @($script:TestListing.Users | Where-Object {
+                        $_.id -notin 'u-gpending', 'u-jnino'
+                    })
+                New-EntraDirectoryExtension -Confirm:$false -ErrorAction Stop
+
+                $first | Should-BeCollection -Count 24
+                $reversed | Should-BeCollection $first
+                $script:TestBodies | Should-BeCollection @($first | Where-Object {
+                        $_ -notlike '/users/u-gpending *' -and $_ -notlike '/users/u-jnino *'
+                    })
+                $guestNumber = @(Get-EntraSeedData -Name EntraUsers).Count + 1
+                @($first | Where-Object { $_ -like '/users/u-awhitfield *labBadgeId=BADGE-1;*' }) |
+                    Should-BeCollection -Count 1
+                @($first | Where-Object { $_ -like "/users/u-gpending *labBadgeId=BADGE-$guestNumber;*" }) |
+                    Should-BeCollection -Count 1
+                @($first | Where-Object { $_ -like '/groups/g-all-staff *=CC-1' }) | Should-BeCollection -Count 1
+                @($first | Where-Object { $_ -like '/devices/d-win-compliant *=ASSET-1' }) |
+                    Should-BeCollection -Count 1
+                # Nine users have the attributes that only the first rows get.
+                @($first | Where-Object { $_ -like '*labClearanceLevel=*' }) | Should-BeCollection -Count 9
+            }
+        }
+
+        It 'numbers an object that the data does not know after every row' {
+            InModuleScope TestEnvironment {
+                Mock Invoke-EntraBatch { $script:TestBodies = @($Request) }
+
+                New-EntraDirectoryExtension -ExtensionKey badgeid -Confirm:$false -ErrorAction Stop
+
+                $userCount = @(Get-EntraSeedData -Name EntraUsers).Count
+                $guestCount = @(Get-EntraSeedData -Name EntraGuestUsers).Count
+                $script:TestBodies | Should-BeCollection -Count 1
+                @($script:TestBodies[0].Body.Values) |
+                    Should-BeCollection @("BADGE-$($userCount + $guestCount + 1)")
+            }
+        }
+
+        It 'asks once whether to create a lost extension again, and takes No for the rest of the run' {
+            $manifest = (Get-Module -Name TestEnvironment).Path -replace '\.psm1$', '.psd1'
+            . (Join-Path -Path (Split-Path -Path $manifest -Parent) -ChildPath 'Tests/Helpers/AnsweringHost.ps1')
+
+            # The first question is about the creation, the second about creating it again.
+            $run = Invoke-WithAnswer -Answer 'Yes', 'No', 'Yes', 'Yes' -Argument @(, $manifest) -ScriptBlock {
+                param($Manifest)
+                Import-Module -Name $Manifest
+                & (Get-Module -Name TestEnvironment) {
+                    $script:EntraConnection = @{
+                        TenantId = 'tenant-1'; TenantName = 'Contoso'; UpnSuffix = 'x'
+                        GraphBaseUri = 'https://graph.example.com'; Prefix = 'ZZ-TEST-'
+                    }
+                    $script:Sent = [System.Collections.Generic.List[string]]::new()
+                    function script:Start-Sleep { }
+                    function script:Get-EntraSeededObject {
+                        [PSCustomObject]@{ id = 'schema'; appId = 'app'; displayName = 'ZZ-TEST-Schema' }
+                    }
+                    function script:Invoke-EntraRequest {
+                        param($Method, $Path)
+                        $script:Sent.Add("$Method $Path")
+                        if ($Path -eq '/servicePrincipals') { [PSCustomObject]@{ id = 'principal' } }
+                        if ($Method -eq 'POST') { [PSCustomObject]@{ id = 'property' } }
+                    }
+                    $runArgs = @{ ExtensionKey = 'seedtag'; SkipValues = $true; PassThru = $true; Confirm = $true }
+                    New-EntraDirectoryExtension @runArgs -ErrorAction Stop 3>&1 | ForEach-Object { "OUT $_" }
+                    $script:Sent
+                }
+            }
+
+            $run.Question | Should-BeCollection -Count 2
+            $run.Question[1] | Should-BeLikeString '*extension on User again*'
+            @($run.Output | Where-Object { $_ -like 'POST *' }) | Should-BeCollection -Count 1
+            $written = @($run.Output | Where-Object { $_ -like 'OUT *' })
+            $written | Should-BeCollection -Count 1
+            $written[0] | Should-BeLikeString '*do not exist*creating them again was declined: labSeedTag.'
+        }
+    }
+
+    Context 'Error Handling' {
+        It 'leaves out what was declined, and says so, when the listing after the answer fails' {
+            $manifest = (Get-Module -Name TestEnvironment).Path -replace '\.psm1$', '.psd1'
+            . (Join-Path -Path (Split-Path -Path $manifest -Parent) -ChildPath 'Tests/Helpers/AnsweringHost.ps1')
+
+            # Two creations, then the same two again: No to the first, and Yes to the second, after
+            # which there is another listing.
+            $run = Invoke-WithAnswer -Answer 'Yes', 'Yes', 'No', 'Yes' -Argument @(, $manifest) -ScriptBlock {
+                param($Manifest)
+                Import-Module -Name $Manifest
+                & (Get-Module -Name TestEnvironment) {
+                    $script:EntraConnection = @{
+                        TenantId = 'tenant-1'; TenantName = 'Contoso'; UpnSuffix = 'x'
+                        GraphBaseUri = 'https://graph.example.com'; Prefix = 'ZZ-TEST-'
+                    }
+                    $script:Created = 0
+                    function script:Get-EntraSeededObject {
+                        [PSCustomObject]@{ id = 'schema'; appId = 'app'; displayName = 'ZZ-TEST-Schema' }
+                    }
+                    function script:Get-EntraExtensionProperty {
+                        if ($script:Created -gt 2) { throw 'HTTP 503' }
+                    }
+                    function script:Invoke-EntraRequest {
+                        param($Method, $Path)
+                        if ($Path -eq '/servicePrincipals') { return [PSCustomObject]@{ id = 'principal' } }
+                        if ($Method -eq 'POST') { $script:Created++; [PSCustomObject]@{ id = 'property' } }
+                    }
+                    $runArgs = @{
+                        ExtensionKey = 'seedtag', 'badgeid'; SkipValues = $true; PassThru = $true; Confirm = $true
+                    }
+                    New-EntraDirectoryExtension @runArgs -ErrorAction Stop 3>&1 |
+                        ForEach-Object { if ($_.PSObject.Properties['Name']) { $_.Name } else { "$_" } }
+                }
+            }
+
+            $run.Question | Should-BeCollection -Count 4
+            $run.Output | Should-BeCollection -Count 3
+            $run.Output[0] | Should-BeLikeString 'Could not confirm which extension properties exist: *503*'
+            $run.Output[1] | Should-BeLikeString '1 extension attribute(s) do not exist, *declined: labSeedTag.'
+            $run.Output[2] | Should-Be 'labBadgeId'
+        }
+
+        It 'names the extensions that no round kept in one error' {
+            InModuleScope TestEnvironment {
+                Set-TestLossyDirectory -KeepPerRound 0
+
+                $runArgs = @{ ExtensionKey = 'seedtag', 'badgeid'; PassThru = $true; Confirm = $false }
+                $output = @(New-EntraDirectoryExtension @runArgs -ErrorAction Continue 2>&1)
+
+                $output | Should-BeCollection -Count 1
+                $output[0].FullyQualifiedErrorId | Should-Be 'EntraExtensionNotKept,New-EntraDirectoryExtension'
+                "$($output[0])" |
+                    Should-BeLikeString '2 extension attribute(s) do not exist, *: labSeedTag, labBadgeId. Run *'
+                @($script:TestWrites | Where-Object { $_ -like 'PATCH *' }) | Should-BeCollection -Count 0
+            }
+        }
+
+        It 'reports why a lost extension was not created again: HTTP <Status>, sent <Asked> time(s)' -ForEach @(
+            # A missing right stays missing. A 503 can pass, so it is asked for in every round.
+            @{ Status = 403; Asked = 1 }
+            @{ Status = 503; Asked = 10 }
+        ) {
+            InModuleScope TestEnvironment -Parameters @{ Status = $Status; Asked = $Asked } {
+                param($Status, $Asked)
+                Set-TestLossyDirectory -KeepPerRound 9
+                $script:TestStatus = $Status
+                $script:TestLastPosts = 0
+                Mock Invoke-EntraRequest {
+                    $script:TestLastPosts++
+                    if ($script:TestLastPosts -eq 1) { return [PSCustomObject]@{ id = 'lost' } }
+                    $exception = [System.InvalidOperationException]::new("HTTP $($script:TestStatus), refused")
+                    $exception.Data['EntraStatusCode'] = $script:TestStatus
+                    throw $exception
+                } -ParameterFilter {
+                    $Method -eq 'POST' -and $Path -like '*/extensionProperties' -and $Body.name -eq 'labAssetTag'
+                }
+
+                $runArgs = @{ PassThru = $true; Confirm = $false; ErrorAction = 'Continue' }
+                $output = @(New-EntraDirectoryExtension @runArgs 2>&1)
+
+                $errors = @($output | Where-Object { $_ -is [System.Management.Automation.ErrorRecord] })
+                $errors | Should-BeCollection -Count 1
+                $errors[0].FullyQualifiedErrorId | Should-Be 'EntraExtensionNotCreated,New-EntraDirectoryExtension'
+                "$($errors[0])" | Should-Be ("The directory did not keep extension 'labAssetTag', and it " +
+                    "could not be created again: HTTP $Status, refused")
+                $output | Should-BeCollection -Count 10
+                $script:TestLastPosts | Should-Be (1 + $Asked)
+            }
+        }
+
+        It 'reports the refusal, and leaves the extension out, when the listing after it fails <Case>' -ForEach @(
+            @{ Case = 'with values'; SkipValues = $false; Patches = 2 }
+            @{ Case = 'under -SkipValues'; SkipValues = $true; Patches = 0 }
+        ) {
+            InModuleScope TestEnvironment -Parameters @{ SkipValues = $SkipValues; Patches = $Patches } {
+                param($SkipValues, $Patches)
+                Set-TestLossyDirectory -KeepPerRound 9
+                $script:TestLastPosts = 0
+                Mock Invoke-EntraRequest {
+                    $script:TestLastPosts++
+                    if ($script:TestLastPosts -eq 1) { return [PSCustomObject]@{ id = 'lost' } }
+                    $exception = [System.InvalidOperationException]::new('HTTP 503, no creation')
+                    $exception.Data['EntraStatusCode'] = 503
+                    throw $exception
+                } -ParameterFilter {
+                    $Method -eq 'POST' -and $Path -like '*/extensionProperties' -and $Body.name -eq 'labAssetTag'
+                }
+                # The outage that refuses the second creation refuses the listing after it too. A device has
+                # no other extension, so only the user and the group get values.
+                Mock Invoke-EntraRequest {
+                    throw 'HTTP 503, no listing'
+                } -ParameterFilter {
+                    $Method -eq 'GET' -and $Path -like '*/extensionProperties' -and $script:TestLastPosts -ge 2
+                }
+
+                $runArgs = @{
+                    PassThru = $true; SkipValues = $SkipValues; Confirm = $false; ErrorAction = 'Continue'
+                    WarningVariable = 'warnings'; WarningAction = 'SilentlyContinue'
+                }
+                $output = @(New-EntraDirectoryExtension @runArgs 2>&1)
+
+                $errors = @($output | Where-Object { $_ -is [System.Management.Automation.ErrorRecord] })
+                $errors | Should-BeCollection -Count 1
+                $errors[0].FullyQualifiedErrorId | Should-Be 'EntraExtensionNotCreated,New-EntraDirectoryExtension'
+                "$($errors[0])" | Should-Be ("The directory did not keep extension 'labAssetTag', and it " +
+                    'could not be created again: HTTP 503, no creation')
+                $results = @($output | Where-Object { $_ -isnot [System.Management.Automation.ErrorRecord] })
+                $results | Should-BeCollection -Count 9
+                $results | Should-All { $_.Name -ne 'labAssetTag' }
+                @($warnings) | Should-BeCollection -Count 1
+                "$($warnings[0])" | Should-BeLikeString 'Could not confirm which extension properties exist: *'
+                @($script:TestWrites | Where-Object { $_ -like 'PATCH *' }) | Should-BeCollection -Count $Patches
+            }
+        }
+
+        It 'keeps an extension that was refused, then listed, when a later listing fails' {
+            InModuleScope TestEnvironment {
+                # Both are lost at first. Creating one again is refused although it took effect, which the
+                # next listing shows. The other is lost once more, so there is a listing after that one.
+                $script:TestListing = 0
+                $script:TestLastPosts = 0
+                Mock Invoke-EntraRequest {
+                    $script:TestLastPosts++
+                    if ($script:TestLastPosts -eq 3) {
+                        $exception = [System.InvalidOperationException]::new('HTTP 503, but it was made')
+                        $exception.Data['EntraStatusCode'] = 503
+                        throw $exception
+                    }
+                    [PSCustomObject]@{ id = 'property' }
+                } -ParameterFilter { $Method -eq 'POST' -and $Path -like '*/extensionProperties' }
+                Mock Get-EntraExtensionProperty {
+                    $script:TestListing++
+                    $compact = '11111111222233334444555555555555'
+                    switch ($script:TestListing) {
+                        { $_ -le 2 } { return }
+                        3 { return [PSCustomObject]@{ id = 'kept'; name = "extension_${compact}_labSeedTag" } }
+                        default { throw 'HTTP 503, no listing' }
+                    }
+                }
+
+                $runArgs = @{
+                    ExtensionKey = 'seedtag', 'badgeid'; PassThru = $true; SkipValues = $true; Confirm = $false
+                    ErrorAction = 'Continue'; WarningAction = 'SilentlyContinue'
+                }
+                $output = @(New-EntraDirectoryExtension @runArgs 2>&1)
+
+                $output | Should-All { $_ -isnot [System.Management.Automation.ErrorRecord] }
+                $output.Name | Should-BeCollection @('labSeedTag', 'labBadgeId')
+                $script:TestListing | Should-Be 4
+            }
+        }
+
+        It 'reports an extension that is not yet available to write to as an error, and writes the others' {
+            InModuleScope TestEnvironment {
+                Mock Invoke-EntraRequest {
+                    $compact = '11111111222233334444555555555555'
+                    $rows = @(Get-EntraSeedData -Name 'EntraDirectoryExtensions' | Select-Object -Skip 1)
+                    $available = @($rows | ForEach-Object {
+                            [PSCustomObject]@{ name = 'extension_{0}_{1}' -f $compact, $_.Name }
+                        })
+                    [PSCustomObject]@{ value = $available }
+                } -ParameterFilter { $Path -eq '/directoryObjects/getAvailableExtensionProperties' }
+
+                $output = @(New-EntraDirectoryExtension -PassThru -Confirm:$false -ErrorAction Continue 2>&1)
+
+                $errors = @($output | Where-Object { $_ -is [System.Management.Automation.ErrorRecord] })
+                $errors | Should-BeCollection -Count 1
+                $errors[0].FullyQualifiedErrorId | Should-BeLikeString 'EntraExtensionNotAvailable,*'
+                "$($errors[0])" | Should-BeLikeString '1 extension attribute(s) * not yet available*: labSeedTag.*'
+                $output | Should-BeCollection -Count 10
+                @($script:TestWrites | Where-Object { $_ -like 'PATCH *' }) | Should-BeCollection -Count 3
+            }
+        }
+
+        It 'still writes the result, the other values and every error when <Case> under <Preference>' -ForEach @(
+            @{ Case = 'the users cannot be listed'; Preference = 'Continue'; Patches = 2
+                Text = 'No seeded user received extension values: HTTP 503'
+            }
+            @{ Case = 'the users cannot be listed'; Preference = 'Stop'; Patches = 2
+                Text = 'No seeded user received extension values: HTTP 503'
+            }
+            @{ Case = 'the batch fails'; Preference = 'Continue'; Patches = 0
+                Text = 'The extension values could not be written: HTTP 503'
+            }
+            @{ Case = 'the batch fails'; Preference = 'Stop'; Patches = 0
+                Text = 'The extension values could not be written: HTTP 503'
+            }
+        ) {
+            InModuleScope TestEnvironment -Parameters @{
+                Case = $Case; Preference = $Preference; Patches = $Patches; Text = $Text
+            } {
+                param($Case, $Preference, $Patches, $Text)
+                # One extension is refused first, so that an error is waiting when the later request fails.
+                $script:TestExtensionsPresent = $false
+                Mock Invoke-EntraRequest { throw 'refused' } -ParameterFilter {
+                    $Method -eq 'POST' -and $Path -like '*/extensionProperties' -and $Body.name -eq 'labSeedTag'
+                }
+                Mock Get-EntraExtensionProperty {
+                    if ($Settled) {
+                        $compact = '11111111222233334444555555555555'
+                        Get-EntraSeedData -Name 'EntraDirectoryExtensions' | ForEach-Object {
+                            [PSCustomObject]@{ id = 'x'; name = 'extension_{0}_{1}' -f $compact, $_.Name }
+                        }
+                    }
+                }
+                if ($Case -eq 'the batch fails') {
+                    Mock Invoke-EntraBatch { throw 'HTTP 503' }
+                } else {
+                    Mock Get-EntraSeededObject { throw 'HTTP 503' } -ParameterFilter { $Type -eq 'Users' }
+                }
+
+                $received = [System.Collections.Generic.List[object]]::new()
+                $caught = $null
+                try {
+                    New-EntraDirectoryExtension -PassThru -Confirm:$false -ErrorAction $Preference 2>&1 |
+                        ForEach-Object { $received.Add($_) }
+                } catch {
+                    $caught = $_
+                }
+
+                @($received | Where-Object { $_ -isnot [System.Management.Automation.ErrorRecord] }) |
+                    Should-BeCollection -Count 9
+                @($script:TestWrites | Where-Object { $_ -like 'PATCH *' }) | Should-BeCollection -Count $Patches
+                if ($Preference -eq 'Stop') {
+                    "$caught" | Should-Be "Failed to create extension 'labSeedTag': refused"
+                } else {
+                    $errors = @($received |
+                            Where-Object { $_ -is [System.Management.Automation.ErrorRecord] })
+                    $errors | Should-BeCollection -Count 2
+                    "$($errors[0])" | Should-Be "Failed to create extension 'labSeedTag': refused"
+                    "$($errors[1])" | Should-Be $Text
+                }
+            }
+        }
+
+        It 'does the same for the others before the error under <Preference>' -ForEach @(
+            @{ Preference = 'Continue' }
+            @{ Preference = 'Stop' }
+        ) {
+            InModuleScope TestEnvironment -Parameters @{ Preference = $Preference } {
+                param($Preference)
+                Mock Invoke-EntraRequest {
+                    throw 'Request_BadRequest'
+                } -ParameterFilter {
+                    $Method -eq 'POST' -and $Path -like '*/extensionProperties' -and $Body.name -eq 'labSeedTag'
+                }
                 Mock Invoke-EntraRequest {
                     $compact = '11111111222233334444555555555555'
                     Get-EntraSeedData -Name 'EntraDirectoryExtensions' | Select-Object -Skip 1 | ForEach-Object {
@@ -171,37 +655,44 @@ Describe 'New-EntraDirectoryExtension' -Tag 'Unit', 'Public', 'Safety' {
                     }
                 } -ParameterFilter { $Method -eq 'GET' -and $Path -like '*/extensionProperties' }
 
-                $output = @(New-EntraDirectoryExtension -PassThru -Confirm:$false -ErrorAction Continue -WarningVariable warnings -WarningAction SilentlyContinue 2>&1)
+                $received = [System.Collections.Generic.List[object]]::new()
+                $caught = $null
+                try {
+                    New-EntraDirectoryExtension -PassThru -Confirm:$false -ErrorAction $Preference 2>&1 |
+                        ForEach-Object { $received.Add($_) }
+                } catch {
+                    $caught = $_
+                }
 
-                $output | Should-All { $_ -isnot [System.Management.Automation.ErrorRecord] }
-                $unconfirmed = @($warnings | Where-Object { "$_" -like '*could not be confirmed*' })
-                $unconfirmed | Should-BeCollection -Count 1
-                "$($unconfirmed[0])" |
-                    Should-Be '1 extension attribute(s) could not be confirmed and are excluded: labSeedTag'
-                @($output | Where-Object { $_.Name -eq 'labSeedTag' }) | Should-BeCollection -Count 0
+                $errors = @(@($received) + @($caught) |
+                        Where-Object { $_ -is [System.Management.Automation.ErrorRecord] })
+                $errors | Should-BeCollection -Count 1
+                "$($errors[0])" | Should-Be "Failed to create extension 'labSeedTag': Request_BadRequest"
+                ($null -ne $caught) | Should-Be ($Preference -eq 'Stop')
+                @($received | Where-Object { $_ -isnot [System.Management.Automation.ErrorRecord] }) |
+                    Should-BeCollection -Count 9
+                @($script:TestWrites | Where-Object { $_ -like 'PATCH *' }) | Should-BeCollection -Count 3
             }
         }
 
-        It 'warns, and writes no error, for an extension that is not yet available to write to' {
+        It 'warns, and leaves nothing out, when it cannot list what it created' {
             InModuleScope TestEnvironment {
                 Mock Invoke-EntraRequest {
-                    $compact = '11111111222233334444555555555555'
-                    $available = @(Get-EntraSeedData -Name 'EntraDirectoryExtensions' | Select-Object -Skip 1 |
-                            ForEach-Object { [PSCustomObject]@{ name = 'extension_{0}_{1}' -f $compact, $_.Name } })
-                    [PSCustomObject]@{ value = $available }
-                } -ParameterFilter { $Path -eq '/directoryObjects/getAvailableExtensionProperties' }
+                    throw 'HTTP 503'
+                } -ParameterFilter { $Method -eq 'GET' -and $Path -like '*/extensionProperties' }
 
-                $output = @(New-EntraDirectoryExtension -PassThru -Confirm:$false -ErrorAction Continue -WarningVariable warnings -WarningAction SilentlyContinue 2>&1)
+                $runArgs = @{
+                    PassThru = $true; SkipValues = $true; Confirm = $false
+                    WarningVariable = 'warnings'; WarningAction = 'SilentlyContinue'
+                }
+                $output = @(New-EntraDirectoryExtension @runArgs)
 
-                $output | Should-All { $_ -isnot [System.Management.Automation.ErrorRecord] }
+                $output | Should-BeCollection -Count 10
                 $warnings | Should-BeCollection -Count 1
-                "$($warnings[0])" |
-                    Should-BeLikeString '1 extension attribute(s) exist but are not yet available to write to: labSeedTag.*'
+                "$($warnings[0])" | Should-Be 'Could not confirm which extension properties exist: HTTP 503'
             }
         }
-    }
 
-    Context 'Error Handling' {
         It 'reports a service principal Graph refused as an error' {
             InModuleScope TestEnvironment {
                 Mock Invoke-EntraRequest { } -ParameterFilter { $Method -eq 'GET' -and $Path -eq '/servicePrincipals' }

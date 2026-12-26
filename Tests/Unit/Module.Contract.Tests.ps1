@@ -3218,8 +3218,8 @@ Describe 'Module layout' -Tag 'Unit', 'Contract' {
     It 'writes what -PassThru asks for as each object is made, not as a list at the end' {
         # FUN-11: a command that holds every object it made until the end returns nothing to a
         # caller that stops it halfway, and makes the caller wait for the whole set. The form
-        # refused is 'if ($PassThru) { return $list.ToArray() }'. A command that reduces its work
-        # to one summary object is a different shape, and is not matched.
+        # refused is 'if ($PassThru) { return $list.ToArray() }', with or without the 'return'. A
+        # command that reduces its work to one summary object is a different shape, and is not matched.
         $script:ModuleSource.Count | Should-BeGreaterThan 300
 
         # A command may stream only when nothing follows its loop: a caller that stops the
@@ -3237,16 +3237,20 @@ Describe 'Module layout' -Tag 'Unit', 'Contract' {
         $findCollectedPassThru = {
             param($Ast, [string]$Path)
 
-            $returns = $Ast.FindAll({
+            $writes = $Ast.FindAll({
                     param($node)
-                    $node -is [System.Management.Automation.Language.ReturnStatementAst] -and
-                    $null -ne $node.Pipeline -and
-                    $node.Pipeline.Extent.Text -match '^\$\w+\.ToArray\(\)$'
+                    if ($node -isnot [System.Management.Automation.Language.PipelineAst] -or
+                        $node.Extent.Text -notmatch '^\$\w+\.ToArray\(\)$') { return $false }
+                    # A statement of its own or the value of a return, not a part of an expression.
+                    $node.Parent -is [System.Management.Automation.Language.ReturnStatementAst] -or
+                    ($node.Parent -is [System.Management.Automation.Language.StatementBlockAst] -and
+                    $node.Parent.Parent -isnot [System.Management.Automation.Language.ArrayExpressionAst] -and
+                    $node.Parent.Parent -isnot [System.Management.Automation.Language.SubExpressionAst])
                 }, $true)
-            foreach ($return in $returns) {
+            foreach ($write in $writes) {
                 $underPassThru = $false
                 $function = $null
-                $parent = $return.Parent
+                $parent = $write.Parent
                 while ($null -ne $parent) {
                     if ($parent -is [System.Management.Automation.Language.IfStatementAst] -and
                         @($parent.Clauses | Where-Object { $_.Item1.Extent.Text -eq '$PassThru' }).Count -gt 0) {
@@ -3259,17 +3263,27 @@ Describe 'Module layout' -Tag 'Unit', 'Contract' {
                     $parent = $parent.Parent
                 }
                 if ($underPassThru -and $null -ne $function) {
-                    '{0}:{1} {2}' -f $Path, $return.Extent.StartLineNumber, $function.Name
+                    '{0}:{1} {2}' -f $Path, $write.Extent.StartLineNumber, $function.Name
                 }
             }
         }
 
-        # The rule itself, on one snippet holding the form it refuses and those it leaves alone.
+        # The rule itself, on one snippet holding the forms it refuses and those it leaves alone.
         $snippet = @(
             'function New-Held {'
             '    param([switch]$PassThru)'
             '    $made = [System.Collections.Generic.List[object]]::new()'
             '    if ($PassThru) { return $made.ToArray() }'
+            '}'
+            'function New-HeldBare {'
+            '    param([switch]$PassThru)'
+            '    $made = [System.Collections.Generic.List[object]]::new()'
+            '    if ($PassThru) { $made.ToArray() }'
+            '}'
+            'function New-Reduced {'
+            '    param([switch]$PassThru)'
+            '    $made = [System.Collections.Generic.List[object]]::new()'
+            '    if ($PassThru) { [PSCustomObject]@{ Made = @($made.ToArray()); First = "$($made.ToArray())" } }'
             '}'
             'function New-Streamed { param([switch]$PassThru) if ($PassThru) { [PSCustomObject]@{ Id = 1 } } }'
             'function New-Summary {'
@@ -3280,7 +3294,7 @@ Describe 'Module layout' -Tag 'Unit', 'Contract' {
         ) -join [Environment]::NewLine
         $snippetAst = [System.Management.Automation.Language.Parser]::ParseInput($snippet, [ref]$null, [ref]$null)
         $found = @(& $findCollectedPassThru $snippetAst 'snippet' | ForEach-Object { ($_ -split ' ', 2)[-1] })
-        ($found -join ',') | Should-Be 'New-Held'
+        ($found -join ',') | Should-Be 'New-Held,New-HeldBare'
 
         $offending = @(
             foreach ($source in $script:ModuleSource) {
