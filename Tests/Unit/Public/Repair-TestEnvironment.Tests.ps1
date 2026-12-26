@@ -197,7 +197,7 @@ AfterAll {
     # so that the file the shuffle runs next does not meet them.
     InModuleScope TestEnvironment {
         Remove-Variable -Scope Script -ErrorAction SilentlyContinue -Name @(
-            'Failing', 'Generated', 'HasResult', 'MissingCheck', 'OwnPassword', 'PasswordFile', 'Passing', 'Ran',
+            'Failing', 'FileName', 'Generated', 'HasResult', 'MissingCheck', 'OwnPassword', 'Passing', 'Ran',
             'Stored', 'Verdicts', 'Verifications'
         )
     }
@@ -456,19 +456,19 @@ Describe 'Repair-TestEnvironment' -Tag 'Unit', 'Public' {
         }
 
         It 'says where the new password of the users is, or nothing, when the repair <Case>' -ForEach @(
-            @{ Case = 'kept it in its result only'; Generated = $true; PasswordFile = $null; Expected = 1 }
-            @{ Case = 'wrote it to a file'; Generated = $true; PasswordFile = 'TestAccountPW-1.txt'; Expected = 0 }
-            @{ Case = 'generated none'; Generated = $false; PasswordFile = $null; Expected = 0 }
+            @{ Case = 'kept it in its result only'; Generated = $true; FileName = $null; Expected = 1 }
+            @{ Case = 'wrote it to a file'; Generated = $true; FileName = 'TestAccountPW-1.txt'; Expected = 0 }
+            @{ Case = 'generated none'; Generated = $false; FileName = $null; Expected = 0 }
         ) {
             InModuleScope TestEnvironment -Parameters @{
-                Generated = $Generated; PasswordFile = $PasswordFile; Expected = $Expected
+                Generated = $Generated; FileName = $FileName; Expected = $Expected
             } {
-                param($Generated, $PasswordFile, $Expected)
+                param($Generated, $FileName, $Expected)
                 $script:Generated = $Generated
-                $script:PasswordFile = $PasswordFile
+                $script:FileName = $FileName
                 Mock New-PingOneEnvironment {
                     $password = if ($script:Generated) { 'stand-in' }
-                    $users = [PSCustomObject]@{ GeneratedPassword = $password; PasswordFile = $script:PasswordFile }
+                    $users = [PSCustomObject]@{ GeneratedPassword = $password; PasswordFile = $script:FileName }
                     [PSCustomObject]@{ Operations = @{ Users = @{ Results = $users } } }
                 }
                 $script:Verdicts.Add($script:Failing)
@@ -484,18 +484,18 @@ Describe 'Repair-TestEnvironment' -Tag 'Unit', 'Public' {
         }
 
         It 'counts the service account passwords that are only in the result when <Case>' -ForEach @(
-            @{ Case = 'none was stored'; Stored = 0; PasswordFile = $null; Unstored = 2 }
-            @{ Case = 'the vault took one'; Stored = 1; PasswordFile = $null; Unstored = 1 }
-            @{ Case = 'the vault took both'; Stored = 2; PasswordFile = $null; Unstored = 0 }
-            @{ Case = 'they are in a file'; Stored = 0; PasswordFile = 'TestAccountPW-1.txt'; Unstored = 0 }
+            @{ Case = 'none was stored'; Stored = 0; FileName = $null; Unstored = 2 }
+            @{ Case = 'the vault took one'; Stored = 1; FileName = $null; Unstored = 1 }
+            @{ Case = 'the vault took both'; Stored = 2; FileName = $null; Unstored = 0 }
+            @{ Case = 'they are in a file'; Stored = 0; FileName = 'TestAccountPW-1.txt'; Unstored = 0 }
         ) {
-            InModuleScope TestEnvironment -Parameters @{ Stored = $Stored; PasswordFile = $PasswordFile; Unstored = $Unstored } {
-                param($Stored, $PasswordFile, $Unstored)
+            InModuleScope TestEnvironment -Parameters @{ Stored = $Stored; FileName = $FileName; Unstored = $Unstored } {
+                param($Stored, $FileName, $Unstored)
                 $script:Stored = $Stored
-                $script:PasswordFile = $PasswordFile
+                $script:FileName = $FileName
                 Mock New-PingOneEnvironment {
                     $accounts = [PSCustomObject]@{
-                        PasswordData = @('one', 'two'); PasswordsStored = $script:Stored; PasswordFile = $script:PasswordFile
+                        PasswordData = @('one', 'two'); PasswordsStored = $script:Stored; PasswordFile = $script:FileName
                     }
                     [PSCustomObject]@{ Operations = @{ ServiceAccounts = @{ Results = $accounts } } }
                 }

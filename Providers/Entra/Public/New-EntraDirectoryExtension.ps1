@@ -260,7 +260,7 @@
     # --- Create again what the directory did not keep ----------------------------------
     # A 201 is not proof. Two creations sent within seconds of each other can be taken by two copies of
     # the directory, and when the copies are brought together one overwrites the list of the other.
-    # Measured on a tenant: of ten created in a row one to six were left, and the lost ones never came
+    # Measured on a tenant: of ten created in a row one to five were left, and the lost ones never came
     # back, neither in a listing nor by their own id. Pauses of five seconds between them still lost
     # two to five. So the directory is given the time to settle, and what is gone is created again.
     # Every round keeps at least one more, so there are as many rounds as attributes at most.

@@ -754,8 +754,8 @@ What they cannot do: there is **no enum type** and **no multi-valued type**.
 >    ExtensionAttribute1..15 can be modified only on windows devices"*, so non-Windows devices are
 >    filtered out rather than left to fail.
 > 4. **A 201 does not mean the attribute was kept.** Ten created in a row on a new application left one
->    to six, with every answer a success, whether they were sent one by one, in one batch or five
->    seconds apart. The lost ones never came back, neither in a listing nor by their id. The command
+>    to five, with every answer a success, whether they were sent one by one or in one batch, and
+>    pauses of five seconds between them left five to eight. The lost ones never came back, neither in a listing nor by their id. The command
 >    therefore lists them until the answers agree and creates the lost ones again, round by round.
 
 ### Authentication strengths

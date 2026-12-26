@@ -175,8 +175,8 @@ function Repair-TestEnvironment {
             $operations['Users'] -is [System.Collections.IDictionary] -and
             $operations['Users'].Contains('Results')) {
             $userResult = $operations['Users']['Results']
-            $inFile = $null -ne $userResult -and $userResult.PSObject.Properties['PasswordFile'] -and
-                $userResult.PasswordFile
+            $inFile = ($null -ne $userResult -and $userResult.PSObject.Properties['PasswordFile'] -and
+                $userResult.PasswordFile)
             if ($null -ne $userResult -and $userResult.PSObject.Properties['GeneratedPassword'] -and
                 $userResult.GeneratedPassword -and -not $inFile) {
                 Write-Warning ('The users that this repair created have a new generated password, not the one ' +

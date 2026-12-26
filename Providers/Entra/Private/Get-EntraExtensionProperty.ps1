@@ -82,8 +82,8 @@ function Get-EntraExtensionProperty {
         $names = [string[]]@($listed | ForEach-Object { [string]$_.name })
         [Array]::Sort($names, [System.StringComparer]::Ordinal)
         $joinedNames = $names -join ','
-        $isSame = $null -ne $lastNames -and
-            [string]::Equals($joinedNames, $lastNames, [System.StringComparison]::Ordinal)
+        $isSame = ($null -ne $lastNames -and
+            [string]::Equals($joinedNames, $lastNames, [System.StringComparison]::Ordinal))
         $agreed = if ($isSame) { $agreed + 1 } else { 1 }
         $lastNames = $joinedNames
         $properties = $listed
