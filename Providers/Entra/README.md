@@ -173,7 +173,12 @@ their keys unencrypted, so off Windows **`New-TestServiceApp` is refused without
 before anything is created. A key that an earlier version stored there is not read, and
 `-CertificateThumbprint` works on Windows only. Connect with `-Interactive` and run
 `New-TestServiceApp -Force -UseSecretStore`: it replaces the app, keeps the new key in the vault and
-removes the old certificate with its key. `-Force` removes the old certificate on Windows too.
+removes the old certificate with its key.
+
+On Windows too, a bootstrap removes the certificate that the old record names, with its key, once the
+new record is written: with `-Force`, which replaces the app, and without it when that app is already
+gone from the tenant. An app deleted in the portal can be restored for 30 days and would need that key,
+so the question and `-WhatIf` name the certificate.
 
 ```powershell
 Connect-TestEnvironment -Provider Entra -TenantId $tenantId -Interactive
