@@ -98,6 +98,10 @@ Describe 'Measure-CommandStyle' -Tag 'Unit', 'Build' {
                 & $script:WriteFixture $fixture '.git/hooks/hook.ps1' @('gci .')
                 & $script:WriteFixture $fixture 'out/staged.ps1' @('gci .')
                 & $script:WriteFixture $fixture 'outline.ps1' @('gci .')
+                # A name that starts with a dot is hidden on Linux and macOS. On Windows it takes the
+                # attribute, so that the listing meets a hidden folder on every platform.
+                $dotFolder = Get-Item -LiteralPath (Join-Path -Path $fixture -ChildPath '.github') -Force
+                $dotFolder.Attributes = $dotFolder.Attributes -bor [System.IO.FileAttributes]::Hidden
 
                 $script:Result = $null
                 if ($null -ne $script:Pwsh) {

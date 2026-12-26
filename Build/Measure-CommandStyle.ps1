@@ -105,8 +105,15 @@ if ($inRepository) {
         })
     $skipped = @($stubRoot)
 } else {
-    $candidates = @(Get-ChildItem -LiteralPath $measureRoot -Recurse -File -Include '*.ps1', '*.psm1' |
-            ForEach-Object { $_.FullName })
+    # -Force, because .github is a hidden folder on Linux and macOS and would be left out there.
+    $listArguments = @{
+        LiteralPath = $measureRoot
+        Include = '*.ps1', '*.psm1'
+        Recurse = $true
+        File = $true
+        Force = $true
+    }
+    $candidates = @(Get-ChildItem @listArguments | ForEach-Object { $_.FullName })
     $skipped = @(
         $stubRoot
         (Join-Path -Path $measureRoot -ChildPath 'out')

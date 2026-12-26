@@ -347,7 +347,8 @@ foreach ($folder in $shipFolders) {
     Copy-Item -LiteralPath $source -Destination $stageModule -Recurse -Force -WhatIf:$false
 }
 
-$staged = Get-ChildItem -LiteralPath $stageModule -Recurse -File
+# -Force, so that a hidden file is named here as well: it is packed like any other.
+$staged = Get-ChildItem -LiteralPath $stageModule -Recurse -File -Force
 $totalKb = [math]::Round(($staged | Measure-Object -Property Length -Sum).Sum / 1KB, 1)
 
 Write-Information "Staged $($staged.Count) file(s), $totalKb KB, to $stageModule" -InformationAction Continue

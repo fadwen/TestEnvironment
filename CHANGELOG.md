@@ -360,6 +360,11 @@ All notable changes to this module are recorded here. Format follows
 
 ### Fixed
 
+- **The scripts under `.github` are measured and tested on Linux and macOS too.** A name that starts with a
+  dot is hidden there, so `Build/Measure-CommandStyle.ps1` left the folder out of its count in a working
+  tree without git, and the contract tests and the analyzer gate did not read it, without a message.
+  `Build/Publish-Module.ps1` now names a hidden file in its list of what it staged. (#437)
+
 - **`New-OktaUser` tries every user when the caller's error preference is `Stop`.** It ended at the
   first user that Okta refused and returned nothing for the ones it had created. The errors are now
   written after the result. (#83)
