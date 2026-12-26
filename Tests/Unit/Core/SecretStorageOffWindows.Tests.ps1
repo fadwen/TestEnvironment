@@ -16,7 +16,9 @@ BeforeDiscovery {
     # The generated stubs have the names of these modules and no manifest.
     $script:HasSecretStore = @(
         foreach ($name in 'Microsoft.PowerShell.SecretManagement', 'Microsoft.PowerShell.SecretStore') {
-            Get-Module -Name $name -ListAvailable | Where-Object { $_.Path -like '*.psd1' } | Select-Object -First 1
+            Get-Module -Name $name -ListAvailable |
+                Where-Object { $_.Path -like '*.psd1' } |
+                Select-Object -First 1
         }
     ).Count -eq 2
 }
@@ -46,8 +48,11 @@ Describe 'Saving a secret off Windows' -Tag 'Unit', 'Private', 'Safety' -Skip:(-
                     Confirm = $false
                 }
 
-                { Export-TestCredentialRecord @exportArgs } |
-                    Should-Throw -FullyQualifiedErrorId 'TestSecretNotEncryptable,*' -ExceptionMessage '*-UseSecretStore*'
+                $expected = @{
+                    FullyQualifiedErrorId = 'TestSecretNotEncryptable,*'
+                    ExceptionMessage = '*-UseSecretStore*'
+                }
+                { Export-TestCredentialRecord @exportArgs } | Should-Throw @expected
             }
 
             Test-Path -LiteralPath $folder | Should-BeFalse
@@ -56,7 +61,7 @@ Describe 'Saving a secret off Windows' -Tag 'Unit', 'Private', 'Safety' -Skip:(-
 
     Context 'Core Functionality' {
 
-        It 'keeps the secret in a SecretStore vault and restricts the record to its owner' -Skip:(-not $script:HasSecretStore) {
+        It 'keeps the secret in a real vault and the record for its owner' -Skip:(-not $script:HasSecretStore) {
             $homePath = Join-Path -Path $TestDrive -ChildPath 'home'
             $null = New-Item -Path $homePath -ItemType Directory
             $recordPath = Join-Path -Path $homePath -ChildPath 'records/record.json'

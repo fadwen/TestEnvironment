@@ -134,7 +134,8 @@ a failing order with the seed from the log or the failure message:
 
 The `desktop` job in CI imports the module under Windows PowerShell 5.1, checks its exports, and then runs
 the whole suite there, shuffled, against the generated stubs alone. The Linux job imports the module
-where none of the RSAT modules can exist, and then runs the suite there too.
+where none of the RSAT modules can exist, and then runs the suite there too, with the real
+SecretManagement and SecretStore.
 
 A test says nothing about the platform unless the platform is its subject:
 
@@ -143,7 +144,11 @@ A test says nothing about the platform unless the platform is its subject:
   module refuses to save a secret outside a vault, so the helper puts a stand-in in place of the
   encryption there. On Windows it does nothing and the real encryption runs.
 - A test about one platform mocks `Get-TestRuntime`, which is the only place the module learns it from.
-- A test of what only Windows has, DPAPI or an access list, is left out elsewhere with `-Skip`.
+- A test of what only Windows has, DPAPI or an access list, is left out elsewhere with `-Skip`. It asks
+  `Test-TestWindowsHost`, in the same helper, dot-sourced in `BeforeDiscovery`.
+- A path that a mock returns and the code under test joins or opens is under `TestDrive:`. `Join-Path`
+  refuses a drive that does not exist, and Linux has no `C:`. A path that is only passed on or printed
+  can be any text.
 - `Core\SecretStorageOffWindows.Tests.ps1` runs the refusal and a real SecretStore on Linux and macOS.
 
 ## What the suites pin

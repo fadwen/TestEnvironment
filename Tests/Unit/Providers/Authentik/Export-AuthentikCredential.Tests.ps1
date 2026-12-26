@@ -2,7 +2,7 @@
 
 <#
     The credential record is the one file this provider writes that an attacker would want.
-    Pinned: the token never sits in it as plaintext where the platform can protect it, the
+    Pinned: the token never sits in it as plaintext, the
     record round-trips through Import unchanged, a SecretStore record holds only a pointer and
     the token comes back from the vault, and the file and its folder are restricted to the
     current user. What Import does with a record it cannot use is in its own suite.
@@ -12,8 +12,11 @@
     Justification = 'A placeholder vault password typed into a test.')]
 param()
 
-# Evaluated at discovery, because -Skip is decided before any BeforeAll runs.
-$script:OnWindows = ($PSVersionTable.PSEdition -eq 'Desktop') -or ($env:OS -eq 'Windows_NT')
+BeforeDiscovery {
+    # Read here, because -Skip is decided before any BeforeAll runs.
+    . (Join-Path -Path $PSScriptRoot -ChildPath '../../../Helpers/StandInEncryption.ps1')
+    $script:OnWindows = Test-TestWindowsHost
+}
 
 BeforeAll {
     $unitRoot = Split-Path -Path (Split-Path -Path $PSScriptRoot -Parent) -Parent

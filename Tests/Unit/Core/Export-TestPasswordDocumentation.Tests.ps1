@@ -7,8 +7,11 @@
     the characters -Path and -FilePath read as wildcards, and it carries each entry.
 #>
 
-# Evaluated at discovery, because -Skip is decided before any BeforeAll runs.
-$script:OnWindows = ($PSVersionTable.PSEdition -eq 'Desktop') -or ($env:OS -eq 'Windows_NT')
+BeforeDiscovery {
+    # Read here, because -Skip is decided before any BeforeAll runs.
+    . (Join-Path -Path $PSScriptRoot -ChildPath '../../Helpers/StandInEncryption.ps1')
+    $script:OnWindows = Test-TestWindowsHost
+}
 
 BeforeAll {
     $moduleRoot = Split-Path -Path (Split-Path -Path (Split-Path -Path $PSScriptRoot -Parent) -Parent) -Parent

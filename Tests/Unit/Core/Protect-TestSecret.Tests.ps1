@@ -11,8 +11,11 @@
     on the shape of the result.
 #>
 
-# Evaluated at discovery, because -Skip is decided before any BeforeAll runs.
-$script:OnWindows = ($PSVersionTable.PSEdition -eq 'Desktop') -or ($env:OS -eq 'Windows_NT')
+BeforeDiscovery {
+    # Read here, because -Skip is decided before any BeforeAll runs.
+    . (Join-Path -Path $PSScriptRoot -ChildPath '../../Helpers/StandInEncryption.ps1')
+    $script:OnWindows = Test-TestWindowsHost
+}
 
 BeforeAll {
     $unitRoot = Split-Path -Path $PSScriptRoot -Parent

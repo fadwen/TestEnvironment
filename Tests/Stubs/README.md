@@ -2,7 +2,7 @@
 
 ## Overview & Purpose
 
-Stand-ins for modules the CI runner does not have, so the suites can run anywhere. Pester
+Stand-ins for modules that a CI runner may not have, so the suites can run anywhere. Pester
 cannot mock a command that does not exist, and the AD provider calls the RSAT
 `ActiveDirectory`, `GroupPolicy` and `DnsServer` cmdlets while the credential code calls
 SecretManagement and SecretStore. On a host without those modules every mock of them would
@@ -11,9 +11,16 @@ AD provider imports RSAT only when it connects.
 
 `Add-ADTestStubPath.ps1` **appends** this directory to `PSModulePath`. Appending rather than
 prepending is deliberate: a host that has the real module keeps using it and the suite
-exercises the true binding surface, while a host without it falls back to the stub. The
-GitHub runners have none of these modules, so they take the stub path; a domain controller
-with RSAT does not.
+exercises the true binding surface, while a host without it falls back to the stub:
+
+| Host | Real modules | Stubs |
+| --- | --- | --- |
+| Windows runner of GitHub | The three commands Windows has | RSAT, SecretManagement and SecretStore |
+| Linux job | SecretManagement and SecretStore | RSAT and the three commands |
+| Domain controller with RSAT and SecretManagement | All | None |
+
+So a test can fail in one job alone, for a parameter that the stub has and the real command does not.
+A stub is the parameters of one version, read on the day it was generated.
 
 The stubs do not weaken the suites. Every command a test relies on is still mocked; the
 stub only makes the command exist so the mock can be attached.
@@ -32,8 +39,10 @@ type ships with PowerShell itself (`SecureString`, `PSCredential`, `bool`, and t
 `Nullable<T>` forms the AD cmdlets use); types that live in the AD assemblies are left off,
 since the runner has no way to load them.
 
-To regenerate, run `Update-ADTestStub.ps1` on a host that has the real modules - a domain
-controller with RSAT and SecretManagement installed:
+To regenerate, run `Update-ADTestStub.ps1` in Windows PowerShell on a host that has the real modules -
+a domain controller with RSAT and SecretManagement installed. PowerShell 7 reaches the Group Policy
+module through a Windows PowerShell session, which loses the parameter types, so the script refuses it.
+Commit every file that changed, because they share one header:
 
 ```powershell
 .\Update-ADTestStub.ps1 -OutputPath .

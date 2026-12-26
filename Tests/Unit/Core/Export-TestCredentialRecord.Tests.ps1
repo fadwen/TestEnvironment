@@ -2,14 +2,17 @@
 
 <#
     The one credential record every provider writes and reads. Pinned here once, so the
-    per-provider suites can be about their own fields: the secret is never on disk readable where
-    the platform can protect it, a vault pointer is written only after the vault is proven usable,
+    per-provider suites can be about their own fields: the secret is never on disk readable, and is
+    refused where the platform cannot protect it, a vault pointer is written only after the vault is proven usable,
     the record is UTF-8 without a byte order mark, and the folder and file are restricted to the
     current user. What is refused on reading is in Import-TestCredentialRecord.Tests.ps1.
 #>
 
-# Evaluated at discovery, because -Skip is decided before any BeforeAll runs.
-$script:OnWindows = ($PSVersionTable.PSEdition -eq 'Desktop') -or ($env:OS -eq 'Windows_NT')
+BeforeDiscovery {
+    # Read here, because -Skip is decided before any BeforeAll runs.
+    . (Join-Path -Path $PSScriptRoot -ChildPath '../../Helpers/StandInEncryption.ps1')
+    $script:OnWindows = Test-TestWindowsHost
+}
 
 BeforeAll {
     $moduleRoot = (Split-Path -Path (Split-Path -Path (Split-Path -Path $PSScriptRoot -Parent) -Parent) -Parent)

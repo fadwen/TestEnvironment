@@ -1,8 +1,11 @@
 #Requires -Modules @{ ModuleName = 'Pester'; ModuleVersion = '6.3.0' }
 
-# Evaluated at discovery, because -Skip is decided before any BeforeAll runs. Remove-Item has
-# -DeleteKey from the certificate drive, which only Windows has, so a mock lacks it elsewhere.
-$script:OnWindows = ($PSVersionTable.PSEdition -eq 'Desktop') -or ($env:OS -eq 'Windows_NT')
+BeforeDiscovery {
+    # Read here, because -Skip is decided before any BeforeAll runs. Remove-Item has -DeleteKey from
+    # the certificate drive, which only Windows has, so a mock lacks it elsewhere.
+    . (Join-Path -Path $PSScriptRoot -ChildPath '../../Helpers/StandInEncryption.ps1')
+    $script:OnWindows = Test-TestWindowsHost
+}
 
 BeforeAll {
     $unitRoot = Split-Path -Path $PSScriptRoot -Parent
@@ -25,7 +28,7 @@ Describe 'Remove-TestCertificate' -Tag 'Unit', 'Private', 'Safety' {
 
     Context 'Core Functionality' {
 
-        It 'deletes the key with the certificate on Windows, by its thumbprint in the personal store' -Skip:(-not $script:OnWindows) {
+        It 'deletes the key with the certificate, by its thumbprint in the store' -Skip:(-not $script:OnWindows) {
             InModuleScope TestEnvironment {
                 Remove-TestCertificate -Thumbprint ('AB12' * 10) -Confirm:$false | Should-BeTrue
 

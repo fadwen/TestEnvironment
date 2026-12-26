@@ -4,9 +4,13 @@
 
 .DESCRIPTION
     Reads the parameter surface of the real ActiveDirectory, GroupPolicy, DnsServer,
-    SecretManagement and SecretStore cmdlets and writes an empty-bodied stub function for
-    each. Run this on a host that actually has those modules - a domain controller with
-    RSAT - then commit the result. See README.md beside this script for why the stubs exist.
+    SecretManagement and SecretStore cmdlets, and of Get-Acl, Set-Acl and Resolve-DnsName, which
+    PowerShell has on Windows only, and writes an empty-bodied stub function for each. Run this on
+    a host that actually has those modules - a domain controller with RSAT - then commit the
+    result. See README.md beside this script for why the stubs exist.
+
+    Run it in Windows PowerShell. PowerShell 7 reaches the Group Policy module through a session of
+    Windows PowerShell, and the commands it gets from there have lost their parameter types.
 
     Parameter types are carried over only where the type ships with PowerShell itself. The
     AD types live in assemblies a CI runner has no way to load, so those parameters are
@@ -42,6 +46,10 @@ param(
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
+
+if ($PSVersionTable.PSEdition -ne 'Desktop') {
+    throw 'Run this script in Windows PowerShell. PowerShell 7 does not see the types of the Group Policy cmdlets.'
+}
 
 # Windows PowerShell 5.1 leaves $PSScriptRoot empty while it binds the defaults of a script run
 # with -File, so the default is set here, where it has its value, and not in the param block.
@@ -110,8 +118,8 @@ $safeType = @(
 $header = @(
     '# GENERATED FILE - do not edit by hand. See Tests/Stubs/README.md.'
     '#'
-    '# A stand-in for a module the CI runner does not have, so the suites can run and'
-    '# Pester can mock commands that would otherwise not exist.'
+    '# A stand-in for commands that a host running the suites may not have, so they can run'
+    '# there and Pester can mock commands that would otherwise not exist.'
     '# Every function is empty: it exists only to reproduce the real binding surface,'
     '# so a call the real cmdlet would reject fails here too. Parameter types are'
     '# carried over wherever the type ships with PowerShell itself.'
@@ -127,15 +135,22 @@ $header = @(
     "    Justification = 'Mirrors the real cmdlet parameter set; the stub stores nothing.')]"
     "[Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingPlainTextForPassword', '',"
     "    Justification = 'Mirrors the real cmdlet parameter set; the stub stores nothing.')]"
+)
+
+# For the set whose commands PowerShell itself has on Windows. No other set has such a name.
+$builtInSuppression = @(
     "[Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidOverwritingBuiltInCmdlets', '',"
     "    Justification = 'A stub has the name of the cmdlet that it stands in for.')]"
-    'param()'
-    ''
 )
 
 foreach ($moduleName in $sets.Keys) {
     $lines = [System.Collections.Generic.List[string]]::new()
-    $header | ForEach-Object { $lines.Add($_) }
+    foreach ($line in $header) { $lines.Add($line) }
+    if ($moduleName -eq 'WindowsOnlyCommand') {
+        foreach ($line in $builtInSuppression) { $lines.Add($line) }
+    }
+    $lines.Add('param()')
+    $lines.Add('')
 
     foreach ($name in $sets[$moduleName]) {
         $cmd = Get-Command $name
@@ -189,7 +204,10 @@ foreach ($moduleName in $sets.Keys) {
     if ($PSCmdlet.ShouldProcess($outDir, 'Write stub module')) {
         $null = New-Item -ItemType Directory -Force -Path $outDir
         $target = Join-Path -Path $outDir -ChildPath "$moduleName.psm1"
-        Set-Content -LiteralPath $target -Value ($lines -join "`n") -Encoding UTF8
+        # Without a byte order mark and with one kind of line ending, which is what git stores, so
+        # that a stub whose cmdlets did not change is not a changed file.
+        $target = $PSCmdlet.GetUnresolvedProviderPathFromPSPath($target)
+        [System.IO.File]::WriteAllText($target, ($lines -join "`n") + "`n", [System.Text.UTF8Encoding]::new($false))
         Write-Verbose "Wrote $target"
     }
 }

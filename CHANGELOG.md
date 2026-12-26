@@ -323,6 +323,10 @@ All notable changes to this module are recorded here. Format follows
   encrypt, and restricts its files with `chmod`; until now a test on Windows could only pretend to be
   there. On Linux the suite now also sees the real refusal, and saves a secret in a real SecretStore
   vault. (#436)
+- **The seed files in the package have CRLF line endings.** The generators write them so, but the
+  release was built from a checkout that had LF, and a file regenerated from the installed module
+  then differed in every line. `.gitattributes` now fixes them for every checkout. `Import-Csv` reads
+  both alike, so a seed is the same. (#436)
 - **The unit run has a time budget.** `Tests/Invoke-UnitTest.ps1` warns when the tests take longer
   than 0.18 seconds for each test that ran on PowerShell 7 or 0.20 on Windows PowerShell, the
   slowest of 585 runs measured on CI, and fails a quarter over that. The budget grows with the suite: a

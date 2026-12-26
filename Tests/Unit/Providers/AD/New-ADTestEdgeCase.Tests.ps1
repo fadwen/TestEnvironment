@@ -8,9 +8,18 @@
     or an attribute written to an object of somebody else is the fault these tests look for.
 #>
 
-# Evaluated at discovery, because -Skip is decided before any BeforeAll runs. .NET makes a security
-# identifier on Windows only, and nothing can stand in for the type.
-$script:OnWindows = ($PSVersionTable.PSEdition -eq 'Desktop') -or ($env:OS -eq 'Windows_NT')
+BeforeDiscovery {
+    # Read here, because -Skip is decided before any BeforeAll runs. .NET makes a security identifier
+    # on Windows only, and nothing can stand in for the type.
+    . (Join-Path -Path $PSScriptRoot -ChildPath '../../../Helpers/StandInEncryption.ps1')
+    $script:OnWindows = Test-TestWindowsHost
+    $script:RefusedCase = @(
+        @{ EdgeCase = 'AclDelegation'; Command = 'Get-Acl' }
+        @{ EdgeCase = 'AclDelegation'; Command = 'Set-Acl' }
+        @{ EdgeCase = 'OrphanedSid'; Command = 'Get-Acl' }
+        @{ EdgeCase = 'OrphanedSid'; Command = 'Set-Acl' }
+    )
+}
 
 BeforeAll {
     $moduleRoot = (Split-Path -Path (Split-Path -Path (Split-Path -Path (Split-Path -Path $PSScriptRoot -Parent) -Parent) -Parent) -Parent)
@@ -275,16 +284,16 @@ Describe 'New-ADTestEdgeCase' -Tag 'Unit', 'Public', 'Safety' {
             }
         }
 
-        It 'reports <EdgeCase> as failed, and does not list it as created, when <Command> is refused' -Skip:(-not $script:OnWindows) -ForEach @(
-            @{ EdgeCase = 'AclDelegation'; Command = 'Get-Acl' }
-            @{ EdgeCase = 'AclDelegation'; Command = 'Set-Acl' }
-            @{ EdgeCase = 'OrphanedSid'; Command = 'Get-Acl' }
-            @{ EdgeCase = 'OrphanedSid'; Command = 'Set-Acl' }
-        ) {
+        It 'reports <EdgeCase> as failed, and not as created, when <Command> is refused' -ForEach (
+            $script:RefusedCase
+        ) -Skip:(-not $script:OnWindows) {
             InModuleScope TestEnvironment -Parameters @{ EdgeCase = $EdgeCase; Command = $Command } {
                 param($EdgeCase, $Command)
                 Mock $Command { Write-Error 'Access is denied.' }
-                $result = New-ADTestEdgeCase -EdgeCase $EdgeCase -PassThru -Confirm:$false -ErrorAction SilentlyContinue
+                $runArgs = @{
+                    EdgeCase = $EdgeCase; PassThru = $true; Confirm = $false; ErrorAction = 'SilentlyContinue'
+                }
+                $result = New-ADTestEdgeCase @runArgs
 
                 $result.Errors | Should-BeCollection -Count 1
                 $result.Errors[0] | Should-Be "${EdgeCase}: Access is denied."

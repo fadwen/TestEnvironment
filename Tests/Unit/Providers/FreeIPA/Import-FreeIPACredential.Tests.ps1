@@ -7,7 +7,11 @@
     unchanged is proved by the round trips in Export-FreeIPACredential.Tests.ps1.
 #>
 
-$script:OnWindows = ($PSVersionTable.PSEdition -eq 'Desktop') -or ($env:OS -eq 'Windows_NT')
+BeforeDiscovery {
+    # Read here, because -Skip is decided before any BeforeAll runs.
+    . (Join-Path -Path $PSScriptRoot -ChildPath '../../../Helpers/StandInEncryption.ps1')
+    $script:OnWindows = Test-TestWindowsHost
+}
 
 BeforeAll {
     $unitRoot = Split-Path -Path (Split-Path -Path $PSScriptRoot -Parent) -Parent

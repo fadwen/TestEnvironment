@@ -837,8 +837,11 @@ that 5.1 does not have. The `linux` job runs the suite as well, because the modu
 there on purpose - it refuses to save a secret that it cannot encrypt, and restricts files with chmod -
 and a Windows runner can only pretend. So a test says nothing about the platform unless the platform is
 its subject: one that saves a credential record calls `Set-TestStandInEncryption` from
-`Tests/Helpers/StandInEncryption.ps1`, one about a platform mocks `Get-TestRuntime`, and a path in a mock
-is under `TestDrive:`, never `C:\`, which `Join-Path` refuses there. The build script under `Build/` is 7.6-only, which is fine: it never ships.
+`Tests/Helpers/StandInEncryption.ps1`, one about a platform mocks `Get-TestRuntime`, and one that Windows
+alone can run asks `Test-TestWindowsHost` in the same helper. A path that a mock returns and the code
+under test joins or opens is under `TestDrive:`, because `Join-Path` refuses a drive that does not
+exist, and Linux has no `C:`. A path that is only passed on or printed can be any text. The build script
+under `Build/` is 7.6-only, which is fine: it never ships.
 
 ## Checks
 

@@ -79,9 +79,8 @@ Describe 'Saved OneLogin app secrets' -Tag 'Unit', 'Private', 'Safety' {
 
                     $path = Join-Path -Path $script:CredentialRoot -ChildPath 'contoso.onelogin-app.4001.json'
                     Test-Path -LiteralPath $path | Should-BeTrue
-                    if ($env:OS -eq 'Windows_NT') {
-                        [IO.File]::ReadAllText($path).Contains($secret) | Should-BeFalse -Because 'on Windows the secret is DPAPI-protected'
-                    }
+                    [IO.File]::ReadAllText($path).Contains($secret) |
+                        Should-BeFalse -Because 'the record holds the secret protected'
 
                     $records = @(Get-OneLoginAppSecretRecord -Subdomain contoso)
                     $records.Count | Should-Be 1
