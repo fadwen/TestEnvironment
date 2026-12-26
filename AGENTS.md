@@ -7,7 +7,7 @@ It covers the invariants that look wrong or arbitrary until you know why and are
 accident: why `RequiredModules` is empty, why the AD commands carry a `Test` infix and the others
 do not, why help is compiled and stale help is a hard failure, which safety properties have no
 parameter on purpose, and what teardown has to prove before it deletes anything. It also lists the
-four checks to run and the compatibility both editions of PowerShell are held to.
+checks to run and the compatibility both editions of PowerShell are held to.
 
 General PowerShell conventions - module structure, comment-based help, Pester, error handling -
 are not there. They come from
