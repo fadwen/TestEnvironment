@@ -1422,7 +1422,7 @@ provider does not have fails at binding rather than being quietly dropped.</maml
           <maml:name>EntraEnvironmentReport</maml:name>
         </dev:type>
         <maml:description>
-          <maml:para>The Entra report, when -PassThru is supplied: Provider, Target, GeneratedOn, the provider's own facts, Counts, Sections, and one property per section. A manager, licence list, member count or app assignment that Graph refused to give is `$null`, and the Unread property of its row names it. Without -PassThru the report is written to the console or to the file named, and nothing reaches the pipeline.</maml:para>
+          <maml:para>The Entra report, when -PassThru is supplied: Provider, Target, GeneratedOn, the provider's own facts, Counts, Sections, and one property per section. A manager, licence list, member count or app assignment that Graph refused to give is `$null`, and the Unread property of its row names it. When the role eligibilities could not be read, the RoleEligibilities section, its entry in Counts and RoleEligibilityCount are `$null`, and not empty or 0. Without -PassThru the report is written to the console or to the file named, and nothing reaches the pipeline.</maml:para>
         </maml:description>
       </command:returnValue>
       <command:returnValue>
@@ -19726,9 +19726,12 @@ application deleted in the portal can be restored for 30 days and would need tha
 and -WhatIf name the certificate.
 
 When the previous record keeps its key in a vault, the question and -WhatIf name that key as well. The new
-key is written over it when it goes to the same vault. When it goes to another vault or to the
-certificate store, the old key and the password that unwraps it are removed from their vault once the new
-record is written.</maml:para>
+key is written over it when it goes to a SecretStore vault, also under another -VaultName, because
+SecretStore has one store for each user and two vault names are two names for it. When it goes to the
+certificate store, or when one of the two vaults belongs to another extension, the old key and the
+password that unwraps it are removed from their vault once the new record is written. A SecretStore with a
+password of its own needs -VaultPassword for that removal, also without -UseSecretStore; without it the
+key stays, and a warning names it.</maml:para>
     </maml:description>
     <command:syntax>
       <command:syntaxItem>
