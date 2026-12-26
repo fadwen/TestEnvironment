@@ -40,10 +40,16 @@ All notable changes to this module are recorded here. Format follows
 
   The private key of the Entra service app is one of these secrets. It goes to the certificate store,
   which .NET keeps on Linux as files that hold their keys unencrypted. A key that an earlier version put
-  there still connects, now with a warning that names the command to replace it. The commands that
+  there could never be used to connect, because the module finds a certificate by its thumbprint on
+  Windows only. A connect now says that, and names `New-TestServiceApp -Force -UseSecretStore`, which
+  replaces the app and removes the old certificate with its key. The commands that
   `Connect-TestEnvironment -Provider Entra -Interactive` suggests carry the switch where it is
   required. (#427)
 
+- **The compiled help is built with PlatyPS 1.0.4 exactly.** `Build/Build-Help.ps1` accepted any version
+  from 1.0.3 up and used the newest one installed, while CI installed 1.0.3. The script and the
+  workflows now name one version, so a contributor has to install 1.0.4 before the help builds; a
+  newer version can stay beside it. The compiled help does not change. (#426)
 - **The path commands and `Where-Object` are called with named parameters throughout.** A contract
   test refuses a positional argument to `Join-Path`, `Split-Path` or `Where-Object` in the module, its
   scripts and its tests, and another in every documented example, apart from one script block given to
@@ -337,8 +343,14 @@ All notable changes to this module are recorded here. Format follows
 - **A Graph request that runs out of retries says why.** On Entra, a request in a batch that still failed
   after the last pass was reported as `Still failing after 5 retry pass(es)`, with no status. The error
   now carries the status and the text of Graph's last answer, so a throttled request can be told from
-  one that names an object Graph has not replicated yet. The error about users that could not be tagged
+  one that names an object Graph has not replicated yet. The error about an object that may have been
+  created, because the connection dropped, now says why it dropped. The error about users that could not be tagged
   and the warning about members that could not be read name the reason too. (#420)
+
+- **A Graph request that the answer to a batch leaves out is no longer lost.** On Entra such a request gave
+  no result at all, so a seed could not report the user or group behind it and a teardown listed the
+  object neither as removed nor as failed. It is sent again when that is safe, and a creation is
+  reported as one that may have been made. (#420)
 
 - **The Active Directory steps keep nothing of a call once it has returned.** The user, device, group,
   service account and edge case steps and the teardown kept their counts and errors in the module's

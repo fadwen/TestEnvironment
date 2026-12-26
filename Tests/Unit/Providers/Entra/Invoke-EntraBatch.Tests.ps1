@@ -30,8 +30,8 @@ AfterAll {
     # so that the file the shuffle runs next does not meet them.
     InModuleScope TestEnvironment {
         Remove-Variable -Scope Script -ErrorAction SilentlyContinue -Name @(
-            'Pass', 'Requests', 'SentBatches', 'TestCalls', 'TestConnection', 'TestMayHaveRun',
-            'TestStatus'
+            'FirstAnswer', 'Pass', 'Requests', 'SentBatches', 'TestCalls', 'TestConnection',
+            'TestMayHaveRun', 'TestMessage', 'TestStatus'
         )
     }
 }
@@ -573,14 +573,20 @@ Describe 'Invoke-EntraBatch' -Tag 'Unit' {
             }
 
             It 'keeps the error of a batch call that failed on the last pass, with <Case>' -ForEach @(
-                @{ Case = 'a status'; Status = 503; Expected = 'HTTP 503, the batch call failed' }
-                @{ Case = 'no answer at all'; Status = 0; Expected = 'the batch call failed' }
+                # The messages Invoke-EntraRequest gives: with a status it is already in the text.
+                @{ Case = 'a status'; Status = 503
+                    Message = 'Graph POST v1.0/$batch failed with HTTP 503: serviceUnavailable: The service is unavailable.'
+                }
+                @{ Case = 'no answer at all'; Status = 0
+                    Message = 'Graph POST v1.0/$batch failed: No such host is known. (graph.example.com:443)'
+                }
             ) {
-                InModuleScope TestEnvironment -Parameters @{ Status = $Status; Expected = $Expected } {
-                    param($Status, $Expected)
+                InModuleScope TestEnvironment -Parameters @{ Status = $Status; Message = $Message } {
+                    param($Status, $Message)
                     $script:TestStatus = $Status
+                    $script:TestMessage = $Message
                     Mock Invoke-EntraRequest {
-                        $failure = [System.Exception]::new('the batch call failed')
+                        $failure = [System.Exception]::new($script:TestMessage)
                         $failure.Data['EntraMayHaveRun'] = $true
                         $failure.Data['EntraStatusCode'] = $script:TestStatus
                         throw $failure
@@ -596,7 +602,7 @@ Describe 'Invoke-EntraBatch' -Tag 'Unit' {
 
                     $result | Should-BeCollection -Count 1
                     $result[0].Status | Should-Be $Status
-                    $result[0].Error | Should-Be "Still failing after 2 pass(es). Last answer: $Expected"
+                    $result[0].Error | Should-Be "Still failing after 2 pass(es). Last answer: $Message"
                 }
             }
 
@@ -686,8 +692,65 @@ Describe 'Invoke-EntraBatch' -Tag 'Unit' {
                     $notSent = @($result | Where-Object { -not $_.Success })
                     $notSent.Count | Should-Be 1
                     $notSent[0].Reference | Should-Be 'make'
-                    $notSent[0].Error | Should-BeLikeString '*may have created its object*'
+                    $notSent[0].Error | Should-BeLikeString '*may have created its object*connection reset'
                     @($result | Where-Object -Property Success).Count | Should-Be 5
+                }
+            }
+
+            It 'gives one result for each request when the answer <Case>, and creates nothing twice' -ForEach @(
+                # Of the six requests, the first is the creation.
+                @{ Case = 'holds the creation only'; FirstAnswer = @('0'); Again = 5; Failed = 0 }
+                @{ Case = 'leaves out the creation'; FirstAnswer = @('1', '2', '3', '4', '5'); Again = 0; Failed = 1 }
+                @{ Case = 'is empty'; FirstAnswer = @(); Again = 5; Failed = 1 }
+                @{ Case = 'holds no list of responses'; FirstAnswer = $null; Again = 5; Failed = 1 }
+            ) {
+                $case = @{ FirstAnswer = $FirstAnswer; Again = $Again; Failed = $Failed }
+                InModuleScope TestEnvironment -Parameters $case {
+                    param($FirstAnswer, $Again, $Failed)
+                    $script:Pass = 0
+                    $script:FirstAnswer = $FirstAnswer
+                    Mock Invoke-EntraRequest {
+                        $script:Pass++
+                        $script:SentBatches.Add(@($Body.requests))
+                        if ($script:Pass -eq 1 -and $null -eq $script:FirstAnswer) { return [PSCustomObject]@{} }
+                        $answered = @($Body.requests | Where-Object {
+                                $script:Pass -gt 1 -or $script:FirstAnswer -contains $_.id
+                            } | ForEach-Object { [PSCustomObject]@{ id = $_.id; status = 200; body = $null } })
+                        [PSCustomObject]@{ responses = $answered }
+                    }
+
+                    $result = @(Invoke-EntraBatch -Connection $script:TestConnection -WarningAction SilentlyContinue -Request $script:Requests)
+
+                    $result | Should-BeCollection -Count 6
+                    @($result.Reference | Select-Object -Unique) | Should-BeCollection -Count 6
+                    $repeated = @($script:SentBatches | Select-Object -Skip 1 | ForEach-Object { $_ })
+                    $repeated | Should-BeCollection -Count $Again
+                    @($repeated | Where-Object { $_.method -eq 'POST' -and $_.url -notlike '*/$ref' }) |
+                        Should-BeCollection -Count 0
+                    $failures = @($result | Where-Object { -not $_.Success })
+                    $failures | Should-BeCollection -Count $Failed
+                    if ($Failed) {
+                        $failures[0].Reference | Should-Be 'make'
+                        $failures[0].Error |
+                            Should-BeLikeString '*may have created its object*held no response for this request.'
+                    }
+                }
+            }
+
+            It 'takes the 404 to a repeated DELETE as done when the first answer left the DELETE out' {
+                InModuleScope TestEnvironment {
+                    $script:Pass = 0
+                    Mock Invoke-EntraRequest {
+                        $script:Pass++
+                        if ($script:Pass -eq 1) { return [PSCustomObject]@{ responses = @() } }
+                        [PSCustomObject]@{ responses = @([PSCustomObject]@{ id = '0'; status = 404; body = $null }) }
+                    }
+
+                    $result = @(Invoke-EntraBatch -Connection $script:TestConnection -WarningAction SilentlyContinue -Request @(
+                            [PSCustomObject]@{ Reference = 'r1'; Method = 'DELETE'; Url = '/users/1' }))
+
+                    $result | Should-BeCollection -Count 1
+                    $result[0].Success | Should-BeTrue
                 }
             }
 

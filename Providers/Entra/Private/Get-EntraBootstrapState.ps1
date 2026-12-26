@@ -106,16 +106,24 @@ function Get-EntraBootstrapState {
 
     $recordMatches = [bool]($record -and ($applications.ClientId -contains $record.clientId))
 
+    # Outside Windows the module does not read a key from the certificate store, so a record that
+    # names one there is no way to connect, although an earlier version wrote it.
+    $platform = (Get-TestRuntime).Platform
+    $keyReadable = [bool]($record -and ($keyProtection -eq 'SecretStore' -or $platform -eq 'Windows'))
+
     # --- The scenario ----------------------------------------------------------------------
-    $connectCommand = if ($record -and $keyProtection -eq 'SecretStore') {
+    $connectCommand = if (-not $keyReadable) {
+        $null
+    } elseif ($keyProtection -eq 'SecretStore') {
         "Connect-TestEnvironment -Provider Entra -TenantId $tenantId -UseSecretStore"
-    } elseif ($record) {
-        "Connect-TestEnvironment -Provider Entra -TenantId $tenantId -ClientId $($record.clientId) -CertificateThumbprint $($record.certificateThumbprint)"
-    } else { $null }
+    } else {
+        ("Connect-TestEnvironment -Provider Entra -TenantId $tenantId -ClientId $($record.clientId) " +
+            "-CertificateThumbprint $($record.certificateThumbprint)")
+    }
 
     $scenario = if (-not $tenantChecked) {
         'Unknown'
-    } elseif ($recordMatches) {
+    } elseif ($recordMatches -and $keyReadable) {
         'ReadyToConnect'
     } elseif ($applications.Count -gt 0) {
         'AppWithoutCredential'
@@ -126,8 +134,8 @@ function Get-EntraBootstrapState {
     }
 
     # Off Windows the bootstrap is refused without the switch, so the command shown has it.
-    $platform = (Get-TestRuntime).Platform
-    $bootstrap = if ($platform -eq 'Windows') { 'New-TestServiceApp' } else { 'New-TestServiceApp -UseSecretStore' }
+    $bootstrap = 'New-TestServiceApp'
+    if ($platform -ne 'Windows') { $bootstrap = "$bootstrap -UseSecretStore" }
 
     $commands = switch ($scenario) {
         'ReadyToConnect' {
@@ -135,8 +143,9 @@ function Get-EntraBootstrapState {
         }
         'AppWithoutCredential' {
             # -Force, because the application exists and New-TestServiceApp refuses to replace
-            # one without it. The private key it was created with is not on this machine, so
-            # replacing it is the only way to a credential that works here.
+            # one without it. The private key it was created with is not on this machine, or is
+            # where the module does not read it, so replacing it is the only way to a credential
+            # that works here.
             @("$bootstrap -Force")
         }
         'StaleRecord' {
