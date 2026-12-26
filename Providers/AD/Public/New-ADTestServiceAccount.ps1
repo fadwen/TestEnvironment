@@ -25,7 +25,11 @@
         [switch]$GlobalVault,
 
         [Parameter()]
-        [switch]$ExportPasswordFile
+        [switch]$ExportPasswordFile,
+
+        [Parameter()]
+        [ValidateNotNullOrEmpty()]
+        [string]$ExportFilePath
     )
 
     begin {
@@ -389,6 +393,9 @@
             }
             if ($VaultPassword) {
                 $keepParams.VaultPassword = $VaultPassword
+            }
+            if ($ExportFilePath) {
+                $keepParams.ExportFilePath = $ExportFilePath
             }
             $kept = Save-ADTestServiceAccountPassword @keepParams
             $passwordFile = $kept.PasswordFile

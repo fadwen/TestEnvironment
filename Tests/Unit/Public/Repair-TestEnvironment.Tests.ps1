@@ -197,7 +197,7 @@ AfterAll {
     # so that the file the shuffle runs next does not meet them.
     InModuleScope TestEnvironment {
         Remove-Variable -Scope Script -ErrorAction SilentlyContinue -Name @(
-            'Failing', 'HasResult', 'MissingCheck', 'Passing', 'Ran', 'Verdicts', 'Verifications'
+            'Failing', 'Generated', 'HasResult', 'MissingCheck', 'Passing', 'Ran', 'Verdicts', 'Verifications'
         )
     }
 }
@@ -421,6 +421,30 @@ Describe 'Repair-TestEnvironment' -Tag 'Unit', 'Public' {
                 }
                 $errors | Should-BeCollection -Count 1
                 $errors[0].Exception.Message | Should-Be 'The users step failed.'
+            }
+        }
+
+        It 'says where the new password of the users is only when the repair generated one: <Generated>' -ForEach @(
+            @{ Generated = $true; Expected = 1 }
+            @{ Generated = $false; Expected = 0 }
+        ) {
+            InModuleScope TestEnvironment -Parameters @{ Generated = $Generated; Expected = $Expected } {
+                param($Generated, $Expected)
+                $script:Generated = $Generated
+                Mock New-PingOneEnvironment {
+                    $password = if ($script:Generated) { 'stand-in' }
+                    $users = [PSCustomObject]@{ GeneratedPassword = $password }
+                    [PSCustomObject]@{ Operations = @{ Users = @{ Results = $users } } }
+                }
+                $script:Verdicts.Add($script:Failing)
+                $script:Verdicts.Add($script:Passing)
+
+                $null = Repair-TestEnvironment -WarningVariable warnings -WarningAction SilentlyContinue
+
+                @($warnings) | Should-BeCollection -Count $Expected
+                if ($Expected) {
+                    "$($warnings[0])" | Should-BeLikeString '*SeedResult.Operations.Users.Results.GeneratedPassword*'
+                }
             }
         }
 

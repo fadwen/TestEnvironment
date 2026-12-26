@@ -1,7 +1,7 @@
 #Requires -Modules @{ ModuleName = 'Pester'; ModuleVersion = '6.3.0' }
 
 <#
-    The file of generated service account passwords. It is written after the accounts exist, into
+    The file of generated account passwords. It is written after the accounts exist, into
     a folder the caller chooses, so a folder the write cannot reach loses the only copy of them.
     What is pinned: the file is written where it was asked for, also when the folder's name holds
     the characters -Path and -FilePath read as wildcards, and it carries each entry.
@@ -11,7 +11,7 @@
 $script:OnWindows = ($PSVersionTable.PSEdition -eq 'Desktop') -or ($env:OS -eq 'Windows_NT')
 
 BeforeAll {
-    $moduleRoot = (Split-Path -Path (Split-Path -Path (Split-Path -Path (Split-Path -Path $PSScriptRoot -Parent) -Parent) -Parent) -Parent)
+    $moduleRoot = Split-Path -Path (Split-Path -Path (Split-Path -Path $PSScriptRoot -Parent) -Parent) -Parent
     . (Join-Path -Path $moduleRoot -ChildPath 'Tests\Stubs\Add-ADTestStubPath.ps1')
 
     if (-not (Get-Module TestEnvironment)) {
@@ -30,7 +30,7 @@ AfterAll {
 }
 
 
-Describe 'Export-ADTestPasswordDocumentation' -Tag 'Unit', 'Private', 'Safety' {
+Describe 'Export-TestPasswordDocumentation' -Tag 'Unit', 'Private', 'Safety' {
 
     Context 'Core Functionality' {
 
@@ -43,11 +43,11 @@ Describe 'Export-ADTestPasswordDocumentation' -Tag 'Unit', 'Private', 'Safety' {
 
             $written = InModuleScope TestEnvironment -Parameters @{ Folder = $folder } {
                 $entry = @{
-                    ServiceAccountName = 'ZZ-TEST-svc-example'
+                    AccountName = 'ZZ-TEST-svc-example'
                     Password = ConvertTo-TestSecureString -PlainText 'example-value'
                     CreatedDate = [datetime]'2026-01-02T03:04:05'
                 }
-                Export-ADTestPasswordDocumentation -PasswordData @($entry) -OutputDirectory $Folder -ErrorAction Stop
+                Export-TestPasswordDocumentation -PasswordData @($entry) -OutputDirectory $Folder -ErrorAction Stop
             }
 
             $written = @($written)
@@ -65,9 +65,9 @@ Describe 'Export-ADTestPasswordDocumentation' -Tag 'Unit', 'Private', 'Safety' {
         It 'leaves out an entry whose password is text, since an entry holds a SecureString' {
             $written = InModuleScope TestEnvironment -Parameters @{ Folder = $TestDrive } {
                 $entries = @(
-                    @{ ServiceAccountName = 'ZZ-TEST-svc-text'; Password = 'plain-text-value' }
+                    @{ AccountName = 'ZZ-TEST-svc-text'; Password = 'plain-text-value' }
                     @{
-                        ServiceAccountName = 'ZZ-TEST-svc-secure'
+                        AccountName = 'ZZ-TEST-svc-secure'
                         Password = ConvertTo-TestSecureString -PlainText 'example-value'
                     }
                 )
@@ -78,7 +78,7 @@ Describe 'Export-ADTestPasswordDocumentation' -Tag 'Unit', 'Private', 'Safety' {
                     WarningVariable = 'warnings'
                     WarningAction = 'SilentlyContinue'
                 }
-                Export-ADTestPasswordDocumentation @exportArgs
+                Export-TestPasswordDocumentation @exportArgs
                 $script:ExportWarnings = @($warnings | ForEach-Object { "$_" })
             }
             $warned = InModuleScope TestEnvironment { $script:ExportWarnings }
@@ -98,13 +98,46 @@ Describe 'Export-ADTestPasswordDocumentation' -Tag 'Unit', 'Private', 'Safety' {
             $text.Contains('plain-text-value') | Should-BeFalse
         }
 
+        It 'adds to the file of an earlier step, which keeps the passwords it had' {
+            $folder = Join-Path -Path $TestDrive -ChildPath 'one[file]'
+            $null = [System.IO.Directory]::CreateDirectory($folder)
+
+            $written = @(InModuleScope TestEnvironment -Parameters @{ Folder = $folder } {
+                    $first = @{ AccountName = 'first'; Password = ConvertTo-TestSecureString -PlainText 'first-value' }
+                    $second = @{ ServiceName = 'second'; Password = ConvertTo-TestSecureString -PlainText 'second-value' }
+                    $path = Export-TestPasswordDocumentation -PasswordData @($first) -OutputDirectory $Folder -ErrorAction Stop
+                    $path
+                    Export-TestPasswordDocumentation -PasswordData @($second) -FilePath $path -NameProperty 'ServiceName' -ErrorAction Stop
+                })
+
+            $written | Should-BeCollection -Count 2
+            $written[1] | Should-Be $written[0]
+            @(Get-ChildItem -LiteralPath $folder) | Should-BeCollection -Count 1
+            $lines = [System.IO.File]::ReadAllLines($written[0])
+            foreach ($line in 'Account: first', 'Password: first-value', 'Account: second', 'Password: second-value') {
+                $lines | Should-ContainCollection @($line)
+            }
+        }
+
+        It 'creates the file it was told to add to when that is gone' {
+            $path = Join-Path -Path $TestDrive -ChildPath 'gone.txt'
+
+            $written = InModuleScope TestEnvironment -Parameters @{ Path = $path } {
+                $entry = @{ AccountName = 'only'; Password = ConvertTo-TestSecureString -PlainText 'only-value' }
+                Export-TestPasswordDocumentation -PasswordData @($entry) -FilePath $Path -ErrorAction Stop
+            }
+
+            $written | Should-Be $path
+            [System.IO.File]::ReadAllText($path).Contains('Password: only-value') | Should-BeTrue
+        }
+
         It 'restricts the file to the current user' -Skip:(-not $script:OnWindows) {
             $written = InModuleScope TestEnvironment -Parameters @{ Folder = $TestDrive } {
                 $entry = @{
-                    ServiceAccountName = 'ZZ-TEST-svc-example'
+                    AccountName = 'ZZ-TEST-svc-example'
                     Password = ConvertTo-TestSecureString -PlainText 'example-value'
                 }
-                Export-ADTestPasswordDocumentation -PasswordData @($entry) -OutputDirectory $Folder -ErrorAction Stop
+                Export-TestPasswordDocumentation -PasswordData @($entry) -OutputDirectory $Folder -ErrorAction Stop
             }
 
             $acl = Get-Acl -LiteralPath @($written)[0]
@@ -117,6 +150,25 @@ Describe 'Export-ADTestPasswordDocumentation' -Tag 'Unit', 'Private', 'Safety' {
 
     Context 'Error Handling' {
 
+        It 'keeps the file of the earlier step when <Case>' -ForEach @(
+            @{ Case = 'it cannot be restricted'; Restricted = $false; Expected = '*could not be restricted*' }
+            @{ Case = 'the write fails'; Restricted = $true; Expected = '*not enough space*' }
+        ) {
+            $path = Join-Path -Path $TestDrive -ChildPath "kept-$Restricted.txt"
+            [System.IO.File]::WriteAllText($path, 'Password: earlier-value')
+
+            InModuleScope TestEnvironment -Parameters @{ Path = $path; Restricted = $Restricted; Expected = $Expected } {
+                Mock Protect-TestFile { $Restricted }
+                Mock Out-File { throw 'There is not enough space on the disk.' }
+                $entry = @{ AccountName = 'later'; Password = ConvertTo-TestSecureString -PlainText 'later-value' }
+
+                { Export-TestPasswordDocumentation -PasswordData @($entry) -FilePath $Path -ErrorAction Stop } |
+                    Should-Throw -ExceptionMessage $Expected
+            }
+
+            [System.IO.File]::ReadAllText($path) | Should-Be 'Password: earlier-value'
+        }
+
         It 'writes no password to a file it could not restrict, and leaves no file behind' {
             $folder = Join-Path -Path $TestDrive -ChildPath 'unrestricted'
             $null = [System.IO.Directory]::CreateDirectory($folder)
@@ -124,11 +176,11 @@ Describe 'Export-ADTestPasswordDocumentation' -Tag 'Unit', 'Private', 'Safety' {
             InModuleScope TestEnvironment -Parameters @{ Folder = $folder } {
                 Mock Protect-TestFile { $false }
                 $entry = @{
-                    ServiceAccountName = 'ZZ-TEST-svc-example'
+                    AccountName = 'ZZ-TEST-svc-example'
                     Password = ConvertTo-TestSecureString -PlainText 'example-value'
                 }
 
-                { Export-ADTestPasswordDocumentation -PasswordData @($entry) -OutputDirectory $Folder -ErrorAction Stop } |
+                { Export-TestPasswordDocumentation -PasswordData @($entry) -OutputDirectory $Folder -ErrorAction Stop } |
                     Should-Throw -ExceptionMessage '*could not be restricted to the current user*'
             }
 
@@ -143,11 +195,11 @@ Describe 'Export-ADTestPasswordDocumentation' -Tag 'Unit', 'Private', 'Safety' {
                 Mock Protect-TestFile { $true }
                 Mock Out-File { throw 'There is not enough space on the disk.' }
                 $entry = @{
-                    ServiceAccountName = 'ZZ-TEST-svc-example'
+                    AccountName = 'ZZ-TEST-svc-example'
                     Password = ConvertTo-TestSecureString -PlainText 'example-value'
                 }
 
-                { Export-ADTestPasswordDocumentation -PasswordData @($entry) -OutputDirectory $Folder -ErrorAction Stop } |
+                { Export-TestPasswordDocumentation -PasswordData @($entry) -OutputDirectory $Folder -ErrorAction Stop } |
                     Should-Throw -ExceptionMessage '*not enough space on the disk*'
                 Should-Invoke Out-File -Times 1 -Exactly
             }

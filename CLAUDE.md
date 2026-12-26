@@ -548,7 +548,8 @@ help says so.
 A command that runs steps takes each one's result through `Invoke-TestResultCall` in `Core/`, which
 reads it from the pipeline rather than assigning the call and gives back the error beside it. A step
 that writes its result and then ends on its own error under `Stop` would otherwise never assign it,
-and the service account passwords went with it. `New-ADEnvironment` and `Repair-TestEnvironment` use it.
+and the generated passwords of the service accounts and the users went with it. `New-ADEnvironment`,
+`New-OktaEnvironment` and `Repair-TestEnvironment` use it.
 
 Not all of the module is under this rule yet. A contract test holds every AD seed command to writing
 its result outside the `try`, and nothing enforces the rest. The AD steps that `New-ADEnvironment`

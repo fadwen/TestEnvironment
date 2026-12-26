@@ -114,13 +114,30 @@ function Repair-TestEnvironment {
 
         # What ends either call is kept until this command's own result is written. The AD, Entra,
         # PingOne and OneLogin seeds write their result before the errors of their steps, so it is here
-        # also when they end on one, and the passwords of the accounts an AD repair created are nowhere
-        # else. Authentik, FreeIPA and Okta write the error of a step as it fails, and under Stop end
+        # also when they end on one, and the passwords of the accounts and users that a repair created
+        # are nowhere else. Authentik, FreeIPA and Okta write the error of a step as it fails, and under Stop end
         # without a result.
         $passOn = [System.Collections.Generic.List[System.Management.Automation.ErrorRecord]]::new()
         $seedCall = Invoke-TestResultCall -Call { & $seed @seedArguments }
         $result.SeedResult = $seedCall.Result
         if ($null -ne $seedCall.Failure) { $passOn.Add($seedCall.Failure) }
+
+        # Users put back do not get the password of the first seed, which nothing has kept.
+        $operations = $null
+        if ($null -ne $seedCall.Result -and $seedCall.Result.PSObject.Properties['Operations']) {
+            $operations = $seedCall.Result.Operations
+        }
+        if ($operations -is [System.Collections.IDictionary] -and $operations.Contains('Users') -and
+            $operations['Users'] -is [System.Collections.IDictionary] -and
+            $operations['Users'].Contains('Results')) {
+            $userResult = $operations['Users']['Results']
+            if ($null -ne $userResult -and $userResult.PSObject.Properties['GeneratedPassword'] -and
+                $userResult.GeneratedPassword) {
+                Write-Warning ('The users that this repair created have a new generated password, not the one ' +
+                    'of the users that were there. It is only in SeedResult.Operations.Users.Results.' +
+                    'GeneratedPassword of the result.')
+            }
+        }
 
         $verifyCall = Invoke-TestResultCall -Call { & $verify -Quiet -SkipMembership:$SkipMembership }
         $after = $verifyCall.Result

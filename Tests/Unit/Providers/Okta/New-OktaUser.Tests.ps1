@@ -20,6 +20,13 @@ BeforeAll {
     }
 }
 
+AfterAll {
+    # The variable a test writes into the module's scope, which every test file shares.
+    InModuleScope TestEnvironment {
+        Remove-Variable -Scope Script -ErrorAction SilentlyContinue -Name @('SentPasswords')
+    }
+}
+
 
 Describe 'New-OktaUser' -Tag 'Unit', 'Public' {
 
@@ -63,6 +70,67 @@ Describe 'New-OktaUser' -Tag 'Unit', 'Public' {
     }
 
     Context 'Core Functionality' {
+
+        It 'creates every user of a run with one generated password, and another in the next run' -Tag 'Safety' {
+            InModuleScope TestEnvironment {
+                $script:SentPasswords = [System.Collections.Generic.List[string]]::new()
+                Mock Invoke-OktaRequest -ParameterFilter { $Method -eq 'POST' -and $Path -eq '/api/v1/users' } -MockWith {
+                    $script:SentPasswords.Add($Body.credentials.password.value)
+                    [PSCustomObject]@{ id = 'created'; status = 'ACTIVE' }
+                }
+
+                $first = New-OktaUser -UserCount 2 -PassThru -Confirm:$false
+                $null = New-OktaUser -UserCount 2 -PassThru -Confirm:$false
+
+                $script:SentPasswords | Should-BeCollection -Count 4
+                $script:SentPasswords[1] | Should-Be $script:SentPasswords[0]
+                $script:SentPasswords[2] | Should-NotBe $script:SentPasswords[0]
+                $script:SentPasswords[0].Length | Should-Be 16
+                ConvertFrom-TestSecureString -SecureString $first.GeneratedPassword | Should-Be $script:SentPasswords[0]
+            }
+        }
+
+        It 'generates a password that holds no part of a login or a name' {
+            InModuleScope TestEnvironment {
+                Mock New-TestPassword { 'Generated-Value-1' }
+
+                $null = New-OktaUser -UserCount 1 -PassThru -Confirm:$false
+
+                Should-Invoke New-TestPassword -Times 1 -Exactly -ExclusiveFilter {
+                    $NotContaining -contains 'awhitfield' -and $NotContaining -contains 'Whitfield'
+                }
+            }
+        }
+
+        It 'uses the password it was given, and neither returns nor writes it' {
+            InModuleScope TestEnvironment {
+                Mock New-TestPassword { throw 'no password should be generated' }
+                Mock Export-TestPasswordDocumentation { 'C:\out\TestAccountPW.txt' }
+                $own = ConvertTo-TestSecureString -PlainText 'chosen-value'
+
+                $r = New-OktaUser -UserCount 1 -AccountPassword $own -ExportPasswordFile -PassThru -Confirm:$false
+
+                Should-Invoke Invoke-OktaRequest -Times 1 -Exactly -ParameterFilter {
+                    $Path -eq '/api/v1/users' -and $Body.credentials.password.value -ceq 'chosen-value'
+                }
+                $r.GeneratedPassword | Should-BeNull
+                Should-NotInvoke Export-TestPasswordDocumentation
+            }
+        }
+
+        It 'writes the generated password to a file only under -ExportPasswordFile' -Tag 'Safety' {
+            InModuleScope TestEnvironment {
+                Mock Export-TestPasswordDocumentation { 'C:\out\TestAccountPW.txt' }
+
+                $without = New-OktaUser -UserCount 1 -PassThru -Confirm:$false
+                Should-NotInvoke Export-TestPasswordDocumentation
+                $with = New-OktaUser -UserCount 1 -ExportPasswordFile -PassThru -Confirm:$false -WarningAction SilentlyContinue
+
+                $without.PasswordFile | Should-BeNull
+                $with.PasswordFile | Should-Be 'C:\out\TestAccountPW.txt'
+                Should-Invoke Export-TestPasswordDocumentation -Times 1 -Exactly
+            }
+        }
 
         It 'creates every seeded user' {
             InModuleScope TestEnvironment {
@@ -226,6 +294,62 @@ Describe 'New-OktaUser' -Tag 'Unit', 'Public' {
 
                 $result.CreatedUsers | Should-Be 0
                 $result.UpdatedUsers | Should-Be 2
+                # Nobody has the password this run generated.
+                $result.GeneratedPassword | Should-BeNull
+            }
+        }
+    }
+
+    Context 'Error Handling' {
+
+        BeforeEach {
+            InModuleScope TestEnvironment {
+                Mock Export-TestPasswordDocumentation { 'C:\out\TestAccountPW.txt' }
+                Mock Invoke-OktaRequest -ParameterFilter {
+                    $Method -eq 'POST' -and $Path -eq '/api/v1/users' -and $Body.profile.login -like 'awhitfield@*'
+                } -MockWith { throw 'Okta refused the user.' }
+            }
+        }
+
+        It 'goes on past a refused user and keeps the password for a caller that lets it' {
+            InModuleScope TestEnvironment {
+                $output = New-OktaUser -UserCount 3 -ExportPasswordFile -PassThru -Confirm:$false -ErrorAction Continue -WarningAction SilentlyContinue 2>&1
+                $errors = @($output | Where-Object { $_ -is [System.Management.Automation.ErrorRecord] })
+                $results = @($output | Where-Object { $_ -isnot [System.Management.Automation.ErrorRecord] })
+
+                $errors | Should-BeCollection -Count 1
+                $results | Should-BeCollection -Count 1
+                $results[0].CreatedUsers | Should-Be 2
+                Should-Invoke Export-TestPasswordDocumentation -Times 1 -Exactly
+            }
+        }
+
+        It 'keeps the password when every creation failed, because one of them may have made its user' -Tag 'Safety' {
+            InModuleScope TestEnvironment {
+                Mock Invoke-OktaRequest -ParameterFilter { $Method -eq 'POST' -and $Path -eq '/api/v1/users' } -MockWith {
+                    throw 'Okta POST /api/v1/users failed: The connection was closed.'
+                }
+
+                $output = @(New-OktaUser -UserCount 1 -PassThru -Confirm:$false -ErrorAction Continue 2>&1)
+                $results = @($output | Where-Object { $_ -isnot [System.Management.Automation.ErrorRecord] })
+
+                $results | Should-BeCollection -Count 1
+                $results[0].CreatedUsers | Should-Be 0
+                $results[0].GeneratedPassword | Should-HaveType ([System.Security.SecureString])
+            }
+        }
+
+        It 'does the same work for a caller that asked to stop, and ends on the error after the result' {
+            InModuleScope TestEnvironment {
+                $received = [System.Collections.Generic.List[object]]::new()
+                {
+                    New-OktaUser -UserCount 3 -ExportPasswordFile -PassThru -Confirm:$false -ErrorAction Stop -WarningAction SilentlyContinue |
+                        ForEach-Object { $received.Add($_) }
+                } | Should-Throw -ExceptionMessage '*Okta refused the user*'
+
+                $received | Should-BeCollection -Count 1
+                $received[0].CreatedUsers | Should-Be 2
+                Should-Invoke Export-TestPasswordDocumentation -Times 1 -Exactly
             }
         }
     }

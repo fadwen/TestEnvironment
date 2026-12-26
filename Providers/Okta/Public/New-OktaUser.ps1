@@ -5,10 +5,6 @@
         Creates the seeded Okta users from Data\OktaUsers.csv
     #>
 
-    # The justification has to be one string constant: PSScriptAnalyzer rejects a concatenation
-    # in a suppression attribute, and the error it gives says nothing about which one.
-    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingConvertToSecureStringWithPlainText', '',
-        Justification = 'Deliberately weak shared lab password; -AccountPassword overrides it.')]
     [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'Medium')]
     [OutputType('OktaUserResult')]
     param(
@@ -30,21 +26,35 @@
         [string[]]$Tier,
 
         [Parameter()]
-        [switch]$PassThru
+        [switch]$PassThru,
+
+        [Parameter()]
+        [switch]$ExportPasswordFile
     )
 
     $connection = Get-OktaConnection
-
-    $initialPassword = $AccountPassword
-    if (-not $initialPassword) {
-        $initialPassword = ConvertTo-SecureString -String 'Okta-Lab-Passw0rd!2026' -AsPlainText -Force
-    }
-    $plainPassword = ConvertFrom-TestSecureString -SecureString $initialPassword
 
     $csvPath = Join-Path -Path (Get-OktaDataPath) -ChildPath 'OktaUsers.csv'
     $rows = @(Import-Csv -LiteralPath $csvPath -Encoding UTF8 |
             Where-Object { -not $Tier -or $Tier -contains $_.Tier } |
             Select-Object -First $UserCount)
+
+    $initialPassword = $AccountPassword
+    $generatedPassword = $null
+    if (-not $initialPassword) {
+        # An Okta password policy can refuse a password that contains a part of the login or a
+        # name, and one password serves every user here, so it may contain a part of nobody's.
+        $forbidden = @(
+            foreach ($row in $rows) {
+                @($row.LoginPrefix -split '[^A-Za-z0-9]') + $row.FirstName + $row.LastName |
+                    Where-Object { "$_".Length -ge 3 }
+            }
+        )
+        $plainText = New-TestPassword -Length 16 -NotContaining $forbidden
+        $generatedPassword = ConvertTo-TestSecureString -PlainText $plainText
+        $initialPassword = $generatedPassword
+    }
+    $plainPassword = ConvertFrom-TestSecureString -SecureString $initialPassword
 
     $result = [PSCustomObject]@{
         PSTypeName = 'OktaUserResult'
@@ -52,6 +62,8 @@
         CreatedUsers = 0
         UpdatedUsers = 0
         Users = @()
+        GeneratedPassword = $null
+        PasswordFile = $null
         Errors = [System.Collections.Generic.List[string]]::new()
     }
 
@@ -71,6 +83,11 @@
     }
 
     $created = [System.Collections.Generic.List[object]]::new()
+
+    # Whether a user of this run may hold its password. True from the first creation that is sent,
+    # not from the first that succeeds: one whose answer was lost, or that Okta refuses only when it
+    # is sent again after an error, may have made the user.
+    $passwordInUse = $false
 
     foreach ($row in $rows) {
         $login = '{0}@{1}' -f $row.LoginPrefix, $connection.EmailDomain
@@ -177,6 +194,7 @@
                     Query = @{ activate = $activate.ToString().ToLowerInvariant() }
                     Body = $body
                 }
+                $passwordInUse = $true
                 $user = Invoke-OktaRequest @requestArgs
                 $result.CreatedUsers++
                 Write-Verbose "Created $login ($lifecycle)"
@@ -198,14 +216,31 @@
         } catch {
             $message = "Failed to create $login`: $($_.Exception.Message)"
             $result.Errors.Add($message)
-            Write-Error $message
         }
     }
 
     $result.Users = $created.ToArray()
 
+    # A run that only updated users has a password that opens nothing.
+    if ($generatedPassword -and $passwordInUse) {
+        $result.GeneratedPassword = $generatedPassword
+        $saveArgs = @{
+            Password = $generatedPassword
+            ExportPasswordFile = $ExportPasswordFile
+            ResultReturned = $PassThru
+        }
+        $result.PasswordFile = Save-TestUserPassword @saveArgs
+    }
+
     Write-Verbose ("Users: $($result.CreatedUsers) created, $($result.UpdatedUsers) updated, " +
         "$($result.Errors.Count) failed")
 
-    if ($PassThru) { return Complete-TestResult -Result $result }
+    $userErrors = $result.Errors.ToArray()
+    if ($PassThru) { Complete-TestResult -Result $result }
+
+    # Written last: a caller whose error preference is Stop ends the command at the first of them,
+    # and by then every user was tried and the password is kept.
+    foreach ($message in $userErrors) {
+        Write-Error $message
+    }
 }

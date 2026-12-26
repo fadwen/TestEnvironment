@@ -37,6 +37,10 @@ function Save-ADTestServiceAccountPassword {
         Write the passwords as plain text to a file in the current location, restricted to the
         current user. The file holds every generated password readable by whoever can open it.
 
+    .PARAMETER ExportFilePath
+        The file to write to under -ExportPasswordFile, or to add to when the file is there. The
+        seed chooses one path for its user step and this one. Without it a new file is created.
+
     .PARAMETER ResultReturned
         The calling command returns its result, which holds the passwords in PasswordData, to
         its own caller. New-ADTestServiceAccount passes its -PassThru. Only the wording of the
@@ -93,6 +97,9 @@ function Save-ADTestServiceAccountPassword {
 
         [Parameter()]
         [switch]$ExportPasswordFile,
+
+        [Parameter()]
+        [string]$ExportFilePath,
 
         [Parameter()]
         [switch]$ResultReturned,
@@ -155,10 +162,11 @@ function Save-ADTestServiceAccountPassword {
             try {
                 $exportParams = @{
                     PasswordData = $PasswordData
-                    FilePrefix = 'ServiceAccountPW'
+                    NameProperty = 'ServiceAccountName'
                     ErrorAction = 'Stop'
                 }
-                $passwordFile = Export-ADTestPasswordDocumentation @exportParams
+                if ($ExportFilePath) { $exportParams['FilePath'] = $ExportFilePath }
+                $passwordFile = Export-TestPasswordDocumentation @exportParams
                 Write-Warning "The service account passwords were written as plain text to: $passwordFile"
             } catch {
                 Write-Warning "The password file was not written: $($_.Exception.Message)"

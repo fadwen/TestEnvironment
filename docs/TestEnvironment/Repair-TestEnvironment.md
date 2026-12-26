@@ -54,7 +54,9 @@ module owns is teardown's job, with its confirmation, not repair's.
 
 The provider's own switches are not mirrored here: repair runs the steps with their defaults. On Active
 Directory that means no vault and no file: the passwords of service accounts that a repair created are
-only in SeedResult.
+only in SeedResult. On Active Directory and Okta, users that a repair puts back get a newly generated
+password, also when the seed was given one with -AccountPassword. It is only in
+SeedResult.Operations.Users.Results.GeneratedPassword, and a warning says so.
 
 A seed that fails does not cost the repair its result. The second verification runs and the result is
 written. An error that ended the seed or the verification follows the result, as a non-terminating

@@ -5,8 +5,9 @@
 
     .DESCRIPTION
         Seeded accounts need a password because no directory will create a user without
-        one. Nothing is expected to sign in with it, so it is generated, used once, and never
-        returned to the caller or written anywhere.
+        one. This function returns a new one as text and keeps no copy. What becomes of it is the
+        caller's to decide: a user step gives one password to every user of its run, and a service
+        account step one to each account, and both can hand it on in their result or in a file.
 
         Randomness comes from RandomNumberGenerator rather than Get-Random. Get-Random is
         seeded from the system clock and is not a cryptographic source; two accounts created
@@ -53,7 +54,7 @@
 
         DESCRIPTION: Generates a 32-character password meeting directory complexity requirements
         OUTPUT: A random string
-        USE CASE: Called once per seeded user, and discarded immediately afterwards
+        USE CASE: The password of one service account, or of all the users of one run
 
     .NOTES
         Author: Jeffrey Stuhr

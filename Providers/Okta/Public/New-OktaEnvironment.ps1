@@ -40,7 +40,16 @@
         How many of the eight users to create. Lower it if the tenant already holds users.
 
     .PARAMETER AccountPassword
-        Password for the seeded accounts. Defaults to a known, weak, shared lab value.
+        Password for every user this run creates, as a SecureString. Without it the run generates
+        one, a different one each time.
+
+    .PARAMETER ExportPasswordFile
+        Write the password generated for the users as plain text to a file in the current
+        location, named TestAccountPW-<timestamp>.txt and restricted to the current user. Anyone
+        who can open the file can read it. Without this switch it is written nowhere and exists
+        only in the result that -PassThru returns, under Operations.Users.Results.GeneratedPassword.
+        A run that kept it nowhere warns. A later run leaves the password of a user that exists
+        alone.
 
     .PARAMETER SkipLifecycleStates
         Create every user active rather than honouring the suspended and staged states
@@ -199,7 +208,10 @@
         [switch]$ShowProgress,
 
         [Parameter()]
-        [switch]$PassThru
+        [switch]$PassThru,
+
+        [Parameter()]
+        [switch]$ExportPasswordFile
     )
 
     begin {
@@ -258,6 +270,10 @@
             }
         }
 
+        # Whether the password the user step generated is nowhere but in this command's result. A
+        # hashtable, because an assignment to a plain variable inside a script block makes a copy.
+        $passwordState = @{ OnlyInResult = $false }
+
         # Each step is the same shape: attempt, record, keep going. Declaring them as data
         # rather than repeating the try/catch five times keeps the ordering visible, which is
         # the part of this function that actually matters.
@@ -284,7 +300,16 @@
                     if ($AccountPassword) { $userArgs.AccountPassword = $AccountPassword }
                     if ($SkipLifecycleStates) { $userArgs.SkipLifecycleStates = $true }
                     if ($Tier) { $userArgs.Tier = $Tier }
+                    if ($ExportPasswordFile) { $userArgs.ExportPasswordFile = $true }
                     New-OktaUser @userArgs
+                }
+                Then = {
+                    param($r)
+                    $fileProperty = $r.PSObject.Properties['PasswordFile']
+                    $generatedProperty = $r.PSObject.Properties['GeneratedPassword']
+                    $hasFile = $null -ne $fileProperty -and $fileProperty.Value
+                    $passwordState.OnlyInResult = ($null -ne $generatedProperty -and
+                        $generatedProperty.Value -and -not $hasFile)
                 }
                 Report = { param($r) "$($r.CreatedUsers) created, $($r.UpdatedUsers) updated" }
             }
@@ -368,61 +393,78 @@
             }
         )
 
-        $stepNumber = 0
-        foreach ($step in $steps) {
-            $stepNumber++
+        # True once every step has run. An error preference of Stop ends this command at the first
+        # error a step reports, and then no result returns the password of the users.
+        $stepsDone = $false
+        try {
+            $stepNumber = 0
+            foreach ($step in $steps) {
+                $stepNumber++
 
-            if ($step.Key -in $Skip) {
-                Write-TestMessage -Message "$($step.Title) - skipped as requested" -Type Warning
-                continue
-            }
-
-            Write-TestMessage -Message $step.Title -Type Info
-            $results.Operations[$step.Key].Attempted = $true
-            $results.Summary.TotalOperations++
-
-            # Deliberately no ShouldProcess gate here. Every step function implements its own,
-            # and $WhatIfPreference propagates into them, so letting them run is what makes
-            # -WhatIf list the eight users and seventeen groups by name. Gating at this level
-            # instead produced a preview that said only "would perform step 2", which tells you
-            # nothing you did not already know from reading the parameter.
-            try {
-                $stepResult = & $step.Run
-                $results.Operations[$step.Key].Results = $stepResult
-
-                # A step that did not throw has not necessarily worked. Every component function
-                # collects what it could not do into an Errors property and returns normally, so
-                # that one bad row does not abandon the other seventeen - which means "no
-                # exception" says nothing about whether anything was created.
-                #
-                # Counting only thrown exceptions is how a real run reported "Operations
-                # completed: 11/11" and "creation complete" while the custom user type, its ten
-                # schema attributes and the two users belonging to it had all failed. The
-                # errors were sitting in the returned object the whole time; nothing looked.
-                $stepErrors = @()
-                if ($stepResult -and ($stepResult.PSObject.Properties.Name -contains 'Errors')) {
-                    $stepErrors = @($stepResult.Errors)
+                if ($step.Key -in $Skip) {
+                    Write-TestMessage -Message "$($step.Title) - skipped as requested" -Type Warning
+                    continue
                 }
 
-                if ($stepErrors.Count -gt 0) {
-                    $results.Operations[$step.Key].Success = $false
-                    $results.Summary.FailedOperations++
+                Write-TestMessage -Message $step.Title -Type Info
+                $results.Operations[$step.Key].Attempted = $true
+                $results.Summary.TotalOperations++
 
-                    foreach ($stepError in $stepErrors) {
-                        Write-Error "$($step.Title): $stepError"
+                # Deliberately no ShouldProcess gate here. Every step function implements its own,
+                # and $WhatIfPreference propagates into them, so letting them run is what makes
+                # -WhatIf list the eight users and seventeen groups by name. Gating at this level
+                # instead produced a preview that said only "would perform step 2", which tells you
+                # nothing you did not already know from reading the parameter.
+                try {
+                    # The result and the error of a step that ends on one: under Stop the user step
+                    # does, after it wrote the password it generated.
+                    $stepCall = Invoke-TestResultCall -Call $step.Run
+                    $stepResult = $stepCall.Result
+                    $results.Operations[$step.Key].Results = $stepResult
+                    if ($step.ContainsKey('Then') -and $stepResult) { & $step.Then $stepResult }
+
+                    # A step that did not throw has not necessarily worked. Every component function
+                    # collects what it could not do into an Errors property and returns normally, so
+                    # that one bad row does not abandon the other seventeen - which means "no
+                    # exception" says nothing about whether anything was created.
+                    #
+                    # Counting only thrown exceptions is how a real run reported "Operations
+                    # completed: 11/11" and "creation complete" while the custom user type, its ten
+                    # schema attributes and the two users belonging to it had all failed. The
+                    # errors were sitting in the returned object the whole time; nothing looked.
+                    $stepErrors = @()
+                    if ($stepResult -and ($stepResult.PSObject.Properties.Name -contains 'Errors')) {
+                        $stepErrors = @($stepResult.Errors)
                     }
-                } else {
-                    $results.Operations[$step.Key].Success = $true
-                    $results.Summary.SuccessfulOperations++
-                }
+                    if ($null -ne $stepCall.Failure -and $stepErrors.Count -eq 0) { throw $stepCall.Failure }
 
-                if ($ShowProgress -and $stepResult) {
-                    Write-Verbose (& $step.Report $stepResult)
+                    if ($stepErrors.Count -gt 0) {
+                        $results.Operations[$step.Key].Success = $false
+                        $results.Summary.FailedOperations++
+
+                        foreach ($stepError in $stepErrors) {
+                            Write-Error "$($step.Title): $stepError"
+                        }
+                    } else {
+                        $results.Operations[$step.Key].Success = $true
+                        $results.Summary.SuccessfulOperations++
+                    }
+
+                    if ($ShowProgress -and $stepResult) {
+                        Write-Verbose (& $step.Report $stepResult)
+                    }
+                } catch {
+                    if ($null -eq $results.Operations[$step.Key].Results) {
+                        $results.Operations[$step.Key].Results = $_.Exception.Message
+                    }
+                    $results.Summary.FailedOperations++
+                    Write-Error "$($step.Title) failed: $($_.Exception.Message)"
                 }
-            } catch {
-                $results.Operations[$step.Key].Results = $_.Exception.Message
-                $results.Summary.FailedOperations++
-                Write-Error "$($step.Title) failed: $($_.Exception.Message)"
+            }
+            $stepsDone = $true
+        } finally {
+            if ($passwordState.OnlyInResult -and -not ($PassThru -and $stepsDone)) {
+                Write-TestUserPasswordWarning
             }
         }
 

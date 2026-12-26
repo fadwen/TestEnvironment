@@ -3289,6 +3289,14 @@ must survive in any case; -ErrorAction Continue gives the result and the errors 
             <maml:name>System.Security.SecureString</maml:name>
           </dev:type>
         </command:parameter>
+        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="false" position="2" aliases="none">
+          <maml:name>ExportFilePath</maml:name>
+          <maml:description />
+          <command:parameterValue required="true" variableLength="false">string</command:parameterValue>
+          <dev:type>
+            <maml:name>System.String</maml:name>
+          </dev:type>
+        </command:parameter>
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="false" position="named" aliases="none">
           <maml:name>PassThru</maml:name>
           <maml:description />
@@ -3343,11 +3351,24 @@ must survive in any case; -ErrorAction Continue gives the result and the errors 
           <maml:name>System.Management.Automation.SwitchParameter</maml:name>
         </dev:type>
       </command:parameter>
+      <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="false" position="2" aliases="none">
+        <maml:name>ExportFilePath</maml:name>
+        <maml:description>
+          <maml:para>The file to write the passwords to under -ExportPasswordFile, or to add them to when the file is there.
+A whole seed passes one path to New-ADTestUser and to this command, so that one file holds every
+password. The file is restricted to the current user before anything is written. Without this parameter
+a new file is created.</maml:para>
+        </maml:description>
+        <command:parameterValue required="true" variableLength="true">System.String</command:parameterValue>
+        <dev:type>
+          <maml:name>System.String</maml:name>
+        </dev:type>
+      </command:parameter>
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="false" position="Named" aliases="none">
         <maml:name>ExportPasswordFile</maml:name>
         <maml:description>
           <maml:para>Write the generated passwords as plain text to a file in the current location, named
-ServiceAccountPW-&lt;timestamp&gt;.txt and restricted to the current user. Anyone who can open the file
+TestAccountPW-&lt;timestamp&gt;.txt and restricted to the current user. Anyone who can open the file
 can read every password in it. Without this switch nothing is written to disk. A file that cannot
 be restricted to the current user is not written. The switch has an effect only on the run that
 creates the accounts, because an account that already exists is skipped and gets no new password.</maml:para>
@@ -3488,7 +3509,7 @@ $results = New-ADTestServiceAccount -PassThru
 New-ADTestServiceAccount -ExportPasswordFile
 ```</maml:para>
           <maml:para>&#x80;</maml:para>
-          <maml:para>The file is ServiceAccountPW-&lt;timestamp&gt;.txt in the current location, restricted to the current
+          <maml:para>The file is TestAccountPW-&lt;timestamp&gt;.txt in the current location, restricted to the current
 user. A warning names its path.</maml:para>
         </maml:introduction>
         <dev:code />
@@ -3532,7 +3553,12 @@ user. A warning names its path.</maml:para>
 appropriate department OUs and configured with photos, manager relationships, and other attributes.
 
 A user that lost the connection to the directory while it was created, or while its manager was set,
-is tried once more after the batches. What still failed is in Errors.</maml:para>
+is tried once more after the batches. What still failed is in Errors.
+
+Every user of a run gets the same password. Without -AccountPassword the run generates it, a
+different one each time. It is written to a file under -ExportPasswordFile and is in the result
+under -PassThru, in GeneratedPassword. A run with neither warns that the password was not kept. A user
+that exists already is skipped and keeps the password it has.</maml:para>
     </maml:description>
     <command:syntax>
       <command:syntaxItem>
@@ -3569,6 +3595,14 @@ is tried once more after the batches. What still failed is in Errors.</maml:para
             <maml:name>System.String[]</maml:name>
           </dev:type>
         </command:parameter>
+        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="false" position="4" aliases="none">
+          <maml:name>ExportFilePath</maml:name>
+          <maml:description />
+          <command:parameterValue required="true" variableLength="false">string</command:parameterValue>
+          <dev:type>
+            <maml:name>System.String</maml:name>
+          </dev:type>
+        </command:parameter>
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="false" position="named" aliases="none">
           <maml:name>IncludePhotos</maml:name>
           <maml:description />
@@ -3578,6 +3612,13 @@ is tried once more after the batches. What still failed is in Errors.</maml:para
         </command:parameter>
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="false" position="named" aliases="none">
           <maml:name>PassThru</maml:name>
+          <maml:description />
+          <dev:type>
+            <maml:name>System.Management.Automation.SwitchParameter</maml:name>
+          </dev:type>
+        </command:parameter>
+        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="false" position="named" aliases="none">
+          <maml:name>ExportPasswordFile</maml:name>
           <maml:description />
           <dev:type>
             <maml:name>System.Management.Automation.SwitchParameter</maml:name>
@@ -3603,12 +3644,9 @@ is tried once more after the batches. What still failed is in Errors.</maml:para
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="false" position="2" aliases="none">
         <maml:name>AccountPassword</maml:name>
         <maml:description>
-          <maml:para>Password every generated user is created with.</maml:para>
-          <maml:para>A parameter rather than a literal buried in the job script block below, so a caller who wants
-something other than the documented default can say so without editing the module. The default is
-deliberately a known, weak, shared value: these are lab accounts and being able to sign in as one is
-usually the point. Anything random would have to be recorded somewhere to be usable, and this module
-already has a vault for the accounts where that matters - the service accounts.</maml:para>
+          <maml:para>The password every user of this run is created with, as a SecureString. Without it the run generates
+one that holds no part of any seeded user's name, because Windows password complexity refuses such a
+password. A password given here is neither written to a file nor returned.</maml:para>
         </maml:description>
         <command:parameterValue required="true" variableLength="true">System.Security.SecureString</command:parameterValue>
         <dev:type>
@@ -3630,6 +3668,31 @@ consume more resources.</maml:para>
         <maml:name>Confirm</maml:name>
         <maml:description>
           <maml:para>Prompts you for confirmation before running the cmdlet.</maml:para>
+        </maml:description>
+        <dev:type>
+          <maml:name>System.Management.Automation.SwitchParameter</maml:name>
+        </dev:type>
+      </command:parameter>
+      <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="false" position="4" aliases="none">
+        <maml:name>ExportFilePath</maml:name>
+        <maml:description>
+          <maml:para>The file to write the password to under -ExportPasswordFile, or to add it to when the file is there.
+A whole seed passes one path to this command and to New-ADTestServiceAccount, so that one file holds
+every password. The file is restricted to the current user before anything is written. Without this
+parameter a new file is created.</maml:para>
+        </maml:description>
+        <command:parameterValue required="true" variableLength="true">System.String</command:parameterValue>
+        <dev:type>
+          <maml:name>System.String</maml:name>
+        </dev:type>
+      </command:parameter>
+      <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="false" position="Named" aliases="none">
+        <maml:name>ExportPasswordFile</maml:name>
+        <maml:description>
+          <maml:para>Write the password that the run generated as plain text to a file in the current location, named
+TestAccountPW-&lt;timestamp&gt;.txt and restricted to the current user. Anyone who can open the file can
+read the password. Without this switch nothing is written to disk. A file that cannot be restricted to
+the current user is not written, and nor is one for a run that found every user there already.</maml:para>
         </maml:description>
         <dev:type>
           <maml:name>System.Management.Automation.SwitchParameter</maml:name>
@@ -3757,6 +3820,30 @@ New-ADTestUser -WhatIf
         <maml:introduction>
           <maml:para>```powershell
 $results = New-ADTestUser -PassThru -BatchSize 10
+```</maml:para>
+        </maml:introduction>
+        <dev:code />
+        <dev:remarks />
+      </command:example>
+      <command:example>
+        <maml:title>--------- Example 5: Creates users and writes the password they share to a file ---------</maml:title>
+        <maml:introduction>
+          <maml:para>```powershell
+New-ADTestUser -ExportPasswordFile
+```</maml:para>
+          <maml:para>&#x80;</maml:para>
+          <maml:para>The file is TestAccountPW-&lt;timestamp&gt;.txt in the current location, restricted to the current user. A
+warning names its path.</maml:para>
+        </maml:introduction>
+        <dev:code />
+        <dev:remarks />
+      </command:example>
+      <command:example>
+        <maml:title>--------- Example 6: Creates users with a password of your own ---------</maml:title>
+        <maml:introduction>
+          <maml:para>```powershell
+$password = Read-Host 'Lab password' -AsSecureString
+New-ADTestUser -AccountPassword $password
 ```</maml:para>
         </maml:introduction>
         <dev:code />
@@ -15267,7 +15354,11 @@ Both of those were
   resolve.
 
 The function is re-runnable. An existing login is updated rather than duplicated, which matters when
-a seed run fails partway and you want to fix the cause and run it again rather than tear down first.</maml:para>
+a seed run fails partway and you want to fix the cause and run it again rather than tear down first.
+
+Every user of a run gets the same password. Without -AccountPassword the run generates it, a
+different one each time. It is written to a file under -ExportPasswordFile and is in the result
+under -PassThru, in GeneratedPassword. A run with neither warns that the password was not kept.</maml:para>
     </maml:description>
     <command:syntax>
       <command:syntaxItem>
@@ -15311,6 +15402,13 @@ a seed run fails partway and you want to fix the cause and run it again rather t
           </dev:type>
         </command:parameter>
         <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="false" position="named" aliases="none">
+          <maml:name>ExportPasswordFile</maml:name>
+          <maml:description />
+          <dev:type>
+            <maml:name>System.Management.Automation.SwitchParameter</maml:name>
+          </dev:type>
+        </command:parameter>
+        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="false" position="named" aliases="none">
           <maml:name>WhatIf</maml:name>
           <maml:description />
           <dev:type>
@@ -15330,9 +15428,9 @@ a seed run fails partway and you want to fix the cause and run it again rather t
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="false" position="1" aliases="none">
         <maml:name>AccountPassword</maml:name>
         <maml:description>
-          <maml:para>Password for the seeded accounts, as a SecureString. Defaults to a known, shared, weak value. That
-is deliberate: these are lab accounts and being able to sign in as one is usually the point. Pass
-your own to override it.</maml:para>
+          <maml:para>The password every user of this run is created with, as a SecureString. Without it the run generates
+one that holds no part of any seeded user's login or name. A password given here is neither written to
+a file nor returned. A user that exists already keeps the password it has.</maml:para>
           <maml:para>A password is always set, even on the staged user, because creating an Okta user without credentials
 makes Okta send a real activation email to the address on the profile.</maml:para>
         </maml:description>
@@ -15345,6 +15443,18 @@ makes Okta send a real activation email to the address on the profile.</maml:par
         <maml:name>Confirm</maml:name>
         <maml:description>
           <maml:para>Prompts you for confirmation before running the cmdlet.</maml:para>
+        </maml:description>
+        <dev:type>
+          <maml:name>System.Management.Automation.SwitchParameter</maml:name>
+        </dev:type>
+      </command:parameter>
+      <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="false" position="Named" aliases="none">
+        <maml:name>ExportPasswordFile</maml:name>
+        <maml:description>
+          <maml:para>Write the password that the run generated as plain text to a file in the current location, named
+TestAccountPW-&lt;timestamp&gt;.txt and restricted to the current user. Anyone who can open the file can
+read the password. Without this switch nothing is written to disk. A file that cannot be restricted to
+the current user is not written, and nor is one for a run that only updated users.</maml:para>
         </maml:description>
         <dev:type>
           <maml:name>System.Management.Automation.SwitchParameter</maml:name>
@@ -15460,6 +15570,19 @@ New-OktaUser -UserCount 4 -SkipLifecycleStates -PassThru
 $password = Read-Host 'Lab password' -AsSecureString
 New-OktaUser -AccountPassword $password
 ```</maml:para>
+        </maml:introduction>
+        <dev:code />
+        <dev:remarks />
+      </command:example>
+      <command:example>
+        <maml:title>--------- Example 4: Creates the users and writes the password they share to a file ---------</maml:title>
+        <maml:introduction>
+          <maml:para>```powershell
+New-OktaUser -ExportPasswordFile
+```</maml:para>
+          <maml:para>&#x80;</maml:para>
+          <maml:para>The file is TestAccountPW-&lt;timestamp&gt;.txt in the current location, restricted to the current user. A
+warning names its path.</maml:para>
         </maml:introduction>
         <dev:code />
         <dev:remarks />
@@ -19416,7 +19539,7 @@ provider does not have fails at binding rather than being quietly dropped.</maml
         <maml:description>
           <maml:para>The AD seed result, when -PassThru is mirrored through and supplied: CorrelationId, StartTime, EndTime, Duration, Summary with the operation counts, and Operations with each step's Attempted, Success and Results. Nothing is written to the pipeline without -PassThru.
 
-Every step is run under -ErrorAction Stop as it is under Continue, unless the domain controller stopped answering. A step that wrote its result and then failed keeps that result in Operations, so the service account passwords it generated are there, and the deny-logon policy still follows it. The organisational unit step is the exception: under Stop it ends at the first unit it cannot create and returns no result, and the later steps run against the units that exist. The seed's own error for each failed step is written after the result. Under Continue a step also writes its own error for each object as it runs, so a failed object is named there and again in the seed's error. The same rule about -OutVariable and a pipeline applies as for EntraEnvironmentResult below.</maml:para>
+Every step is run under -ErrorAction Stop as it is under Continue, unless the domain controller stopped answering. A step that wrote its result and then failed keeps that result in Operations, so the passwords it generated for users or service accounts are there, and the deny-logon policy still follows it. The organisational unit step is the exception: under Stop it ends at the first unit it cannot create and returns no result, and the later steps run against the units that exist. The seed's own error for each failed step is written after the result. Under Continue a step also writes its own error for each object as it runs, so a failed object is named there and again in the seed's error. The same rule about -OutVariable and a pipeline applies as for EntraEnvironmentResult below.</maml:para>
         </maml:description>
       </command:returnValue>
       <command:returnValue>
@@ -20033,7 +20156,9 @@ module owns is teardown's job, with its confirmation, not repair's.
 
 The provider's own switches are not mirrored here: repair runs the steps with their defaults. On Active
 Directory that means no vault and no file: the passwords of service accounts that a repair created are
-only in SeedResult.
+only in SeedResult. On Active Directory and Okta, users that a repair puts back get a newly generated
+password, also when the seed was given one with -AccountPassword. It is only in
+SeedResult.Operations.Users.Results.GeneratedPassword, and a warning says so.
 
 A seed that fails does not cost the repair its result. The second verification runs and the result is
 written. An error that ended the seed or the verification follows the result, as a non-terminating
