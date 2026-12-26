@@ -14,7 +14,9 @@ Describe 'ConvertTo-TestConsoleRow' -Tag 'Unit', 'Private' {
 
         It 'writes unknown for what the row names as unread, and leaves the row as it was' {
             InModuleScope TestEnvironment {
-                $row = [PSCustomObject]@{ Name = 'a'; MemberCount = $null; Owner = $null; Unread = @('MemberCount') }
+                $row = [PSCustomObject]@{
+                    Name = 'a'; MemberCount = $null; Owner = $null; Unread = @('MemberCount')
+                }
 
                 $result = @($row | ConvertTo-TestConsoleRow)
 

@@ -35,7 +35,8 @@ function New-AuthentikServiceApp {
         The vault to use with -UseSecretStore.
 
     .PARAMETER VaultPassword
-        The vault's password, when it is not the module default.
+        The password of the SecretStore, when it is not the module default. It is used with
+        -UseSecretStore, and also without it when the old record keeps its token in a vault.
 
     .PARAMETER Force
         Replace an existing service account and mint a new token. The hidden role Authentik may have

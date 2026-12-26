@@ -622,9 +622,10 @@ are then `$null`, and every format says unknown, in the CSV file with the one co
 that some rows are missing from is named in `-PartialSection`: the rows stay and the count is `$null`.
 A value of a row that could not be read is `$null`, named in the row's `Unread` property, which every
 row of a section with such a value has. `Write-TestUnreadWarning` says it once for each kind of read,
-and `ConvertTo-TestConsoleRow` turns it into the word unknown in a console table. A date in the JSON
-goes through `ConvertTo-TestDateText`, because `ConvertTo-Json` on 5.1 writes the one from `Get-Date`
-as an object and any other as `\/Date(...)\/`; in the object it stays a `[datetime]`. The
+and `ConvertTo-TestConsoleRow` turns it into the word unknown in a console table. Every date in a
+file goes through `ConvertTo-TestDateText`: `ConvertTo-Json` on 5.1 writes the one from `Get-Date` as an
+object and any other as `\/Date(...)\/`, and a CSV or an HTML table has it in the culture of the session.
+In the object it stays a `[datetime]`. The
 three parameters are the same on every provider, `-OutputFormat`, `-OutputPath` and `-PassThru`, and
 Entra keeps `-Format` and `-Path` as aliases only so an old call binds; a contract test in
 `Tests/Unit/Public/Get-TestEnvironmentReport.Tests.ps1` holds every provider folder to them. The

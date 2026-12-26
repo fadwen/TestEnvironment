@@ -12,7 +12,8 @@
 #>
 
 BeforeAll {
-    $script:ModuleRoot = Split-Path -Path (Split-Path -Path (Split-Path -Path $PSScriptRoot -Parent) -Parent) -Parent
+    $testRoot = Split-Path -Path (Split-Path -Path $PSScriptRoot -Parent) -Parent
+    $script:ModuleRoot = Split-Path -Path $testRoot -Parent
     . (Join-Path -Path $PSScriptRoot -ChildPath '../../Helpers/AnsweringHost.ps1')
 
     function Invoke-Bootstrap {
@@ -97,8 +98,8 @@ Describe 'The vault secret of a record that a bootstrap replaces' -Tag 'Unit', '
             $run = Invoke-Bootstrap @runArgs -Answer 'No' -LookupFails $false
 
             $run.Question | Should-BeCollection -Count 1
-            $run.Question[0] |
-                Should-BeLikeString "*, and remove the secret 'old-key' of the previous record in vault 'OldVault'*"
+            $expected = "*, and remove the secret 'old-key' of the previous record in vault 'OldVault'*"
+            $run.Question[0] | Should-BeLikeString $expected
             $run.Output | Should-BeCollection -Count 1
             $run.Output[0].Failure | Should-BeNull
             @($run.Output[0].Sent) | Should-BeCollection -Count 0

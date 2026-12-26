@@ -56,6 +56,35 @@ Describe 'Remove-TestReplacedSecret' -Tag 'Unit', 'Private', 'Safety' {
             }
         }
 
+        It 'writes <WarningCount> warning(s) for a secret that is not found in a vault that is <State>' -ForEach @(
+            @{ State = 'registered'; IsRegistered = $true; WarningCount = 0 }
+            @{ State = 'not registered'; IsRegistered = $false; WarningCount = 1 }
+        ) {
+            $case = @{ IsRegistered = $IsRegistered; WarningCount = $WarningCount }
+            InModuleScope TestEnvironment -Parameters $case {
+                param($IsRegistered, $WarningCount)
+                Mock Remove-TestVaultSecret { $false }
+                if ($IsRegistered) {
+                    Mock Get-TestSecretVault { [PSCustomObject]@{ Name = $VaultName } }
+                } else {
+                    Mock Get-TestSecretVault { }
+                }
+                $removeArgs = @{
+                    ReplacedSecret = [PSCustomObject]@{ VaultName = 'Lab'; SecretName = 'key'; Action = 'Remove' }
+                    SecretName = 'key', 'key-password'; Confirm = $false
+                    WarningVariable = 'written'; WarningAction = 'SilentlyContinue'
+                }
+
+                Remove-TestReplacedSecret @removeArgs
+
+                @($written) | Should-BeCollection -Count $WarningCount
+                if ($WarningCount) {
+                    "$($written[0])" |
+                        Should-BeLikeString "*vault 'Lab' is not registered*Register*'key' and 'key-password'*"
+                }
+            }
+        }
+
         It 'removes nothing under -WhatIf' {
             InModuleScope TestEnvironment {
                 $replaced = [PSCustomObject]@{ VaultName = 'Lab'; SecretName = 'key'; Action = 'Remove' }

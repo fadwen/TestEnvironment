@@ -9,9 +9,13 @@ function ConvertTo-TestDateText {
         members that PowerShell added, an object with the keys value, DisplayHint and DateTime. A file
         written there could not be read as one written on the other.
 
-        This function goes through dictionaries, objects and lists, and gives back a copy in which each
-        date is text, with its offset from UTC, so that both editions write the same. Every other value
-        is passed on as it is, and the value that came in is not changed.
+        A date in a CSV or an HTML table is written in the culture of the session, in another form on each
+        edition, and without a word on whether it is UTC.
+
+        This function goes through dictionaries, objects and collections, and gives back a copy in which
+        each date is text, with its offset from UTC, so that both editions write the same in every file. A
+        date that does not say whether it is local or UTC is taken for local. A collection comes back as an
+        array. Every other value is passed on as it is, and the value that came in is not changed.
 
     .PARAMETER InputObject
         The value to copy
@@ -37,8 +41,16 @@ function ConvertTo-TestDateText {
         [object]$InputObject
     )
 
+    # First, because a string is a collection of characters.
+    if ($null -eq $InputObject -or $InputObject -is [string]) { return $InputObject }
+
     if ($InputObject -is [datetime] -or $InputObject -is [System.DateTimeOffset]) {
-        return $InputObject.ToString('o', [System.Globalization.CultureInfo]::InvariantCulture)
+        $date = $InputObject
+        if ($date -is [datetime] -and $date.Kind -eq [System.DateTimeKind]::Unspecified) {
+            # The format writes no offset for such a date.
+            $date = [datetime]::SpecifyKind($date, [System.DateTimeKind]::Local)
+        }
+        return $date.ToString('o', [System.Globalization.CultureInfo]::InvariantCulture)
     }
 
     # The full name of the class: [PSCustomObject] is an accelerator for PSObject, and a string that came
@@ -59,12 +71,12 @@ function ConvertTo-TestDateText {
         return $copy
     }
 
-    if ($InputObject -is [System.Collections.IList]) {
+    if ($InputObject -is [System.Collections.IEnumerable]) {
         $items = [System.Collections.Generic.List[object]]::new()
         foreach ($item in $InputObject) {
             $items.Add((ConvertTo-TestDateText -InputObject $item))
         }
-        # The comma keeps a list of one item, or of none, a list.
+        # The comma keeps a collection of one item, or of none, a collection.
         return , $items.ToArray()
     }
 
