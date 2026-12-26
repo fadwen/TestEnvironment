@@ -660,9 +660,12 @@ Describe 'New-EntraServiceApp' -Tag 'Unit', 'Safety' {
                 InModuleScope TestEnvironment -Parameters @{ Preference = $Preference } {
                     param($Preference)
                     Mock Get-TestSecretVault { throw 'The registry cannot be read.' }
-                    $runArgs = @{ Force = $true; UseSecretStore = $true; VaultName = 'NewVault'; Confirm = $false }
+                    $runArgs = @{
+                        Force = $true; UseSecretStore = $true; VaultName = 'NewVault'; Confirm = $false
+                        ErrorAction = $Preference
+                    }
 
-                    { New-EntraServiceApp @runArgs -ErrorAction $Preference 6>$null } |
+                    { New-EntraServiceApp @runArgs 6>$null } |
                         Should-Throw -ExceptionMessage 'The registry cannot be read.'
 
                     @($script:Calls | Where-Object { $_.Method -ne 'GET' }) | Should-BeCollection -Count 0
