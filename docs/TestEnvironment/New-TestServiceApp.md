@@ -40,6 +40,14 @@ application, and also without -Force when the application is already gone from t
 application deleted in the portal can be restored for 30 days and would need that key, so the question
 and -WhatIf name the certificate.
 
+When the previous record keeps its key in a vault, the question and -WhatIf name that key as well. The new
+key is written over it when it goes to a SecretStore vault, also under another -VaultName, because
+SecretStore has one store for each user and two vault names are two names for it. When it goes to the
+certificate store, or when one of the two vaults belongs to another extension, the old key and the
+password that unwraps it are removed from their vault once the new record is written. A SecretStore with a
+password of its own needs -VaultPassword for that removal, also without -UseSecretStore; without it the
+key stays, and a warning names it.
+
 ## EXAMPLES
 
 ### Example 1: Runs against the connected provider

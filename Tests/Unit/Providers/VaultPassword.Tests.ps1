@@ -209,6 +209,11 @@ BeforeDiscovery {
             Suite = 'Providers/Authentik/New-AuthentikServiceApp'
         }
         @{
+            Command = 'New-EntraServiceApp'
+            Next = 'Remove-TestVaultSecret'
+            Suite = 'Providers/Entra/New-EntraServiceApp'
+        }
+        @{
             Command = 'New-FreeIPAServiceApp'
             Next = 'Export-FreeIPACredential'
             Suite = 'Providers/FreeIPA/New-FreeIPAServiceApp'
