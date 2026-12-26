@@ -149,7 +149,9 @@ Describe 'Get-EntraBootstrapState' -Tag 'Unit' {
         }
 
         It 'names -UseSecretStore in every bootstrap command off Windows, where it is required: <Case>' -ForEach @(
-            @{ Case = 'nothing yet'; HasApp = $false; HasRecord = $false; Expected = @('New-TestServiceApp -UseSecretStore') }
+            @{ Case = 'nothing yet'; HasApp = $false; HasRecord = $false
+                Expected = @('New-TestServiceApp -UseSecretStore')
+            }
             @{ Case = 'an app without a record'; HasApp = $true; HasRecord = $false
                 Expected = @('New-TestServiceApp -UseSecretStore -Force')
             }
@@ -178,7 +180,7 @@ Describe 'Get-EntraBootstrapState' -Tag 'Unit' {
             }
         }
 
-        It 'suggests the replacement and no connect off Windows when the key is in the certificate store: <Case>' -ForEach @(
+        It 'suggests no connect off Windows for a key in the certificate store, only its replacement: <Case>' -ForEach @(
             @{ Case = 'the app is in the tenant'; Readable = $true; Scenario = 'AppWithoutCredential'
                 Expected = @('New-TestServiceApp -UseSecretStore -Force')
             }
@@ -212,8 +214,9 @@ Describe 'Get-EntraBootstrapState' -Tag 'Unit' {
 
                 $state = Get-EntraBootstrapState
 
-                $state.Commands |
-                    Should-BeCollection @('New-TestServiceApp -UseSecretStore', 'New-TestServiceApp -UseSecretStore -Force')
+                $state.Commands | Should-BeCollection @(
+                    'New-TestServiceApp -UseSecretStore', 'New-TestServiceApp -UseSecretStore -Force'
+                )
             }
         }
 
