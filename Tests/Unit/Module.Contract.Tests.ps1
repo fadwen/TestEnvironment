@@ -4344,6 +4344,29 @@ Describe 'Compiled help' -Tag 'Unit', 'Contract' {
         )
         $offending | Should-BeCollection @()
     }
+
+    It 'is built with one exact PlatyPS version, in the workflows and on a workstation' {
+        # The help job compares the compiled file byte for byte, and another PlatyPS may write the
+        # XML differently. A minimum version lets a workstation build with a newer one than CI has.
+        $workflowFolder = Join-Path -Path (Join-Path -Path $script:ModuleRoot -ChildPath '.github') -ChildPath 'workflows'
+        $helpScript = Join-Path -Path (Join-Path -Path $script:ModuleRoot -ChildPath 'Build') -ChildPath 'Build-Help.ps1'
+        $sources = @(Get-ChildItem -LiteralPath $workflowFolder -File | Select-Object -ExpandProperty FullName) + $helpScript
+        $uses = @(
+            foreach ($path in $sources) {
+                foreach ($line in [System.IO.File]::ReadAllLines($path)) {
+                    if ($line -match 'Microsoft\.PowerShell\.PlatyPS') {
+                        $exact = [regex]::Match($line, '(?:PlatyPS -(?:Required)?Version |RequiredVersion = )''?(\d+(?:\.\d+)+)')
+                        [PSCustomObject]@{ Line = $line.Trim(); Version = $exact.Groups[1].Value }
+                    }
+                }
+            }
+        )
+
+        # Two jobs of the quality gates, the release, and the #Requires line and import of the script.
+        $uses | Should-BeCollection -Count 5
+        @($uses | Where-Object { -not $_.Version } | ForEach-Object { $_.Line }) | Should-BeCollection @()
+        @($uses | Select-Object -ExpandProperty Version -Unique) | Should-BeCollection -Count 1
+    }
 }
 
 
