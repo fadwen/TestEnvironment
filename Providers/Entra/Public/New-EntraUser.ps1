@@ -193,7 +193,8 @@
         if ($untagged.Count -gt 0) {
             $errorArgs = @{
                 Message = ("$($untagged.Count) user(s) could not be tagged. They remain identifiable by " +
-                    'their prefixed UPN and their administrative unit, so teardown will still find them.')
+                    'their prefixed UPN and their administrative unit, so teardown will still find them. ' +
+                    "First error: $($untagged[0].Error)")
                 ErrorId = 'EntraUserNotTagged'
                 Category = [System.Management.Automation.ErrorCategory]::WriteError
                 TargetObject = @($untagged.Reference)

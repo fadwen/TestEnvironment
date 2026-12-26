@@ -38,8 +38,10 @@
           safe to send twice go again: a GET or a DELETE, a PATCH or a PUT, which set fixed
           values, and a POST to a $ref, whose repeat Graph answers as already there. Any other
           POST creates an object, and Graph lets two groups, devices, applications or units
-          share a name, so it is reported as a failure whose Error says it may have been done
-          rather than sent twice.
+          share a name, so it is reported as a failure whose Error says it may have been done,
+          and why no answer came, rather than sent twice.
+        - Graph's answer can leave a request out. The batch ran, so that request is treated like
+          one of a batch whose connection dropped.
 
         Failures are reported rather than thrown. At this volume an individual failure is
         expected - a name collision, a licence refused for a user with no usage location - and
@@ -87,7 +89,8 @@
 
     .OUTPUTS
         EntraBatchResult[], one per request, carrying Reference, Success, Status, Body and
-        Error.
+        Error. A request that still failed after the last pass carries the status, body and error
+        of its last answer, and its Error says how many passes it had.
 
     .EXAMPLE
         $requests = foreach ($u in $users) {
@@ -147,13 +150,51 @@
 
     $results = [System.Collections.Generic.List[object]]::new()
     # Each request travels in an envelope of its own, which remembers whether it may already
-    # have run: the caller's objects are not this function's to mark.
+    # have run and what its last answer was: the caller's objects are not this function's to mark.
     $pending = [System.Collections.Generic.List[object]]::new()
-    foreach ($item in $Request) { $pending.Add(@{ Request = $item; MayHaveRun = $false }) }
+    foreach ($item in $Request) {
+        $pending.Add(@{ Request = $item; MayHaveRun = $false; Status = 0; Body = $null; Error = $null })
+    }
 
     $attempt = 0
     $total = $pending.Count
-    $completed = 0
+
+    # Decides what becomes of a request that got no answer of its own, because the batch call
+    # failed or because Graph's answer left the request out. It goes again when the caller's rule
+    # says so, or when it may have run and gives the same result twice. A creation that may have
+    # run is reported instead. Both lists it adds to are changed in place, so a child scope can.
+    $settleUnanswered = {
+        param($Envelope, [bool]$SendAgain, [bool]$MayHaveRun, [int]$Status, [string]$Reason)
+
+        # The rule for a single request cannot tell a write that creates from one that sets a
+        # value; the batch can, from the method and the address.
+        $method = "$($Envelope.Request.Method)"
+        $isReference = $method -eq 'POST' -and "$($Envelope.Request.Url)".EndsWith('/$ref')
+        $repeatable = $method -in 'GET', 'DELETE', 'PATCH', 'PUT' -or $isReference
+
+        if ($SendAgain -or ($MayHaveRun -and $repeatable)) {
+            if ($MayHaveRun) { $Envelope.MayHaveRun = $true }
+            $Envelope.Status = $Status
+            $Envelope.Body = $null
+            $Envelope.Error = $Reason
+            $retryable.Add($Envelope)
+            return
+        }
+
+        $errorText = $Reason
+        if ($MayHaveRun) {
+            $errorText = ("No answer came for this $method, so it may have created its object. It was not " +
+                "sent again, so that the object is not created twice. $Reason")
+        }
+        $results.Add([PSCustomObject]@{
+                PSTypeName = 'EntraBatchResult'
+                Reference = $Envelope.Request.Reference
+                Success = $false
+                Status = $Status
+                Body = $null
+                Error = $errorText
+            })
+    }
 
     while ($pending.Count -gt 0 -and $attempt -lt $MaxRetry) {
         $attempt++
@@ -221,46 +262,35 @@
                 Write-Verbose "Batch call failed: $($_.Exception.Message)"
                 $batchError = $_.Exception.Message
                 foreach ($envelope in $envelopes) {
-                    $method = "$($envelope.Request.Method)"
-                    $sendAgain = Test-TestRequestRetry -ErrorRecord $_ -Method $method -StatusCode $batchStatus
-                    # The rule for a single request cannot tell a write that creates from one that
-                    # sets a value; the batch can, from the method and the address.
-                    $repeatable = $method -in 'PATCH', 'PUT' -or
-                    ($method -eq 'POST' -and "$($envelope.Request.Url)".EndsWith('/$ref'))
-                    if (-not $sendAgain -and $batchMayHaveRun -and $repeatable) { $sendAgain = $true }
-
-                    if (-not $sendAgain) {
-                        if ($batchMayHaveRun) {
-                            $status = 0
-                            $errorText = ('The batch lost its reply, so this ' + $method + ' may have created ' +
-                                'its object. It was not sent again, so that the object is not created twice.')
-                        } else {
-                            $status = $batchStatus
-                            $errorText = $batchError
-                        }
-                        $results.Add([PSCustomObject]@{
-                                PSTypeName = 'EntraBatchResult'
-                                Reference = $envelope.Request.Reference
-                                Success = $false
-                                Status = $status
-                                Body = $null
-                                Error = $errorText
-                            })
-                        $completed++
-                        continue
+                    $retryArgs = @{
+                        ErrorRecord = $_
+                        Method = "$($envelope.Request.Method)"
+                        StatusCode = $batchStatus
                     }
-                    if ($batchMayHaveRun) { $envelope.MayHaveRun = $true }
-                    $retryable.Add($envelope)
+                    $settleArgs = @{
+                        Envelope = $envelope
+                        SendAgain = Test-TestRequestRetry @retryArgs
+                        MayHaveRun = $batchMayHaveRun
+                        Status = $batchStatus
+                        Reason = $batchError
+                    }
+                    & $settleUnanswered @settleArgs
                 }
                 continue
             }
 
-            foreach ($item in @($response.responses)) {
+            $answers = @()
+            if ($null -ne $response -and $response.PSObject.Properties['responses']) {
+                $answers = @($response.responses | Where-Object { $null -ne $_ })
+            }
+            foreach ($item in $answers) {
                 $envelope = $byId[[string]$item.id]
                 if (-not $envelope) {
                     Write-Warning "Batch returned a response with id '$($item.id)', which was not sent. Ignoring it."
                     continue
                 }
+                # What is left here after the loop got no response.
+                $byId.Remove([string]$item.id)
                 $original = $envelope.Request
 
                 $status = [int]$item.status
@@ -312,6 +342,11 @@
                         }
                     }
                     if ($status -ge 500) { $envelope.MayHaveRun = $true }
+                    $envelope.Status = $status
+                    $envelope.Body = $item.body
+                    # An answer without an error of its own is already described by its status.
+                    $envelope.Error = $errorText
+                    if ($errorText -ne "HTTP $status") { $envelope.Error = "HTTP $status, $errorText" }
                     $retryable.Add($envelope)
                     continue
                 }
@@ -330,11 +365,24 @@
                         Body = $item.body
                         Error = $errorText
                     })
+            }
 
-                $completed++
+            # The batch ran, so a request that its answer leaves out is in the position of one whose
+            # reply was lost.
+            for ($i = 0; $i -lt $envelopes.Count; $i++) {
+                if (-not $byId.ContainsKey([string]$i)) { continue }
+                $settleArgs = @{
+                    Envelope = $envelopes[$i]
+                    SendAgain = $false
+                    MayHaveRun = $true
+                    Status = 0
+                    Reason = "Graph's answer to the batch held no response for this request."
+                }
+                & $settleUnanswered @settleArgs
             }
 
             if ($ShowProgress -and $total -gt 0) {
+                $completed = $results.Count
                 $progressArgs = @{
                     Activity = $Activity
                     Status = "$completed of $total"
@@ -358,15 +406,16 @@
     }
 
     # Anything still pending exhausted the retries. Reported as failures rather than dropped,
-    # so a caller counting results always gets one per request it sent.
+    # so a caller counting results always gets one per request it sent. The last answer is what
+    # tells throttling from an object that has not replicated, so it goes with the result.
     foreach ($envelope in $pending) {
         $results.Add([PSCustomObject]@{
                 PSTypeName = 'EntraBatchResult'
                 Reference = $envelope.Request.Reference
                 Success = $false
-                Status = 0
-                Body = $null
-                Error = "Still failing after $MaxRetry retry pass(es)"
+                Status = $envelope.Status
+                Body = $envelope.Body
+                Error = "Still failing after $MaxRetry pass(es). Last answer: $($envelope.Error)"
             })
     }
 

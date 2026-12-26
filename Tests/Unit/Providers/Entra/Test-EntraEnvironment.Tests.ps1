@@ -192,6 +192,26 @@ Describe 'Test-EntraEnvironment' -Tag 'Unit', 'Public' {
             }
         }
 
+        It 'says why the members of a group could not be read, and counts them as missing' {
+            InModuleScope TestEnvironment {
+                Mock Invoke-EntraBatch {
+                    foreach ($item in @($Request)) {
+                        [PSCustomObject]@{
+                            Reference = $item.Reference; Success = $false; Status = 429; Body = $null
+                            Error = 'Still failing after 5 pass(es). Last answer: HTTP 429'
+                        }
+                    }
+                }
+
+                $result = Test-EntraEnvironment -Quiet -WarningVariable warnings -WarningAction SilentlyContinue
+
+                @($warnings) | Should-BeCollection -Count $script:StaticGroups
+                "$($warnings[0])" | Should-BeLikeString 'The members of * counted as missing: *Last answer: HTTP 429'
+                $check = $result.Checks | Where-Object { $_.Name -eq 'Group memberships' }
+                @($check.Missing) | Should-BeCollection -Count $script:ExpectedPairs
+            }
+        }
+
         It 'does not ask for role eligibilities when the connect read that the tenant has no P2, and counts them as none' {
             InModuleScope TestEnvironment {
                 Mock Get-EntraConnection { @{ TenantId = 'tenant-1'; UpnSuffix = 'lab.example.com'; Capabilities = [PSCustomObject]@{ Known = $true; EntraP1 = $false; EntraP2 = $false } } }

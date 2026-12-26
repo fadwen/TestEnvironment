@@ -258,7 +258,7 @@ Describe 'New-EntraUser' -Tag 'Unit', 'Public' {
 
                 $errors = @($output | Where-Object { $_ -is [System.Management.Automation.ErrorRecord] })
                 $errors | Should-BeCollection -Count 1
-                "$($errors[0])" | Should-BeLikeString '2 user(s) could not be tagged.*'
+                "$($errors[0])" | Should-BeLikeString '2 user(s) could not be tagged.*First error: Authorization_RequestDenied'
                 @($output | Where-Object { $_ -isnot [System.Management.Automation.ErrorRecord] }) | Should-BeCollection -Count 2
             }
         }

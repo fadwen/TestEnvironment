@@ -342,6 +342,18 @@ All notable changes to this module are recorded here. Format follows
 
 ### Fixed
 
+- **A Graph request that runs out of retries says why.** On Entra, a request in a batch that still failed
+  after the last pass was reported as `Still failing after 5 retry pass(es)`, with no status. The error
+  now carries the status and the text of Graph's last answer, so a throttled request can be told from
+  one that names an object Graph has not replicated yet. The error about an object that may have been
+  created, because the connection dropped, now says why it dropped. The error about users that could not be tagged
+  and the warning about members that could not be read name the reason too. (#420)
+
+- **A Graph request that the answer to a batch leaves out is no longer lost.** On Entra such a request gave
+  no result at all, so a seed could not report the user or group behind it and a teardown listed the
+  object neither as removed nor as failed. It is sent again when that is safe, and a creation is
+  reported as one that may have been made. (#420)
+
 - **`New-TestServiceApp -Force` on Entra asks one question for the whole replacement.** It asked two, on
   Windows as elsewhere. Declining only the deletion left two apps with one name, and declining only the
   new app left the tenant without one. A No now changes nothing. (#427)
