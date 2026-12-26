@@ -446,6 +446,8 @@ Describe 'Get-OktaEnvironmentReport' -Tag 'Unit', 'Public' {
         It 'names the user type whose schema cannot be read, and gives the attributes no count' {
             InModuleScope TestEnvironment {
                 Mock Invoke-OktaRequest { throw 'HTTP 429' } -ParameterFilter { $Path -like '*/schemas/user/osc1' }
+                $script:hostLines = [System.Collections.Generic.List[string]]::new()
+                Mock Write-TestInformation { $script:hostLines.Add([string]$MessageData) }
 
                 $r = Get-OktaEnvironmentReport -PassThru -WarningVariable warnings -WarningAction SilentlyContinue
 
@@ -456,6 +458,9 @@ Describe 'Get-OktaEnvironmentReport' -Tag 'Unit', 'Public' {
                 @($r.CustomAttributes[1].Unread) | Should-BeCollection @('Name', 'Title', 'Type')
                 @($warnings) | Should-BeCollection -Count 1
                 "$($warnings[0])" | Should-BeLikeString '*schema of 1 out of 2 user type(s)*HTTP 429'
+                $console = $script:hostLines -join "`n"
+                $console | Should-MatchString 'Custom attributes \(unknown across all schemas\):'
+                $console | Should-MatchString 'oktalabContractor +unknown +unknown +unknown'
             }
         }
     }
