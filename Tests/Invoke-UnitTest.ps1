@@ -43,6 +43,9 @@ in a runspace of its own, and the run fails on any that a test added, changed or
 not put back. The contract suite makes the same comparison before its forced import, which would
 otherwise discard what the files before it left.
 
+Several runs can be started side by side. Each has a process, a profile folder and a coverage file
+of its own, and Pester's TestRegistry plugin, whose keys all runs would share, is off.
+
 The order of files, blocks and tests is shuffled on every run, and the seed is printed at the
 start and repeated in the failure message. Pass it back with -ShuffleSeed to repeat an order.
 
@@ -193,9 +196,19 @@ if (-not $env:TESTENVIRONMENT_UNIT_PROFILE) {
         $parentFailure.Add($profileFailure)
     }
     $output = $null
-    if ($resultPath -and (Test-Path -LiteralPath $resultPath)) {
-        $output = Import-Clixml -LiteralPath $resultPath
-        Remove-Item -LiteralPath $resultPath
+    if ($resultPath) {
+        try {
+            if (Test-Path -LiteralPath $resultPath) {
+                $output = Import-Clixml -LiteralPath $resultPath
+            }
+        } catch {
+            $parentFailure.Add("The result of the run could not be read: $($_.Exception.Message)")
+        } finally {
+            $leftBehind = Remove-UnitTestRunFile -LiteralPath $resultPath
+        }
+        if ($leftBehind) {
+            Write-Warning $leftBehind
+        }
     }
     if ($parentFailure.Count -gt 0) {
         throw ($parentFailure -join ' ')
@@ -228,14 +241,13 @@ if (-not $PSBoundParameters.ContainsKey('ShuffleSeed')) {
     $seed = Get-Random -Minimum 1 -Maximum 2147483647
 }
 
-$configuration = New-PesterConfiguration
-$configuration.Run.Path = $testPath
-$configuration.Run.PassThru = $true
-$configuration.Run.Shuffle = $true
-$configuration.Run.ShuffleSeed = $seed
-$configuration.Output.Verbosity = $Verbosity
+$configurationParameters = @{
+    Path = $testPath
+    ShuffleSeed = $seed
+    Verbosity = $Verbosity
+}
 if ($TagFilter) {
-    $configuration.Filter.Tag = $TagFilter
+    $configurationParameters['TagFilter'] = $TagFilter
 }
 
 if ($Coverage) {
@@ -248,11 +260,10 @@ if ($Coverage) {
         'Providers/*/Initialize.ps1'
     )
     $coveragePaths = Resolve-UnitTestCoveragePath -RepositoryRoot $repositoryRoot -Pattern $coveragePatterns
-    $configuration.CodeCoverage.Enabled = $true
-    $configuration.CodeCoverage.Path = @($coveragePaths)
-    $configuration.CodeCoverage.CoveragePercentTarget = $MinimumCoverage
-    $configuration.CodeCoverage.OutputPath = Join-Path -Path ([System.IO.Path]::GetTempPath()) -ChildPath 'TestEnvironment-coverage.xml'
+    $configurationParameters['CoveragePath'] = @($coveragePaths)
+    $configurationParameters['MinimumCoverage'] = $MinimumCoverage
 }
+$configuration = Get-UnitTestConfiguration @configurationParameters
 
 Write-Information "PowerShell $($PSVersionTable.PSVersion), Pester $PesterVersion, shuffle seed $seed"
 
@@ -267,7 +278,19 @@ Write-Information "PowerShell $($PSVersionTable.PSVersion), Pester $PesterVersio
 #
 # Invoke-UnitTestRun also collects the warnings and errors that reached Invoke-Pester's warning
 # and error streams, printing each as it arrives, so the run can fail on them below.
-$run = Invoke-UnitTestRun -ScriptBlock { Invoke-Pester -Configuration $configuration }
+#
+# Pester writes the coverage report to a file as well. The figures are read from its result, so the
+# file, which has a name of its own for each run, does not outlive the run.
+try {
+    $run = Invoke-UnitTestRun -ScriptBlock { Invoke-Pester -Configuration $configuration }
+} finally {
+    if ($Coverage) {
+        $leftBehind = Remove-UnitTestRunFile -LiteralPath $configuration.CodeCoverage.OutputPath.Value
+        if ($leftBehind) {
+            Write-Warning $leftBehind
+        }
+    }
+}
 $result = $run.Result
 
 $runFailure = Get-UnitTestRunFailure -Result $result -TestPath $testPath -Seed $seed

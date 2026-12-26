@@ -910,6 +910,12 @@ person's credential records. Before the backstop each suite that reached a crede
 read it on a workstation (#401). The stubs stay, because a suite run alone through `Invoke-Pester`
 has no backstop.
 
+Several runs may be started side by side, and they share nothing: the telemetry mutex, Pester's
+registry key and the coverage file were each shared once. PowerShell's telemetry is off in the new
+process; `Get-UnitTestConfiguration` turns off the TestRegistry plugin, which makes the keys of every
+run under the one key `HKCU:\Software\Pester`, so no test may use the `TestRegistry:` drive; and it
+gives each coverage report a name of its own, which the runner removes when the run ends.
+
 No test prints a `WARNING:` line, and `Invoke-UnitTest.ps1` fails a run in which one does, through
 `Get-UnitTestWarningFailure` in `Tests/Helpers/UnitTestGate.ps1`; the runner's own over-budget
 warning is not a test's and does not count. A test whose warning is the behaviour under test
