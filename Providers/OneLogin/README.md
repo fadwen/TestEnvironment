@@ -102,6 +102,11 @@ the connection has been proved, with the secret protected by DPAPI on Windows, o
 vault with `-UseSecretStore`, which is required on Linux and macOS. `-UseStoredCredential` reads it
 back on later runs. `Disconnect-TestEnvironment` revokes the token, which otherwise lives ten hours.
 
+Saving again replaces the record. When the old one kept its secret in a vault, that secret is removed
+once the new record is written, unless the new one was stored in its place, and a warning names one that
+was left. A SecretStore with a password of its own needs `-VaultPassword` for that, also without
+`-UseSecretStore`.
+
 ## 🛡️ Ownership
 
 Nothing is deleted for matching a name, and this provider has to prove more than most, because a

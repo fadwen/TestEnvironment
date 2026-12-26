@@ -64,7 +64,9 @@ function Connect-PingOneEnvironment {
         only way to save it off Windows.
 
     .PARAMETER VaultPassword
-        The vault's password, when the secret is in a vault whose password is not a default.
+        The password of the SecretStore, when it is not the module default. It is used to read or
+        store the secret there, and with -SaveSecret also without -UseSecretStore when the old record
+        keeps its secret in a vault.
 
     .PARAMETER AuthEnvironmentId
         The environment the worker application lives in, when that is not the one being seeded.

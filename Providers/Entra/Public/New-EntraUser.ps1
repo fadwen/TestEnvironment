@@ -185,6 +185,8 @@
         $batchArgs = @{
             Request = @($tagRequests)
             Connection = $connection
+            # A user created moments before is a 404 to a copy of the directory it has not reached.
+            RetryOnNotFound = $true
             Activity = 'Tagging users'
             ShowProgress = $ShowProgress
         }
@@ -236,8 +238,7 @@
             $batchArgs = @{
                 Request = $managerRequests.ToArray()
                 Connection = $connection
-                # Both ends were created moments before, and Graph answers 404 for a user who has not
-                # reached the copy of the directory that takes the request.
+                # For the same reason, and here there are two users who may not have arrived.
                 RetryOnNotFound = $true
                 Activity = 'Setting managers'
                 ShowProgress = $ShowProgress

@@ -23,7 +23,10 @@ function Export-TestEnvironmentReport {
         the section. A section that could be read in part has a count of $null and its rows: they are
         written as they are, and the HTML page has the same heading and a warning above them.
 
-        JSON is the whole object, with every date as ISO 8601 text on both editions. CSV is a folder
+        Every date in a file is ISO 8601 text with its offset from UTC, whatever the format, the edition and
+        the culture of the session.
+
+        JSON is the whole object. CSV is a folder
         with one file per section, named by the prefix and the section, an empty file for an empty
         section, so the folder always holds one file per section. HTML is one page with a heading and a
         table per section. In the CSV and HTML rows a multi-valued column is joined with a semicolon and
@@ -89,17 +92,16 @@ function Export-TestEnvironmentReport {
     if (-not $reportTitle) { $reportTitle = '{0} Test Environment Report' -f $Report.Provider }
     $sections = @($Report.Sections)
 
-    # A row as a table can hold it: scalars as they are, lists joined, objects as compact JSON.
+    # A row as a table can hold it: scalars as they are, dates as text, lists joined, objects as JSON.
     $flatten = {
         param($row)
         $flat = [ordered]@{}
         foreach ($property in $row.PSObject.Properties) {
-            $value = $property.Value
+            $value = ConvertTo-TestDateText -InputObject $property.Value
             if ($null -eq $value -or $value -is [string] -or $value -is [ValueType]) {
                 $flat[$property.Name] = $value
             } elseif ($value -is [System.Collections.IDictionary] -or $value -is [PSCustomObject]) {
-                $flat[$property.Name] = (ConvertTo-TestDateText -InputObject $value |
-                        ConvertTo-Json -Compress -Depth 5)
+                $flat[$property.Name] = $value | ConvertTo-Json -Compress -Depth 5
             } elseif ($value -is [System.Collections.IEnumerable]) {
                 $flat[$property.Name] = (@($value | ForEach-Object { [string]$_ }) -join '; ')
             } else {
@@ -173,7 +175,7 @@ tr:nth-child(even) td { background: #fafbfc; }
             if ($Report.PSObject.Properties['Prefix'] -and $Report.Prefix) {
                 $meta.Add(('Prefix {0}' -f (& $encode $Report.Prefix)))
             }
-            $meta.Add(('Generated {0}' -f (& $encode $Report.GeneratedOn)))
+            $meta.Add(('Generated {0}' -f (& $encode (ConvertTo-TestDateText -InputObject $Report.GeneratedOn))))
 
             $body = [System.Collections.Generic.List[string]]::new()
             $body.Add(('<h1>{0}</h1>' -f (& $encode $reportTitle)))

@@ -14,7 +14,11 @@ Describe 'Get-TestVaultSecretName' -Tag 'Unit', 'Private', 'Safety' {
 
         It 'names the provider, the host and the account' {
             InModuleScope TestEnvironment {
-                $nameArgs = @{ Provider = 'Okta'; BaseUrl = 'https://lab.okta.com:8443/admin'; Account = 'client-1' }
+                $nameArgs = @{
+                    Provider = 'Okta'
+                    BaseUrl = 'https://lab.okta.com:8443/admin'
+                    Account = 'client-1'
+                }
                 Get-TestVaultSecretName @nameArgs | Should-Be 'OktaEnvironment-lab.okta.com-client-1'
             }
         }

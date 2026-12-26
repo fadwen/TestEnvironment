@@ -7,7 +7,8 @@ function Remove-TestReplacedSecret {
         Called last, when the new secret and its record are saved. It removes the secret that
         Get-TestReplacedSecret found when its Action is Remove, and does nothing when the new secret was
         stored in its place. A secret that is left, because its record named no service or another one, or
-        because the removal failed, is a warning that names the vault and the secret. It is no error: the
+        because the removal failed, is a warning that names the vault and the secret. So is one in a vault
+        that is no longer registered, because it can still be in the store behind it. It is no error: the
         new credential works, and the warning is what says where the old one is.
 
     .PARAMETER ReplacedSecret
@@ -68,6 +69,7 @@ function Remove-TestReplacedSecret {
     if (-not $PSCmdlet.ShouldProcess("$vault\$nameText", "Remove the $What")) { return }
 
     try {
+        $isRegistered = $true
         foreach ($name in $names) {
             $removeArgs = @{
                 VaultName = $vault
@@ -77,7 +79,16 @@ function Remove-TestReplacedSecret {
             }
             if (Remove-TestVaultSecret @removeArgs) {
                 Write-Verbose "Removed '$name', the $What, from vault '$vault'"
+            } elseif ($null -eq (Get-TestSecretVault -VaultName $vault)) {
+                # The answer is the same for a secret that is gone and for a vault that is not registered.
+                $isRegistered = $false
+                break
             }
+        }
+        if (-not $isRegistered) {
+            Write-Warning ("The $What was not removed, because its vault '$vault' is not registered, and no " +
+                "record names it any more. It can still be in the store behind that vault. Register the vault " +
+                "again with Register-SecretVault, then remove $nameText with Remove-Secret.")
         }
     } catch {
         Write-Warning ("Could not remove the $What from vault '$vault', and no record names it any more. " +
