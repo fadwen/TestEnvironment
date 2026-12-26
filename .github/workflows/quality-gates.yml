@@ -1,6 +1,7 @@
 # Quality gates for TestEnvironment.
 #
-# Five jobs, because the module makes five claims that fail in different places:
+# Six jobs. Five hold claims of the module that fail in different places, and one scans the
+# repository for credentials:
 #
 #   tests     Windows, PowerShell 7. Pester and PSScriptAnalyzer. Every Graph call, RSAT cmdlet
 #             and Okta request in the suite is mocked, so it reaches no tenant, no domain and
@@ -31,6 +32,15 @@
 #             'TestEnvironment-Help.xml' while most documentation writes '-help.xml'. On
 #             Windows that mismatch is invisible; on Linux the lookup silently fails and
 #             every command loses its help.
+#
+#   credentials Ubuntu. Scans every commit of every branch and tag, and the files of the
+#             checkout, for credentials with gitleaks. A credential that was committed stays in
+#             the repository after the commit that removes it, so the scan reads the history and
+#             not only the files. It is a job of this workflow and not a workflow of its own so
+#             that release.yml, which calls this one, cannot publish past it. A pull request runs
+#             its own copy of the script, .gitleaks.toml and .gitleaksignore, so a change can
+#             leave out the finding that it adds: every run writes a warning, "Left out of this
+#             scan", that says how much is left out.
 
 name: 'Quality Gates'
 
@@ -300,3 +310,37 @@ jobs:
               throw 'MAML help was not served on a case-sensitive filesystem.'
           }
           Write-Host 'All commands served full help from MAML.'
+
+  credentials:
+    name: 'Credential scan'
+    runs-on: ubuntu-latest
+
+    # The scanner is pinned by its version and by the SHA256 of its release archive for the
+    # runner, because a release tag can be moved to other content. Change the two together, and
+    # read what the new version reports in the same change: the built-in rules belong to it. The
+    # names of these values hold no word such as credential, key or token, because beside a long
+    # value a scanner takes such a name for the name of a key and reports the hash.
+    env:
+      SCANNER: 'gitleaks'
+      SCANNER_VERSION: '8.30.1'
+      SCANNER_SHA256: '551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb'
+
+    steps:
+      # Every commit of every branch and tag. The default is the one commit that is built, and
+      # the script refuses to scan such a checkout.
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Scan the history and the files
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $scan = @{
+              Scanner = $env:SCANNER
+              Version = $env:SCANNER_VERSION
+              Sha256 = $env:SCANNER_SHA256
+          }
+          ./.github/scripts/Invoke-CredentialScan.ps1 @scan
