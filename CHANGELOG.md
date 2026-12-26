@@ -406,6 +406,11 @@ All notable changes to this module are recorded here. Format follows
   run and a repair give every object the values it had: on PowerShell 7 nearly all of them got other
   ones. A first seed takes some minutes longer. (#429)
 
+- **The dates in a JSON report are the same on Windows PowerShell as on PowerShell 7.** Windows PowerShell
+  wrote `GeneratedOn` as an object with the keys `value`, `DisplayHint` and `DateTime`, and the expiry
+  dates of the Authentik and FreeIPA reports as `\/Date(...)\/`. Every date is now ISO 8601 text with
+  its offset from UTC. The object that `-PassThru` returns is unchanged. (#452)
+
 - **The AD, Authentik and Okta reports no longer show a failed read as none or zero.** On Active Directory
   a listing that failed was an empty section, and a group whose members could not be read had 0 of
   them. On Authentik an application, entitlement or rule whose bindings could not be read was granted

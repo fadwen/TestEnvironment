@@ -1378,7 +1378,7 @@ Counts, one number per section, Sections, the section names in the order they ar
 one property per section holding its rows. A section that could not be read has `$null` for its
 count and its rows, so it is not taken for an empty one, whose count is 0. A section that could be
 read in part keeps its rows and has `$null` for its count. The file formats are written by one writer for every
-provider, as UTF-8: JSON is the whole object, CSV is a folder with one file per section named
+provider, as UTF-8: JSON is the whole object with its dates as ISO 8601 text, CSV is a folder with one file per section named
 &lt;Provider&gt;Lab&lt;Section&gt;.csv, and HTML is one page with a heading and a table per section. The
 console format stays each provider's own, because what a person wants to see differs by directory.
 

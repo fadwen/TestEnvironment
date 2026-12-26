@@ -23,12 +23,12 @@ function Export-TestEnvironmentReport {
         the section. A section that could be read in part has a count of $null and its rows: they are
         written as they are, and the HTML page has the same heading and a warning above them.
 
-        JSON is the whole object. CSV is a folder with one file per section, named by the prefix
-        and the section, an empty file for an empty section, so the folder always holds one file
-        per section. HTML is one page with a heading and a table per section. In the CSV and HTML
-        rows a multi-valued column is joined with a semicolon and a nested object is written as
-        compact JSON, because the alternative is the literal text "System.Object[]", which looks
-        like data and is not.
+        JSON is the whole object, with every date as ISO 8601 text on both editions. CSV is a folder
+        with one file per section, named by the prefix and the section, an empty file for an empty
+        section, so the folder always holds one file per section. HTML is one page with a heading and a
+        table per section. In the CSV and HTML rows a multi-valued column is joined with a semicolon and
+        a nested object is written as compact JSON, because the alternative is the literal text
+        "System.Object[]", which looks like data and is not.
     .PARAMETER Report
         The report, as New-TestEnvironmentReport built it
     .PARAMETER OutputFormat
@@ -98,7 +98,8 @@ function Export-TestEnvironmentReport {
             if ($null -eq $value -or $value -is [string] -or $value -is [ValueType]) {
                 $flat[$property.Name] = $value
             } elseif ($value -is [System.Collections.IDictionary] -or $value -is [PSCustomObject]) {
-                $flat[$property.Name] = ($value | ConvertTo-Json -Compress -Depth 5)
+                $flat[$property.Name] = (ConvertTo-TestDateText -InputObject $value |
+                        ConvertTo-Json -Compress -Depth 5)
             } elseif ($value -is [System.Collections.IEnumerable]) {
                 $flat[$property.Name] = (@($value | ForEach-Object { [string]$_ }) -join '; ')
             } else {
@@ -130,7 +131,7 @@ function Export-TestEnvironmentReport {
 
     switch ($OutputFormat) {
         'JSON' {
-            & $writeUtf8 $OutputPath ($Report | ConvertTo-Json -Depth 10)
+            & $writeUtf8 $OutputPath (ConvertTo-TestDateText -InputObject $Report | ConvertTo-Json -Depth 10)
         }
         'CSV' {
             if (-not (Test-Path -LiteralPath $OutputPath)) {
