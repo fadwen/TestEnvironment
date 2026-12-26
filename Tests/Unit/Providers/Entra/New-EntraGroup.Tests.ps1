@@ -280,6 +280,85 @@ Describe 'New-EntraGroup' -Tag 'Unit', 'Safety' {
 
     Context 'Error Handling' {
 
+        It 'goes on without the users when they cannot be listed, under <Preference>' -ForEach @(
+            @{ Preference = 'Continue' }
+            @{ Preference = 'Stop' }
+        ) {
+            InModuleScope TestEnvironment -Parameters @{ Preference = $Preference } {
+                param($Preference)
+                Mock Get-EntraSeededObject { throw 'HTTP 503 reading users' } -ParameterFilter {
+                    $Type -eq 'Users'
+                }
+                $runArgs = @{
+                    GroupKey = 'nested-tier1', 'nested-tier2'
+                    PassThru = $true; Confirm = $false; ErrorAction = $Preference
+                    WarningVariable = 'warned'; WarningAction = 'SilentlyContinue'
+                }
+                $received = [System.Collections.Generic.List[object]]::new()
+                $ended = $false
+                try {
+                    New-EntraGroup @runArgs 2>&1 | ForEach-Object { $received.Add($_) }
+                } catch {
+                    $ended = $true
+                    $received.Add($_)
+                }
+
+                $ended | Should-Be ($Preference -eq 'Stop')
+                $received | Should-BeCollection -Count 3
+                @($received[0..1].Key) | Should-BeCollection @('nested-tier1', 'nested-tier2') -IgnoreOrder
+                $received[2].FullyQualifiedErrorId | Should-BeLikeString 'EntraGroupUserLookupFailed,*'
+                "$($received[2])" | Should-BeLikeString '*no user was added to a group*HTTP 503 reading users'
+                # nested-tier3 is not asked for here. Nobody else is said not to exist.
+                @($warned | ForEach-Object { "$_" }) | Should-BeCollection @(
+                    '1 group member reference(s) named an object that does not exist and were skipped.')
+                # The group inside a group needs no user, and both groups are in their unit.
+                @($script:MemberRefs.Reference) | Should-BeCollection @('nested-tier1/created-nested-tier2')
+                @($script:Placed) |
+                    Should-BeCollection @('created-nested-tier1', 'created-nested-tier2') -IgnoreOrder
+            }
+        }
+
+        It 'contains and returns the other group when Graph refuses one, under <Preference>' -ForEach @(
+            @{ Preference = 'Continue' }
+            @{ Preference = 'Stop' }
+        ) {
+            InModuleScope TestEnvironment -Parameters @{ Preference = $Preference } {
+                param($Preference)
+                Mock Invoke-EntraBatch {
+                    foreach ($item in $Request) {
+                        $isRefused = $item.Reference -eq 'nested-tier2'
+                        $group = [PSCustomObject]@{ id = "created-$($item.Reference)" }
+                        [PSCustomObject]@{
+                            PSTypeName = 'EntraBatchResult'
+                            Reference = $item.Reference
+                            Success = -not $isRefused
+                            Status = if ($isRefused) { 400 } else { 201 }
+                            Body = if ($isRefused) { $null } else { $group }
+                            Error = if ($isRefused) { 'Request_BadRequest' } else { $null }
+                        }
+                    }
+                }
+                $runArgs = @{
+                    GroupKey = 'nested-tier1', 'nested-tier2'; SkipMembership = $true
+                    PassThru = $true; Confirm = $false; ErrorAction = $Preference
+                }
+                $received = [System.Collections.Generic.List[object]]::new()
+                $ended = $false
+                try {
+                    New-EntraGroup @runArgs 2>&1 | ForEach-Object { $received.Add($_) }
+                } catch {
+                    $ended = $true
+                    $received.Add($_)
+                }
+
+                $ended | Should-Be ($Preference -eq 'Stop')
+                $received | Should-BeCollection -Count 2
+                $received[0].Key | Should-Be 'nested-tier1'
+                $received[1].FullyQualifiedErrorId | Should-BeLikeString 'EntraGroupNotCreated,*'
+                @($script:Placed) | Should-BeCollection @('created-nested-tier1')
+            }
+        }
+
         It 'returns what it seeded, then the error, when no unit can be listed, under <Preference>' -ForEach @(
             @{ Preference = 'Continue' }
             @{ Preference = 'Stop' }
@@ -325,9 +404,7 @@ Describe 'New-EntraGroup' -Tag 'Unit', 'Safety' {
                             })
                     }
 
-                    # The step writes its refusal with -ErrorAction Continue whatever the caller
-                    # asks, so the test takes it from the output, where it is not printed.
-                    $refusals = @(New-EntraGroup -ErrorAction SilentlyContinue 2>&1 |
+                    $refusals = @(New-EntraGroup -ErrorAction Continue 2>&1 |
                             Where-Object { $_ -is [System.Management.Automation.ErrorRecord] })
 
                     $script:CreateBodies.Count | Should-Be 0
@@ -407,7 +484,7 @@ Describe 'New-EntraGroup' -Tag 'Unit', 'Safety' {
                             })
                     }
 
-                    $refusals = @(New-EntraGroup -ErrorAction SilentlyContinue 2>&1 |
+                    $refusals = @(New-EntraGroup -ErrorAction Continue 2>&1 |
                             Where-Object { $_ -is [System.Management.Automation.ErrorRecord] })
                     $script:CreateBodies.Count | Should-Be 0
                     $refusals | Should-BeCollection -Count 1

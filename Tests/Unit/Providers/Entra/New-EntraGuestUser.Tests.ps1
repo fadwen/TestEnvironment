@@ -290,6 +290,62 @@ Describe 'New-EntraGuestUser' -Tag 'Unit', 'Safety' {
 
     Context 'Error Handling' {
 
+        It 'returns the guests when one group cannot be looked up, under <Preference>' -ForEach @(
+            @{ Preference = 'Continue' }
+            @{ Preference = 'Stop' }
+        ) {
+            InModuleScope TestEnvironment -Parameters @{ Preference = $Preference } {
+                param($Preference)
+                Mock Resolve-EntraSeededId { throw 'HTTP 503 reading groups' } -ParameterFilter {
+                    $Key -eq 'dept-finance'
+                }
+                $runArgs = @{ PassThru = $true; Confirm = $false; ErrorAction = $Preference }
+                $received = [System.Collections.Generic.List[object]]::new()
+                $ended = $false
+                try {
+                    New-EntraGuestUser @runArgs 2>&1 | ForEach-Object { $received.Add($_) }
+                } catch {
+                    $ended = $true
+                    $received.Add($_)
+                }
+
+                $ended | Should-Be ($Preference -eq 'Stop')
+                $received | Should-BeCollection -Count 5
+                @($received[0..3].Key) | Should-BeCollection @('gpending', 'gmember', 'gconverted', 'glocal')
+                $received[4].FullyQualifiedErrorId | Should-BeLikeString 'EntraGuestGroupLookupFailed,*'
+                "$($received[4])" | Should-BeLikeString "*'dept-finance'*'gconverted'*HTTP 503 reading groups"
+                Should-Invoke Invoke-EntraBatch -Times 1 -Exactly -ParameterFilter { @($Request).Count -eq 2 }
+                Should-Invoke Add-EntraUnitMember -Times 1 -Exactly -ParameterFilter { @($ObjectId).Count -eq 4 }
+            }
+        }
+
+        It 'goes on with the other guests when an invitation is refused, under <Preference>' -ForEach @(
+            @{ Preference = 'Continue' }
+            @{ Preference = 'Stop' }
+        ) {
+            InModuleScope TestEnvironment -Parameters @{ Preference = $Preference } {
+                param($Preference)
+                Mock Invoke-EntraRequest { throw 'Authorization_RequestDenied' } -ParameterFilter {
+                    $Path -eq '/invitations' -and $Body.invitedUserEmailAddress -like '*gpending*'
+                }
+                $runArgs = @{ PassThru = $true; Confirm = $false; ErrorAction = $Preference }
+                $received = [System.Collections.Generic.List[object]]::new()
+                $ended = $false
+                try {
+                    New-EntraGuestUser @runArgs 2>&1 | ForEach-Object { $received.Add($_) }
+                } catch {
+                    $ended = $true
+                    $received.Add($_)
+                }
+
+                $ended | Should-Be ($Preference -eq 'Stop')
+                $received | Should-BeCollection -Count 4
+                @($received[0..2].Key) | Should-BeCollection @('gmember', 'gconverted', 'glocal')
+                $received[3].FullyQualifiedErrorId | Should-BeLikeString 'EntraGuestNotCreated,*'
+                Should-Invoke Add-EntraUnitMember -Times 1 -Exactly -ParameterFilter { @($ObjectId).Count -eq 3 }
+            }
+        }
+
         It 'returns what it seeded, then the error, when no unit can be listed, under <Preference>' -ForEach @(
             @{ Preference = 'Continue' }
             @{ Preference = 'Stop' }

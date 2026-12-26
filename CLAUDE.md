@@ -551,11 +551,12 @@ that writes its result and then ends on its own error under `Stop` would otherwi
 and the generated passwords of the service accounts and the users went with it. `New-ADEnvironment`,
 `New-OktaEnvironment` and `Repair-TestEnvironment` use it.
 
-What a step still does once it may hold a kept error runs in a `try` of its own as well, whatever the
-preference is. A lookup that threw there ended the step before its result and before every kept error:
-`New-EntraUser` lost both to the listing of the administrative units, the last thing it does.
-`Add-EntraSeedContainment` is that last phase for every Entra step. It ends with one error, which the step
-adds to `$passOn` or writes after its result.
+What a step still does once it has created something, or may hold a kept error, runs in a `try` of its own
+as well, whatever the preference is. A lookup that threw there ended the step before its result and before
+every kept error: `New-EntraUser` lost both to the listing of the administrative units, the last thing it
+does, and the group, device, application and guest steps also to the lookup of members, owners and
+assignees. `Add-EntraSeedContainment` is that last phase for the six Entra steps that place objects. It ends
+with one error, which the step adds to `$passOn`.
 
 Not all of the module is under this rule yet. A contract test holds every AD seed command to writing
 its result outside the `try`, and nothing enforces the rest. The AD steps that `New-ADEnvironment`

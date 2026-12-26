@@ -53,6 +53,10 @@
         Write-Verbose "$($existingByName.Count) seeded group(s) already exist and will be reused"
     }
 
+    # Written once the result is out. Under -ErrorAction Stop an error written where the failure is
+    # found would end the step there, with objects in the tenant and no result that names them.
+    $passOn = [System.Collections.Generic.List[System.Management.Automation.ErrorRecord]]::new()
+
     # --- Phase 1: create ---------------------------------------------------------------
     $createRequests = [System.Collections.Generic.List[object]]::new()
     $definitionByKey = @{}
@@ -72,9 +76,15 @@
         # PowerShell switch breaks out of the SWITCH, not the enclosing foreach, so rejecting
         # an unsupported kind from a default case falls straight through and creates it anyway.
         if ($definition.GroupKind -notin @('Security', 'Unified')) {
-            Write-Error ("Group '$($definition.Key)' declares GroupKind '$($definition.GroupKind)', which " +
-                "Graph cannot create. Only Security and Unified are possible; distribution lists and " +
-                "mail-enabled security groups require Exchange Online PowerShell.") -ErrorAction Continue
+            $errorArgs = @{
+                Message = ("Group '$($definition.Key)' declares GroupKind '$($definition.GroupKind)', which " +
+                    'Graph cannot create. Only Security and Unified are possible; distribution lists and ' +
+                    'mail-enabled security groups require Exchange Online PowerShell.')
+                ErrorId = 'EntraGroupKindNotSupported'
+                Category = [System.Management.Automation.ErrorCategory]::InvalidData
+                TargetObject = $definition.Key
+            }
+            $passOn.Add((New-TestErrorRecord @errorArgs))
             continue
         }
 
@@ -101,7 +111,13 @@
 
         if ($definition.MembershipType -eq 'Dynamic') {
             if (-not $definition.MembershipRule) {
-                Write-Error "Group '$($definition.Key)' is marked Dynamic but carries no MembershipRule." -ErrorAction Continue
+                $errorArgs = @{
+                    Message = "Group '$($definition.Key)' is marked Dynamic but carries no MembershipRule."
+                    ErrorId = 'EntraGroupRuleMissing'
+                    Category = [System.Management.Automation.ErrorCategory]::InvalidData
+                    TargetObject = $definition.Key
+                }
+                $passOn.Add((New-TestErrorRecord @errorArgs))
                 continue
             }
 
@@ -111,9 +127,15 @@
 
             $rule = $definition.MembershipRule.Replace('{Prefix}', $marker.Prefix)
             if ($rule -notlike "*$($marker.Prefix)*") {
-                Write-Error ("Dynamic group '$($definition.Key)' has a membership rule that does not scope itself " +
-                    "to the seed prefix, so it would match objects this module did not create. Refusing to " +
-                    "create it. Rule: $rule") -ErrorAction Continue
+                $errorArgs = @{
+                    Message = ("Dynamic group '$($definition.Key)' has a membership rule that does not scope " +
+                        'itself to the seed prefix, so it would match objects this module did not create. ' +
+                        "Refusing to create it. Rule: $rule")
+                    ErrorId = 'EntraGroupRuleNotScoped'
+                    Category = [System.Management.Automation.ErrorCategory]::InvalidData
+                    TargetObject = $definition.Key
+                }
+                $passOn.Add((New-TestErrorRecord @errorArgs))
                 continue
             }
 
@@ -151,15 +173,16 @@
             if ($result.Success -and $result.Body.id) {
                 $idByKey[$result.Reference] = $result.Body.id; $newCount++
             } else {
-                Write-Error "Could not create group '$($result.Reference)': $($result.Error)"
+                $errorArgs = @{
+                    Message = "Could not create group '$($result.Reference)': $($result.Error)"
+                    ErrorId = 'EntraGroupNotCreated'
+                    Category = [System.Management.Automation.ErrorCategory]::WriteError
+                    TargetObject = $result.Reference
+                }
+                $passOn.Add((New-TestErrorRecord @errorArgs))
             }
         }
         Write-Verbose "Created $newCount of $($createRequests.Count) new group(s)"
-    }
-
-    if ($idByKey.Count -eq 0) {
-        Write-TestProgress -Activity 'Seeding groups' -Completed -ShowProgress:$ShowProgress
-        return
     }
 
     # --- Phase 2: membership -----------------------------------------------------------
@@ -167,13 +190,29 @@
         # Users are resolved once for the whole step rather than per group. At this volume the
         # same person appears in a dozen groups, and a lookup each would dominate the phase.
         $userIdByKey = @{}
-        foreach ($user in (Get-EntraSeededObject -Type Users -Connection $connection)) {
-            $upn = $user.userPrincipalName
-            if ($upn -match "^$([regex]::Escape($marker.Prefix))(?<key>.+?)@") {
-                $userIdByKey[$Matches['key']] = $user.id
+        $usersAreKnown = $true
+        try {
+            $userArgs = @{ Type = 'Users'; Connection = $connection; ErrorAction = 'Stop' }
+            foreach ($user in @(Get-EntraSeededObject @userArgs)) {
+                $upn = $user.userPrincipalName
+                if ($upn -match "^$([regex]::Escape($marker.Prefix))(?<key>.+?)@") {
+                    $userIdByKey[$Matches['key']] = $user.id
+                }
             }
+            Write-Verbose "Resolved $($userIdByKey.Count) seeded user(s) for membership"
+        } catch {
+            # The groups inside groups need no user, and the groups still go into their unit.
+            $usersAreKnown = $false
+            $errorArgs = @{
+                Message = ('The seeded users could not be listed, so no user was added to a group: ' +
+                    (Get-TestErrorMessage -ErrorRecord $_))
+                ErrorId = 'EntraGroupUserLookupFailed'
+                Category = [System.Management.Automation.ErrorCategory]::ReadError
+                TargetObject = 'Users'
+                InnerException = $_.Exception
+            }
+            $passOn.Add((New-TestErrorRecord @errorArgs))
         }
-        Write-Verbose "Resolved $($userIdByKey.Count) seeded user(s) for membership"
 
         $memberRequests = [System.Collections.Generic.List[object]]::new()
         $missingMembers = 0
@@ -186,7 +225,7 @@
             if ($definition.MembershipType -eq 'Dynamic') { continue }
 
             $memberIds = @(
-                foreach ($member in ($definition.Members -split ';' | Where-Object { $_ })) {
+                foreach ($member in ($definition.Members -split ';' | Where-Object { $_ -and $usersAreKnown })) {
                     $trimmed = $member.Trim()
                     if ($userIdByKey.ContainsKey($trimmed)) { $userIdByKey[$trimmed] } else { $missingMembers++ }
                 }
@@ -229,13 +268,19 @@
             $duplicate = 'already exist|added object references already exist|A conflicting object'
             $failed = @($memberResults | Where-Object { -not $_.Success -and $_.Error -notmatch $duplicate })
             if ($failed.Count -gt 0) {
-                Write-Error "$($failed.Count) group membership(s) could not be added. First error: $($failed[0].Error)"
+                $errorArgs = @{
+                    Message = ("$($failed.Count) group membership(s) could not be added. " +
+                        "First error: $($failed[0].Error)")
+                    ErrorId = 'EntraGroupMembershipNotAdded'
+                    Category = [System.Management.Automation.ErrorCategory]::WriteError
+                    TargetObject = @($failed.Reference)
+                }
+                $passOn.Add((New-TestErrorRecord @errorArgs))
             }
         }
     }
 
     # --- Phase 3: containment ----------------------------------------------------------
-    $containmentError = $null
     if ($idByKey.Count -gt 0) {
         try {
             $containmentArgs = @{
@@ -247,8 +292,7 @@
             }
             Add-EntraSeedContainment @containmentArgs
         } catch {
-            # Written after the result, which is what says what was created.
-            $containmentError = $_
+            $passOn.Add($_)
         }
     }
 
@@ -271,5 +315,7 @@
             }
         }
     }
-    if ($null -ne $containmentError) { $PSCmdlet.WriteError($containmentError) }
+    foreach ($errorRecord in $passOn) {
+        $PSCmdlet.WriteError($errorRecord)
+    }
 }
