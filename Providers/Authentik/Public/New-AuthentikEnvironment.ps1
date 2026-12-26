@@ -27,7 +27,8 @@ function New-AuthentikEnvironment {
         Entitlements, Policies, NotificationRules, Bindings, Tokens, Invitations.
 
     .PARAMETER AccountPassword
-        A password to set on every seeded user. Without it they cannot sign in.
+        A password to set on every user that this run creates. Without it they cannot sign in. A user
+        that exists keeps the password it has.
 
     .PARAMETER ShowProgress
         Show a progress bar through the groups and users steps, which are the long ones at

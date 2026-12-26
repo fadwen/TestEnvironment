@@ -166,17 +166,25 @@ function New-AuthentikUser {
                 Invoke-AuthentikRequest @requestArgs
             }
             $passwordSet = $false
-            if ($Parameter.Password) {
+            $passwordError = $null
+            # Only for a user that this run creates. One that was there keeps its password, and stays
+            # without one when it has none, which is how the seed left it on an instance people use.
+            if ($Parameter.Password -and -not $Item.ExistingPk) {
                 $requestArgs = @{
                     Method = 'POST'
                     Path = "/core/users/$($user.pk)/set_password/"
                     Body = @{ password = $Parameter.Password }
                     Connection = $Parameter.Connection
                 }
-                $null = Invoke-AuthentikRequest @requestArgs
-                $passwordSet = $true
+                try {
+                    $null = Invoke-AuthentikRequest @requestArgs
+                    $passwordSet = $true
+                } catch {
+                    # Kept apart from a user that was not created: no later run sets this password.
+                    $passwordError = $_.Exception.Message
+                }
             }
-            [PSCustomObject]@{ Pk = [int]$user.pk; PasswordSet = $passwordSet }
+            [PSCustomObject]@{ Pk = [int]$user.pk; PasswordSet = $passwordSet; PasswordError = $passwordError }
         })
     foreach ($answer in $answers) {
         $plan = $answer.Input
@@ -204,6 +212,12 @@ function New-AuthentikUser {
                 Groups = @($plan.Row.Groups -split ';' | Where-Object { $_ })
                 Contractor = ($plan.Row.LabIsContractor -eq 'TRUE')
             })
+        if ($made.PasswordError) {
+            $message = ("User '$($plan.Row.Username)' was created without the password: " +
+                "$($made.PasswordError). A later run leaves a user that exists alone, so set it in Authentik.")
+            $result.Errors.Add($message)
+            Write-Error $message
+        }
     }
     $result.Users = $users.ToArray()
     Write-Verbose ("Users: $($result.CreatedUsers) created, $($result.UpdatedUsers) updated, " +

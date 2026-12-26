@@ -20,7 +20,8 @@ Puts back what verification found missing, re-running only the steps that own it
 ### __AllParameterSets
 
 ```
-Repair-TestEnvironment [-SkipMembership] [-WhatIf] [-Confirm]
+Repair-TestEnvironment [-SkipMembership] [-AccountPassword <securestring>] [-ExportPasswordFile]
+ [-UseSecretStore] [-VaultName <string>] [-VaultPassword <securestring>] [-WhatIf] [-Confirm]
 ```
 
 ## DESCRIPTION
@@ -52,11 +53,23 @@ group back applies the policy to it again.
 What is there that the data does not describe is reported and left alone. Removing an object the
 module owns is teardown's job, with its confirmation, not repair's.
 
-The provider's own switches are not mirrored here: repair runs the steps with their defaults. On Active
-Directory that means no vault and no file: the passwords of service accounts that a repair created are
-only in SeedResult. On Active Directory and Okta, users that a repair puts back get a newly generated
-password, also when the seed was given one with -AccountPassword. It is only in
-SeedResult.Operations.Users.Results.GeneratedPassword, and a warning says so.
+Repair runs the steps with their defaults, apart from what becomes of passwords. Nothing remembers what
+the seed was given, so give the repair the same: -AccountPassword on Active Directory, Okta, Authentik
+and FreeIPA; -ExportPasswordFile on Active Directory and Okta; -UseSecretStore, -VaultName and
+-VaultPassword on Active Directory. One that the connected provider's repair does not take is an error,
+and so is -VaultName or -VaultPassword without -UseSecretStore. Nothing is run then.
+
+On Active Directory and Okta, users that a repair puts back without -AccountPassword get a newly
+generated password, which the users that were there do not have. Without -ExportPasswordFile it is only
+in SeedResult.Operations.Users.Results.GeneratedPassword. The passwords of service accounts that an
+Active Directory repair creates are always new, and without a file or a vault only in
+SeedResult.Operations.ServiceAccounts.Results.PasswordData. A warning says so when a generated password
+is only in the result.
+
+On Authentik and FreeIPA, users that a repair puts back without -AccountPassword get no password and
+cannot sign in, and no warning says so. The options work only on the repair that creates the accounts: a
+later one leaves the password of an account that exists alone, so a password that was not kept or not
+given has to be reset.
 
 A seed that fails does not cost the repair its result. The second verification runs and the result is
 written. An error that ended the seed or the verification follows the result, as a non-terminating
@@ -105,7 +118,76 @@ Output: The repair result, and whatever still fails after it.
 Use case: Membership reads are the expensive part of verification on a large seed; this skips them
 on both sides and lists what a second look should be about.
 
+### Example 4: Puts lost users back with the password the lab uses
+
+```powershell
+$labPassword = Get-Secret -Name 'LabPassword' -Vault 'Lab'
+Repair-TestEnvironment -AccountPassword $labPassword
+```
+
+Output: The repair result; the users that were created again have the given password.
+
+Use case: A lab whose seed was given -AccountPassword, so that every seeded user keeps one password.
+
+### Example 5: Keeps the passwords of what an Active Directory repair creates
+
+```powershell
+Repair-TestEnvironment -UseSecretStore -ExportPasswordFile
+```
+
+Output: The repair result, and the path of the file with the new passwords.
+
+Use case: A seed that stored the service account passwords in the vault, where the new ones belong too.
+
 ## PARAMETERS
+
+### -AccountPassword
+
+The password of the users that the repair creates, on Active Directory, Okta, Authentik and FreeIPA, as
+a SecureString. Without it Active Directory and Okta generate one, and on Authentik and FreeIPA the users
+cannot sign in. A user that exists keeps the password it has. On FreeIPA only the users whose row in the
+seed data asks for a password get it, and one whose row says MustChange has to change it at the first
+sign-in.
+
+```yaml
+Type: System.Security.SecureString
+DefaultValue: ''
+SupportsWildcards: false
+Aliases: []
+ParameterSets:
+- Name: (All)
+  Position: Named
+  IsRequired: false
+  ValueFromPipeline: false
+  ValueFromPipelineByPropertyName: false
+  ValueFromRemainingArguments: false
+DontShow: false
+AcceptedValues: []
+HelpMessage: ''
+```
+
+### -ExportPasswordFile
+
+Write the passwords that the repair generated as plain text to a file in the current location, named
+TestAccountPW-<timestamp>.txt and restricted to the current user, on Active Directory and Okta. Anyone
+who can open the file can read every password in it.
+
+```yaml
+Type: System.Management.Automation.SwitchParameter
+DefaultValue: False
+SupportsWildcards: false
+Aliases: []
+ParameterSets:
+- Name: (All)
+  Position: Named
+  IsRequired: false
+  ValueFromPipeline: false
+  ValueFromPipelineByPropertyName: false
+  ValueFromRemainingArguments: false
+DontShow: false
+AcceptedValues: []
+HelpMessage: ''
+```
 
 ### -SkipMembership
 
@@ -115,6 +197,74 @@ an account that is put back then stays without its group memberships, unless a g
 ```yaml
 Type: System.Management.Automation.SwitchParameter
 DefaultValue: False
+SupportsWildcards: false
+Aliases: []
+ParameterSets:
+- Name: (All)
+  Position: Named
+  IsRequired: false
+  ValueFromPipeline: false
+  ValueFromPipelineByPropertyName: false
+  ValueFromRemainingArguments: false
+DontShow: false
+AcceptedValues: []
+HelpMessage: ''
+```
+
+### -UseSecretStore
+
+Store the passwords of the service accounts that the repair creates in a SecretStore vault, on Active
+Directory. The required modules are installed if they are missing. The password of the users is never in
+the vault.
+
+```yaml
+Type: System.Management.Automation.SwitchParameter
+DefaultValue: False
+SupportsWildcards: false
+Aliases: []
+ParameterSets:
+- Name: (All)
+  Position: Named
+  IsRequired: false
+  ValueFromPipeline: false
+  ValueFromPipelineByPropertyName: false
+  ValueFromRemainingArguments: false
+DontShow: false
+AcceptedValues: []
+HelpMessage: ''
+```
+
+### -VaultName
+
+The vault to use with -UseSecretStore. It is refused without that switch. The default is
+ADTestEnvironment, the seed's own.
+
+```yaml
+Type: System.String
+DefaultValue: ''
+SupportsWildcards: false
+Aliases: []
+ParameterSets:
+- Name: (All)
+  Position: Named
+  IsRequired: false
+  ValueFromPipeline: false
+  ValueFromPipelineByPropertyName: false
+  ValueFromRemainingArguments: false
+DontShow: false
+AcceptedValues: []
+HelpMessage: ''
+```
+
+### -VaultPassword
+
+The password of the SecretStore, with -UseSecretStore. It opens a store that is locked, and a store that
+was never set up gets it as its password. Nothing prompts: a store that it does not open ends the step
+with an error.
+
+```yaml
+Type: System.Security.SecureString
+DefaultValue: ''
 SupportsWildcards: false
 Aliases: []
 ParameterSets:

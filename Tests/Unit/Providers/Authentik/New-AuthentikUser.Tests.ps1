@@ -5,7 +5,8 @@
     the memberships that give the groups their shape. A user created outside the path, or
     without the tag, survives a teardown that reports success; a membership that fails to
     resolve produces an empty group and a report that looks wrong for the wrong reason. Both
-    are pinned, along with the password being set only when one is supplied.
+    are pinned, along with the password being set only when one is supplied, and only on a user
+    that the run creates.
 #>
 
 [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingConvertToSecureStringWithPlainText', '',
@@ -165,6 +166,33 @@ Describe 'New-AuthentikUser' -Tag 'Unit', 'Public' {
             }
         }
 
+        It 'leaves the password of a user that exists alone, and sets it on the one it creates' {
+            InModuleScope TestEnvironment {
+                Mock Get-AuthentikSeededObject {
+                    if ($Type -eq 'Users') { [PSCustomObject]@{ pk = 42; username = 'mbell' } }
+                }
+                Mock Invoke-AuthentikRequest {
+                    [PSCustomObject]@{ pk = $(if ($Path -eq '/core/users/42/') { 42 } else { 43 }) }
+                }
+                $runArgs = @{
+                    UserName = 'mbell', 'awhitfield'; SkipGroups = $true; PassThru = $true; Confirm = $false
+                    AccountPassword = ConvertTo-SecureString -String 'Lab-Pass-1' -AsPlainText -Force
+                }
+
+                $result = New-AuthentikUser @runArgs -ErrorAction Stop
+
+                $result.UpdatedUsers | Should-Be 1
+                $result.CreatedUsers | Should-Be 1
+                $result.PasswordsSet | Should-Be 1
+                Should-Invoke Invoke-AuthentikRequest -Times 1 -Exactly -ParameterFilter {
+                    $Path -like '*/set_password/'
+                }
+                Should-Invoke Invoke-AuthentikRequest -Times 1 -Exactly -ParameterFilter {
+                    $Path -eq '/core/users/43/set_password/'
+                }
+            }
+        }
+
         It 'updates an existing user in place' {
             InModuleScope TestEnvironment {
                 Mock Get-AuthentikSeededObject {
@@ -189,6 +217,27 @@ Describe 'New-AuthentikUser' -Tag 'Unit', 'Public' {
     }
 
     Context 'Error Handling' {
+
+        It 'counts a user whose password was refused as created, and says that no later run sets it' {
+            InModuleScope TestEnvironment {
+                Mock Invoke-AuthentikRequest { throw 'HTTP 400' } -ParameterFilter {
+                    $Path -like '*/set_password/'
+                }
+                $runArgs = @{
+                    UserName = 'awhitfield'; SkipGroups = $true; PassThru = $true; Confirm = $false
+                    AccountPassword = ConvertTo-SecureString -String 'Lab-Pass-1' -AsPlainText -Force
+                }
+
+                $output = @(New-AuthentikUser @runArgs -ErrorAction Continue 2>&1)
+
+                $output | Should-BeCollection -Count 2
+                "$($output[0])" | Should-Be ("User 'awhitfield' was created without the password: HTTP 400. " +
+                    'A later run leaves a user that exists alone, so set it in Authentik.')
+                $output[1].CreatedUsers | Should-Be 1
+                $output[1].PasswordsSet | Should-Be 0
+                $output[1].Errors | Should-BeCollection -Count 1
+            }
+        }
 
         It 'reports a missing group and still creates the user' {
             InModuleScope TestEnvironment {

@@ -34,6 +34,9 @@ $script:OktaRepairStep = @{
     # A user type put back has an empty schema, and the users on it cannot carry the seed tag until
     # the attributes are there. The step only ever writes the same definitions again.
     Always = @('Schema')
+    # The parameters for passwords that a repair passes on to the seed. Those for a vault are not among
+    # them, because only the service app step uses them and no check belongs to that step.
+    Parameter = @('AccountPassword', 'ExportPasswordFile')
 }
 
 # What one object of each type Test-OktaSeededObject proves is called in a message.

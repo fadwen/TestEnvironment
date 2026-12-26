@@ -55,6 +55,9 @@ $script:ADRepairStep = @{
         Step = 'Groups'
         After = @('Users', 'ServiceAccounts', 'Devices')
     }
+    # The parameters for passwords that a repair passes on to the seed, because a step it can run uses
+    # them.
+    Parameter = @('AccountPassword', 'ExportPasswordFile', 'UseSecretStore', 'VaultName', 'VaultPassword')
 }
 
 # The connection, $null until Connect-ADEnvironment sets it. Assigned when the module loads so that a
