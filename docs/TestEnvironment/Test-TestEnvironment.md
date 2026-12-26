@@ -49,8 +49,8 @@ warning says so. Reading password policies takes an account with the right to: f
 of them and the groups they apply to are reported missing. A domain that was seeded with
 `-Skip PasswordPolicies` or `-Skip Dns` fails those checks, as it does for any other step left out.
 
-On Entra that includes the directory extensions and the values that the seed gives every user and every
-group. A tenant that was seeded with `-Skip DirectoryExtensions` fails those checks.
+On Entra that includes the directory extensions and the values that the seed gives every user, every
+guest that is there and every group. A tenant that was seeded with `-Skip DirectoryExtensions` fails those checks.
 
 Memberships are judged on what is missing only. A dynamic group, a group rule and an automember
 rule each add members the data never lists, and that is not a fault. Identifiers a directory folds -

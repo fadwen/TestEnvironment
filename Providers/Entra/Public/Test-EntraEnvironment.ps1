@@ -18,8 +18,9 @@ function Test-EntraEnvironment {
         a fault. A seeded device the data does not describe still fails the check.
 
         The directory extensions are compared with the data by name. Of their values, those the seed
-        writes to every user and every group are judged, for having one: a user or group without one
-        is named, a missing one included, as long as the attribute itself exists.
+        writes to every user, every guest and every group are judged, for having one: a user or group
+        without one is named, a missing one included, as long as the attribute itself exists. A guest
+        is judged when it is found, and named by the UPN that Entra gave it.
 
         Guests are counted rather than named, because an invited guest's UPN is minted by Entra.
         Memberships are judged on what is missing only: a dynamic group owns its own membership.
@@ -86,9 +87,14 @@ function Test-EntraEnvironment {
     # The values judged are those of the attributes the seed writes to every user and to every group,
     # as far as the attribute exists. One that does not is named by its own check, and naming it once
     # more for each object would bury the rest. No device is judged, because the seed creates none.
-    $judgedExtensions = @($extensionRows | Where-Object { $_.AppliesTo -eq 'all' -and $foundExtensions -ccontains $_.Name })
-    $userExtensions = [string[]]@($judgedExtensions | Where-Object { $_.TargetObject -eq 'User' } | ForEach-Object { $_.Name })
-    $groupExtensions = [string[]]@($judgedExtensions | Where-Object { $_.TargetObject -eq 'Group' } | ForEach-Object { $_.Name })
+    $judgedNamesOf = {
+        param($Target)
+        $extensionRows | Where-Object {
+            $_.AppliesTo -eq 'all' -and $_.TargetObject -eq $Target -and $foundExtensions -ccontains $_.Name
+        } | ForEach-Object { [string]$_.Name }
+    }
+    $userExtensions = @(& $judgedNamesOf 'User')
+    $groupExtensions = @(& $judgedNamesOf 'Group')
     $fullNameOf = { param($name) '{0}{1}' -f $extensionPrefix, $name }
 
     # --- Users -----------------------------------------------------------------------------
@@ -146,7 +152,8 @@ function Test-EntraEnvironment {
 
     # --- Directory extensions and their values ---------------------------------------------
     $expected = @($extensionRows | ForEach-Object { [string]$_.Name })
-    $checks.Add((New-TestEnvironmentCheck -Name 'Directory extensions' -Expected $expected -Found $foundExtensions))
+    $checkArgs = @{ Name = 'Directory extensions'; Expected = $expected; Found = $foundExtensions }
+    $checks.Add((New-TestEnvironmentCheck @checkArgs))
 
     # A user or group that is missing has no value either, so one repair writes the values of an
     # object that it puts back.
@@ -165,10 +172,18 @@ function Test-EntraEnvironment {
                 if (-not (& $hasValue $userByUpn[$upn.ToLowerInvariant()] $name)) { '{0}: no {1}' -f $upn, $name }
             }
         }
+        # The guests that are there. One that is not is counted above, and its invitation can have been
+        # refused by the tenant's policy.
+        foreach ($guest in $guests) {
+            foreach ($name in $userExtensions) {
+                $compared++
+                if (-not (& $hasValue $guest $name)) { '{0}: no {1}' -f $guest.userPrincipalName, $name }
+            }
+        }
+        $ordinal = [System.StringComparison]::Ordinal
         foreach ($row in $groupRows) {
             $groupName = & $prefixed $row.DisplayName
-            $group = $groups |
-                Where-Object { [string]::Equals([string]$_.displayName, $groupName, [StringComparison]::Ordinal) } |
+            $group = $groups | Where-Object { [string]::Equals([string]$_.displayName, $groupName, $ordinal) } |
                 Select-Object -First 1
             foreach ($name in $groupExtensions) {
                 $compared++
@@ -176,7 +191,8 @@ function Test-EntraEnvironment {
             }
         }
     )
-    $checks.Add((New-TestEnvironmentCheck -Name 'Directory extension values' -Compared $compared -Mismatch $mismatch))
+    $checkArgs = @{ Name = 'Directory extension values'; Compared = $compared; Mismatch = $mismatch }
+    $checks.Add((New-TestEnvironmentCheck @checkArgs))
 
     # --- Memberships -----------------------------------------------------------------------
     if (-not $SkipMembership) {

@@ -180,9 +180,12 @@ new record is written: with `-Force`, which replaces the app, and without it whe
 gone from the tenant. An app deleted in the portal can be restored for 30 days and would need that key,
 so the question and `-WhatIf` name the certificate.
 
-A key that the old record keeps in a vault is named in the question too. The new key is written over it when
-it goes to the same vault; when it goes to another vault or to the certificate store, the old key and the
-password that unwraps it are removed from their vault.
+A key that the old record keeps in a vault is named in the question too. With `-UseSecretStore` the new
+key is written over it, also under another `-VaultName`, because SecretStore has one store for each user
+and two vault names are two names for it. When the new key goes to the certificate store, the old key
+and the password that unwraps it are removed from their vault; so they are when one of the two vaults
+belongs to another extension than SecretStore. If your SecretStore has a password of its own, pass
+`-VaultPassword` for that removal too, also without `-UseSecretStore`.
 
 ```powershell
 Connect-TestEnvironment -Provider Entra -TenantId $tenantId -Interactive
@@ -747,16 +750,19 @@ What they cannot do: there is **no enum type** and **no multi-valued type**.
 >    `getAvailableExtensionProperties` is the authoritative signal and is polled; until an
 >    attribute appears there, writes fail. One answer that names an attribute can come from a copy of
 >    the directory that is ahead of the one that takes the write, so three in a row are asked for. An
->    attribute that is still not available is named in a warning; the command is idempotent, so **run
->    it again**.
+>    attribute that is still not available is named in an error, because no object then has a value for
+>    it. **Run the command again**: it writes the same values to the same objects, whatever order the
+>    directory lists them in.
 > 3. **Directory extensions can only be written to Windows devices.** A PATCH against a macOS,
 >    iOS or Android device object is refused with *"Properties other than AccountEnabled and
 >    ExtensionAttribute1..15 can be modified only on windows devices"*, so non-Windows devices are
 >    filtered out rather than left to fail.
 > 4. **A 201 does not mean the attribute was kept.** Ten created in a row on a new application left one
 >    to five, with every answer a success, whether they were sent one by one or in one batch, and
->    pauses of five seconds between them left five to eight. The lost ones never came back, neither in a listing nor by their id. The command
->    therefore lists them until the answers agree and creates the lost ones again, round by round.
+>    pauses of five seconds between them left five to eight. The lost ones never came back, neither in
+>    a listing nor by their id. The command therefore lists them until the answers agree and creates the
+>    lost ones again, round by round. One that Graph refuses to create again is an error with the reason,
+>    and answering No to creating one again is taken for the rest of the run.
 
 ### Authentication strengths
 

@@ -479,6 +479,8 @@ Describe 'Repair-TestEnvironment' -Tag 'Unit', 'Public' {
                 @($warnings) | Should-BeCollection -Count $Expected
                 if ($Expected) {
                     "$($warnings[0])" | Should-BeLikeString '*SeedResult.Operations.Users.Results.GeneratedPassword*'
+                    # The users exist by now, so a second repair with an option changes nothing for them.
+                    "$($warnings[0])" | Should-BeLikeString '*or reset it later*only on the repair that creates*'
                 }
             }
         }
@@ -489,13 +491,17 @@ Describe 'Repair-TestEnvironment' -Tag 'Unit', 'Public' {
             @{ Case = 'the vault took both'; Stored = 2; FileName = $null; Unstored = 0 }
             @{ Case = 'they are in a file'; Stored = 0; FileName = 'TestAccountPW-1.txt'; Unstored = 0 }
         ) {
-            InModuleScope TestEnvironment -Parameters @{ Stored = $Stored; FileName = $FileName; Unstored = $Unstored } {
+            InModuleScope TestEnvironment -Parameters @{
+                Stored = $Stored; FileName = $FileName; Unstored = $Unstored
+            } {
                 param($Stored, $FileName, $Unstored)
                 $script:Stored = $Stored
                 $script:FileName = $FileName
                 Mock New-PingOneEnvironment {
                     $accounts = [PSCustomObject]@{
-                        PasswordData = @('one', 'two'); PasswordsStored = $script:Stored; PasswordFile = $script:FileName
+                        PasswordData = @('one', 'two')
+                        PasswordsStored = $script:Stored
+                        PasswordFile = $script:FileName
                     }
                     [PSCustomObject]@{ Operations = @{ ServiceAccounts = @{ Results = $accounts } } }
                 }
@@ -505,13 +511,24 @@ Describe 'Repair-TestEnvironment' -Tag 'Unit', 'Public' {
                 $null = Repair-TestEnvironment -WarningVariable warnings -WarningAction SilentlyContinue
 
                 @($warnings) | Should-BeCollection -Count ([Math]::Min($Unstored, 1))
-                if ($Unstored) { "$($warnings[0])" | Should-BeLikeString "The new passwords of $Unstored service account(s)*" }
+                if ($Unstored) {
+                    $start = "The new passwords of $Unstored service account(s) are "
+                    "$($warnings[0])" | Should-BeLikeString "$start*"
+                    # The account step's own warning gives the advice, with the condition it needs.
+                    "$($warnings[0])" | Should-NotBeLikeString '*-UseSecretStore*'
+                }
             }
         }
 
         It 'refuses <Given> on <Provider> before it verifies or runs anything' -ForEach @(
-            @{ Provider = 'PingOne'; Given = 'ExportPasswordFile'; Taken = 'It takes no parameter for a password.' }
-            @{ Provider = 'Okta'; Given = 'UseSecretStore'; Taken = 'It takes -AccountPassword, -ExportPasswordFile.' }
+            @{
+                Provider = 'PingOne'; Given = 'ExportPasswordFile'
+                Taken = 'It takes no parameter for a password.'
+            }
+            @{
+                Provider = 'Okta'; Given = 'UseSecretStore'
+                Taken = 'It takes -AccountPassword, -ExportPasswordFile.'
+            }
         ) {
             InModuleScope TestEnvironment -Parameters @{ Provider = $Provider; Given = $Given; Taken = $Taken } {
                 param($Provider, $Given, $Taken)
@@ -526,6 +543,32 @@ Describe 'Repair-TestEnvironment' -Tag 'Unit', 'Public' {
 
                 Should-NotInvoke "Test-${Provider}Environment"
                 Should-NotInvoke "New-${Provider}Environment"
+            }
+        }
+
+        It 'refuses <Name> without -UseSecretStore before it verifies or runs anything' -ForEach @(
+            @{ Name = '-VaultName'; Given = @('VaultName') }
+            @{ Name = '-VaultPassword'; Given = @('VaultPassword') }
+            @{ Name = '-VaultName and -VaultPassword'; Given = @('VaultName', 'VaultPassword') }
+        ) {
+            InModuleScope TestEnvironment -Parameters @{ Name = $Name; Given = $Given } {
+                param($Name, $Given)
+                $script:ActiveProvider = 'AD'
+                Mock Test-ADEnvironment { }
+                Mock New-ADEnvironment { }
+                $repairArgs = @{}
+                if ($Given -contains 'VaultName') { $repairArgs['VaultName'] = 'Lab' }
+                if ($Given -contains 'VaultPassword') {
+                    $repairArgs['VaultPassword'] = [System.Security.SecureString]::new()
+                }
+
+                { Repair-TestEnvironment @repairArgs } | Should-Throw -ExceptionMessage (
+                    "$Name was given without -UseSecretStore, so no password would go to a vault and nothing " +
+                    'was run. Add -UseSecretStore.'
+                ) -FullyQualifiedErrorId 'RepairVaultWithoutSecretStore,*'
+
+                Should-NotInvoke Test-ADEnvironment
+                Should-NotInvoke New-ADEnvironment
             }
         }
 
@@ -741,7 +784,8 @@ Describe 'The repair map' -Tag 'Unit', 'Contract' {
             ($unknown -join ', ') | Should-Be ''
             # Every seed uses these two for its users, a step that every repair can run. Those for a
             # vault are left to the map, because in some seeds no step of a repair uses them.
-            $left = @('AccountPassword', 'ExportPasswordFile' | Where-Object { $seed.ContainsKey($_) -and $named -notcontains $_ })
+            $left = @('AccountPassword', 'ExportPasswordFile' |
+                    Where-Object { $seed.ContainsKey($_) -and $named -notcontains $_ })
             ($left -join ', ') | Should-Be ''
         }
     }

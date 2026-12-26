@@ -616,9 +616,11 @@ purpose: a CSV section with rows starts with one and has CRLF lines on both edit
 reads a CSV without a mark in the ANSI code page and shows the seeded names as mojibake; JSON has
 none, because RFC 8259 forbids it; HTML has none, because the page names its charset; an empty
 section is an empty file. One rule for every format would break one of the three. The seed side of
-the same decision is `Write-SeedCsv`, in the section on the shared people's names. The three parameters are the same on every provider, `-OutputFormat`,
-`-OutputPath` and `-PassThru`, and Entra keeps `-Format` and `-Path` as aliases only so an old call
-binds; a contract test in `Tests/Unit/Public/Get-TestEnvironmentReport.Tests.ps1` holds every
+the same decision is `Write-SeedCsv`, in the section on the shared people's names. A section that
+could not be read is given to the builder as `$null`, never as an empty array: its rows and its count
+are then `$null`, and every format says unknown, in the CSV file with the one column `Unread`. The
+three parameters are the same on every provider, `-OutputFormat`, `-OutputPath` and `-PassThru`, and
+Entra keeps `-Format` and `-Path` as aliases only so an old call binds; a contract test in `Tests/Unit/Public/Get-TestEnvironmentReport.Tests.ps1` holds every
 provider folder to them. The console rendering is deliberately not shared: what a person wants to
 see of an Okta org and of a FreeIPA realm are different things. Every provider that stores a
 credential also carries `[Alias('UseStoredCredential')]` on its own switch for it, and the same
@@ -651,6 +653,11 @@ the mobile devices. The AD owner checks read who should own an object from the d
 exists, because the directory clears `managedBy` and `manager` with the person: the first verification
 then names them beside the missing person, and one repair puts both back. `Update-ADTestOwner` writes
 them, for the devices, groups and service accounts steps alike, and only on an object with the tag.
+`Parameter` names the password options of the seed that a repair passes on. An option that the map does
+not name is refused before the first verification, because ignored it would be missed only when the
+accounts exist, and no later run gives those a password. Okta's map leaves out the vault options although
+its seed has them: only the service app step uses them, and no check belongs to that step. A contract
+test holds each map to the parameters of its seed.
 `Repair-TestEnvironment.Tests.ps1` reads each verifier's source and fails a map that does not cover
 every judged check, so a new check has to say which step puts it back.
 
@@ -720,7 +727,12 @@ version stored there never connected, because `Get-TestCertificate` searches the
 Windows has; `Get-EntraStoredCredential` now ends with an error that names the replacement, and
 `Get-EntraBootstrapState` suggests it. `New-EntraServiceApp` removes the old certificate and its key once
 the new ones are saved, through `Remove-TestCertificate`, and only the one that the record it writes over
-names, because any other in that store is somebody else's.
+names, because any other in that store is somebody else's. A key that this record names in a vault goes the
+same way, with the password beside it, through `Remove-TestVaultSecret`: it is the one vault secret of a
+record that is not deleted by `Remove-TestCredentialRecord`, because the record stays and is written over.
+Whether there is one to remove is asked of `Test-TestSameVaultSecret`, and never decided by the vault's
+name. SecretStore keeps one store for each user and ignores the name, so a secret of the same name under
+another SecretStore vault is the same secret, and removing the "old" one deleted the key just stored.
 
 ### Help is compiled, and stale help beats correct help
 

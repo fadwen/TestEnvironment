@@ -20,10 +20,12 @@
         assignedByGroup. The report resolves that group id back to a name, because a report
         that hands you a bare GUID has made you do the interesting half of the work.
 
-        A value that Graph refused to give is reported as unknown and never as none or zero. A
-        warning says how many managers, licence states, member counts or app assignments could not
-        be read, with the first reason. In the report object such a value is $null, and the Unread
-        property of its row names it. The console prints it as unknown.
+        A value that Graph refused to give is reported as unknown and never as none or zero. One
+        warning for each kind says how many managers, licence states, member counts or app
+        assignments could not be read, with the first reason. In the report object such a value is
+        $null, and the Unread property of its row names it. The role eligibilities are read in one
+        request, so when it is refused the whole section and its count are $null. The console and
+        the HTML page show unknown for each of them.
 
     .PARAMETER OutputFormat
         Console, JSON, HTML or CSV. The file formats are written by the one writer every
@@ -99,18 +101,16 @@
     $locations = @(Get-EntraSeededObject -Type NamedLocations -Connection $connection)
     $policies = @(Get-EntraSeededObject -Type ConditionalAccessPolicies -Connection $connection)
     # Discovery raises a terminating error here rather than returning empty when it cannot tell,
-    # because teardown has to distinguish the two. A report has no such stake, so it degrades to
-    # a null count - which prints as blank rather than as a zero that would read as "none".
-    $eligibilities = @()
-    $eligibilityCount = $null
+    # because teardown has to distinguish the two. The report goes on, and $null stands for a read
+    # that was refused: it is printed as unknown, where a zero would read as "none".
+    $eligibilities = $null
     $capability = $connection.Capabilities
     if ($capability -and $capability.Known -and -not $capability.EntraP2) {
         # Without P2 there can be none, and the read would be refused: zero, not unknown.
-        $eligibilityCount = 0
+        $eligibilities = @()
     } else {
         try {
             $eligibilities = @(Get-EntraSeededObject -Type RoleEligibilities -Connection $connection -ErrorAction Stop)
-            $eligibilityCount = $eligibilities.Count
         } catch {
             Write-Warning "Could not read the role eligibilities, so they are reported as unknown: $($_.Exception.Message)"
         }
@@ -173,6 +173,15 @@
     # takes twenty seconds, and it is the same six hundred requests either way.
     Write-Verbose "Reading managers and licence states for $($users.Count) user(s)"
 
+    # One warning for each kind of read, however many of them failed. $What is its text, with the
+    # number that failed and the number that was asked for.
+    $warnUnread = {
+        param([string]$What, [int]$UnreadCount, [int]$RequestCount, [string]$FirstError)
+
+        $unreadText = $What -f $UnreadCount, $RequestCount
+        Write-Warning "Could not read the $unreadText, reported as unknown. First error: $FirstError"
+    }
+
     # What each request answered, by its reference, and which ones got no answer. A failed read is
     # never dropped: these run in one go for every user and group, which is when Graph throttles,
     # and a group of ninety shown with no members reads as an answer.
@@ -183,7 +192,8 @@
         if ($BatchRequest.Count -eq 0) { return $read }
 
         $firstError = $null
-        foreach ($result in (Invoke-EntraBatch -Request $BatchRequest -Connection $connection -Activity $Activity)) {
+        $batchArgs = @{ Request = $BatchRequest; Connection = $connection; Activity = $Activity }
+        foreach ($result in (Invoke-EntraBatch @batchArgs)) {
             if ($result.Success) {
                 $read.Body[$result.Reference] = $result.Body
             } elseif ($AbsentStatus -eq 0 -or $result.Status -ne $AbsentStatus) {
@@ -192,14 +202,17 @@
             }
         }
         if ($read.Unread.Count -gt 0) {
-            $unreadText = $What -f $read.Unread.Count, $BatchRequest.Count
-            Write-Warning "Could not read the $unreadText, reported as unknown. First error: $firstError"
+            & $warnUnread $What $read.Unread.Count $BatchRequest.Count $firstError
         }
         $read
     }
 
     $managerRequests = foreach ($user in $users) {
-        [PSCustomObject]@{ Reference = $user.id; Method = 'GET'; Url = "/users/$($user.id)/manager?`$select=displayName" }
+        [PSCustomObject]@{
+            Reference = $user.id
+            Method = 'GET'
+            Url = "/users/$($user.id)/manager?`$select=displayName"
+        }
     }
     $managerArgs = @{
         BatchRequest = @($managerRequests)
@@ -212,7 +225,11 @@
     $managerRead = & $readBatch @managerArgs
 
     $licenceRequests = foreach ($user in $users) {
-        [PSCustomObject]@{ Reference = $user.id; Method = 'GET'; Url = "/users/$($user.id)?`$select=licenseAssignmentStates" }
+        [PSCustomObject]@{
+            Reference = $user.id
+            Method = 'GET'
+            Url = "/users/$($user.id)?`$select=licenseAssignmentStates"
+        }
     }
     $licenceArgs = @{
         BatchRequest = @($licenceRequests)
@@ -316,11 +333,14 @@
         }
     }
 
+    # Read one by one: the listing is paged, and a batch would give only its first page.
+    $assignmentReads = @{ Asked = 0; Refused = 0; FirstError = $null }
     $applicationDetail = foreach ($application in $applications) {
         $principal = $principals | Where-Object { $_.appId -eq $application.appId } | Select-Object -First 1
         $assignments = @()
         $assignmentsRead = $true
         if ($principal) {
+            $assignmentReads.Asked++
             try {
                 $requestArgs = @{
                     Method = 'GET'
@@ -331,8 +351,8 @@
                 $assignments = @((Invoke-EntraRequest @requestArgs) | ForEach-Object { $_.principalDisplayName })
             } catch {
                 $assignmentsRead = $false
-                Write-Warning ("Could not read the assignments of '$($application.displayName)', so they are " +
-                    "reported as unknown: $($_.Exception.Message)")
+                $assignmentReads.Refused++
+                if ($null -eq $assignmentReads.FirstError) { $assignmentReads.FirstError = $_.Exception.Message }
             }
         }
 
@@ -347,6 +367,28 @@
             SeedProof = $application.SeedProof
             Unread = @(if (-not $assignmentsRead) { 'Assignments', 'AssignmentCount' })
         }
+    }
+    if ($assignmentReads.Refused -gt 0) {
+        $assignmentText = 'assignments of {0} out of {1} application(s)'
+        & $warnUnread $assignmentText $assignmentReads.Refused $assignmentReads.Asked $assignmentReads.FirstError
+    }
+
+    # $null, and not an empty list, when the read was refused: the section is then unknown.
+    $eligibilityDetail = if ($null -ne $eligibilities) {
+        , @($eligibilities | ForEach-Object {
+                [PSCustomObject]@{
+                    PSTypeName = 'EntraReportRoleEligibility'
+                    Role = $_.displayName
+                    PrincipalId = $_.principalId
+                    Scope = $_.directoryScopeId
+
+                    # Spelled out rather than left for the reader to infer from the scope string.
+                    # A directory-wide eligibility and one confined to an administrative unit
+                    # look nearly identical in the portal and are not remotely the same grant.
+                    ScopeKind = if ($_.directoryScopeId -eq '/') { 'Directory' } else { 'AdministrativeUnit' }
+                    Status = $_.status
+                }
+            })
     }
 
     $sections = [ordered]@{
@@ -380,20 +422,7 @@
                     Operator = $_.grantControls.operator
                 }
             })
-        RoleEligibilities = @($eligibilities | ForEach-Object {
-                [PSCustomObject]@{
-                    PSTypeName = 'EntraReportRoleEligibility'
-                    Role = $_.displayName
-                    PrincipalId = $_.principalId
-                    Scope = $_.directoryScopeId
-
-                    # Spelled out rather than left for the reader to infer from the scope string.
-                    # A directory-wide eligibility and one confined to an administrative unit
-                    # look nearly identical in the portal and are not remotely the same grant.
-                    ScopeKind = if ($_.directoryScopeId -eq '/') { 'Directory' } else { 'AdministrativeUnit' }
-                    Status = $_.status
-                }
-            })
+        RoleEligibilities = $eligibilityDetail
     }
     $reportArgs = @{
         Provider = 'Entra'
@@ -410,7 +439,7 @@
             GuestsByExternalUpn = $externalByUpn.Count
             GuestsPendingAcceptance = $externalPending.Count
             # $null when the tenant refused the read, which is "unknown" and not zero.
-            RoleEligibilityCount = $eligibilityCount
+            RoleEligibilityCount = if ($null -eq $eligibilities) { $null } else { $eligibilities.Count }
             # $null when any seeded role's assignments could not be read: unknown, not zero.
             RoleAssignments = if ($unreadableRoleCount -gt 0) { $null } else { $activeAssignments.Count }
         }
@@ -422,15 +451,14 @@
         Write-TestInformation "Prefix $($report.Prefix) on $($report.UpnSuffix)"
         Write-TestInformation ''
         foreach ($property in $report.Counts.PSObject.Properties) {
-            Write-TestInformation ('  {0,-26} {1}' -f $property.Name, $property.Value)
+            $countText = if ($null -eq $property.Value) { 'unknown' } else { $property.Value }
+            Write-TestInformation ('  {0,-26} {1}' -f $property.Name, $countText)
         }
         foreach ($name in 'ServicePrincipals', 'GuestsByUserType', 'GuestsByExternalUpn', 'GuestsPendingAcceptance') {
             Write-TestInformation ('  {0,-26} {1}' -f $name, $report.$name)
         }
         $assigned = if ($null -eq $report.RoleAssignments) { 'unknown' } else { $report.RoleAssignments }
         Write-TestInformation ('  {0,-26} {1}' -f 'RoleAssignments', $assigned)
-        $eligible = if ($null -eq $report.RoleEligibilityCount) { 'unknown' } else { $report.RoleEligibilityCount }
-        Write-TestInformation ('  {0,-26} {1}' -f 'RoleEligibilities', $eligible)
         Write-TestInformation ''
         Write-TestInformation 'Users'
         foreach ($u in $report.Users) {
@@ -441,7 +469,8 @@
             } else {
                 '(none)'
             }
-            Write-TestInformation ('  {0,-40} enabled={1,-5} manager={2}' -f $u.DisplayName, $u.Enabled, $managerText)
+            Write-TestInformation ('  {0,-40} enabled={1,-5} manager={2}' -f
+                $u.DisplayName, $u.Enabled, $managerText)
             if ($u.Unread -contains 'Licenses') { Write-TestInformation '      licence: unknown' }
             foreach ($licence in $u.Licenses) { Write-TestInformation "      licence: $licence" }
         }
@@ -458,7 +487,8 @@
         Write-TestInformation 'Applications'
         foreach ($a in $report.Applications) {
             $assignmentText = if ($null -eq $a.AssignmentCount) { 'unknown' } else { $a.AssignmentCount }
-            Write-TestInformation ('  {0,-40} sp={1,-5} assignments={2}' -f $a.DisplayName, $a.HasServicePrincipal, $assignmentText)
+            Write-TestInformation ('  {0,-40} sp={1,-5} assignments={2}' -f
+                $a.DisplayName, $a.HasServicePrincipal, $assignmentText)
         }
         Write-TestInformation ''
         Write-TestInformation 'Conditional Access policies'

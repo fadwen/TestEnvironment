@@ -304,7 +304,10 @@ Describe 'Get-EntraSeededObject' -Tag 'Unit', 'Safety' {
             ) {
                 InModuleScope TestEnvironment -Parameters @{ Type = $Type; Requests = $Requests } {
                     param($Type, $Requests)
-                    $null = Get-EntraSeededObject -Type $Type -Property 'extension_1_a', 'extension_1_b' -Connection $script:TestConnection
+                    $readArgs = @{
+                    Type = $Type; Property = 'extension_1_a', 'extension_1_b'; Connection = $script:TestConnection
+                }
+                $null = Get-EntraSeededObject @readArgs
 
                     Should-Invoke Invoke-EntraRequest -Times $Requests -Exactly -ParameterFilter {
                         $Query -and $Query['$select'] -like 'id,displayName,*,extension_1_a,extension_1_b'

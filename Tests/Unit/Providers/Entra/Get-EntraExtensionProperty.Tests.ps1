@@ -54,7 +54,10 @@ Describe 'Get-EntraExtensionProperty' -Tag 'Unit', 'Private' {
 
         It 'reads on until four listings in a row agree, whatever order they come in' {
             InModuleScope TestEnvironment {
-                $script:TestAnswers = @(@('a', 'b', 'c'), @('b', 'd'), @('a', 'b'), @('b', 'd'), @('d', 'b'), @('b', 'd'), @('d', 'b'))
+                $script:TestAnswers = @(
+                    @('a', 'b', 'c'), @('b', 'd'), @('a', 'b')
+                    @('b', 'd'), @('d', 'b'), @('b', 'd'), @('d', 'b')
+                )
 
                 $result = @(Get-EntraExtensionProperty -ApplicationId 'app-1' -Connection @{ Id = 1 } -Settled)
 

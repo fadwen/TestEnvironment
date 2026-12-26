@@ -60,7 +60,12 @@ Global Administrator does not hold by default.
 Graph can answer a creation with success and lose the attribute a few seconds later, when two copies
 of the directory each took a part of them. So a run that creates any waits for the directory to settle,
 creates the lost ones again, and goes on until all of them exist. On a new schema application that
-takes some minutes. An attribute that is lost in every round is named in an error.
+takes some minutes. An attribute that is lost in every round, one that Graph refuses to create again,
+and one that is still not available to write to after some minutes are each named in an error, which is
+written after the result.
+
+The objects are numbered by their UPN or display name, so a second run writes the same values as the
+first.
 
 ## EXAMPLES
 
@@ -142,7 +147,7 @@ HelpMessage: ''
 
 ### -PassThru
 
-Returns the extension attributes this run created or found already present. After a run that creates any, the command waits until Graph's listings agree, creates again what the directory did not keep, and leaves out what still does not exist, which the error of the run names; under -WhatIf, or when that listing fails, nothing is left out. An attribute that exists and is not yet available to write to is left out as well, which the warning of the run names
+Returns the extension attributes this run created or found already present. After a run that creates any, the command waits until Graph's listings agree, creates again what the directory did not keep, and leaves out what still does not exist, which the error of the run names; under -WhatIf, or when that listing fails, nothing is left out. An attribute that exists and is not yet available to write to is left out as well, which another error names
 
 ```yaml
 Type: System.Management.Automation.SwitchParameter
