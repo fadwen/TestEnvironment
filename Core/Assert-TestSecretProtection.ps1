@@ -10,6 +10,10 @@ function Assert-TestSecretProtection {
         It ends with one on Windows as well when DPAPI does not work there, for example in a
         session whose user profile is not loaded.
 
+        The private key of the Entra service app is a secret of the same kind. It goes to the
+        certificate store and not to the record, and Windows encrypts it there with DPAPI too. On
+        Linux .NET keeps that store as files that hold the key unencrypted.
+
         The check is Protect-TestSecret itself, given a value that nobody needs. It is what the
         record is written with later, so a secret that passes here can be saved, and a second list
         of the places where it cannot is not needed.

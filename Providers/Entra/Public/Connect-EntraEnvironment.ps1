@@ -336,6 +336,10 @@
 
     Write-Verbose "Connected to $($candidate.TenantName) as $ClientId, seeding under $Prefix on $($candidate.UpnSuffix)"
 
+    if ($resolvedCertificate) {
+        Write-EntraStoredKeyWarning -TenantId $candidate.TenantId -Thumbprint $resolvedCertificate.Thumbprint
+    }
+
     if ($Interactive) {
         # The person now holds a bootstrap token and needs to know whether to bootstrap. Told
         # here, while the token still carries their authority, rather than left to discover it

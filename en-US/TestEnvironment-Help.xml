@@ -19713,8 +19713,8 @@ New-TestServiceApp -UseSecretStore
           <maml:para>Output: The app created and the vault the credential went to.</maml:para>
           <maml:para>&#x80;</maml:para>
           <maml:para>Use case: A shared machine, where a private key on disk under the profile is the wrong place for it.
-On Linux and macOS the Okta, Authentik and FreeIPA providers require the switch, because the file cannot
-be encrypted there.</maml:para>
+On Linux and macOS every provider requires the switch, because neither the file nor the certificate
+store of the Entra provider can be relied on to encrypt the credential there.</maml:para>
         </maml:introduction>
         <dev:code />
         <dev:remarks />

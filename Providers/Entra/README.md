@@ -120,10 +120,12 @@ application in order to register an application.
    token with its own certificate first; an application that exists, is consented, and cannot
    authenticate is the worst of the three outcomes because it fails later and elsewhere.
 
-The certificate goes into `Cert:\CurrentUser\My` and a record of what to connect with goes to
+On Windows the certificate goes into `Cert:\CurrentUser\My` and a record of what to connect with goes to
 `~/.testenvironment/<tenant>.serviceapp.json`, outside the repository — a path inside the
 module folder would sit in a working tree, one `.gitignore` mistake away from being pushed. The
-private key is not in that file; it is in the certificate store.
+private key is not in that file; it is in the certificate store. On Linux and macOS the bootstrap
+needs `-UseSecretStore`, and the key goes into a vault: see
+[Where the private key lives](#where-the-private-key-lives).
 
 ```powershell
 Get-TestServiceApp -TestCredential   # what am I meant to connect as, and does it still work
@@ -163,11 +165,13 @@ Two options, and the record on disk is the authority on which is in use — so
 
 | `-UseSecretStore` | Key lives in | Encrypted at rest | Dependencies |
 |---|---|---|---|
-| **not passed** (default) | `Cert:\CurrentUser\My` | ✅ by the platform key store | none |
+| **not passed** (Windows only) | `Cert:\CurrentUser\My` | ✅ DPAPI, for the current user | none |
 | **passed** | A SecretStore vault | ✅ AES, password-protected | 2 gallery modules, installed on demand |
 
-The certificate store is the right default on Windows. Off it, `X509Store` is a file-backed shim
-whose behaviour varies by distribution, so **`-UseSecretStore` is the portable path**.
+The certificate store is the right default on Windows. On Linux .NET keeps it as files that hold
+their keys unencrypted, so off Windows **`New-TestServiceApp` is refused without `-UseSecretStore`**,
+before anything is created. A key that an earlier version stored there still connects, with a
+warning that names the command to replace it.
 
 ```powershell
 Connect-TestEnvironment -Provider Entra -TenantId $tenantId -Interactive

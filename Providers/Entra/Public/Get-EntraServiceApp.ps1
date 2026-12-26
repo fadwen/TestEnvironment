@@ -71,7 +71,7 @@
     $recordPath = Get-TestCredentialPath -TenantId $tenantIdInUse
     if (-not (Test-Path -LiteralPath $recordPath)) {
         Write-Warning ("No credential record for tenant $tenantIdInUse at $recordPath. Run New-TestServiceApp " +
-            "after connecting with -Interactive.")
+            "after connecting with -Interactive." + (Get-TestSecretStoreHint))
         return
     }
 
@@ -83,10 +83,7 @@
         return
     }
 
-    # Records written before the vault path existed carry no keyProtection and mean the store.
-    $protection = if ($record.PSObject.Properties['keyProtection'] -and $record.keyProtection) {
-        $record.keyProtection
-    } else { 'CertificateStore' }
+    $protection = Get-EntraKeyProtection -Record $record
 
     # The private key, checked separately from the record that names it, and looked for where
     # the record says it is rather than always in the store.

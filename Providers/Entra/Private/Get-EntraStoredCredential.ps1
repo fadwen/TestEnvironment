@@ -55,18 +55,14 @@
     $recordPath = Get-TestCredentialPath -TenantId $TenantId
     if (-not (Test-Path -LiteralPath $recordPath)) {
         Write-Error ("No credential record for tenant $TenantId at $recordPath. Run " +
-            "Connect-TestEnvironment -Provider Entra -Interactive followed by New-TestServiceApp first.") -ErrorAction Stop
+            "Connect-TestEnvironment -Provider Entra -Interactive followed by New-TestServiceApp first." +
+            (Get-TestSecretStoreHint)) -ErrorAction Stop
         return
     }
 
     $record = Get-Content -LiteralPath $recordPath -Raw -Encoding UTF8 | ConvertFrom-Json
 
-    # Records written before the vault path existed have no keyProtection, and the key is in
-    # the certificate store. Defaulting keeps them readable rather than failing on a field
-    # that did not exist when they were written.
-    $protection = if ($record.PSObject.Properties['keyProtection'] -and $record.keyProtection) {
-        $record.keyProtection
-    } else { 'CertificateStore' }
+    $protection = Get-EntraKeyProtection -Record $record
 
     $certificate = switch ($protection) {
         'SecretStore' {

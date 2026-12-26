@@ -53,7 +53,7 @@ function Protect-TestSecret {
     )
 
     if ((Get-TestRuntime).Platform -ne 'Windows') {
-        $message = ('A secret can be encrypted in a credential record on Windows only, so this one was ' +
+        $message = ('This module can encrypt a secret outside a vault on Windows only, so this one was ' +
             'not saved. Pass -UseSecretStore to keep it in a SecretStore vault, which works on every platform.')
         $errorArgs = @{ ErrorId = 'TestSecretNotEncryptable'; Category = 'NotImplemented' }
         $PSCmdlet.ThrowTerminatingError((New-TestErrorRecord -Message $message @errorArgs))

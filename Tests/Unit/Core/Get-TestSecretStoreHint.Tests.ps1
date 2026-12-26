@@ -186,6 +186,24 @@ Describe 'Get-TestSecretStoreHint' -Tag 'Unit', 'Private', 'Safety' {
                 }
             }
             @{
+                Case = 'no Entra record to connect with'
+                Call = {
+                    param($Folder)
+                    $recordPath = Join-Path -Path $Folder -ChildPath 'none.json'
+                    Mock Get-TestCredentialPath { $recordPath }
+                    Get-EntraStoredCredential -TenantId 'tenant1'
+                }
+            }
+            @{
+                Case = 'no Entra record to show the status of'
+                Call = {
+                    param($Folder)
+                    $recordPath = Join-Path -Path $Folder -ChildPath 'none.json'
+                    Mock Get-TestCredentialPath { $recordPath }
+                    Get-EntraServiceApp -TenantId 'tenant1'
+                }
+            }
+            @{
                 Case = 'no FreeIPA record to show the status of'
                 Call = {
                     param($Folder)

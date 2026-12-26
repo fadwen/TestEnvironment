@@ -26,7 +26,10 @@
 
         The credential record is written to ~/.testenvironment/, outside the repository.
         It records which application and which certificate to use; the private key is not in
-        it, because the key lives in the certificate store.
+        it, because the key lives in the certificate store, or with -UseSecretStore in a vault.
+        Only Windows encrypts a key in the certificate store in a way this module can rely on, so
+        on Linux and macOS -UseSecretStore is required, and so it is on Windows in a session where
+        DPAPI does not work. Without it the command is refused there before it changes anything.
 
         Every step ends the command when it fails, the storing of the key and the writing of
         the record included. A failure after step 2 leaves the application in the tenant, and
@@ -66,9 +69,9 @@
         Returns the details of what was created
 
     .PARAMETER UseSecretStore
-        Keep the private key in a SecretStore vault rather than in the credential record,
+        Keep the private key in a SecretStore vault rather than in the certificate store,
         installing SecretManagement and SecretStore if they are missing. Nothing is created when
-        the vault cannot be used.
+        the vault cannot be used. Required on Linux and macOS.
 
     .PARAMETER VaultName
         The vault to use with -UseSecretStore. Defaults to EntraEnvironment.
@@ -204,9 +207,14 @@
 
         if ($existingApps.Count -gt 0 -and -not $Force) {
             Write-Warning ("'$appName' already exists (appId $($existingIds -join ', ')). Use -Force to " +
-                "replace it and mint a new certificate, or Get-TestServiceApp to see what is stored.")
+                "replace it and mint a new certificate, or Get-TestServiceApp to see what is stored." +
+                (Get-TestSecretStoreHint))
             return
         }
+
+        # Before anything is changed: where the key cannot be encrypted it is not saved, and an
+        # application whose key nobody holds is of no use.
+        Assert-TestSecretProtection -UseSecretStore:$UseSecretStore
 
         # The record and the vault secret are named after the tenant alone, so a tenant has one
         # service app. One made under another display name or prefix has its only credential there,
@@ -481,10 +489,10 @@
         $secretName = "EntraEnvironment-$($connection.TenantId)"
 
         if ($UseSecretStore) {
-            # The portable path. The certificate store is the right default on Windows, but off it
-            # the store is a file-backed shim whose behaviour varies by distribution, so a lab that
-            # has to run on Linux or in a container needs the key somewhere it controls. The PFX
-            # goes into the vault and the certificate store is left alone entirely.
+            # The portable path, and the only one off Windows: the check above refuses the
+            # certificate store there, which on Linux is a folder of files that hold their keys
+            # unencrypted. The PFX goes into the vault and the certificate store is left alone
+            # entirely.
             $keyProtection = 'SecretStore'
             $transitPassword = New-TestPassword -Length 48
             $pfx = $certificate.Export([System.Security.Cryptography.X509Certificates.X509ContentType]::Pfx, $transitPassword)

@@ -29,15 +29,20 @@ All notable changes to this module are recorded here. Format follows
 
 - **Breaking on Linux and macOS: a secret is saved only with `-UseSecretStore`.** A credential record is
   encrypted with DPAPI, which only Windows has, and elsewhere the secret was written unencrypted with a
-  warning. `New-TestServiceApp` on Okta, Authentik and FreeIPA, `Connect-TestEnvironment -SaveSecret` on
+  warning. `New-TestServiceApp` on every provider, `Connect-TestEnvironment -SaveSecret` on
   OneLogin and PingOne, and `-SaveAppSecret` on OneLogin now end with an error there before they create or
   change anything, unless `-UseSecretStore` is given. They do the same on Windows in a session where
   DPAPI does not work, which until now saved the secret unencrypted too. A record that an earlier version
   wrote is still read, with its warning. A FreeIPA connect that finds the service account's password
   expired and only an unencrypted record to save a new one in now fails and leaves the password as it
   was: connect with an administrator's `-Credential` and run
-  `New-TestServiceApp -Force -UseSecretStore`. Entra keeps its key in a certificate store and is
-  unchanged. (#83)
+  `New-TestServiceApp -Force -UseSecretStore`. (#83)
+
+  The private key of the Entra service app is one of these secrets. It goes to the certificate store,
+  which .NET keeps on Linux as files that hold their keys unencrypted. A key that an earlier version put
+  there still connects, now with a warning that names the command to replace it. The commands that
+  `Connect-TestEnvironment -Provider Entra -Interactive` suggests carry the switch where it is
+  required. (#427)
 
 - **The path commands and `Where-Object` are called with named parameters throughout.** A contract
   test refuses a positional argument to `Join-Path`, `Split-Path` or `Where-Object` in the module, its

@@ -102,11 +102,7 @@ function Get-EntraBootstrapState {
     }
 
     $keyProtection = $null
-    if ($record) {
-        $keyProtection = if ($record.PSObject.Properties['keyProtection'] -and $record.keyProtection) {
-            $record.keyProtection
-        } else { 'CertificateStore' }
-    }
+    if ($record) { $keyProtection = Get-EntraKeyProtection -Record $record }
 
     $recordMatches = [bool]($record -and ($applications.ClientId -contains $record.clientId))
 
@@ -129,6 +125,10 @@ function Get-EntraBootstrapState {
         'NothingYet'
     }
 
+    # Off Windows the bootstrap is refused without the switch, so the command shown has it.
+    $platform = (Get-TestRuntime).Platform
+    $bootstrap = if ($platform -eq 'Windows') { 'New-TestServiceApp' } else { 'New-TestServiceApp -UseSecretStore' }
+
     $commands = switch ($scenario) {
         'ReadyToConnect' {
             @($connectCommand, 'Get-TestServiceApp -TestCredential')
@@ -137,19 +137,19 @@ function Get-EntraBootstrapState {
             # -Force, because the application exists and New-TestServiceApp refuses to replace
             # one without it. The private key it was created with is not on this machine, so
             # replacing it is the only way to a credential that works here.
-            @('New-TestServiceApp -Force')
+            @("$bootstrap -Force")
         }
         'StaleRecord' {
-            @('New-TestServiceApp')
+            @($bootstrap)
         }
         'NothingYet' {
-            @('New-TestServiceApp', 'New-TestServiceApp -UseSecretStore')
+            @(@($bootstrap, 'New-TestServiceApp -UseSecretStore') | Select-Object -Unique)
         }
         'Unknown' {
             if ($connectCommand) {
-                @($connectCommand, 'New-TestServiceApp -Force')
+                @($connectCommand, "$bootstrap -Force")
             } else {
-                @('New-TestServiceApp', 'New-TestServiceApp -Force')
+                @($bootstrap, "$bootstrap -Force")
             }
         }
     }

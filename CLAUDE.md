@@ -711,6 +711,13 @@ command is refused without it. The guard ends the command only where a `try` is 
 caller without one wraps the call and raises the error again; the tests of it run in a runspace without
 a `try` for that reason.
 
+The private key of the Entra service app follows the same rule although it is never in a record. It goes
+to the certificate store, which Windows encrypts with DPAPI and which .NET keeps on Linux as files that
+hold their keys unencrypted, so `New-EntraServiceApp` calls the same guard. macOS is refused with
+Linux: its keychain is a different store, and nothing here has been run against it. A key that an earlier
+version stored there still connects, and `Write-EntraStoredKeyWarning` says so. It judges only the
+certificate that the tenant's record names, because one that a person put in the store is theirs.
+
 ### Help is compiled, and stale help beats correct help
 
 `docs/TestEnvironment/*.md` is the source; `en-US/TestEnvironment-Help.xml` is the artifact.

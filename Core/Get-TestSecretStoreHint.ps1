@@ -36,5 +36,5 @@ function Get-TestSecretStoreHint {
 
     # The command is named and not called "it": the advice in front can end with something else.
     $advice = ' Add -UseSecretStore to the command that saves the secret'
-    "$advice, because this platform cannot encrypt a credential record."
+    "$advice, because this platform cannot encrypt it outside a vault."
 }

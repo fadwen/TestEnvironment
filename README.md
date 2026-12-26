@@ -114,11 +114,10 @@ Remove-TestEnvironment -WhatIf       # see what teardown would remove, then drop
 The Entra, Okta, Authentik and FreeIPA providers bootstrap a service identity once and connect as
 it from then on. The record of what to connect with lives under `~/.testenvironment/`, outside any
 working tree. The private key of an Entra certificate is never in it: the certificate goes to
-`Cert:\CurrentUser\My` by default, or to a SecretStore vault with `-UseSecretStore`, which is the
-portable path off Windows. The secrets of the other providers, an Okta private key, an Authentik token
+`Cert:\CurrentUser\My` on Windows, or to a SecretStore vault with `-UseSecretStore`. The secrets of the other providers, an Okta private key, an Authentik token
 or a FreeIPA password, are in the record, DPAPI-protected on Windows, or in the vault with
-`-UseSecretStore`. Linux and macOS have no such encryption, so saving one there without the switch is
-refused before anything is created. [SECURITY.md](SECURITY.md) says more.
+`-UseSecretStore`. Linux and macOS have no such encryption, for the certificate store either, so
+saving any of them there without the switch is refused before anything is created. [SECURITY.md](SECURITY.md) says more.
 
 SecretStore is shared in two ways that are not obvious. Its configuration is **per user, not per
 vault**, so a store that anything else has already configured keeps that password, and this
