@@ -546,6 +546,7 @@ counts it, and anything looking for disabled accounts to clean up never finds it
 `gmember` sits in `dept-engineering`, one level down the nesting chain, so `all-staff` reaches an
 external identity **transitively** without holding one directly. Its department also satisfies the
 `dyn-engineering` rule, so Entra adds it to a dynamic group whose author never considered guests.
+`Test-TestEnvironment` checks these memberships for the guests that are in the tenant.
 
 Two of the four are left with **no `usageLocation`**, which is the default state of every
 invitation and the state in which licence assignment fails.

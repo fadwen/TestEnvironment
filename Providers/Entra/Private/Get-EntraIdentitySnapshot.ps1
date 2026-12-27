@@ -24,12 +24,10 @@ function Get-EntraIdentitySnapshot {
     $identities = foreach ($user in @(Get-EntraSeededObject -Type Users -Connection $connection)) {
         if (Test-EntraExternalUser -User $user) { continue }
         $login = [string]$user.userPrincipalName
-        $local = ($login -split '@', 2)[0]
-        if ($local.StartsWith($marker.Prefix, [StringComparison]::OrdinalIgnoreCase)) { $local = $local.Substring($marker.Prefix.Length) }
         $identityArgs = @{
             Provider = 'Entra'
             Login = $login
-            Key = $local
+            Key = ConvertFrom-EntraSeedUpn -UserPrincipalName $login -Prefix $marker.Prefix
             DisplayName = ([string]$user.displayName)
             GivenName = ([string]$user.givenName)
             Surname = ([string]$user.surname)

@@ -32,7 +32,7 @@ AfterAll {
     InModuleScope TestEnvironment {
         Remove-Variable -Scope Script -ErrorAction SilentlyContinue -Name @(
             'Asked', 'AskedOfUsers', 'CoreNames', 'ExpectedPairs', 'ExtensionNames', 'Fixture', 'GuestRows',
-            'ManagerOf', 'MembersByGroupId', 'StaticGroups', 'UserRows'
+            'GuestOnlyRows', 'ManagerOf', 'MembersByGroupId', 'StaticGroups', 'UserRows'
         )
     }
 }
@@ -114,6 +114,14 @@ Describe 'Test-EntraEnvironment' -Tag 'Unit', 'Public' {
                     @($row.MemberGroups -split ';' | Where-Object { $_ } | ForEach-Object { [PSCustomObject]@{ id = "g-$_"; displayName = $groupNameByKey[$_] } })
                 )
             }
+            foreach ($row in $guestRows) {
+                $guest = $script:Fixture.Users | Where-Object { $_.id -eq "guest-$($row.Key)" }
+                foreach ($key in @($row.Groups -split ';' | Where-Object { $_ })) {
+                    $script:MembersByGroupId["g-$key"].Add([PSCustomObject]@{
+                            id = $guest.id; userPrincipalName = $guest.userPrincipalName; displayName = 'x'
+                        })
+                }
+            }
             $script:UserRows = $userRows
             # The first nine rows also have the attributes that the data marks as core.
             $script:CoreNames = @(($extensionRows | Where-Object { $_.AppliesTo -eq 'core' }).Name)
@@ -181,7 +189,13 @@ Describe 'Test-EntraEnvironment' -Tag 'Unit', 'Public' {
                 # The data has a guest that is a member by its type and one with an ordinary UPN.
                 @($script:GuestRows.UserType) | Should-ContainCollection 'Member'
                 @($script:GuestRows.CreationMethod) | Should-ContainCollection 'Direct'
-                ($result.Checks | Where-Object { $_.Name -eq 'Group memberships' }).Expected | Should-Be $script:ExpectedPairs
+                $memberships = $result.Checks | Where-Object { $_.Name -eq 'Group memberships' }
+                $memberships.Expected | Should-Be $script:ExpectedPairs
+                $memberships.Found | Should-Be $script:ExpectedPairs
+                # Three of the four guests are in a group, one of each way to be external.
+                $guestMemberships = $result.Checks | Where-Object { $_.Name -eq 'Guest memberships' }
+                $guestMemberships.Expected | Should-Be 3
+                $guestMemberships.Found | Should-Be 3
                 $withManager = @($script:UserRows | Where-Object { $_.Manager }).Count
                 $withManager | Should-BeGreaterThan 0
                 ($result.Checks | Where-Object { $_.Name -eq 'User managers' }).Expected | Should-Be $withManager
@@ -415,6 +429,76 @@ Describe 'Test-EntraEnvironment' -Tag 'Unit', 'Public' {
                 $check.Passed | Should-BeFalse
                 @($check.Missing) | Should-BeCollection @('{0} <- {1}' -f $groupName, $droppedName)
                 @($check.Unexpected) | Should-BeCollection -Count 0
+            }
+        }
+
+        It 'names the guest <Key> who is in none of the groups its row names' -ForEach @(
+            @{ Key = 'gmember'; Group = 'dept-engineering'; Local = 'zz-test-gmember_example.com#EXT#' }
+            @{ Key = 'gconverted'; Group = 'dept-finance'; Local = 'zz-test-gconverted_example.com#EXT#' }
+            @{ Key = 'glocal'; Group = 'dept-sales'; Local = 'ZZ-TEST-glocal' }
+        ) {
+            InModuleScope TestEnvironment -Parameters @{ Key = $Key; Group = $Group; Local = $Local } {
+                param($Key, $Group, $Local)
+                $members = $script:MembersByGroupId["g-$Group"]
+                $null = $members.Remove(($members | Where-Object { $_.id -eq "guest-$Key" }))
+                $groupName = ($script:Fixture.Groups | Where-Object { $_.id -eq "g-$Group" }).displayName
+
+                $result = Test-EntraEnvironment -Quiet
+
+                $failed = @($result.Checks | Where-Object { $_.Passed -eq $false })
+                $failed.Name | Should-BeCollection @('Guest memberships')
+                @($failed[0].Missing) | Should-BeCollection @("$groupName <- $Local@lab.example.com")
+            }
+        }
+
+        It 'names the guest of a group that is gone, so that the step which adds guests runs as well' {
+            InModuleScope TestEnvironment {
+                $group = $script:Fixture.Groups | Where-Object { $_.id -eq 'g-dept-engineering' }
+                $null = $script:Fixture.Groups.Remove($group)
+
+                $result = Test-EntraEnvironment -Quiet
+
+                $check = $result.Checks | Where-Object { $_.Name -eq 'Guest memberships' }
+                $upn = 'zz-test-gmember_example.com#EXT#@lab.example.com'
+                @($check.Missing) | Should-BeCollection @("$($group.displayName) <- $upn")
+                $script:EntraRepairStep.Step['Guest memberships'] | Should-Be 'GuestUsers'
+            }
+        }
+
+        It 'expects no membership of a guest who is not there' {
+            InModuleScope TestEnvironment {
+                foreach ($guest in @($script:Fixture.Users | Where-Object { $_.id -like 'guest-*' })) {
+                    $null = $script:Fixture.Users.Remove($guest)
+                    foreach ($members in $script:MembersByGroupId.Values) {
+                        foreach ($member in @($members | Where-Object { $_.id -eq $guest.id })) {
+                            $null = $members.Remove($member)
+                        }
+                    }
+                }
+
+                $result = Test-EntraEnvironment -Quiet
+
+                @($result.Checks | Where-Object { $_.Passed -eq $false }).Name | Should-BeCollection @('Guests')
+                ($result.Checks | Where-Object { $_.Name -eq 'Guest memberships' }).Expected | Should-Be 0
+            }
+        }
+
+        It 'reads the members of a group that only a guest names' {
+            InModuleScope TestEnvironment {
+                $script:GuestOnlyRows = @(Get-EntraSeedData -Name EntraGroups | ForEach-Object {
+                        if ($_.Key -eq 'dept-sales') { $_.Members = ''; $_.MemberGroups = '' }
+                        $_
+                    })
+                Mock Get-EntraSeedData {
+                    $folder = $script:TestEnvironmentProvider['Entra'].DataPath
+                    Import-Csv -LiteralPath (Join-Path -Path $folder -ChildPath "$Name.csv") -Encoding UTF8
+                }
+                Mock Get-EntraSeedData { $script:GuestOnlyRows } -ParameterFilter { $Name -eq 'EntraGroups' }
+
+                $result = Test-EntraEnvironment -Quiet
+
+                ($result.Checks | Where-Object { $_.Name -eq 'Guest memberships' }).Found | Should-Be 3
+                $result.Passed | Should-BeTrue
             }
         }
 

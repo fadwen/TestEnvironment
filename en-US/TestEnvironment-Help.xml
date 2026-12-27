@@ -20819,7 +20819,8 @@ of them and the groups they apply to are reported missing. A domain that was see
 On Entra that includes the manager of each user, the directory extensions, the values that the seed
 gives every user, every group and every guest that is there, and the six that only the first nine users
 get. A tenant that was seeded with `-Skip DirectoryExtensions` fails the checks of the extensions. The
-guests are counted and not named. A user is one by type, or by the #EXT# in the login, which a guest who
+guests are counted and not named, because a tenant can refuse an invitation, and those that are there have
+to be in the groups the data puts them in. A user is one by type, or by the #EXT# in the login, which a guest who
 was converted to a member keeps.
 
 Memberships are judged on what is missing only. A dynamic group, a group rule and an automember

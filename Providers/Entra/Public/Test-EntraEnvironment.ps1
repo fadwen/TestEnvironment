@@ -7,7 +7,8 @@ function Test-EntraEnvironment {
         the same way teardown finds them, and compares them with the seed files: every seeded UPN,
         group and application name should be present, nothing the module owns should be
         there that the data does not describe, every user's display name should match the data by
-        codepoint, and every member a group row lists should be in that group.
+        codepoint, every member a group row lists should be in that group, and every guest who is there
+        should be in the groups its row names.
 
         Names are compared ordinally, not with -eq, because a decomposed and a precomposed name are
         equal to -eq and different on the wire; a name that came back mangled is the fault this
@@ -26,8 +27,9 @@ function Test-EntraEnvironment {
         included, as long as the attribute itself exists. A guest is judged when it is found, and named
         by the UPN that Entra gave it.
 
-        Guests are counted rather than named, because an invited guest's UPN is minted by Entra.
-        Memberships are judged on what is missing only: a dynamic group owns its own membership.
+        Guests are counted rather than named, because an invited guest's UPN is minted by Entra. Their
+        memberships are judged for the guests that are found, and a guest is matched with its row by the
+        key in the UPN. Memberships are judged on what is missing only: a dynamic group owns its own membership.
 
         Service principals, named locations, Conditional Access policies, administrative units,
         authentication strengths, directory roles and role eligibilities are counted and reported
@@ -235,21 +237,37 @@ function Test-EntraEnvironment {
     # --- Memberships -----------------------------------------------------------------------
     if (-not $SkipMembership) {
         # A group row names its members by user key and its member groups by group key; the
-        # directory answers with UPNs and display names.
+        # directory answers with UPNs and display names. A guest names its groups in its own row.
         $groupNameByKey = @{}
         foreach ($row in $groupRows) { $groupNameByKey[$row.Key] = & $prefixed $row.DisplayName }
         $groupByName = @{}
         foreach ($group in $groups) { if ($group.displayName) { $groupByName[[string]$group.displayName] = $group } }
 
+        $guestRowByKey = @{}
+        foreach ($row in $guestRows) { $guestRowByKey[$row.Key] = $row }
+        $guestUpns = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
+        $guestPairs = @(foreach ($guest in $guests) {
+                $upn = [string]$guest.userPrincipalName
+                $null = $guestUpns.Add($upn)
+                $row = $guestRowByKey[(ConvertFrom-EntraSeedUpn -UserPrincipalName $upn -Prefix $marker.Prefix)]
+                if (-not $row) { continue }
+                foreach ($key in @($row.Groups -split ';' | Where-Object { $_ } | ForEach-Object { $_.Trim() })) {
+                    [PSCustomObject]@{ GroupKey = $key; Upn = $upn }
+                }
+            })
+
         $expectedPairs = [System.Collections.Generic.List[string]]::new()
+        $expectedGuestPairs = [System.Collections.Generic.List[string]]::new()
         $requests = [System.Collections.Generic.List[object]]::new()
         foreach ($row in $groupRows) {
             if ($row.MembershipType -eq 'Dynamic') { continue }
             $memberKeys = @($row.Members -split ';' | Where-Object { $_ } | ForEach-Object { $_.Trim() })
             $memberGroupKeys = @($row.MemberGroups -split ';' | Where-Object { $_ } | ForEach-Object { $_.Trim() })
-            if ($memberKeys.Count + $memberGroupKeys.Count -eq 0) { continue }
+            $guestsOfGroup = @($guestPairs | Where-Object { $_.GroupKey -eq $row.Key })
+            if ($memberKeys.Count + $memberGroupKeys.Count + $guestsOfGroup.Count -eq 0) { continue }
 
             $groupName = & $prefixed $row.DisplayName
+            foreach ($pair in $guestsOfGroup) { $expectedGuestPairs.Add(('{0} <- {1}' -f $groupName, $pair.Upn)) }
             foreach ($key in $memberKeys) { $expectedPairs.Add(('{0} <- {1}' -f $groupName, (& $upnOf $key))) }
             foreach ($key in $memberGroupKeys) {
                 $memberGroupName = if ($groupNameByKey.ContainsKey($key)) { $groupNameByKey[$key] } else { & $prefixed $key }
@@ -267,6 +285,7 @@ function Test-EntraEnvironment {
         }
 
         $foundPairs = [System.Collections.Generic.List[string]]::new()
+        $foundGuestPairs = [System.Collections.Generic.List[string]]::new()
         if ($requests.Count -gt 0) {
             foreach ($result in (Invoke-EntraBatch -Request $requests.ToArray() -Connection $connection -Activity 'Reading memberships')) {
                 if (-not $result.Success) {
@@ -276,12 +295,24 @@ function Test-EntraEnvironment {
                 }
                 foreach ($member in @($result.Body.value)) {
                     if ($null -eq $member) { continue }
-                    $identifier = if ($member.userPrincipalName) { [string]$member.userPrincipalName } else { [string]$member.displayName }
-                    if ($identifier) { $foundPairs.Add(('{0} <- {1}' -f $result.Reference, $identifier)) }
+                    $identifier = [string]$member.displayName
+                    if ($member.userPrincipalName) { $identifier = [string]$member.userPrincipalName }
+                    if (-not $identifier) { continue }
+                    $pair = '{0} <- {1}' -f $result.Reference, $identifier
+                    if ($guestUpns.Contains($identifier)) {
+                        $foundGuestPairs.Add($pair)
+                    } else {
+                        $foundPairs.Add($pair)
+                    }
                 }
             }
         }
-        $checks.Add((New-TestEnvironmentCheck -Name 'Group memberships' -Expected $expectedPairs -Found $foundPairs -IgnoreCase -MissingOnly))
+        $checkArgs = @{ Expected = $expectedPairs; Found = $foundPairs; IgnoreCase = $true; MissingOnly = $true }
+        $checks.Add((New-TestEnvironmentCheck -Name 'Group memberships' @checkArgs))
+        $checkArgs = @{
+            Expected = $expectedGuestPairs; Found = $foundGuestPairs; IgnoreCase = $true; MissingOnly = $true
+        }
+        $checks.Add((New-TestEnvironmentCheck -Name 'Guest memberships' @checkArgs))
     }
 
     # --- Everything the licence decides, counted -------------------------------------------

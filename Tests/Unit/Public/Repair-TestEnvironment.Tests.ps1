@@ -480,7 +480,12 @@ Describe 'Repair-TestEnvironment' -Tag 'Unit', 'Public' {
                         }
                     }
                 }
-                foreach ($name in 'Group memberships', 'Directory extension values') {
+                foreach ($id in 'LookupFailed', 'GroupLookupFailed', 'MembershipNotAdded') {
+                    @{ Case = "the membership of a guest after EntraGuest$id"; ErrorId = @("EntraGuest$id")
+                        Check = @{ Name = 'Guest memberships'; Compared = 2; Mismatch = 'g <- a' }
+                    }
+                }
+                foreach ($name in 'Group memberships', 'Guest memberships', 'Directory extension values') {
                     $ids = 'NotCreated', 'KindNotSupported', 'RuleMissing', 'RuleNotScoped'
                     foreach ($id in $ids | ForEach-Object { "EntraGroup$_" }) {
                         @{ Case = "the $name of a group after $id"; ErrorId = @($id)

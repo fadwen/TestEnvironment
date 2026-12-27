@@ -404,6 +404,12 @@ All notable changes to this module are recorded here. Format follows
 
 ### Fixed
 
+- **`Test-TestEnvironment -Provider Entra` checks the group memberships of the guests.** Three of the four
+  external identities belong to a group, and a tenant that had lost those memberships passed.
+  `Repair-TestEnvironment` lost them itself when it put a deleted group back without the guest. They are a
+  check of their own, `Guest memberships`, for the guests that are there, and a repair of it runs the guest
+  step. (#463)
+
 - **The Entra seed no longer takes a user that Graph refuses to look up for one that does not exist.** A
   Conditional Access policy was then created without its excluded user, and a licence, an eligibility or
   an application assignment was left out, each with a warning that the user did not exist, and the seed
