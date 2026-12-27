@@ -6,8 +6,9 @@ function Test-AuthentikEnvironment {
         Reads the users, groups and applications the module owns in the connected instance, the
         same way teardown finds them, and compares them with the seed files: every seeded username,
         group name and application name should be present, nothing the module owns should be there
-        that the data does not describe, every user's name should match the data by codepoint, and
-        every group a user row lists should hold that user.
+        that the data does not describe, every user's name should match the data by codepoint, every
+        user should have the manager the data names in the labManager attribute, and every group a
+        user row lists should hold that user.
 
         Names are compared ordinally, not with -eq, because a decomposed and a precomposed name are
         equal to -eq and different on the wire; a name that came back mangled is the fault this
@@ -72,6 +73,15 @@ function Test-AuthentikEnvironment {
         }
     }
     $checks.Add((New-TestEnvironmentCheck -Name 'User names' -Compared $compared -Mismatch @($mismatch)))
+
+    $pairs = @{
+        Expected = @($userRows | Where-Object { $_.Manager } |
+                ForEach-Object { '{0} <- {1}' -f $_.Username, $_.Manager })
+        Found = @($users | Where-Object { $_.attributes.labManager } |
+                ForEach-Object { '{0} <- {1}' -f $_.username, $_.attributes.labManager })
+        MissingOnly = $true
+    }
+    $checks.Add((New-TestEnvironmentCheck -Name 'User managers' @pairs))
 
     # --- Groups and applications -----------------------------------------------------------
     $groupRows = & $read 'AuthentikGroups.csv'

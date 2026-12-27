@@ -64,6 +64,10 @@ has more to judge. An object that the data does not describe is not waited for. 
 such as the guests of a tenant that refuses invitations, costs all four reads and the two minutes. On the
 other providers -Wait changes nothing, so one script can use it on all of them.
 
+On FreeIPA, Okta and Authentik that includes the manager of each user. Okta keeps a manager by login and
+by name, and both have to be the ones the seed wrote. On FreeIPA the managers of preserved users are not
+judged, because the seed does not write to a preserved entry again.
+
 Memberships are judged on what is missing only. A dynamic group, a group rule and an automember
 rule each add members the data never lists, and that is not a fault. Identifiers a directory folds -
 a UPN, a SAM account name, an Okta login, a FreeIPA uid or host name, a PingOne username - are

@@ -7,8 +7,11 @@ function Test-FreeIPAEnvironment {
         teardown finds them, and compares them with the seed files: every seeded user, staged user,
         preserved user, group and host should be present, nothing the module owns should be there
         that the data does not describe, every user's display name should match the data by
-        codepoint, and every group a user row lists and every hostgroup a host row lists should
-        hold its member.
+        codepoint, every user should have the manager the data names, and every group a user row
+        lists and every hostgroup a host row lists should hold its member.
+
+        The managers of active, disabled and staged users are judged. Those of preserved users are
+        not: a preserved entry is an audit trail that the seed never writes to again.
 
         Names are compared ordinally, not with -eq, because a decomposed and a precomposed name are
         equal to -eq and different on the wire; a name that came back mangled is the fault this
@@ -77,7 +80,8 @@ function Test-FreeIPAEnvironment {
     $preservedRows = @($userRows | Where-Object { $_.Lifecycle -eq 'Preserved' })
 
     $users = @(Get-FreeIPASeededObject -Type Users -Detail -Connection $connection)
-    $staged = @(Get-FreeIPASeededObject -Type StagedUsers -Connection $connection)
+    # The realm leaves the manager out of a listing unless every attribute is asked for.
+    $staged = @(Get-FreeIPASeededObject -Type StagedUsers -Detail -Connection $connection)
     $preserved = @(Get-FreeIPASeededObject -Type PreservedUsers -Connection $connection)
 
     $expected = @($activeRows | ForEach-Object { $_.Username })
@@ -106,6 +110,17 @@ function Test-FreeIPAEnvironment {
         }
     }
     $checks.Add((New-TestEnvironmentCheck -Name 'User display names' -Compared $compared -Mismatch @($mismatch)))
+
+    # The realm answers a manager by login, as the data names one.
+    $pairs = @{
+        Expected = @($activeRows + $stagedRows | Where-Object { $_.Manager } |
+                ForEach-Object { '{0} <- {1}' -f $_.Username, $_.Manager })
+        Found = @($users + $staged | Where-Object { & $first $_.manager } |
+                ForEach-Object { '{0} <- {1}' -f (& $first $_.uid), (& $first $_.manager) })
+        IgnoreCase = $true
+        MissingOnly = $true
+    }
+    $checks.Add((New-TestEnvironmentCheck -Name 'User managers' @pairs))
 
     # --- Groups and hosts ------------------------------------------------------------------
     $groupRows = & $read 'FreeIPAGroups.csv'

@@ -25,6 +25,11 @@ All notable changes to this module are recorded here. Format follows
   owns a failed one, and always the attribute step, because a user type put back has an empty
   schema. (#269)
 
+- **`Test-TestEnvironment` checks the manager of each user on FreeIPA, Okta and Authentik.** A manager that was
+  changed or removed after the seed went unnoticed there, while Active Directory, Entra and OneLogin were
+  checked already. `Repair-TestEnvironment` runs the user step for it, which writes the manager again. The
+  managers of preserved FreeIPA users are not judged. (#455)
+
 - **`Test-TestEnvironment -Wait` verifies an Entra tenant right after its seed.** Entra can answer from a copy
   that does not have the last writes yet, so a pipeline that seeds and then verifies could stop for a tenant
   that was in order. With the switch a check that fails is read again for up to two minutes, as
