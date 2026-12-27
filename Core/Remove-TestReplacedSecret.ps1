@@ -84,7 +84,8 @@ function Remove-TestReplacedSecret {
         if ($_.FullyQualifiedErrorId -like 'TestSecretVaultNotRegistered*') {
             Write-Warning ("The $What was not removed, because its vault '$vault' is not registered, and no " +
                 "record names it any more. It can still be in the store behind that vault. Register the vault " +
-                "again with Register-SecretVault, then remove $nameText with Remove-Secret.")
+                "again with Register-SecretVault and the extension module it had before, then remove $nameText " +
+                "with Remove-Secret.")
             return
         }
         Write-Warning ("Could not remove the $What from vault '$vault', and no record names it any more. " +

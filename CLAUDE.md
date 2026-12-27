@@ -682,8 +682,9 @@ test holds each map to the parameters of its seed.
 read again, because Graph can answer from a copy that is behind. `Test-TestEnvironment -Wait` does the same
 after a seed, through the same `Invoke-TestLateVerification`; without the switch it reads once, so a person
 who only looks does not wait. A check that has passed stays passed,
-because the next answer can come from an older copy, unless that answer judged more: the display names and
-the extension values are judged on the objects that exist, so they pass while an object is missing. Waited
+because the next answer can come from an older copy, unless that answer judged more: the display names,
+the extension values and the guest memberships are judged on the objects that exist, so they pass while an
+object is missing. Waited
 for is only what time can change, which `Test-TestLateCheck` alone decides, so a stray object costs no two
 minutes. `SettledBy` names for each check the error ids after which it cannot pass, such as a refused
 invitation. The error can come from another step than the one that owns the check: a user who could not be
@@ -725,10 +726,13 @@ predates the shared shape and is read by the Okta wrapper alone. `Remove-TestCre
 one place a record and its vault secret are deleted, the secret first: the record is the only pointer
 to the secret, so one whose secret could not be removed is kept, and so is one that cannot be
 interpreted. A vault that is not registered is a secret that could not be removed: the store behind it
-still holds the secret, and `Remove-TestVaultSecret` says so with an error of its own. So is one whose account still exists, because the credential in it still works. The account
-that the record itself names decides, and the caller looks it up in the `-FindAccount` block: the record
-is kept for each host, so it can belong to an account of another prefix or label that the teardown never
-looked for, and a failed lookup or a record that names no account keeps it as well.
+still holds the secret, and `Remove-TestVaultSecret` says so with an error of its own. That error names no
+extension module as a fact, because a record can point into a vault of another extension, and a teardown
+that looks for the secret in the wrong store takes it for gone. A record whose
+account still exists is kept too, because the credential in it still works. The account that the record
+itself names decides, and the caller looks it up in the `-FindAccount` block: the record is kept for each
+host, so it can belong to an account of another prefix or label that the teardown never looked for, and a
+failed lookup or a record that names no account keeps it as well.
 `Assert-TestCredentialRecordFree` is the same rule for a bootstrap, asked before its first change: a
 record of another account that still exists is never written over. Both are given the provider's
 `Get-<Provider>CredentialRecordAccount` as the block, with its connection and the accounts to skip in

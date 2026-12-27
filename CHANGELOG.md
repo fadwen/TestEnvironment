@@ -419,13 +419,15 @@ All notable changes to this module are recorded here. Format follows
   the registration and leaves the secret in the SecretStore. The teardowns of Okta, Authentik, FreeIPA and
   OneLogin took that for a secret that is gone and deleted the record, the last thing that named it, without a
   word. The record is kept now, and the error names the vault and the secret and says how to register the vault
-  again. When the store itself was reset, delete the record by hand. (#467)
+  again. When the store itself was reset, register the vault again and run the teardown, or delete the record
+  by hand. (#467)
 
 - **`Test-TestEnvironment -Provider Entra` checks the group memberships of the guests.** Three of the four
   external identities belong to a group, and a tenant that had lost those memberships passed.
   `Repair-TestEnvironment` lost them itself when it put a deleted group back without the guest. They are a
   check of their own, `Guest memberships`, for the guests that are there, and a repair of it runs the guest
-  step. (#463)
+  step. With `-SkipMembership` a repair does not read them, so a group it puts back stays without its
+  guests, as the help says. (#463)
 
 - **The Entra seed no longer takes a user that Graph refuses to look up for one that does not exist.** A
   Conditional Access policy was then created without its excluded user, and a licence, an eligibility or
@@ -436,7 +438,10 @@ All notable changes to this module are recorded here. Format follows
   read. An external identity that cannot be looked up is not created either, because that
   could make a second one. A failed look for the service principal of an application that exists is an
   error now too. The Conditional Access, role eligibility and licence steps now write their
-  errors after their result, so under `-ErrorAction Stop` they finish their work first. (#466)
+  errors after their result, so under `-ErrorAction Stop` they finish their work first. Those three and the
+  application step also end when Graph refuses the listing of what exists. Called on their own with
+  `-ErrorAction SilentlyContinue`, they took it for an empty tenant and created every policy and
+  application a second time. (#466)
 
 - **`Repair-TestEnvironment` no longer reports an Entra tenant as not repaired because the directory was
   behind.** It verified as soon as its steps had ended, and Entra can answer from a copy that does not have
@@ -905,8 +910,8 @@ All notable changes to this module are recorded here. Format follows
   vault and the service account passwords in it stayed behind. A failed lookup is now a warning and
   an entry in the result's `Errors`, and neither the vault removal nor `-ResetSecretStore` is
   attempted on a store that could not be read. The Okta, Authentik, FreeIPA and OneLogin teardowns
-  get the same distinction when they delete a stored credential. A vault that is not registered is
-  still a clean result. (#303)
+  get the same distinction when they delete a stored credential. For the AD teardown a vault that is
+  not registered is still a clean result. (#303)
 
 - **`New-TestEnvironment -Provider Entra -PassThru` no longer loses its result when a step failed and
   the caller asked to stop.** The errors the steps wrote were passed on before the result, so under

@@ -39,10 +39,16 @@
     $defaultAccessRoleId = '00000000-0000-0000-0000-000000000000'
 
     # Entra places no uniqueness constraint on an application's displayName, so without this a
-    # re-run creates a second registration - and a second service principal - for each one.
+    # re-run creates a second registration - and a second service principal - for each one. A refused
+    # listing would do the same if it were taken for an empty one, so it ends the step.
     $existingByName = @{}
-    foreach ($application in (Get-EntraSeededObject -Type Applications -Connection $connection)) {
-        $existingByName[$application.displayName] = $application
+    $listArgs = @{ Type = 'Applications'; Connection = $connection; ErrorAction = 'Stop' }
+    try {
+        foreach ($application in @(Get-EntraSeededObject @listArgs)) {
+            $existingByName[$application.displayName] = $application
+        }
+    } catch {
+        $PSCmdlet.ThrowTerminatingError($_)
     }
 
     # Written once the result is out. Under -ErrorAction Stop an error written where the failure is

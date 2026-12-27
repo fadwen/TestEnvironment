@@ -15,8 +15,12 @@
         still be there. So is a vault that is not registered, with the error id
         TestSecretVaultNotRegistered: Unregister-SecretVault drops the registration alone, and the
         secret stays in the store behind it, where only a vault that is registered again reaches
-        it. So is a version of PowerShell that has no SecretManagement: the store is the user's
-        and not the version's, and the secret can be in it.
+        it. The error does not decide which extension module that takes, because a vault this module
+        did not register can have another than SecretStore. Registered with the wrong one, the vault
+        would not hold the secret, and it would be taken for one that is gone.
+
+        A version of PowerShell that has no SecretManagement is an error too: the store is the
+        user's and not the version's, and the secret can be in it.
 
         A store that is locked is unlocked first, with -VaultPassword or, without it, with the
         published default passwords Unlock-TestSecretStore tries. It is then left open.
@@ -72,8 +76,9 @@
     if (-not (Get-TestSecretVault -VaultName $VaultName)) {
         # Not a secret that is gone either: the registration is gone, and the store keeps the secret.
         $message = ("The vault '$VaultName' is not registered, and the secret '$SecretName' can still be in " +
-            "the store behind it. Register the vault again with Register-SecretVault -Name '$VaultName' " +
-            '-ModuleName Microsoft.PowerShell.SecretStore.')
+            "the store behind it. Register the vault again with Register-SecretVault -Name '$VaultName' and " +
+            'the extension module it had before, which is Microsoft.PowerShell.SecretStore for a vault that ' +
+            'this module registered. Do that also when the store was reset since.')
         $PSCmdlet.ThrowTerminatingError([System.Management.Automation.ErrorRecord]::new(
                 [System.InvalidOperationException]::new($message), 'TestSecretVaultNotRegistered',
                 [System.Management.Automation.ErrorCategory]::ObjectNotFound, $VaultName))

@@ -5,8 +5,8 @@ function Wait-TestLateCheck {
 
     .DESCRIPTION
         A directory with several copies can answer a read from one that does not have the last writes yet.
-        A check that fails right after a repair is then not known to have failed. This verifies again after
-        each of the given pauses until no failed check is left that time can change, which
+        A check that fails right after a seed or a repair is then not known to have failed. This verifies
+        again after each of the given pauses until no failed check is left that time can change, which
         Test-TestLateCheck decides, or the pauses are used up.
 
         A later answer can come from a copy that is further behind. So one that judged less than an earlier
@@ -18,7 +18,7 @@ function Wait-TestLateCheck {
         then is the answer.
 
     .PARAMETER Verification
-        The verification that was made right after the repair
+        The verification that was made right after the seed or the repair
 
     .PARAMETER SettledCheck
         The names of the checks that waiting cannot change, for Test-TestLateCheck
