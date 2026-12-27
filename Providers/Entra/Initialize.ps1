@@ -34,6 +34,9 @@ $script:EntraRepairStep = @{
     # The checks that -SkipMembership leaves out. They are the costly ones, so a further look reads them
     # only when one of them is what still fails.
     MembershipCheck = @('Group memberships', 'Guest memberships')
+    # A membership check that judges only the objects another check has found. When that one is behind,
+    # the memberships are read with it, or those of a guest who appears late would never be judged.
+    MembershipOf = @{ 'Guest memberships' = 'Guests' }
     # The errors of the seed steps after which a check cannot pass, whatever time does: what it looks for
     # was not written. The step that wrote the error can be another than the one that owns the check: a
     # user who was not created also has no manager, no membership and no value. Any other error, such as

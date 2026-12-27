@@ -7,8 +7,9 @@ function Invoke-TestLateVerification {
         A provider whose directory can answer from a copy that does not have the last writes yet says so in
         its repair map, with the pauses that are worth waiting: LateReadDelay. For such a provider this reads
         the checks again that time can still change, through Wait-TestLateCheck. The memberships cost the most
-        to read, so they are read again only when a check of them is what fails. A verification made with
-        -SkipMembership has no such check, so its later reads leave them out as well.
+        to read, so they are read again only when a check of them is what fails, or one that MembershipOf in
+        the map names: the memberships of an object that appears late have not been judged. A verification
+        made with -SkipMembership has no check of memberships, so its later reads leave them out as well.
 
         For any other provider, and when no failed check is one that time can change, the given verification
         is the answer, and nothing is read.
@@ -83,9 +84,14 @@ function Invoke-TestLateVerification {
             'this is read again for up to {2} seconds.') -f ($late -join ', '), $Verification.Provider, $seconds
         Write-TestMessage -Message $line -Type Info
     }
+    $membershipOf = if ($Map.ContainsKey('MembershipOf')) { $Map.MembershipOf } else { @{} }
+    $judged = @($Verification.Checks | ForEach-Object { $_.Name })
+    $lateMembership = @($Map.MembershipCheck | Where-Object {
+            $judged -contains $_ -and ($late -contains $_ -or $late -contains $membershipOf[$_])
+        })
     $verifyArgs = @{
         Quiet = $true
-        SkipMembership = @($Map.MembershipCheck | Where-Object { $late -contains $_ }).Count -eq 0
+        SkipMembership = $lateMembership.Count -eq 0
         ErrorAction = 'Stop'
     }
     $waitArgs = @{
