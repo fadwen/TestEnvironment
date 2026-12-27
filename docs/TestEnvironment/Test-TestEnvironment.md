@@ -83,8 +83,8 @@ Test-TestEnvironment
 
 Output: One line per check, a verdict, and the result object.
 
-Use case: The step between New-TestEnvironment and handing the estate to whoever is going to test
-against it.
+Use case: Finding out whether an estate that was seeded earlier still holds what the seed made. Right
+after a seed, use -Wait as in the next example.
 
 ### Example 2: Gates a pipeline on the estate matching the data
 

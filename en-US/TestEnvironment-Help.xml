@@ -20907,8 +20907,8 @@ Test-TestEnvironment
           <maml:para>&#x80;</maml:para>
           <maml:para>Output: One line per check, a verdict, and the result object.</maml:para>
           <maml:para>&#x80;</maml:para>
-          <maml:para>Use case: The step between New-TestEnvironment and handing the estate to whoever is going to test
-against it.</maml:para>
+          <maml:para>Use case: Finding out whether an estate that was seeded earlier still holds what the seed made. Right
+after a seed, use -Wait as in the next example.</maml:para>
         </maml:introduction>
         <dev:code />
         <dev:remarks />

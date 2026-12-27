@@ -21,7 +21,7 @@ time, and everything afterwards reads the connection rather than being told agai
 Connect-TestEnvironment -Provider Entra -TenantId $tenantId -CertificateThumbprint $thumbprint
 New-TestEnvironment
 Get-TestEnvironmentReport
-Test-TestEnvironment
+Test-TestEnvironment -Wait
 Remove-TestEnvironment -Force
 ```
 
@@ -102,10 +102,13 @@ Connect-TestEnvironment -Provider PingOne -EnvironmentId $environmentId -ClientI
 New-TestEnvironment -WhatIf          # see what it would do
 New-TestEnvironment -ShowProgress    # do it
 Get-TestEnvironmentReport            # see what you got
-Test-TestEnvironment                 # prove it matches the seed data, name by name
+Test-TestEnvironment -Wait           # prove it matches the seed data, name by name
 Repair-TestEnvironment               # put back whatever that found missing
 Remove-TestEnvironment -WhatIf       # see what teardown would remove, then drop -WhatIf
 ```
+
+`-Wait` is for a verification right after a seed: Entra can take minutes to show what was just written, so
+failed checks are read again for up to two minutes. It changes nothing on the other providers.
 
 `Get-TestEnvironmentProvider` lists the providers that were discovered and which one is active.
 
