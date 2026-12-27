@@ -415,6 +415,11 @@ All notable changes to this module are recorded here. Format follows
 
 ### Fixed
 
+- **`Verify/Invoke-LiveCycle.ps1` no longer fails an Entra teardown that worked.** Entra goes on listing
+  objects for a while after they were deleted, and the script counted what a single read right after the
+  teardown still found. It now reads again after 10, 20, 30 and 60 seconds while something is found, and
+  fails only for a type that every read has found. The other providers are read once, as before. (#476)
+
 - **A teardown keeps a credential record whose vault is no longer registered.** `Unregister-SecretVault` drops
   the registration and leaves the secret in the SecretStore. The teardowns of Okta, Authentik, FreeIPA and
   OneLogin took that for a secret that is gone and deleted the record, the last thing that named it, without a

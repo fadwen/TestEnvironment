@@ -7,6 +7,11 @@
     Test-TestEnvironment -Wait (which must pass), Remove-TestEnvironment -Force, and Test-TestEnvironment
     again, which must now find nothing the module owns. Any other outcome is a non-zero exit.
 
+    Entra can go on listing an object for some minutes after it was deleted. For a provider whose repair
+    map has a LateReadDelay, which is Entra alone, what is still found after the teardown is therefore
+    looked for again after each of those pauses, until nothing is left, and only what is found in every
+    read is a failure. The other providers are read once.
+
     This is a development tool, not part of the module: nothing under Verify/ ships. It exists so
     the claim "verified live" in the changelog is one command anybody with a lab can repeat, and
     so the unit suite, which reaches no directory, is not the only evidence that a provider works.
@@ -64,7 +69,8 @@ param(
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
-Import-Module (Join-Path -Path (Split-Path -Path $PSScriptRoot -Parent) -ChildPath 'TestEnvironment.psd1') -Force
+$manifestPath = Join-Path -Path (Split-Path -Path $PSScriptRoot -Parent) -ChildPath 'TestEnvironment.psd1'
+$module = Import-Module -Name $manifestPath -Force -PassThru
 
 $stopwatch = [System.Diagnostics.Stopwatch]::StartNew()
 $step = { param($text) Write-Information ('[{0:mm\:ss}] {1}' -f $stopwatch.Elapsed, $text) -InformationAction Continue }
@@ -97,7 +103,27 @@ if (-not $SkipTeardown) {
         $removed = Test-TestEnvironment -SkipMembership -Quiet
         # After teardown every identity check must find nothing. The observational counts must be
         # zero too: a leftover named location or role eligibility is a leftover.
-        foreach ($check in @($removed.Checks | Where-Object { $_.Kind -ne 'Value' -and $_.Found -gt 0 })) {
+        $left = @($removed.Checks | Where-Object { $_.Kind -ne 'Value' -and $_.Found -gt 0 })
+
+        # A listing can come from a copy of the directory that does not have the deletions yet, and a
+        # later one from a copy that is further behind. So a type that was once found empty stays so.
+        $pauses = @(& $module {
+                param($name)
+                $map = Get-Variable -Name "${name}RepairStep" -Scope Script -ValueOnly
+                if ($map.ContainsKey('LateReadDelay')) { $map.LateReadDelay }
+            } $Provider)
+        foreach ($seconds in $pauses) {
+            if ($left.Count -eq 0) { break }
+            $names = @($left | ForEach-Object { '{0} {1}' -f $_.Found, $_.Name }) -join ', '
+            & $step "Still listed: $names. Reading again in $seconds seconds"
+            Start-Sleep -Seconds $seconds
+            $removed = Test-TestEnvironment -SkipMembership -Quiet
+            $leftName = @($left | ForEach-Object { $_.Name })
+            $left = @($removed.Checks | Where-Object {
+                    $_.Kind -ne 'Value' -and $_.Found -gt 0 -and $leftName -contains $_.Name
+                })
+        }
+        foreach ($check in $left) {
             $failures.Add(('after teardown, {0}: {1} still found' -f $check.Name, $check.Found))
         }
     }

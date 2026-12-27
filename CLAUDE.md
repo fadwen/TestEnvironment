@@ -689,7 +689,8 @@ test holds each map to the parameters of its seed.
 `LateReadDelay`, on Entra alone, says how often and how long a check that fails right after a repair is
 read again, because Graph can answer from a copy that is behind. `Test-TestEnvironment -Wait` does the same
 after a seed, through the same `Invoke-TestLateVerification`; without the switch it reads once, so a person
-who only looks does not wait. A check that has passed stays passed,
+who only looks does not wait. After a teardown the lag runs the other way, and `Verify/Invoke-LiveCycle.ps1`
+uses the same pauses for objects that are gone and still listed. A check that has passed stays passed,
 because the next answer can come from an older copy, unless that answer judged more: the display names,
 the extension values and the guest memberships are judged on the objects that exist, so they pass while an
 object is missing. Waited
