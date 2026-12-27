@@ -74,6 +74,13 @@ A row
 Privileged Identity Management needs Entra ID P2. Without it the create is refused, and this reports
 that plainly rather than failing in a way that reads like a bug.
 
+A principal that was not seeded is skipped with a warning. One that Graph refuses to look up is an
+error, because nobody knows then whether it exists.
+
+Every error is written once the step's work and its result are done, so under -ErrorAction Stop the
+other eligibilities are still created. The first error then ends the command: a pipeline or -OutVariable
+has the result by then, while a variable assigned from the call is not assigned.
+
 ## EXAMPLES
 
 ### Example 1: Makes the three seeded principals eligible for the three seeded custom roles

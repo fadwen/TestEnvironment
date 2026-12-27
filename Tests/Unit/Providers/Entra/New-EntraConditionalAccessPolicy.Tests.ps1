@@ -253,6 +253,162 @@ Describe 'New-EntraConditionalAccessPolicy' -Tag 'Unit', 'Safety' {
 
     Context 'Error Handling' {
 
+        It 'does not create a policy without the <Role> it cannot look up, under <Preference>' -ForEach @(
+            foreach ($preference in 'Continue', 'Stop') {
+                @{
+                    Preference = $preference
+                    Role = 'included group'
+                    Refused = 'dept-engineering'
+                    Row = 'ca-compliant-device'
+                }
+                @{
+                    Preference = $preference
+                    Role = 'excluded group'
+                    Refused = 'role-support'
+                    Row = 'ca-mfa-all'
+                }
+                @{
+                    Preference = $preference
+                    Role = 'excluded user'
+                    Refused = 'awhitfield'
+                    Row = 'ca-user-risk'
+                }
+            }
+        ) {
+            $parameters = @{ Refused = $Refused; Row = $Row; Preference = $Preference }
+            InModuleScope TestEnvironment -Parameters $parameters {
+                param($Refused, $Row, $Preference)
+                $refusedKey = $Refused
+                Mock Resolve-EntraSeededId { throw 'HTTP 503 from Graph' } -ParameterFilter {
+                    $Key -eq $refusedKey
+                }
+                $runArgs = @{
+                    PolicyKey = $Row, 'ca-and-operator'; PassThru = $true; Confirm = $false
+                    ErrorAction = $Preference; WarningVariable = 'warnings'; WarningAction = 'SilentlyContinue'
+                }
+                $received = [System.Collections.Generic.List[object]]::new()
+                $ended = $false
+                try {
+                    New-EntraConditionalAccessPolicy @runArgs 2>&1 | ForEach-Object { $received.Add($_) }
+                } catch {
+                    $ended = $true
+                    $received.Add($_)
+                }
+
+                $ended | Should-Be ($Preference -eq 'Stop')
+                $received | Should-BeCollection -Count 2
+                $received[0].Key | Should-Be 'ca-and-operator'
+                $received[1].FullyQualifiedErrorId | Should-BeLikeString 'EntraPolicyPrincipalLookupFailed,*'
+                "$($received[1])" | Should-Be ("Could not look up '$Refused', which policy '$Row' names, so the " +
+                    'policy was not created: HTTP 503 from Graph')
+                $script:SentBodies | Should-BeCollection -Count 1
+                $warnings | Should-BeCollection -Count 0
+            }
+        }
+
+        It 'creates the policies that need no strength when none can be read, under <Preference>' -ForEach @(
+            @{ Preference = 'Continue' }
+            @{ Preference = 'Stop' }
+        ) {
+            InModuleScope TestEnvironment -Parameters @{ Preference = $Preference } {
+                param($Preference)
+                Mock Invoke-EntraRequest { throw 'HTTP 503 from Graph' } -ParameterFilter {
+                    $Path -like '*authenticationStrength*'
+                }
+                $runArgs = @{
+                    PolicyKey = 'ca-strength-phish', 'ca-and-operator'; PassThru = $true; Confirm = $false
+                    ErrorAction = $Preference; WarningVariable = 'warnings'; WarningAction = 'SilentlyContinue'
+                }
+                $received = [System.Collections.Generic.List[object]]::new()
+                $ended = $false
+                try {
+                    New-EntraConditionalAccessPolicy @runArgs 2>&1 | ForEach-Object { $received.Add($_) }
+                } catch {
+                    $ended = $true
+                    $received.Add($_)
+                }
+
+                $ended | Should-Be ($Preference -eq 'Stop')
+                $received | Should-BeCollection -Count 2
+                $received[0].Key | Should-Be 'ca-and-operator'
+                $received[1].FullyQualifiedErrorId | Should-BeLikeString 'EntraPolicyStrengthLookupFailed,*'
+                "$($received[1])" | Should-BeLikeString "*'ca-strength-phish'*not created: HTTP 503 from Graph"
+                $script:SentBodies | Should-BeCollection -Count 1
+                $warnings | Should-BeCollection -Count 0
+            }
+        }
+
+        It 'creates the other policy when one <Fault>, under <Preference>' -ForEach @(
+            foreach ($preference in 'Continue', 'Stop') {
+                @{
+                    Preference = $preference
+                    Fault = 'finds no group'
+                    Change = @{ IncludeGroups = 'gone' }
+                    Id = 'EntraPolicyNotScoped'
+                }
+                @{
+                    Preference = $preference
+                    Fault = 'finds no application'
+                    Change = @{ IncludeApplications = 'gone' }
+                    Id = 'EntraPolicyNoApplication'
+                }
+                @{
+                    Preference = $preference
+                    Fault = 'asks for another state'
+                    Change = @{ State = 'enabled' }
+                    Id = 'EntraPolicyStateNotAllowed'
+                }
+                @{
+                    Preference = $preference
+                    Fault = 'is refused by Graph'
+                    Change = @{ DisplayName = 'Refused' }
+                    Id = 'EntraPolicyNotCreated'
+                }
+            }
+        ) {
+            $parameters = @{ Change = $Change; Id = $Id; Preference = $Preference }
+            InModuleScope TestEnvironment -Parameters $parameters {
+                param($Change, $Id, $Preference)
+                $rows = foreach ($key in 'faulty', 'sound') {
+                    $values = @{
+                        Key = $key; DisplayName = $key; IncludeGroups = 'all-staff'
+                        ExcludeGroups = ''; ExcludeUsers = ''; IncludeApplications = 'All'
+                        ClientAppTypes = 'browser'; IncludePlatforms = ''; IncludeLocations = ''
+                        ExcludeLocations = ''; SignInRiskLevels = ''; UserRiskLevels = ''
+                        GrantControls = 'mfa'; GrantOperator = 'OR'; SessionControls = ''
+                        State = 'disabled'; Purpose = 'x'
+                    }
+                    if ($key -eq 'faulty') { foreach ($name in $Change.Keys) { $values[$name] = $Change[$name] } }
+                    [PSCustomObject]$values
+                }
+                Mock Get-EntraSeedData { }
+                Mock Get-EntraSeedData { $rows } -ParameterFilter { $Name -eq 'EntraConditionalAccessPolicies' }
+                Mock Resolve-EntraSeededId { } -ParameterFilter { $Key -eq 'gone' }
+                Mock Invoke-EntraRequest { throw 'Authorization_RequestDenied' } -ParameterFilter {
+                    $Method -eq 'POST' -and $Body.displayName -eq 'ENTRALAB-Refused'
+                }
+                $runArgs = @{
+                    PassThru = $true; Confirm = $false; ErrorAction = $Preference
+                    WarningAction = 'SilentlyContinue'
+                }
+                $received = [System.Collections.Generic.List[object]]::new()
+                $ended = $false
+                try {
+                    New-EntraConditionalAccessPolicy @runArgs 2>&1 | ForEach-Object { $received.Add($_) }
+                } catch {
+                    $ended = $true
+                    $received.Add($_)
+                }
+
+                $ended | Should-Be ($Preference -eq 'Stop')
+                $received | Should-BeCollection -Count 2
+                $received[0].Key | Should-Be 'sound'
+                $received[1].FullyQualifiedErrorId | Should-BeLikeString "$Id,*"
+                $received[1].TargetObject | Should-Be 'faulty'
+                $script:SentBodies | Should-BeCollection -Count 1
+            }
+        }
+
         It 'refuses a policy whose data asks for any other state' {
             # A typo in the State column must not become an enforcing policy in a tenant somebody
             # uses. The refusal is per policy, so the rest of the seed still runs.
@@ -274,9 +430,7 @@ Describe 'New-EntraConditionalAccessPolicy' -Tag 'Unit', 'Safety' {
                         })
                 } -ParameterFilter { $Name -eq 'EntraConditionalAccessPolicies' }
 
-                # The step writes its refusal with -ErrorAction Continue whatever the caller asks,
-                # so the test takes it from the output, where it is asserted and not printed.
-                $refusals = @(New-EntraConditionalAccessPolicy -ErrorAction SilentlyContinue 2>&1 |
+                $refusals = @(New-EntraConditionalAccessPolicy -ErrorAction Continue 2>&1 |
                         Where-Object { $_ -is [System.Management.Automation.ErrorRecord] })
 
                 @($script:SentBodies | Where-Object { $_.state -eq 'enabled' }).Count | Should-Be 0
@@ -291,7 +445,7 @@ Describe 'New-EntraConditionalAccessPolicy' -Tag 'Unit', 'Safety' {
                 # resolves nothing must not be created rather than created broadly.
                 Mock Resolve-EntraSeededId { $null }
 
-                $quiet = @{ ErrorAction = 'SilentlyContinue'; WarningAction = 'SilentlyContinue' }
+                $quiet = @{ ErrorAction = 'Continue'; WarningAction = 'SilentlyContinue' }
                 $refusals = @(New-EntraConditionalAccessPolicy @quiet 2>&1 |
                         Where-Object { $_ -is [System.Management.Automation.ErrorRecord] })
 

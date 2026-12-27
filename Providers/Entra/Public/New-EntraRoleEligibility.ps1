@@ -31,8 +31,14 @@ function New-EntraRoleEligibility {
         }
     }
 
-    # Resolved once. Both collections are small, and asking per row would cost a call each.
-    $roleDefinitions = @(Get-EntraSeededObject -Type DirectoryRoles -Connection $connection)
+    # Resolved once. Both collections are small, and asking per row would cost a call each. A refused
+    # listing ends the step, because an empty one means that the role or the unit was not seeded.
+    try {
+        $roleDefinitions = @(Get-EntraSeededObject -Type DirectoryRoles -Connection $connection -ErrorAction Stop)
+        $units = @(Get-EntraSeededObject -Type AdministrativeUnits -Connection $connection -ErrorAction Stop)
+    } catch {
+        $PSCmdlet.ThrowTerminatingError($_)
+    }
     if ($roleDefinitions.Count -eq 0) {
         Write-Warning ('No seeded custom role definitions exist, so there is nothing to be eligible for. ' +
             'Run New-EntraDirectoryRole first.')
@@ -40,7 +46,6 @@ function New-EntraRoleEligibility {
     }
 
     $roleSeed = @(Get-EntraSeedData -Name 'EntraDirectoryRoles')
-    $units = @(Get-EntraSeededObject -Type AdministrativeUnits -Connection $connection)
 
     # Existing eligibilities, read once so a re-run is quiet rather than a wall of conflicts.
     $existing = @()
@@ -56,6 +61,10 @@ function New-EntraRoleEligibility {
     } catch {
         Write-Verbose "Could not read the existing eligibility schedules: $($_.Exception.Message)"
     }
+
+    # Written once the result is out. Under -ErrorAction Stop an error written where the failure is
+    # found would end the step there, with objects in the tenant and the rows after it not tried.
+    $passOn = [System.Collections.Generic.List[System.Management.Automation.ErrorRecord]]::new()
 
     $principalCache = @{}
     $index = 0
@@ -92,8 +101,22 @@ function New-EntraRoleEligibility {
             Kind = $principalKind
             Cache = $principalCache
             Connection = $connection
+            ErrorAction = 'Stop'
         }
-        $principalId = Resolve-EntraSeededId @idArgs
+        try {
+            $principalId = Resolve-EntraSeededId @idArgs
+        } catch {
+            $errorArgs = @{
+                Message = ("Could not look up $($principalKind.ToLower()) '$($definition.PrincipalKey)', so the " +
+                    "eligibility '$($definition.Key)' was not created: $(Get-TestErrorMessage -ErrorRecord $_)")
+                ErrorId = 'EntraEligibilityPrincipalLookupFailed'
+                Category = [System.Management.Automation.ErrorCategory]::ReadError
+                TargetObject = $definition.Key
+                InnerException = $_.Exception
+            }
+            $passOn.Add((New-TestErrorRecord @errorArgs))
+            continue
+        }
 
         if (-not $principalId) {
             Write-Warning ("Eligibility '$($definition.Key)' names $($principalKind.ToLower()) " +
@@ -211,7 +234,14 @@ function New-EntraRoleEligibility {
                     'Management requires Entra ID P2 - without it the custom roles still exist, and nothing is ' +
                     'eligible for them. Skip this step with -Skip RoleEligibilities.')
             } else {
-                Write-Error "Could not create the eligibility '$($definition.Key)': $message"
+                $errorArgs = @{
+                    Message = "Could not create the eligibility '$($definition.Key)': $message"
+                    ErrorId = 'EntraEligibilityNotCreated'
+                    Category = [System.Management.Automation.ErrorCategory]::WriteError
+                    TargetObject = $definition.Key
+                    InnerException = $_.Exception
+                }
+                $passOn.Add((New-TestErrorRecord @errorArgs))
             }
             continue
         }
@@ -239,4 +269,8 @@ function New-EntraRoleEligibility {
     }
 
     Write-TestProgress -Activity 'Seeding role eligibilities' -Completed -ShowProgress:$ShowProgress
+
+    foreach ($errorRecord in $passOn) {
+        $PSCmdlet.WriteError($errorRecord)
+    }
 }

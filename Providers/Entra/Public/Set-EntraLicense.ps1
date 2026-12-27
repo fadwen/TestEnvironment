@@ -22,7 +22,12 @@
     $connection = Get-EntraConnection
     $cache = @{}
 
-    $skus = @((Invoke-EntraRequest -Method GET -Path '/subscribedSkus').value)
+    # A refused read is an error of its own, not a tenant without a subscription.
+    try {
+        $skus = @((Invoke-EntraRequest -Method GET -Path '/subscribedSkus').value)
+    } catch {
+        $PSCmdlet.ThrowTerminatingError($_)
+    }
     if (-not $skus) {
         Write-Error "The tenant reports no subscribed SKUs, so nothing can be licensed." -ErrorAction Stop
         return
@@ -60,10 +65,33 @@
     }
 
     Write-Verbose "Licensing with $($sku.skuPartNumber) ($($sku.skuId))"
+
+    # Written once the results are out. Under -ErrorAction Stop an error written where the failure is
+    # found would end the step there, with the assignments after it not made.
+    $passOn = [System.Collections.Generic.List[System.Management.Automation.ErrorRecord]]::new()
+    $lookupArgs = @{ Cache = $cache; Connection = $connection; ErrorAction = 'Stop' }
+
     # Group-based first. Every member inherits it, which is the path the direct assignment
     # below then duplicates for one of them.
-    $groupId = Resolve-EntraSeededId -Key 'lic-powerbi' -Kind Group -Cache $cache -Connection $connection
-    if (-not $groupId) {
+    $groupId = $null
+    $groupKnown = $true
+    try {
+        $groupId = Resolve-EntraSeededId -Key 'lic-powerbi' -Kind Group @lookupArgs
+    } catch {
+        $groupKnown = $false
+        $errorArgs = @{
+            Message = ('Could not look up the seeded licence group, so no group-based assignment was made: ' +
+                (Get-TestErrorMessage -ErrorRecord $_))
+            ErrorId = 'EntraLicenseTargetLookupFailed'
+            Category = [System.Management.Automation.ErrorCategory]::ReadError
+            TargetObject = 'lic-powerbi'
+            InnerException = $_.Exception
+        }
+        $passOn.Add((New-TestErrorRecord @errorArgs))
+    }
+    if (-not $groupKnown) {
+        Write-Verbose 'The licence group is not known to exist or to be missing, so it is left alone.'
+    } elseif (-not $groupId) {
         Write-Warning "The seeded licence group does not exist, so no group-based assignment was made."
     } elseif ($PSCmdlet.ShouldProcess("Group lic-powerbi", "Assign $($sku.skuPartNumber)")) {
         Write-TestProgress -Activity 'Assigning licences' -Status 'group-based' -PercentComplete 33 -ShowProgress:$ShowProgress
@@ -98,7 +126,14 @@
                     Detail = 'Already assigned; members inherit this licence'
                 }
             } else {
-                Write-Error "Group licence assignment failed: $($_.Exception.Message)"
+                $errorArgs = @{
+                    Message = "Group licence assignment failed: $($_.Exception.Message)"
+                    ErrorId = 'EntraLicenseNotAssigned'
+                    Category = [System.Management.Automation.ErrorCategory]::WriteError
+                    TargetObject = 'lic-powerbi'
+                    InnerException = $_.Exception
+                }
+                $passOn.Add((New-TestErrorRecord @errorArgs))
             }
         }
 
@@ -125,7 +160,20 @@
         }
         Write-TestProgress @progressArgs
 
-        $userId = Resolve-EntraSeededId -Key $target.Key -Kind User -Cache $cache -Connection $connection
+        try {
+            $userId = Resolve-EntraSeededId -Key $target.Key -Kind User @lookupArgs
+        } catch {
+            $errorArgs = @{
+                Message = ("Could not look up seeded user '$($target.Key)', so it was given no direct licence: " +
+                    (Get-TestErrorMessage -ErrorRecord $_))
+                ErrorId = 'EntraLicenseTargetLookupFailed'
+                Category = [System.Management.Automation.ErrorCategory]::ReadError
+                TargetObject = $target.Key
+                InnerException = $_.Exception
+            }
+            $passOn.Add((New-TestErrorRecord @errorArgs))
+            continue
+        }
         if (-not $userId) {
             Write-Warning "Seeded user '$($target.Key)' does not exist; skipping its direct licence."
             continue
@@ -158,7 +206,14 @@
             if ($null -ne $refusal -and $_.Exception.Message -match [regex]::Escape($refusal.Value)) {
                 Write-Verbose "Entra refused the licence for '$($target.Key)', as the seed intends"
             } else {
-                Write-Error "Direct licence assignment to '$($target.Key)' failed: $($_.Exception.Message)"
+                $errorArgs = @{
+                    Message = "Direct licence assignment to '$($target.Key)' failed: $($_.Exception.Message)"
+                    ErrorId = 'EntraLicenseNotAssigned'
+                    Category = [System.Management.Automation.ErrorCategory]::WriteError
+                    TargetObject = $target.Key
+                    InnerException = $_.Exception
+                }
+                $passOn.Add((New-TestErrorRecord @errorArgs))
             }
             $assignment = [PSCustomObject]@{
                 PSTypeName = 'EntraLicenseAssignment'
@@ -175,4 +230,8 @@
     }
 
     Write-TestProgress -Activity 'Assigning licences' -Completed -ShowProgress:$ShowProgress
+
+    foreach ($errorRecord in $passOn) {
+        $PSCmdlet.WriteError($errorRecord)
+    }
 }

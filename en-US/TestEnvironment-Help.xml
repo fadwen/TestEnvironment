@@ -7368,7 +7368,17 @@ sign-in log entry for every real person in the directory.
 Authentication strengths are looked up by display name at run time rather than by the well-known
 GUID. The built-in strengths do have fixed ids, but resolving them by name means the policy still
 builds against a tenant where somebody has replaced the built-in with a custom strength of the same
-name - which is exactly the case a baseline is supposed to catch.</maml:para>
+name - which is exactly the case a baseline is supposed to catch.
+
+A group or user that a row names and that does not exist costs the policy that one reference, with a
+warning. One that Graph refuses to look up costs the whole policy, with an error: without its excluded
+user the policy would mean something else, and a later run would reuse it as it is. The same goes for a
+policy that needs an authentication strength when Graph refuses to list the strengths. A tenant that has
+neither the seeded strength nor the built-in one gets a plain MFA grant instead, with a warning.
+
+Every error is written once the step's work and its result are done, so under -ErrorAction Stop the
+other policies are still created. The first error then ends the command: a pipeline or -OutVariable has
+the result by then, while a variable assigned from the call is not assigned.</maml:para>
     </maml:description>
     <command:syntax>
       <command:syntaxItem>
@@ -8573,6 +8583,9 @@ ENTRALAB-gmember@example.com becomes ENTRALAB-gmember_example.com#EXT#@tenant. o
 which still starts with the prefix, and is therefore still found by the same teardown query as every
 other seeded user.
 
+An identity that exists already is reused. When Graph does not answer the look for it, the identity is
+neither reused nor created, and that is an error: a create could make a second one.
+
 Every error is written once the step's work and its result are done, so under -ErrorAction Stop the
 other identities are still created, added to their groups and placed in their administrative unit.
 The first error then ends the command: a pipeline or -OutVariable has the result by then, while a
@@ -9040,7 +9053,14 @@ A row
    granting the option to activate after thirty days.
 
 Privileged Identity Management needs Entra ID P2. Without it the create is refused, and this reports
-that plainly rather than failing in a way that reads like a bug.</maml:para>
+that plainly rather than failing in a way that reads like a bug.
+
+A principal that was not seeded is skipped with a warning. One that Graph refuses to look up is an
+error, because nobody knows then whether it exists.
+
+Every error is written once the step's work and its result are done, so under -ErrorAction Stop the
+other eligibilities are still created. The first error then ends the command: a pipeline or -OutVariable
+has the result by then, while a variable assigned from the call is not assigned.</maml:para>
     </maml:description>
     <command:syntax>
       <command:syntaxItem>
@@ -20569,7 +20589,14 @@ clearly, so the failure is reported and the run continues rather than treating i
 The SKU is chosen at run time from what the tenant actually has spare rather than being hardcoded,
 because a seeding module that fails on a tenant with a different subscription mix is not much use.
 Anything with no free units is skipped, since assigning from an exhausted SKU fails for a reason
-that has nothing to do with this module.</maml:para>
+that has nothing to do with this module.
+
+A licence group or user that was not seeded is skipped with a warning. One that Graph refuses to look
+up is an error, because nobody knows then whether it exists.
+
+Every error is written once the step's work and its result are done, so under -ErrorAction Stop the
+other assignments are still made. The first error then ends the command: a pipeline or -OutVariable has
+the result by then, while a variable assigned from the call is not assigned.</maml:para>
     </maml:description>
     <command:syntax>
       <command:syntaxItem>

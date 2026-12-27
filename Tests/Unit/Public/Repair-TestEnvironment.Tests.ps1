@@ -517,6 +517,30 @@ Describe 'Repair-TestEnvironment' -Tag 'Unit', 'Public' {
                 }
             }
 
+            It 'waits after a lookup that failed, because the object can be there: <Name>' -ForEach @(
+                @{ Name = 'Guests'; ErrorId = 'EntraGuestLookupFailed'
+                    Lost = @{ FoundCount = 3; ExpectedCount = 4 }; There = @{ FoundCount = 4; ExpectedCount = 4 }
+                }
+                @{ Name = 'Group memberships'; ErrorId = 'EntraGroupUserLookupFailed'
+                    Lost = @{ Expected = 'g <- a'; Found = @() }
+                    There = @{ Expected = 'g <- a'; Found = 'g <- a' }
+                }
+            ) {
+                $parameters = @{ Name = $Name; ErrorId = $ErrorId; Lost = $Lost; There = $There }
+                InModuleScope TestEnvironment -Parameters $parameters {
+                    param($Name, $ErrorId, $Lost, $There)
+                    $script:EntraSteps[0].Status = 'Failed'
+                    $script:EntraSteps[0].ErrorId = @($ErrorId)
+                    foreach ($answer in $Lost, $Lost, $There) {
+                        $script:Verdicts.Add(@(New-TestEnvironmentCheck -Name $Name @answer))
+                    }
+
+                    (Repair-TestEnvironment).Repaired | Should-BeTrue
+
+                    Should-Invoke Start-Sleep -Times 1 -Exactly
+                }
+            }
+
             It 'stops waiting when the missing object is there and only a stray one is left' {
                 InModuleScope TestEnvironment {
                     $lost = New-TestEnvironmentCheck -Name 'Groups' -Expected 'a' -Found 'stray'

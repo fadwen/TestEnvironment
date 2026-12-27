@@ -152,6 +152,76 @@ Describe 'New-EntraApplication' -Tag 'Unit', 'Public' {
 
     Context 'Error Handling' {
 
+        It 'returns an application that exists when its principal cannot be read, under <Preference>' -ForEach @(
+            @{ Preference = 'Continue' }
+            @{ Preference = 'Stop' }
+        ) {
+            InModuleScope TestEnvironment -Parameters @{ Preference = $Preference } {
+                param($Preference)
+                Mock Get-EntraSeededObject {
+                    [PSCustomObject]@{
+                        id = 'app-9'; appId = 'appid-9'; displayName = 'ZZ-TEST-Expense Portal'
+                        tags = @('ZZ-TEST-seed')
+                    }
+                } -ParameterFilter { $Type -eq 'Applications' }
+                Mock Invoke-EntraRequest { throw 'HTTP 503 from Graph' } -ParameterFilter {
+                    $Method -eq 'GET' -and $Path -eq '/servicePrincipals'
+                }
+                $runArgs = @{ PassThru = $true; Confirm = $false; ErrorAction = $Preference }
+                $received = [System.Collections.Generic.List[object]]::new()
+                $ended = $false
+                try {
+                    New-EntraApplication @runArgs 2>&1 | ForEach-Object { $received.Add($_) }
+                } catch {
+                    $ended = $true
+                    $received.Add($_)
+                }
+
+                $ended | Should-Be ($Preference -eq 'Stop')
+                $received | Should-BeCollection -Count 2
+                $received[0].Id | Should-Be 'app-9'
+                $received[0].ServicePrincipalId | Should-BeNull
+                $received[1].FullyQualifiedErrorId | Should-BeLikeString 'EntraApplicationPrincipalLookupFailed,*'
+                "$($received[1])" | Should-BeLikeString "*'ZZ-TEST-Expense Portal'*HTTP 503 from Graph"
+                Should-Invoke Add-EntraUnitMember -Times 1 -Exactly -ParameterFilter {
+                    $ObjectId -contains 'app-9'
+                }
+            }
+        }
+
+        It 'assigns the group when the user cannot be looked up, under <Preference>' -ForEach @(
+            @{ Preference = 'Continue' }
+            @{ Preference = 'Stop' }
+        ) {
+            InModuleScope TestEnvironment -Parameters @{ Preference = $Preference } {
+                param($Preference)
+                Mock Resolve-EntraSeededId { } -ParameterFilter {
+                    $Key -eq 'praghunathan' -and $Kind -eq 'Group'
+                }
+                Mock Resolve-EntraSeededId { throw 'HTTP 503 reading users' } -ParameterFilter {
+                    $Key -eq 'praghunathan' -and $Kind -eq 'User'
+                }
+                $runArgs = @{ PassThru = $true; Confirm = $false; ErrorAction = $Preference }
+                $received = [System.Collections.Generic.List[object]]::new()
+                $ended = $false
+                try {
+                    New-EntraApplication @runArgs 2>&1 | ForEach-Object { $received.Add($_) }
+                } catch {
+                    $ended = $true
+                    $received.Add($_)
+                }
+
+                $ended | Should-Be ($Preference -eq 'Stop')
+                $received | Should-BeCollection -Count 2
+                $received[0].ServicePrincipalId | Should-Be 'sp-1'
+                $received[1].FullyQualifiedErrorId | Should-BeLikeString 'EntraAssigneeLookupFailed,*'
+                "$($received[1])" | Should-BeLikeString "*'praghunathan'*not assigned*HTTP 503 reading users"
+                Should-Invoke Invoke-EntraRequest -Times 1 -Exactly -ParameterFilter {
+                    $Path -like '*/appRoleAssignedTo' -and $Body.principalId -eq 'id-dept-finance'
+                }
+            }
+        }
+
         It 'returns the application when one assignee cannot be looked up, under <Preference>' -ForEach @(
             @{ Preference = 'Continue' }
             @{ Preference = 'Stop' }

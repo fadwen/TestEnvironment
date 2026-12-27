@@ -29,7 +29,7 @@ AfterAll {
     # so that the file the shuffle runs next does not meet them.
     InModuleScope TestEnvironment {
         Remove-Variable -Scope Script -ErrorAction SilentlyContinue -Name @(
-            'SentRequests', 'TestMemberRefusal'
+            'SentRequests', 'TestMemberRefusal', 'NewGraphFailure'
         )
     }
 
@@ -41,6 +41,13 @@ Describe 'New-EntraGuestUser' -Tag 'Unit', 'Safety' {
 
     BeforeEach {
         InModuleScope TestEnvironment {
+            # What Invoke-EntraRequest raises: the status of the answer is in the data of the exception.
+            $script:NewGraphFailure = {
+                param([int]$Status, [string]$Message)
+                $failure = [System.Exception]::new($Message)
+                $failure.Data['EntraStatusCode'] = $Status
+                $failure
+            }
             $script:EntraConnection = @{
                 TenantId = '00000000-0000-0000-0000-000000000001'
                 TenantName = 'Contoso'
@@ -71,7 +78,9 @@ Describe 'New-EntraGuestUser' -Tag 'Unit', 'Safety' {
                 # Nothing exists yet. The GET is the idempotence probe, and the invited branch
                 # reads an empty collection while the direct branch expects a 404.
                 if ($Method -eq 'GET') {
-                    if ($Path -like '/users/*') { throw 'Request_ResourceNotFound' }
+                    if ($Path -like '/users/*') {
+                        throw (& $script:NewGraphFailure 404 'Request_ResourceNotFound')
+                    }
                     return @()
                 }
                 if ($Path -eq '/invitations') {
@@ -299,6 +308,63 @@ Describe 'New-EntraGuestUser' -Tag 'Unit', 'Safety' {
     }
 
     Context 'Error Handling' {
+
+        It 'neither reuses nor creates <Key> when Graph answers <Status> for it, under <Preference>' -ForEach @(
+            foreach ($preference in 'Continue', 'Stop') {
+                @{
+                    Preference = $preference
+                    Key = 'gmember'
+                    Target = 'ENTRALAB-gmember@example.com'
+                    Status = 503
+                }
+                @{
+                    Preference = $preference
+                    Key = 'glocal'
+                    Target = 'ENTRALAB-glocal@contoso.onmicrosoft.com'
+                    Status = 503
+                }
+                @{
+                    Preference = $preference
+                    Key = 'glocal'
+                    Target = 'ENTRALAB-glocal@contoso.onmicrosoft.com'
+                    Status = 403
+                }
+            }
+        ) {
+            $parameters = @{ Key = $Key; Target = $Target; Status = $Status; Preference = $Preference }
+            InModuleScope TestEnvironment -Parameters $parameters {
+                param($Key, $Target, $Status, $Preference)
+                $refusedTarget = $Target
+                $refusedStatus = $Status
+                Mock Invoke-EntraRequest {
+                    throw (& $script:NewGraphFailure $refusedStatus "HTTP $refusedStatus from Graph")
+                } -ParameterFilter {
+                    $Method -eq 'GET' -and
+                    ($Path -eq "/users/$([uri]::EscapeDataString($refusedTarget))" -or
+                    ($Query -and $Query['$filter'] -eq "mail eq '$refusedTarget'"))
+                }
+                $runArgs = @{ PassThru = $true; Confirm = $false; ErrorAction = $Preference }
+                $received = [System.Collections.Generic.List[object]]::new()
+                $ended = $false
+                try {
+                    New-EntraGuestUser @runArgs 2>&1 | ForEach-Object { $received.Add($_) }
+                } catch {
+                    $ended = $true
+                    $received.Add($_)
+                }
+
+                $ended | Should-Be ($Preference -eq 'Stop')
+                $received | Should-BeCollection -Count 4
+                $others = @('gpending', 'gmember', 'gconverted', 'glocal' | Where-Object { $_ -ne $Key })
+                @($received[0..2].Key) | Should-BeCollection $others
+                $received[3].FullyQualifiedErrorId | Should-BeLikeString 'EntraGuestLookupFailed,*'
+                $expected = "Could not look up '$Target', so it was neither reused nor created: " +
+                    "HTTP $Status from Graph"
+                "$($received[3])" | Should-Be $expected
+                Should-Invoke Invoke-EntraRequest -Times 3 -Exactly -ParameterFilter { $Method -eq 'POST' }
+                Should-Invoke Add-EntraUnitMember -Times 1 -Exactly -ParameterFilter { @($ObjectId).Count -eq 3 }
+            }
+        }
 
         It 'returns the guests when one group cannot be looked up, under <Preference>' -ForEach @(
             @{ Preference = 'Continue' }

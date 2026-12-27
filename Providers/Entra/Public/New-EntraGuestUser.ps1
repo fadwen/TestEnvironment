@@ -87,8 +87,21 @@ function New-EntraGuestUser {
                 $existingId = $found.id
             }
         } catch {
-            # A 404 on the direct address is the ordinary "not there yet" answer, not a fault.
-            Write-Verbose "No existing identity for '$target': $($_.Exception.Message)"
+            # A 404 on the direct address is the ordinary "not there yet" answer, not a fault. After any
+            # other error nobody knows whether the identity exists, and a create could make a second one.
+            if (-not (Test-EntraNotFoundError -ErrorRecord $_)) {
+                $errorArgs = @{
+                    Message = ("Could not look up '$target', so it was neither reused nor created: " +
+                        (Get-TestErrorMessage -ErrorRecord $_))
+                    ErrorId = 'EntraGuestLookupFailed'
+                    Category = [System.Management.Automation.ErrorCategory]::ReadError
+                    TargetObject = $definition.Key
+                    InnerException = $_.Exception
+                }
+                $passOn.Add((New-TestErrorRecord @errorArgs))
+                continue
+            }
+            Write-Verbose "No existing identity for '$target'"
         }
 
         if ($existingId) {

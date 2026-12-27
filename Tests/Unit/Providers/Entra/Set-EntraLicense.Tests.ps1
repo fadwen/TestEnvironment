@@ -116,6 +116,99 @@ Describe 'Set-EntraLicense' -Tag 'Unit', 'Public' {
 
     Context 'Error Handling' {
 
+        It 'makes the other assignments when <Refused> cannot be looked up, under <Preference>' -ForEach @(
+            foreach ($preference in 'Continue', 'Stop') {
+                @{
+                    Preference = $preference
+                    Refused = 'lic-powerbi'
+                    Message = ('Could not look up the seeded licence group, so no group-based assignment ' +
+                        'was made: *')
+                }
+                @{
+                    Preference = $preference
+                    Refused = 'praghunathan'
+                    Message = ("Could not look up seeded user 'praghunathan', so it was given no direct " +
+                        'licence: *')
+                }
+            }
+        ) {
+            $parameters = @{ Refused = $Refused; Message = $Message; Preference = $Preference }
+            InModuleScope TestEnvironment -Parameters $parameters {
+                param($Refused, $Message, $Preference)
+                $refusedKey = $Refused
+                Mock Resolve-EntraSeededId { throw 'HTTP 503 from Graph' } -ParameterFilter {
+                    $Key -eq $refusedKey
+                }
+                $runArgs = @{
+                    PassThru = $true; Confirm = $false; ErrorAction = $Preference
+                    WarningVariable = 'warnings'; WarningAction = 'SilentlyContinue'
+                }
+                $received = [System.Collections.Generic.List[object]]::new()
+                $ended = $false
+                try {
+                    Set-EntraLicense @runArgs 2>&1 | ForEach-Object { $received.Add($_) }
+                } catch {
+                    $ended = $true
+                    $received.Add($_)
+                }
+
+                $ended | Should-Be ($Preference -eq 'Stop')
+                $received | Should-BeCollection -Count 3
+                $others = @('lic-powerbi', 'praghunathan', 'ofitzgerald' | Where-Object { $_ -ne $Refused })
+                @($received[0..1].Target) | Should-BeCollection $others
+                $received[2].FullyQualifiedErrorId | Should-BeLikeString 'EntraLicenseTargetLookupFailed,*'
+                "$($received[2])" | Should-BeLikeString $Message
+                "$($received[2])" | Should-BeLikeString '*HTTP 503 from Graph'
+                # Nobody knows whether it exists, so nothing says that it does not.
+                $warnings | Should-BeCollection -Count 0
+            }
+        }
+
+        It 'makes the other assignments when Entra refuses <Refused>, under <Preference>' -ForEach @(
+            foreach ($preference in 'Continue', 'Stop') {
+                @{
+                    Preference = $preference
+                    Refused = 'lic-powerbi'
+                    Path = '/groups/id-lic-powerbi/assignLicense'
+                }
+                @{
+                    Preference = $preference
+                    Refused = 'praghunathan'
+                    Path = '/users/id-praghunathan/assignLicense'
+                }
+            }
+        ) {
+            $parameters = @{ Refused = $Refused; RefusedPath = $Path; Preference = $Preference }
+            InModuleScope TestEnvironment -Parameters $parameters {
+                param($Refused, $RefusedPath, $Preference)
+                $pathToRefuse = $RefusedPath
+                Mock Invoke-EntraRequest { throw 'Authorization_RequestDenied' } -ParameterFilter {
+                    $Path -eq $pathToRefuse
+                }
+                $runArgs = @{ PassThru = $true; Confirm = $false; ErrorAction = $Preference }
+                $received = [System.Collections.Generic.List[object]]::new()
+                $ended = $false
+                try {
+                    Set-EntraLicense @runArgs 2>&1 | ForEach-Object { $received.Add($_) }
+                } catch {
+                    $ended = $true
+                    $received.Add($_)
+                }
+
+                $ended | Should-Be ($Preference -eq 'Stop')
+                $errors = @($received | Where-Object { $_ -is [System.Management.Automation.ErrorRecord] })
+                $errors | Should-BeCollection -Count 1
+                $errors[0].FullyQualifiedErrorId | Should-BeLikeString 'EntraLicenseNotAssigned,*'
+                $errors[0].TargetObject | Should-Be $Refused
+                $received[$received.Count - 1] | Should-BeSame $errors[0]
+                # A direct assignment that failed is in the result as well, a group assignment is not.
+                $made = @($received | Where-Object { $_ -isnot [System.Management.Automation.ErrorRecord] })
+                $expected = @('lic-powerbi', 'praghunathan', 'ofitzgerald' |
+                        Where-Object { $_ -ne $Refused -or $_ -ne 'lic-powerbi' })
+                @($made.Target) | Should-BeCollection $expected
+            }
+        }
+
         It 'reports the same refusal for a user it was not designed for as an error' {
             InModuleScope TestEnvironment {
                 $script:RefusedUser = 'praghunathan'

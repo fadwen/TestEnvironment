@@ -564,9 +564,10 @@ runs and the Entra orchestrator follow the rule, apart from `New-ADTestOU`, whic
 writes the error before it returns its failure record, so under `Stop` its caller gets the error and
 not the record, and `New-ADTestOUStructure`, which ends at the first unit that fails.
 Of the Entra steps, the six that place objects follow it: users, groups, devices, applications, guests and
-directory extensions. The others write an error where the object fails, so under `Stop` they end there and
-the objects after it are not made: the administrative units, named locations, Conditional Access policies,
-directory roles, role eligibilities, authentication strengths and licences.
+directory extensions. So do the three others that look their principals up: Conditional Access policies,
+role eligibilities and licences. The rest write an error where the object fails, so under `Stop` they end
+there and the objects after it are not made: the administrative units, named locations, directory roles and
+authentication strengths.
 The PingOne and OneLogin orchestrators run each step through `Invoke-TestSeedStep` in `Core/`, which
 keeps a step's failures as error records for the orchestrator to write after its result.
 The Authentik, FreeIPA and Okta orchestrators report per step, so under `Stop` they end at the first
@@ -576,7 +577,8 @@ failed step and write no result. That work is #80; this paragraph goes when it l
 
 Where the answer to a lookup decides what is removed, kept, reused or reported, the lookup is
 called with `-ErrorAction Stop` in a `try`, and the `catch` tells "not there" from everything
-else: `Test-ADTestNotFoundError` for the directory, `Get-TestSecretVault` for a SecretStore vault,
+else: `Test-ADTestNotFoundError` for the directory, `Test-EntraNotFoundError` for Graph,
+`Get-TestSecretVault` for a SecretStore vault,
 and for a REST provider the status its request function reports, through `-IgnoreStatus 404` where
 the function has one. `Test-OktaSeededObject` reads the status from the `HTTP 404` in the message
 instead. Not there is a clean answer. For anything else a helper passes the failure on with

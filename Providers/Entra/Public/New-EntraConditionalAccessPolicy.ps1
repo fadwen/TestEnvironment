@@ -50,7 +50,15 @@
     $locationsByKey = @{}
     $buildLocationMap = {
         $locationsByKey = @{}
-        foreach ($locationDefinition in (@(Get-EntraSeededObject -Type NamedLocations -Connection $connection))) {
+        # A refused listing ends the step here and below, before anything is created. Taken for an empty one,
+        # it would cost a policy its conditions or create a second copy of it.
+        $listArgs = @{ Type = 'NamedLocations'; Connection = $connection; ErrorAction = 'Stop' }
+        try {
+            $seededLocations = @(Get-EntraSeededObject @listArgs)
+        } catch {
+            $PSCmdlet.ThrowTerminatingError($_)
+        }
+        foreach ($locationDefinition in $seededLocations) {
             foreach ($candidate in $locationDefinitions) {
                 if ($locationDefinition.displayName -eq ('{0}{1}' -f $marker.Prefix, $candidate.DisplayName)) {
                     $locationsByKey[$candidate.Key] = $locationDefinition.id
@@ -67,7 +75,12 @@
     # nothing at all. Built once here for the same reason the location map is.
     $applicationDefinitions = @(Get-EntraSeedData -Name 'EntraApplications')
     $applicationsByKey = @{}
-    foreach ($seededApp in (@(Get-EntraSeededObject -Type Applications -Connection $connection))) {
+    try {
+        $seededApps = @(Get-EntraSeededObject -Type Applications -Connection $connection -ErrorAction Stop)
+    } catch {
+        $PSCmdlet.ThrowTerminatingError($_)
+    }
+    foreach ($seededApp in $seededApps) {
         foreach ($candidate in $applicationDefinitions) {
             if ($seededApp.displayName -eq ('{0}{1}' -f $marker.Prefix, $candidate.DisplayName)) {
                 $applicationsByKey[$candidate.Key] = $seededApp.appId
@@ -91,22 +104,39 @@
         }
     }
 
+    # A failed read is kept until a policy asks for a strength. Taken for a tenant without strengths, it
+    # would give that policy a plain MFA grant, which is weaker than the row says.
     $strengthsByName = @{}
+    $strengthFailure = $null
     try {
-        foreach ($strength in (Invoke-EntraRequest -Method GET -Path '/identity/conditionalAccess/authenticationStrength/policies' -Connection $connection).value) {
+        $requestArgs = @{
+            Method = 'GET'
+            Path = '/identity/conditionalAccess/authenticationStrength/policies'
+            Connection = $connection
+        }
+        foreach ($strength in (Invoke-EntraRequest @requestArgs).value) {
             $strengthsByName[$strength.displayName] = $strength.id
         }
     } catch {
-        Write-Warning "Could not read the tenant's authentication strengths: $($_.Exception.Message)"
+        $strengthFailure = $_
     }
 
     # Entra places no uniqueness constraint on a policy's displayName, so without this a re-run
     # creates a second copy of every policy - and a duplicated Conditional Access policy is a
     # worse thing to leave behind than a duplicated group.
     $existingByName = @{}
-    foreach ($policy in (Get-EntraSeededObject -Type ConditionalAccessPolicies -Connection $connection)) {
-        $existingByName[$policy.displayName] = $policy
+    $listArgs = @{ Type = 'ConditionalAccessPolicies'; Connection = $connection; ErrorAction = 'Stop' }
+    try {
+        foreach ($policy in @(Get-EntraSeededObject @listArgs)) {
+            $existingByName[$policy.displayName] = $policy
+        }
+    } catch {
+        $PSCmdlet.ThrowTerminatingError($_)
     }
+
+    # Written once the result is out. Under -ErrorAction Stop an error written where the failure is
+    # found would end the step there, with objects in the tenant and the rows after it not tried.
+    $passOn = [System.Collections.Generic.List[System.Management.Automation.ErrorRecord]]::new()
 
     $index = 0
 
@@ -140,31 +170,70 @@
             continue
         }
 
-        $includeGroupIds = @(foreach ($key in ($definition.IncludeGroups -split ';' | Where-Object { $_ })) {
-                $id = Resolve-EntraSeededId -Key $key.Trim() -Kind Group -Cache $cache -Connection $connection
-                if ($id) { $id } else { Write-Warning "Policy '$($definition.Key)' includes group '$($key.Trim())', which does not exist." }
-            })
+        # A lookup that Graph refuses costs the whole policy. Created without the group or the excluded
+        # user, it would mean something the row does not say, and no later run would put that right,
+        # because a policy that exists is reused as it is.
+        $lookupArgs = @{ Cache = $cache; Connection = $connection; ErrorAction = 'Stop' }
+        $key = ''
+        try {
+            $includeGroupIds = @(foreach ($key in ($definition.IncludeGroups -split ';' | Where-Object { $_ })) {
+                    $id = Resolve-EntraSeededId -Key $key.Trim() -Kind Group @lookupArgs
+                    if ($id) {
+                        $id
+                    } else {
+                        Write-Warning ("Policy '$($definition.Key)' includes group '$($key.Trim())', which does " +
+                            'not exist.')
+                    }
+                })
+
+            $excludeGroupIds = @(foreach ($key in ($definition.ExcludeGroups -split ';' | Where-Object { $_ })) {
+                    $id = Resolve-EntraSeededId -Key $key.Trim() -Kind Group @lookupArgs
+                    if ($id) {
+                        $id
+                    } else {
+                        Write-Warning ("Policy '$($definition.Key)' excludes group '$($key.Trim())', which does " +
+                            'not exist.')
+                    }
+                })
+
+            # Named users rather than a group, because that is how a break-glass exclusion is written
+            # in practice and it is the shape most likely to be got wrong by a script reading policy.
+            $excludeUserIds = @(foreach ($key in ($definition.ExcludeUsers -split ';' | Where-Object { $_ })) {
+                    $id = Resolve-EntraSeededId -Key $key.Trim() -Kind User @lookupArgs
+                    if ($id) {
+                        $id
+                    } else {
+                        Write-Warning ("Policy '$($definition.Key)' excludes user '$($key.Trim())', which does " +
+                            'not exist.')
+                    }
+                })
+        } catch {
+            $errorArgs = @{
+                Message = ("Could not look up '$($key.Trim())', which policy '$($definition.Key)' names, so the " +
+                    "policy was not created: $(Get-TestErrorMessage -ErrorRecord $_)")
+                ErrorId = 'EntraPolicyPrincipalLookupFailed'
+                Category = [System.Management.Automation.ErrorCategory]::ReadError
+                TargetObject = $definition.Key
+                InnerException = $_.Exception
+            }
+            $passOn.Add((New-TestErrorRecord @errorArgs))
+            continue
+        }
 
         if (-not $includeGroupIds) {
             # An unscoped Conditional Access policy applies to everyone in the tenant. Even
             # report-only, that would put a lab object into every real person's sign-in
             # evaluation, so a policy that resolves no groups is refused rather than created.
-            Write-Error ("Policy '$($definition.Key)' resolved no groups to scope to, and an unscoped " +
-                "Conditional Access policy applies tenant-wide. Refusing to create it.") -ErrorAction Continue
+            $errorArgs = @{
+                Message = ("Policy '$($definition.Key)' resolved no groups to scope to, and an unscoped " +
+                    'Conditional Access policy applies tenant-wide. Refusing to create it.')
+                ErrorId = 'EntraPolicyNotScoped'
+                Category = [System.Management.Automation.ErrorCategory]::InvalidData
+                TargetObject = $definition.Key
+            }
+            $passOn.Add((New-TestErrorRecord @errorArgs))
             continue
         }
-
-        $excludeGroupIds = @(foreach ($key in ($definition.ExcludeGroups -split ';' | Where-Object { $_ })) {
-                $id = Resolve-EntraSeededId -Key $key.Trim() -Kind Group -Cache $cache -Connection $connection
-                if ($id) { $id } else { Write-Warning "Policy '$($definition.Key)' excludes group '$($key.Trim())', which does not exist." }
-            })
-
-        # Named users rather than a group, because that is how a break-glass exclusion is written
-        # in practice and it is the shape most likely to be got wrong by a script reading policy.
-        $excludeUserIds = @(foreach ($key in ($definition.ExcludeUsers -split ';' | Where-Object { $_ })) {
-                $id = Resolve-EntraSeededId -Key $key.Trim() -Kind User -Cache $cache -Connection $connection
-                if ($id) { $id } else { Write-Warning "Policy '$($definition.Key)' excludes user '$($key.Trim())', which does not exist." }
-            })
 
         # 'All' passes through; anything else is a seed application key resolved to its appId.
         # Every policy used to target All, which left the eight seeded applications referenced by
@@ -185,8 +254,14 @@
             # Falling back to All here would turn a policy meant for one application into one
             # that touches every application in the tenant. Refused, exactly as an unscoped
             # policy is refused above.
-            Write-Error ("Policy '$($definition.Key)' resolved no applications to target. Refusing to create it, " +
-                'because defaulting to All would widen it to the whole tenant.') -ErrorAction Continue
+            $errorArgs = @{
+                Message = ("Policy '$($definition.Key)' resolved no applications to target. Refusing to create " +
+                    'it, because defaulting to All would widen it to the whole tenant.')
+                ErrorId = 'EntraPolicyNoApplication'
+                Category = [System.Management.Automation.ErrorCategory]::InvalidData
+                TargetObject = $definition.Key
+            }
+            $passOn.Add((New-TestErrorRecord @errorArgs))
             continue
         }
 
@@ -257,9 +332,15 @@
         } else { 'enabledForReportingButNotEnforced' }
 
         if ($requestedState -notin @('enabledForReportingButNotEnforced', 'disabled')) {
-            Write-Error ("Policy '$($definition.Key)' asks for state '$requestedState'. Only " +
-                "'enabledForReportingButNotEnforced' and 'disabled' are permitted, because this module " +
-                'must never create an enforcing Conditional Access policy. Refusing to create it.') -ErrorAction Continue
+            $errorArgs = @{
+                Message = ("Policy '$($definition.Key)' asks for state '$requestedState'. Only " +
+                    "'enabledForReportingButNotEnforced' and 'disabled' are permitted, because this module " +
+                    'must never create an enforcing Conditional Access policy. Refusing to create it.')
+                ErrorId = 'EntraPolicyStateNotAllowed'
+                Category = [System.Management.Automation.ErrorCategory]::InvalidData
+                TargetObject = $definition.Key
+            }
+            $passOn.Add((New-TestErrorRecord @errorArgs))
             continue
         }
 
@@ -278,6 +359,20 @@
             }
 
             if ($controls -contains 'authenticationStrength') {
+                if ($null -ne $strengthFailure) {
+                    $errorArgs = @{
+                        Message = ("Could not read the tenant's authentication strengths, one of which policy " +
+                            "'$($definition.Key)' needs, so the policy was not created: " +
+                            (Get-TestErrorMessage -ErrorRecord $strengthFailure))
+                        ErrorId = 'EntraPolicyStrengthLookupFailed'
+                        Category = [System.Management.Automation.ErrorCategory]::ReadError
+                        TargetObject = $definition.Key
+                        InnerException = $strengthFailure.Exception
+                    }
+                    $passOn.Add((New-TestErrorRecord @errorArgs))
+                    continue
+                }
+
                 # The seeded custom strength first, then the built-in of the same intent. The
                 # custom one is preferred because it is editable, which is the whole point:
                 # widening it weakens every policy referencing it with no policy changing, and
@@ -338,7 +433,14 @@
             # by half a minute. The verbose body dump above is what actually diagnoses it.
             $policy = Invoke-EntraRequest -Method POST -Path '/identity/conditionalAccess/policies' -Body $body
         } catch {
-            Write-Error "Failed to create Conditional Access policy '${displayName}': $($_.Exception.Message)"
+            $errorArgs = @{
+                Message = "Failed to create Conditional Access policy '${displayName}': $($_.Exception.Message)"
+                ErrorId = 'EntraPolicyNotCreated'
+                Category = [System.Management.Automation.ErrorCategory]::WriteError
+                TargetObject = $definition.Key
+                InnerException = $_.Exception
+            }
+            $passOn.Add((New-TestErrorRecord @errorArgs))
             continue
         }
 
@@ -360,4 +462,8 @@
     }
 
     Write-TestProgress -Activity 'Seeding Conditional Access policies' -Completed -ShowProgress:$ShowProgress
+
+    foreach ($errorRecord in $passOn) {
+        $PSCmdlet.WriteError($errorRecord)
+    }
 }

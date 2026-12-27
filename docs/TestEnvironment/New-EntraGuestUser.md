@@ -65,6 +65,9 @@ ENTRALAB-gmember@example.com becomes ENTRALAB-gmember_example.com#EXT#@tenant. o
 which still starts with the prefix, and is therefore still found by the same teardown query as every
 other seeded user.
 
+An identity that exists already is reused. When Graph does not answer the look for it, the identity is
+neither reused nor created, and that is an error: a create could make a second one.
+
 Every error is written once the step's work and its result are done, so under -ErrorAction Stop the
 other identities are still created, added to their groups and placed in their administrative unit.
 The first error then ends the command: a pipeline or -OutVariable has the result by then, while a

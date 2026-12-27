@@ -82,9 +82,7 @@ function Get-EntraCredentialRecordAccount {
     } catch {
         # Not there is a clean answer; anything else is passed on, because the record may hold
         # the only credential of an application that still exists.
-        $status = 0
-        if ($_.Exception.Data.Contains('EntraStatusCode')) { $status = [int]$_.Exception.Data['EntraStatusCode'] }
-        if ($status -ne 404) {
+        if (-not (Test-EntraNotFoundError -ErrorRecord $_)) {
             $PSCmdlet.ThrowTerminatingError($_)
         }
     }
