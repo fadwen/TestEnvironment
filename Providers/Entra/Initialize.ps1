@@ -25,6 +25,39 @@ $script:EntraRepairStep = @{
         'Directory extension values' = 'DirectoryExtensions'
     }
     Always = @('AdministrativeUnits', 'Containment')
+    # Seconds before each further look at a check that fails right after a repair. Graph answers a read
+    # from any copy of the directory. Measured on a tenant: one missed a value that had just been
+    # written, and 30 seconds later it was there.
+    LateReadDelay = @(10, 20, 30, 60)
+    # The checks that -SkipMembership leaves out. They are the costly ones, so a further look reads them
+    # only when one of them is what still fails.
+    MembershipCheck = @('Group memberships')
+    # The errors of the seed steps after which a check cannot pass, whatever time does: what it looks for
+    # was not written. The step that wrote the error can be another than the one that owns the check: a
+    # user who was not created also has no manager, no membership and no value. Any other error, such as
+    # one about a tag or an administrative unit, says nothing about the check. An error that is not here
+    # only costs the wait.
+    SettledBy = & {
+        $noUser = @('EntraUserNotCreated', 'EntraUserUpnTaken')
+        $noGroup = @(
+            'EntraGroupNotCreated'
+            'EntraGroupKindNotSupported'
+            'EntraGroupRuleMissing'
+            'EntraGroupRuleNotScoped'
+        )
+        $noMember = @('EntraGroupMembershipNotAdded', 'EntraGroupUserLookupFailed')
+        $noValue = @('EntraExtensionNotAvailable', 'EntraExtensionValuesNotWritten')
+        @{
+            'Users' = $noUser
+            'User managers' = $noUser + 'EntraUserManagerNotSet'
+            'Guests' = @('EntraGuestNotCreated')
+            'Groups' = $noGroup
+            'Group memberships' = $noUser + $noGroup + $noMember
+            'Applications' = @('EntraApplicationNotCreated')
+            'Directory extensions' = @('EntraExtensionNotCreated', 'EntraExtensionNotKept')
+            'Directory extension values' = $noUser + $noGroup + $noValue
+        }
+    }
 }
 
 # A directory extension whose row says core gets a value on this many users, the first rows of

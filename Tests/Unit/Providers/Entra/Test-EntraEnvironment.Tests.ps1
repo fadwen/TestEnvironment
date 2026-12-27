@@ -448,6 +448,16 @@ Describe 'Test-EntraEnvironment' -Tag 'Unit', 'Public' {
             }
         }
 
+        It 'leaves out under -SkipMembership exactly the checks that the repair map names' {
+            InModuleScope TestEnvironment {
+                $all = @((Test-EntraEnvironment -Quiet).Checks | ForEach-Object { $_.Name })
+                $without = @((Test-EntraEnvironment -SkipMembership -Quiet).Checks | ForEach-Object { $_.Name })
+
+                @($all | Where-Object { $without -notcontains $_ }) |
+                    Should-BeCollection @($script:EntraRepairStep.MembershipCheck)
+            }
+        }
+
         It 'sends no batch under -SkipMembership and prints nothing under -Quiet' {
             InModuleScope TestEnvironment {
                 $result = Test-EntraEnvironment -SkipMembership -Quiet
