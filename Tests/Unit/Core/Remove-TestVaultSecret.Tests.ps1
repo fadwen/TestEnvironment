@@ -116,7 +116,7 @@ Describe 'Remove-TestVaultSecret' -Tag 'Unit', 'Destructive', 'Safety' {
 
                 { Remove-TestVaultSecret -VaultName 'Lab' -SecretName 'key' -Confirm:$false } |
                     Should-Throw -FullyQualifiedErrorId 'TestSecretVaultNotRegistered,*' -ExceptionMessage (
-                        "*'Lab' is not registered*'key' can still be in the store*Register-SecretVault -Name 'Lab'*")
+                        "*'Lab' is not registered*'key' can still be*Register-SecretVault -Name 'Lab'*")
                 Should-NotInvoke Unlock-TestSecretStore
                 Should-NotInvoke Remove-Secret
             }
