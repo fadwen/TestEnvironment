@@ -4042,7 +4042,8 @@ Contoso.Files\Get-Content -Path $eleven
         @{ Source = '$a = @{ Type = "A" }; try { Get-Listing @a } catch { }'; Refused = $true }
         @{ Source = 'try { Get-Listing @unknown } catch { }'; Refused = $true }
         @{
-            Source = '$a = @{ T = 1 }; if ($b) { $a = @{ ErrorAction = "Stop" } }; try { Get-Listing @a } catch { }'
+            Source = '$a = @{ T = 1 }; if ($b) { $a = @{ ErrorAction = "Stop" } }
+                try { Get-Listing @a } catch { }'
             Refused = $true
         }
     ) {
