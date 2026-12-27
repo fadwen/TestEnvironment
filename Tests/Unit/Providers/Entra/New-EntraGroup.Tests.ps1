@@ -422,17 +422,16 @@ Describe 'New-EntraGroup' -Tag 'Unit', 'Safety' {
                 Row = $Row; Id = $Id; Message = $Message; Preference = $Preference
             } {
                 param($Row, $Id, $Message, $Preference)
-                Mock Get-EntraSeedData {
-                    foreach ($key in 'faulty', 'sound') {
-                        $values = @{
-                            Key = $key; DisplayName = $key; GroupKind = 'Security'; MembershipType = 'Assigned'
-                            MembershipRule = ''; Members = ''; MemberGroups = ''; IsAssignableToRole = 'FALSE'
-                            Tier = 'Core'; Purpose = 'x'
-                        }
-                        if ($key -eq 'faulty') { foreach ($name in $Row.Keys) { $values[$name] = $Row[$name] } }
-                        [PSCustomObject]$values
+                $definitions = foreach ($key in 'faulty', 'sound') {
+                    $values = @{
+                        Key = $key; DisplayName = $key; GroupKind = 'Security'; MembershipType = 'Assigned'
+                        MembershipRule = ''; Members = ''; MemberGroups = ''; IsAssignableToRole = 'FALSE'
+                        Tier = 'Core'; Purpose = 'x'
                     }
+                    if ($key -eq 'faulty') { foreach ($name in $Row.Keys) { $values[$name] = $Row[$name] } }
+                    [PSCustomObject]$values
                 }
+                Mock Get-EntraSeedData { $definitions }
                 $runArgs = @{ PassThru = $true; Confirm = $false; ErrorAction = $Preference }
                 $received = [System.Collections.Generic.List[object]]::new()
                 $ended = $false
