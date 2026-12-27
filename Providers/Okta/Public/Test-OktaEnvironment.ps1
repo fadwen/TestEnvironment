@@ -86,10 +86,14 @@ function Test-OktaEnvironment {
     $checks.Add((New-TestEnvironmentCheck -Name 'User display names' -Compared $compared -Mismatch @($mismatch)))
 
     # Okta keeps a manager in two attributes that nothing ties together, the login in managerId and the
-    # name in manager. The seed writes both, so a pair holds both.
+    # name in manager. The seed writes both, so a pair holds both. Okta folds the case of a login and not
+    # of a name, so the logins are folded here and the pairs are compared exactly.
     $displayNameByLogin = @{}
     foreach ($row in $userRows) { $displayNameByLogin[$row.LoginPrefix] = $row.DisplayName }
-    $managerPair = { param($login, $managerId, $manager) '{0} <- {1} ({2})' -f $login, $managerId, $manager }
+    $managerPair = {
+        param([string]$login, [string]$managerId, $manager)
+        '{0} <- {1} ({2})' -f $login.ToLowerInvariant(), $managerId.ToLowerInvariant(), $manager
+    }
     $pairs = @{
         Expected = @(foreach ($row in $userRows) {
                 if (-not $row.ManagerLoginPrefix) { continue }
@@ -97,10 +101,14 @@ function Test-OktaEnvironment {
                 & $managerPair (& $loginOf $row.LoginPrefix) (& $loginOf $row.ManagerLoginPrefix) $managerName
             })
         Found = @(foreach ($user in $users) {
-                if (-not ($user.profile.managerId -or $user.profile.manager)) { continue }
-                & $managerPair $user.profile.login $user.profile.managerId $user.profile.manager
+                # Okta can leave out an attribute that has no value.
+                $managerId, $manager = foreach ($name in 'managerId', 'manager') {
+                    $property = $user.profile.PSObject.Properties[$name]
+                    if ($null -ne $property) { [string]$property.Value } else { '' }
+                }
+                if (-not ($managerId -or $manager)) { continue }
+                & $managerPair $user.profile.login $managerId $manager
             })
-        IgnoreCase = $true
         MissingOnly = $true
     }
     $checks.Add((New-TestEnvironmentCheck -Name 'User managers' @pairs))

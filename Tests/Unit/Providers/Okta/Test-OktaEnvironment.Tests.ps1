@@ -176,6 +176,41 @@ Describe 'Test-OktaEnvironment' -Tag 'Unit', 'Public' {
             }
         }
 
+        It 'compares <Attribute> <Rule>' -ForEach @(
+            @{ Attribute = 'managerId'; Rule = 'without regard to case'; Change = 'Upper'; Passed = $true }
+            @{ Attribute = 'manager'; Rule = 'with its case'; Change = 'Upper'; Passed = $false }
+            @{ Attribute = 'manager'; Rule = 'by codepoint'; Change = 'Decompose'; Passed = $false }
+        ) {
+            $parameters = @{ Attribute = $Attribute; Change = $Change; Passed = $Passed }
+            InModuleScope TestEnvironment -Parameters $parameters {
+                param($Attribute, $Change, $Passed)
+                # The manager whose name has accents.
+                $user = @($script:Users | Where-Object { $_.profile.managerId -like 'jnino@*' })[0]
+                $value = $user.profile.$Attribute
+                $user.profile.$Attribute = if ($Change -eq 'Upper') {
+                    $value.ToUpperInvariant()
+                } else {
+                    $value.Normalize([System.Text.NormalizationForm]::FormD)
+                }
+
+                $result = Test-OktaEnvironment -Quiet
+
+                ($result.Checks | Where-Object { $_.Name -eq 'User managers' }).Passed | Should-Be $Passed
+            }
+        }
+
+        It 'reads a user without a manager under strict mode' {
+            InModuleScope TestEnvironment {
+                Set-StrictMode -Version Latest
+                $user = @($script:Users | Where-Object { -not $_.profile.managerId })[0]
+                foreach ($name in 'managerId', 'manager') { $user.profile.PSObject.Properties.Remove($name) }
+
+                $result = Test-OktaEnvironment -SkipMembership -Quiet
+
+                $result.Passed | Should-BeTrue
+            }
+        }
+
         It 'names each user who has no manager, or another than the data names by login or by name' {
             InModuleScope TestEnvironment {
                 $managed = @($script:Users | Where-Object { $_.profile.managerId })

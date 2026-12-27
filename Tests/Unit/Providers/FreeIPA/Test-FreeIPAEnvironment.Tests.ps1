@@ -150,6 +150,18 @@ Describe 'Test-FreeIPAEnvironment' -Tag 'Unit', 'Public' {
             }
         }
 
+        It 'reads a user without a manager under strict mode' {
+            InModuleScope TestEnvironment {
+                Set-StrictMode -Version Latest
+                $user = @($script:Fixture.Users | Where-Object { @($_.manager).Count -eq 0 })[0]
+                $user.PSObject.Properties.Remove('manager')
+
+                $result = Test-FreeIPAEnvironment -SkipMembership -Quiet
+
+                $result.Passed | Should-BeTrue
+            }
+        }
+
         It 'names each user, active or staged, who has no manager or another than the data names' {
             InModuleScope TestEnvironment {
                 $managed = @($script:Fixture.Users | Where-Object { @($_.manager).Count -gt 0 })

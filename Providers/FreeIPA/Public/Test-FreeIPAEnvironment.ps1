@@ -111,12 +111,16 @@ function Test-FreeIPAEnvironment {
     }
     $checks.Add((New-TestEnvironmentCheck -Name 'User display names' -Compared $compared -Mismatch @($mismatch)))
 
-    # The realm answers a manager by login, as the data names one.
+    # The realm answers a manager by login, as the data names one, and leaves the attribute out for a user
+    # who has none.
     $pairs = @{
         Expected = @($activeRows + $stagedRows | Where-Object { $_.Manager } |
                 ForEach-Object { '{0} <- {1}' -f $_.Username, $_.Manager })
-        Found = @($users + $staged | Where-Object { & $first $_.manager } |
-                ForEach-Object { '{0} <- {1}' -f (& $first $_.uid), (& $first $_.manager) })
+        Found = @(foreach ($user in $users + $staged) {
+                $property = $user.PSObject.Properties['manager']
+                $manager = if ($null -ne $property) { & $first $property.Value }
+                if ($manager) { '{0} <- {1}' -f (& $first $user.uid), $manager }
+            })
         IgnoreCase = $true
         MissingOnly = $true
     }

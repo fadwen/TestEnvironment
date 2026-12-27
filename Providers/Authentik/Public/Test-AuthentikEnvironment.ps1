@@ -77,8 +77,12 @@ function Test-AuthentikEnvironment {
     $pairs = @{
         Expected = @($userRows | Where-Object { $_.Manager } |
                 ForEach-Object { '{0} <- {1}' -f $_.Username, $_.Manager })
-        Found = @($users | Where-Object { $_.attributes.labManager } |
-                ForEach-Object { '{0} <- {1}' -f $_.username, $_.attributes.labManager })
+        Found = @(foreach ($user in $users) {
+                $property = $user.attributes.PSObject.Properties['labManager']
+                if ($null -ne $property -and $property.Value) {
+                    '{0} <- {1}' -f $user.username, $property.Value
+                }
+            })
         MissingOnly = $true
     }
     $checks.Add((New-TestEnvironmentCheck -Name 'User managers' @pairs))

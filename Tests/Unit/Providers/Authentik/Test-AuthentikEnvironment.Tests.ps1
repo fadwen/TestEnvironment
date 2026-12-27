@@ -127,6 +127,18 @@ Describe 'Test-AuthentikEnvironment' -Tag 'Unit', 'Public' {
             }
         }
 
+        It 'reads a user without a manager under strict mode' {
+            InModuleScope TestEnvironment {
+                Set-StrictMode -Version Latest
+                $user = @($script:Fixture.Users | Where-Object { -not $_.attributes.labManager })[0]
+                $user.attributes.PSObject.Properties.Remove('labManager')
+
+                $result = Test-AuthentikEnvironment -SkipMembership -Quiet
+
+                $result.Passed | Should-BeTrue
+            }
+        }
+
         It 'names each user who has no manager or another than the data names' {
             InModuleScope TestEnvironment {
                 $managed = @($script:Fixture.Users | Where-Object { $_.attributes.labManager })
