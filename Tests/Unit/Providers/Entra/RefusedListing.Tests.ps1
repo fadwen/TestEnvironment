@@ -55,8 +55,7 @@ Describe 'A listing that Graph refused' -Tag 'Unit', 'Safety' {
                         }
                         # Every other listing is empty, so a step that goes on has something to create.
                         function script:Get-EntraSeededObject {
-                            [CmdletBinding()]
-                            param($Type, $Connection)
+                            param($Type)
                             Assert-NotRefused -Name $Type
                             if ($Type -eq 'DirectoryRoles') {
                                 foreach ($row in Get-EntraSeedData -Name 'EntraDirectoryRoles') {
