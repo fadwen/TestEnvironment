@@ -540,10 +540,8 @@ Describe 'Repair-TestEnvironment' -Tag 'Unit', 'Public' {
                 }
                 # A missing user or group is also missing from the checks that name it.
                 foreach ($name in 'User managers', 'Group memberships', 'Directory extension values') {
-                    foreach ($id in 'EntraUserNotCreated', 'EntraUserUpnTaken') {
-                        @{ Case = "the $name of a user after $id"; ErrorId = @($id)
-                            Check = @{ Name = $name; Compared = 2; Mismatch = 'a: missing' }
-                        }
+                    @{ Case = "the $name of a user after EntraUserNotCreated"; ErrorId = @('EntraUserNotCreated')
+                        Check = @{ Name = $name; Compared = 2; Mismatch = 'a: missing' }
                     }
                 }
                 @{ Case = 'a guest membership Graph refused'; ErrorId = @('EntraGuestMembershipNotAdded')
@@ -590,6 +588,12 @@ Describe 'Repair-TestEnvironment' -Tag 'Unit', 'Public' {
             }
 
             It 'waits for <Name> after <ErrorId>, because the object can be there' -ForEach @(
+                # The UPN is held by a user that Graph does not list yet.
+                foreach ($name in 'Users', 'User managers', 'Group memberships', 'Directory extension values') {
+                    @{ Name = $name; ErrorId = 'EntraUserUpnTaken'; Lost = @{ Expected = 'a'; Found = @() }
+                        There = @{ Expected = 'a'; Found = 'a' }
+                    }
+                }
                 @{ Name = 'Guests'; ErrorId = 'EntraGuestLookupFailed'
                     Lost = @{ FoundCount = 3; ExpectedCount = 4 }; There = @{ FoundCount = 4; ExpectedCount = 4 }
                 }

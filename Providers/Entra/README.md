@@ -906,7 +906,8 @@ Users, groups and applications go to the directory recycle bin for thirty days, 
 differently there**:
 
 - A deleted **user** has its UPN rewritten to `<id-without-dashes><original-upn>`, freeing the
-  original for immediate reuse.
+  original for reuse. For some seconds after the deletion the user can still be listed, or a create
+  with its UPN is refused; measured on a tenant, the UPN was free 10 and 19 seconds later.
 - A deleted **group keeps** its `displayName` and `mailNickname` reserved for the full thirty days.
 
 So a tear-down-then-immediately-re-seed collides on groups and not on users. `-PurgeRecycleBin`

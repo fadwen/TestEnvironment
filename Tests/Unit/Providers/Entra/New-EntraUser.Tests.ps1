@@ -72,7 +72,7 @@ Describe 'New-EntraUser' -Tag 'Unit', 'Public' {
                 $errors = @($output | Where-Object { $_ -is [System.Management.Automation.ErrorRecord] })
                 $errors | Should-BeCollection -Count 1
                 $errors[0].FullyQualifiedErrorId | Should-BeLikeString 'EntraUserUpnTaken,*'
-                "$($errors[0])" | Should-BeLikeString "User 'ZZ-TEST-hkobayashi@lab.example.com' was not created*recycle bin*"
+                "$($errors[0])" | Should-BeLikeString "User 'ZZ-TEST-hkobayashi@lab.example.com' was not created*does not list*Wait a few minutes and run again."
                 $created = @($output | Where-Object { $_ -isnot [System.Management.Automation.ErrorRecord] })
                 $created | Should-BeCollection -Count 1
                 $created[0].Key | Should-Be 'zmueller'

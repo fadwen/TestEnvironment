@@ -41,10 +41,10 @@ $script:EntraRepairStep = @{
     # was not written. The step that wrote the error can be another than the one that owns the check: a
     # user who was not created also has no manager, no membership and no value. Any other error, such as
     # one about a tag or an administrative unit, says nothing about the check. Nor does one about a lookup
-    # that failed: the object, or its membership, can be there from before. An error that is not here only
-    # costs the wait.
+    # that failed, or about a UPN held by a user that is not listed yet: the object, or its membership, can
+    # be there from before. An error that is not here only costs the wait.
     SettledBy = & {
-        $noUser = @('EntraUserNotCreated', 'EntraUserUpnTaken')
+        $noUser = @('EntraUserNotCreated')
         $noGroup = @(
             'EntraGroupNotCreated'
             'EntraGroupKindNotSupported'
