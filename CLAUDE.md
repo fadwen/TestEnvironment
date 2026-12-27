@@ -555,14 +555,18 @@ What a step still does once it has created something, or may hold a kept error, 
 as well, whatever the preference is. A lookup that threw there ended the step before its result and before
 every kept error: `New-EntraUser` lost both to the listing of the administrative units, the last thing it
 does, and the group, device, application and guest steps also to the lookup of members, owners and
-assignees. `Add-EntraSeedContainment` is that last phase for the six Entra steps that place objects. It ends
-with one error, which the step adds to `$passOn`.
+assignees. `Add-EntraSeedContainment` places the objects for the six Entra steps that have any to place. It
+ends with one error, which the step adds to `$passOn`.
 
 Not all of the module is under this rule yet. A contract test holds every AD seed command to writing
 its result outside the `try`, and nothing enforces the rest. The AD steps that `New-ADEnvironment`
 runs and the Entra orchestrator follow the rule, apart from `New-ADTestOU`, which makes one unit and
 writes the error before it returns its failure record, so under `Stop` its caller gets the error and
 not the record, and `New-ADTestOUStructure`, which ends at the first unit that fails.
+Of the Entra steps, the six that place objects follow it: users, groups, devices, applications, guests and
+directory extensions. The others write an error where the object fails, so under `Stop` they end there and
+the objects after it are not made: the administrative units, named locations, Conditional Access policies,
+directory roles, role eligibilities, authentication strengths and licences.
 The PingOne and OneLogin orchestrators run each step through `Invoke-TestSeedStep` in `Core/`, which
 keeps a step's failures as error records for the orchestrator to write after its result.
 The Authentik, FreeIPA and Okta orchestrators report per step, so under `Stop` they end at the first

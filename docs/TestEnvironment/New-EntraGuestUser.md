@@ -65,6 +65,11 @@ ENTRALAB-gmember@example.com becomes ENTRALAB-gmember_example.com#EXT#@tenant. o
 which still starts with the prefix, and is therefore still found by the same teardown query as every
 other seeded user.
 
+Every error is written once the step's work and its result are done, so under -ErrorAction Stop the
+other identities are still created, added to their groups and placed in their administrative unit.
+The first error then ends the command: a pipeline or -OutVariable has the result by then, while a
+variable assigned from the call is not assigned.
+
 ## EXAMPLES
 
 ### Example 1: Creates the four external identities and places them in their groups

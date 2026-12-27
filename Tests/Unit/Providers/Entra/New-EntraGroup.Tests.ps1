@@ -390,27 +390,109 @@ Describe 'New-EntraGroup' -Tag 'Unit', 'Safety' {
             }
         }
 
-        Context 'Dynamic membership' {
-
-            It 'refuses a rule that does not scope itself to the prefix' {
-                InModuleScope TestEnvironment {
-                    # The regression, at the code level. A rule reaching every guest in the
-                    # directory must not be creatable even if the data says so.
-                    Mock Get-EntraSeedData {
-                        @([PSCustomObject]@{
-                                Key = 'dyn-danger'; DisplayName = 'Dangerous'; GroupKind = 'Security'
-                                MembershipType = 'Dynamic'; MembershipRule = '(user.userType -eq "Guest")'
-                                Members = ''; MemberGroups = ''; IsAssignableToRole = 'FALSE'; Tier = 'Core'; Purpose = 'unsafe'
-                            })
-                    }
-
-                    $refusals = @(New-EntraGroup -ErrorAction Continue 2>&1 |
-                            Where-Object { $_ -is [System.Management.Automation.ErrorRecord] })
-
-                    $script:CreateBodies.Count | Should-Be 0
-                    $refusals | Should-BeCollection -Count 1
-                    "$($refusals[0])" | Should-BeLikeString "*'dyn-danger'*does not scope itself to the seed prefix*"
+        It 'creates the other group and refuses one that <Fault>, under <Preference>' -ForEach @(
+            foreach ($preference in 'Continue', 'Stop') {
+                # The regression, at the code level. A rule reaching every guest in the directory must not
+                # be creatable even if the data says so.
+                @{
+                    Fault = 'has a rule outside the prefix'; Preference = $preference
+                    Row = @{ MembershipType = 'Dynamic'; MembershipRule = '(user.userType -eq "Guest")' }
+                    Id = 'EntraGroupRuleNotScoped'
+                    Message = "*'faulty'*does not scope itself to the seed prefix*"
                 }
+                @{
+                    Fault = 'is dynamic without a rule'; Preference = $preference
+                    Row = @{ MembershipType = 'Dynamic' }
+                    Id = 'EntraGroupRuleMissing'
+                    Message = "Group 'faulty' is marked Dynamic but carries no MembershipRule."
+                }
+                # Verified live: Graph refuses distribution lists and mail-enabled security groups
+                # outright, whatever combination of flags is sent. The guard is written before the switch,
+                # because 'continue' inside a switch breaks the switch rather than the enclosing foreach
+                # and the group gets created anyway.
+                @{
+                    Fault = 'is of a kind Graph cannot create'; Preference = $preference
+                    Row = @{ GroupKind = 'Distribution' }
+                    Id = 'EntraGroupKindNotSupported'
+                    Message = "Group 'faulty' declares GroupKind 'Distribution'*"
+                }
+            }
+        ) {
+            InModuleScope TestEnvironment -Parameters @{
+                Row = $Row; Id = $Id; Message = $Message; Preference = $Preference
+            } {
+                param($Row, $Id, $Message, $Preference)
+                Mock Get-EntraSeedData {
+                    foreach ($key in 'faulty', 'sound') {
+                        $values = @{
+                            Key = $key; DisplayName = $key; GroupKind = 'Security'; MembershipType = 'Assigned'
+                            MembershipRule = ''; Members = ''; MemberGroups = ''; IsAssignableToRole = 'FALSE'
+                            Tier = 'Core'; Purpose = 'x'
+                        }
+                        if ($key -eq 'faulty') { foreach ($name in $Row.Keys) { $values[$name] = $Row[$name] } }
+                        [PSCustomObject]$values
+                    }
+                }
+                $runArgs = @{ PassThru = $true; Confirm = $false; ErrorAction = $Preference }
+                $received = [System.Collections.Generic.List[object]]::new()
+                $ended = $false
+                try {
+                    New-EntraGroup @runArgs 2>&1 | ForEach-Object { $received.Add($_) }
+                } catch {
+                    $ended = $true
+                    $received.Add($_)
+                }
+
+                $ended | Should-Be ($Preference -eq 'Stop')
+                @($script:CreateBodies.displayName) | Should-BeCollection @('ENTRALAB-sound')
+                @($script:Placed) | Should-BeCollection @('created-sound')
+                $received | Should-BeCollection -Count 2
+                $received[0].Key | Should-Be 'sound'
+                $received[1].FullyQualifiedErrorId | Should-BeLikeString "$Id,*"
+                "$($received[1])" | Should-BeLikeString $Message
+            }
+        }
+
+        It 'contains and returns a group whose members Graph refused, under <Preference>' -ForEach @(
+            @{ Preference = 'Continue' }
+            @{ Preference = 'Stop' }
+        ) {
+            InModuleScope TestEnvironment -Parameters @{ Preference = $Preference } {
+                param($Preference)
+                Mock Invoke-EntraBatch {
+                    foreach ($item in $Request) {
+                        $isMember = $item.Url -like '*/members/$ref'
+                        $group = [PSCustomObject]@{ id = "created-$($item.Reference)" }
+                        [PSCustomObject]@{
+                            PSTypeName = 'EntraBatchResult'
+                            Reference = $item.Reference
+                            Success = -not $isMember
+                            Status = if ($isMember) { 403 } else { 201 }
+                            Body = if ($isMember) { $null } else { $group }
+                            Error = if ($isMember) { 'Authorization_RequestDenied' } else { $null }
+                        }
+                    }
+                }
+                # Tier 3 holds two users.
+                $runArgs = @{
+                    GroupKey = 'nested-tier3'; PassThru = $true; Confirm = $false; ErrorAction = $Preference
+                }
+                $received = [System.Collections.Generic.List[object]]::new()
+                $ended = $false
+                try {
+                    New-EntraGroup @runArgs 2>&1 | ForEach-Object { $received.Add($_) }
+                } catch {
+                    $ended = $true
+                    $received.Add($_)
+                }
+
+                $ended | Should-Be ($Preference -eq 'Stop')
+                @($script:Placed) | Should-BeCollection @('created-nested-tier3')
+                $received | Should-BeCollection -Count 2
+                $received[0].Key | Should-Be 'nested-tier3'
+                $received[1].FullyQualifiedErrorId | Should-BeLikeString 'EntraGroupMembershipNotAdded,*'
+                "$($received[1])" |
+                    Should-Be '2 group membership(s) could not be added. First error: Authorization_RequestDenied'
             }
         }
 
@@ -437,58 +519,6 @@ Describe 'New-EntraGroup' -Tag 'Unit', 'Safety' {
                     $errors.Count | Should-BeGreaterThan 0
                     @($errors | Where-Object { "$_" -notlike 'Could not create group*Request_BadRequest*' }) |
                         Should-BeCollection -Count 0
-                }
-            }
-
-            It 'reports memberships Graph refused as one error naming how many and the first refusal' {
-                InModuleScope TestEnvironment {
-                    Mock Invoke-EntraBatch {
-                        foreach ($item in $Request) {
-                            $isMember = $item.Url -like '*/members/$ref'
-                            [PSCustomObject]@{
-                                PSTypeName = 'EntraBatchResult'
-                                Reference = $item.Reference
-                                Success = -not $isMember
-                                Status = if ($isMember) { 403 } else { 201 }
-                                Body = if ($isMember) { $null } else { [PSCustomObject]@{ id = "created-$($item.Reference)" } }
-                                Error = if ($isMember) { 'Authorization_RequestDenied' } else { $null }
-                            }
-                        }
-                    }
-
-                    # Tier 3 holds two users.
-                    $output = @(New-EntraGroup -GroupKey 'nested-tier3' -PassThru -ErrorAction Continue 2>&1)
-
-                    $errors = @($output | Where-Object { $_ -is [System.Management.Automation.ErrorRecord] })
-                    $errors | Should-BeCollection -Count 1
-                    "$($errors[0])" |
-                        Should-Be '2 group membership(s) could not be added. First error: Authorization_RequestDenied'
-                    @($output | Where-Object { $_ -isnot [System.Management.Automation.ErrorRecord] }) | Should-BeCollection -Count 1
-                }
-            }
-        }
-
-        Context 'Group flavours' {
-
-            It 'refuses a group kind Graph cannot create' {
-                InModuleScope TestEnvironment {
-                    # Verified live: Graph refuses distribution lists and mail-enabled security
-                    # groups outright, whatever combination of flags is sent. The guard is written
-                    # before the switch, because 'continue' inside a switch breaks the switch
-                    # rather than the enclosing foreach and the group gets created anyway.
-                    Mock Get-EntraSeedData {
-                        @([PSCustomObject]@{
-                                Key = 'dl'; DisplayName = 'Announcements'; GroupKind = 'Distribution'
-                                MembershipType = 'Assigned'; MembershipRule = ''
-                                Members = ''; MemberGroups = ''; IsAssignableToRole = 'FALSE'; Tier = 'Core'; Purpose = 'x'
-                            })
-                    }
-
-                    $refusals = @(New-EntraGroup -ErrorAction Continue 2>&1 |
-                            Where-Object { $_ -is [System.Management.Automation.ErrorRecord] })
-                    $script:CreateBodies.Count | Should-Be 0
-                    $refusals | Should-BeCollection -Count 1
-                    "$($refusals[0])" | Should-BeLikeString "Group 'dl' declares GroupKind 'Distribution'*"
                 }
             }
         }
