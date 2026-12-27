@@ -20227,6 +20227,9 @@ step. It puts a re-created account back into its groups, and it adds the owners 
 to the group that takes its members from them. The group rules are evaluated against what exists, so
 the first verification cannot report the memberships that depend on a missing object.
 
+On Entra a deleted group fails the check of its guests' memberships too, so the guest step runs with the
+groups step and adds the guests again.
+
 A deleted person also takes the links of what they owned: computers, groups and service accounts, and
 of the people they managed. The repair that creates the person again puts those links back, and one
 that was lost in another way is a failed check of its own.
@@ -20380,7 +20383,8 @@ who can open the file can read every password in it.</maml:para>
         <maml:name>SkipMembership</maml:name>
         <maml:description>
           <maml:para>Verify without reading memberships, before and after, which is the expensive part. On Active Directory
-an account that is put back then stays without its group memberships, unless a group is missing as well.</maml:para>
+an account that is put back then stays without its group memberships, unless a group is missing as well.
+On Entra a group that is put back then stays without its guests, unless a guest is missing as well.</maml:para>
         </maml:description>
         <dev:type>
           <maml:name>System.Management.Automation.SwitchParameter</maml:name>
@@ -20819,9 +20823,10 @@ of them and the groups they apply to are reported missing. A domain that was see
 On Entra that includes the manager of each user, the directory extensions, the values that the seed
 gives every user, every group and every guest that is there, and the six that only the first nine users
 get. A tenant that was seeded with `-Skip DirectoryExtensions` fails the checks of the extensions. The
-guests are counted and not named, because a tenant can refuse an invitation, and those that are there have
-to be in the groups the data puts them in. A user is one by type, or by the #EXT# in the login, which a guest who
-was converted to a member keeps.
+guests are counted and a missing one is not named, because Entra makes up the login of an invited guest.
+Each guest that is there has to be in the groups the data puts it in. A tenant that refuses invitations has
+fewer guests than the data, and their memberships are not judged. A user is a guest by type, or by the
+#EXT# in the login, which a guest who was converted to a member keeps.
 
 Memberships are judged on what is missing only. A dynamic group, a group rule and an automember
 rule each add members the data never lists, and that is not a fault. Identifiers a directory folds -

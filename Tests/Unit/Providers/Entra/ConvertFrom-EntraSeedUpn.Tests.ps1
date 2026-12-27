@@ -19,10 +19,11 @@ Describe 'ConvertFrom-EntraSeedUpn' -Tag 'Unit', 'Private' {
 
         It 'gives <Expected> for <Case>' -ForEach @(
             @{ Case = 'a user the seed named'; Upn = 'ZZ-TEST-jnino@contoso.com'; Expected = 'jnino' }
-            @{ Case = 'a UPN that Graph gives in lower case'; Upn = 'zz-test-jnino@contoso.com'; Expected = 'jnino' }
-            @{ Case = 'an invited guest'; Upn = 'zz-test-gmember_example.com#EXT#@contoso.com'; Expected = 'gmember' }
+            @{ Case = 'a UPN in lower case'; Upn = 'zz-test-jnino@contoso.com'; Expected = 'jnino' }
+            @{ Case = 'an invited guest'; Upn = 'zz-test-gmember_example.com#EXT#@contoso.com'
+                Expected = 'gmember' }
             @{ Case = 'a key with an underscore'; Upn = 'ZZ-TEST-a_b@contoso.com'; Expected = 'a_b' }
-            @{ Case = 'an invited key with one'; Upn = 'zz-test-a_b_example.com#ext#@contoso.com'; Expected = 'a_b' }
+            @{ Case = 'the same, invited'; Upn = 'zz-test-a_b_example.com#ext#@contoso.com'; Expected = 'a_b' }
             @{ Case = 'a user without the prefix'; Upn = 'admin@contoso.com'; Expected = 'admin' }
             @{ Case = 'no UPN at all'; Upn = $null; Expected = '' }
         ) {

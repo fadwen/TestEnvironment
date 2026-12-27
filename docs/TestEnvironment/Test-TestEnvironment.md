@@ -52,9 +52,10 @@ of them and the groups they apply to are reported missing. A domain that was see
 On Entra that includes the manager of each user, the directory extensions, the values that the seed
 gives every user, every group and every guest that is there, and the six that only the first nine users
 get. A tenant that was seeded with `-Skip DirectoryExtensions` fails the checks of the extensions. The
-guests are counted and not named, because a tenant can refuse an invitation, and those that are there have
-to be in the groups the data puts them in. A user is one by type, or by the #EXT# in the login, which a guest who
-was converted to a member keeps.
+guests are counted and a missing one is not named, because Entra makes up the login of an invited guest.
+Each guest that is there has to be in the groups the data puts it in. A tenant that refuses invitations has
+fewer guests than the data, and their memberships are not judged. A user is a guest by type, or by the
+#EXT# in the login, which a guest who was converted to a member keeps.
 
 Memberships are judged on what is missing only. A dynamic group, a group rule and an automember
 rule each add members the data never lists, and that is not a fault. Identifiers a directory folds -
