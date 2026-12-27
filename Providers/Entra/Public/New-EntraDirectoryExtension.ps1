@@ -479,11 +479,11 @@
             $objects = @($found | Sort-Object -Property id)
             $numberById = @{}
             foreach ($object in $objects) {
-                $rowName = if ($target -eq 'User') { $object.userPrincipalName } else { $object.displayName }
-                $rowName = "$rowName" -replace ('^' + [regex]::Escape($marker.Prefix)), ''
-                # A UPN goes on after the key with the domain, or for an invited guest with the domain of
-                # their address after an underscore: zz-test-gpending_example.com#EXT#@contoso.com.
-                if ($target -eq 'User') { $rowName = ($rowName -split '[@_]', 2)[0] }
+                $rowName = if ($target -eq 'User') {
+                    ConvertFrom-EntraSeedUpn -UserPrincipalName $object.userPrincipalName -Prefix $marker.Prefix
+                } else {
+                    "$($object.displayName)" -replace ('^' + [regex]::Escape($marker.Prefix)), ''
+                }
                 $number = 0
                 if (-not $rowNumber.TryGetValue($rowName, [ref]$number)) {
                     # An object of another version's data comes after every row of this one.

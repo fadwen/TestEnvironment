@@ -10,7 +10,8 @@ $script:EntraServicePrincipalRaceMatch = ('does not reference a valid applicatio
 # Which seed step owns each check Test-EntraEnvironment judges, for Repair-TestEnvironment, and
 # the steps that run alongside any repair: the units first, so a re-created object has a
 # container, and containment last, so it lands in one. Memberships live on the groups step,
-# which adds every member a group row lists.
+# which adds every member a group row lists. Those of the guests live on the guest step, which adds
+# each guest to the groups its own row names, also to a group that the groups step has just put back.
 $script:EntraRepairStep = @{
     Step = @{
         'Users' = 'Users'
@@ -19,6 +20,7 @@ $script:EntraRepairStep = @{
         'Guests' = 'GuestUsers'
         'Groups' = 'Groups'
         'Group memberships' = 'Groups'
+        'Guest memberships' = 'GuestUsers'
         'Devices' = 'Devices'
         'Applications' = 'Applications'
         'Directory extensions' = 'DirectoryExtensions'
@@ -30,8 +32,11 @@ $script:EntraRepairStep = @{
     # written, and 30 seconds later it was there.
     LateReadDelay = @(10, 20, 30, 60)
     # The checks that -SkipMembership leaves out. They are the costly ones, so a further look reads them
-    # only when one of them is what still fails.
-    MembershipCheck = @('Group memberships')
+    # only when one of them still fails, or the check that MembershipOf names for it.
+    MembershipCheck = @('Group memberships', 'Guest memberships')
+    # A membership check that judges only the objects another check has found. When that one is behind,
+    # the memberships are read with it, or those of a guest who appears late would never be judged.
+    MembershipOf = @{ 'Guest memberships' = 'Guests' }
     # The errors of the seed steps after which a check cannot pass, whatever time does: what it looks for
     # was not written. The step that wrote the error can be another than the one that owns the check: a
     # user who was not created also has no manager, no membership and no value. Any other error, such as
@@ -53,6 +58,8 @@ $script:EntraRepairStep = @{
             'Guests' = @('EntraGuestNotCreated')
             'Groups' = $noGroup
             'Group memberships' = $noUser + $noGroup + 'EntraGroupMembershipNotAdded'
+            # A guest that was not created is in no check but the count of the guests.
+            'Guest memberships' = $noGroup + 'EntraGuestMembershipNotAdded'
             'Applications' = @('EntraApplicationNotCreated')
             'Directory extensions' = @('EntraExtensionNotCreated', 'EntraExtensionNotKept')
             'Directory extension values' = $noUser + $noGroup + $noValue

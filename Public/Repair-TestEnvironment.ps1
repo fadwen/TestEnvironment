@@ -245,10 +245,13 @@ function Repair-TestEnvironment {
             $line = ('Still failing: {0}. {1} can answer from a copy that does not have the repair yet, so this ' +
                 'is read again for up to {2} seconds.') -f ($late -join ', '), $provider, $seconds
             Write-TestMessage -Message $line -Type Info
+            $membershipOf = if ($map.ContainsKey('MembershipOf')) { $map.MembershipOf } else { @{} }
+            $lateMembership = @($map.MembershipCheck | Where-Object {
+                    $late -contains $_ -or $late -contains $membershipOf[$_]
+                })
             $lateVerifyArgs = @{
                 Quiet = $true
-                SkipMembership = ($SkipMembership -or
-                    @($map.MembershipCheck | Where-Object { $late -contains $_ }).Count -eq 0)
+                SkipMembership = $SkipMembership -or $lateMembership.Count -eq 0
                 ErrorAction = 'Stop'
             }
             $lateArgs = @{

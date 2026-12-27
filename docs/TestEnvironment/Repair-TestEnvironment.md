@@ -43,6 +43,9 @@ step. It puts a re-created account back into its groups, and it adds the owners 
 to the group that takes its members from them. The group rules are evaluated against what exists, so
 the first verification cannot report the memberships that depend on a missing object.
 
+On Entra a deleted group fails the check of its guests' memberships too, so the guest step runs with the
+groups step and adds the guests again.
+
 A deleted person also takes the links of what they owned: computers, groups and service accounts, and
 of the people they managed. The repair that creates the person again puts those links back, and one
 that was lost in another way is a failed check of its own.
@@ -202,6 +205,7 @@ HelpMessage: ''
 
 Verify without reading memberships, before and after, which is the expensive part. On Active Directory
 an account that is put back then stays without its group memberships, unless a group is missing as well.
+On Entra a group that is put back then stays without its guests, unless a guest is missing as well.
 
 ```yaml
 Type: System.Management.Automation.SwitchParameter
