@@ -565,7 +565,8 @@ writes the error before it returns its failure record, so under `Stop` its calle
 not the record, and `New-ADTestOUStructure`, which ends at the first unit that fails.
 Of the Entra steps, the six that place objects follow it: users, groups, devices, applications, guests and
 directory extensions. So do the three others that look their principals up: Conditional Access policies,
-role eligibilities and licences, and the containment step. The rest write an error where the object fails, so under `Stop` they end
+role eligibilities and licences, and the containment step. The rest write an error where the object fails,
+so under `Stop` they end
 there and the objects after it are not made: the administrative units, named locations, directory roles and
 authentication strengths.
 The PingOne and OneLogin orchestrators run each step through `Invoke-TestSeedStep` in `Core/`, which
