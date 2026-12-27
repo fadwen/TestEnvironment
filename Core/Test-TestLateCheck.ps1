@@ -5,8 +5,8 @@ function Test-TestLateCheck {
 
     .DESCRIPTION
         A directory with several copies can answer a read from one that does not have the last writes yet,
-        so an object or a value that is missing right after a repair can still appear. This says whether a
-        check fails for want of such a thing. It does not for an object that the data does not describe,
+        so an object or a value that is missing right after a seed or a repair can still appear. This says
+        whether a check fails for want of such a thing. It does not for an object that the data does not describe,
         for a count that is too high, or for a check that something else has decided.
 
     .PARAMETER Check

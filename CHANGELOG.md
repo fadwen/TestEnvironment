@@ -25,6 +25,12 @@ All notable changes to this module are recorded here. Format follows
   owns a failed one, and always the attribute step, because a user type put back has an empty
   schema. (#269)
 
+- **`Test-TestEnvironment -Wait` verifies an Entra tenant right after its seed.** Entra can answer from a copy
+  that does not have the last writes yet, so a pipeline that seeds and then verifies could stop for a tenant
+  that was in order. With the switch a check that fails is read again for up to two minutes, as
+  `Repair-TestEnvironment` does. Without it the command still reads once. The other providers read once
+  either way. (#464)
+
 - **`Repair-TestEnvironment` takes the password options of a seed.** `-AccountPassword` gives the users that
   a repair creates the password the lab uses, on AD, Okta, Authentik and FreeIPA. Until now they got a
   new one on AD and Okta, so the lab had two, and none on Authentik and FreeIPA, so they could not sign

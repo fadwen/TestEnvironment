@@ -7,7 +7,10 @@ function Test-TestEnvironment {
 
     [CmdletBinding()]
     [OutputType('TestEnvironmentVerification')]
-    param()
+    param(
+        [Parameter()]
+        [switch]$Wait
+    )
 
     dynamicparam {
         return Get-TestProviderParameter -CommandName ('Test-{0}Environment' -f $script:ActiveProvider)
@@ -27,6 +30,36 @@ function Test-TestEnvironment {
             return
         }
 
-        & $target @PSBoundParameters
+        $arguments = @{} + $PSBoundParameters
+        $arguments.Remove('Wait')
+        if (-not $Wait) {
+            & $target @arguments
+            return
+        }
+
+        # The verdict is printed once, for the last answer, so every read is a quiet one.
+        $isQuiet = $arguments.ContainsKey('Quiet') -and $arguments['Quiet']
+        $arguments['Quiet'] = $true
+        $verification = & $target @arguments
+        if ($null -eq $verification) { return }
+
+        $map = Get-Variable -Name "$($script:ActiveProvider)RepairStep" -Scope Script -ValueOnly
+        $lateArgs = @{
+            Command = $target
+            Map = $map
+            Verification = $verification
+            Quiet = $isQuiet
+        }
+        $late = Invoke-TestLateVerification @lateArgs
+        $resultArgs = @{
+            Provider = $late.Verification.Provider
+            Target = $late.Verification.Target
+            Check = $late.Verification.Checks
+            Quiet = $isQuiet
+        }
+        New-TestEnvironmentVerification @resultArgs
+
+        # After the result, so that a caller who asked to stop has what was known until the read failed.
+        if ($null -ne $late.Failure) { $PSCmdlet.WriteError($late.Failure) }
     }
 }

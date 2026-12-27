@@ -16,7 +16,7 @@ Connect-TestEnvironment -Provider Entra -TenantId $tenantId -ClientId $clientId 
 New-TestEnvironment -WhatIf          # see what it would do
 New-TestEnvironment -ShowProgress    # do it
 Get-TestEnvironmentReport            # see what you got
-Test-TestEnvironment                 # verify it against the seed data
+Test-TestEnvironment -Wait           # verify it, giving Entra time to show what was just written
 ```
 
 ```

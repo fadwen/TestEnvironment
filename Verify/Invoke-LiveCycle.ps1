@@ -4,7 +4,7 @@
 .DESCRIPTION
     The full cycle against a real tenant, domain, org, instance, realm or environment, using only
     what the module exports: Connect-TestEnvironment with the parameters given, New-TestEnvironment,
-    Test-TestEnvironment (which must pass), Remove-TestEnvironment -Force, and Test-TestEnvironment
+    Test-TestEnvironment -Wait (which must pass), Remove-TestEnvironment -Force, and Test-TestEnvironment
     again, which must now find nothing the module owns. Any other outcome is a non-zero exit.
 
     This is a development tool, not part of the module: nothing under Verify/ ships. It exists so
@@ -78,7 +78,8 @@ if (-not $SkipSeed) {
 }
 
 & $step 'Verifying the seed'
-$seeded = Test-TestEnvironment
+# Entra can take minutes to show what the seed has just written.
+$seeded = Test-TestEnvironment -Wait
 $failures = [System.Collections.Generic.List[string]]::new()
 if (-not $seeded.Passed) {
     foreach ($check in @($seeded.Checks | Where-Object { $_.Passed -eq $false })) {

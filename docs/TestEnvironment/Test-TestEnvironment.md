@@ -20,7 +20,7 @@ Verifies that what is seeded through the active provider matches the seed data
 ### __AllParameterSets
 
 ```
-Test-TestEnvironment
+Test-TestEnvironment [-Wait] [<CommonParameters>]
 ```
 
 ## DESCRIPTION
@@ -57,6 +57,14 @@ Each guest that is there has to be in the groups the data puts it in. A tenant t
 fewer guests than the data, and their memberships are not judged. A user is a guest by type, or by the
 #EXT# in the login, which a guest who was converted to a member keeps.
 
+Entra answers a read from one of several copies of the directory, and for some minutes one can be behind
+what a seed has just written. A verification made right after a seed can then fail for a tenant that is in
+order. With -Wait a check that fails is read again after 10, 20, 30 and 60 seconds until it passes, and
+the verdict is given once, for the last answer. A check that has passed stays passed, unless a later read
+has more to judge. An object that the data does not describe is not waited for. A check that cannot pass,
+such as the guests of a tenant that refuses invitations, costs all four reads and the two minutes. On the
+other providers -Wait changes nothing, so one script can use it on all of them.
+
 Memberships are judged on what is missing only. A dynamic group, a group rule and an automember
 rule each add members the data never lists, and that is not a fault. Identifiers a directory folds -
 a UPN, a SAM account name, an Okta login, a FreeIPA uid or host name, a PingOne username - are
@@ -75,19 +83,20 @@ Test-TestEnvironment
 
 Output: One line per check, a verdict, and the result object.
 
-Use case: The step between New-TestEnvironment and handing the estate to whoever is going to test
-against it.
+Use case: Finding out whether an estate that was seeded earlier still holds what the seed made. Right
+after a seed, use -Wait as in the next example.
 
 ### Example 2: Gates a pipeline on the estate matching the data
 
 ```powershell
-if (-not (Test-TestEnvironment -Quiet).Passed) { throw 'The seed does not match the data.' }
+if (-not (Test-TestEnvironment -Wait -Quiet).Passed) { throw 'The seed does not match the data.' }
 ```
 
 Output: Nothing on the console; the result object alone.
 
 Use case: A pipeline that seeds and then runs a test suite should stop when the seed is incomplete,
-rather than let the suite fail on a missing user.
+rather than let the suite fail on a missing user. -Wait keeps it from stopping because Entra does not
+show yet what the seed has just written.
 
 ### Example 3: Lists what failed and why
 
@@ -101,6 +110,29 @@ Use case: Finding out which of 318 users a partial seed did not create. -SkipMem
 membership reads, which are the expensive part.
 
 ## PARAMETERS
+
+### -Wait
+
+Read the checks that fail again, for up to two minutes and the time of four more verifications, while the
+directory can still be behind what was just written. Use it right after a seed. Only Entra needs it; on
+the other providers every check is read once, with or without it.
+
+```yaml
+Type: System.Management.Automation.SwitchParameter
+DefaultValue: False
+SupportsWildcards: false
+Aliases: []
+ParameterSets:
+- Name: (All)
+  Position: Named
+  IsRequired: false
+  ValueFromPipeline: false
+  ValueFromPipelineByPropertyName: false
+  ValueFromRemainingArguments: false
+DontShow: false
+AcceptedValues: []
+HelpMessage: ''
+```
 
 ### CommonParameters
 

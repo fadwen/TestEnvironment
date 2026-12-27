@@ -16,7 +16,7 @@ provider, with the full lists of missing and unexpected names, and prints one li
 ```powershell
 Connect-TestEnvironment -Provider PingOne -EnvironmentId $environmentId -ClientId $client -UseStoredSecret
 New-TestEnvironment
-Test-TestEnvironment            # every check should pass
+Test-TestEnvironment -Wait      # every check should pass
 Remove-TestEnvironment -Force
 Test-TestEnvironment -Quiet     # every check should now find nothing
 ```
