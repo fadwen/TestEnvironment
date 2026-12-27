@@ -74,71 +74,72 @@ Describe 'Wait-TestLateCheck' -Tag 'Unit', 'Private' {
                 Should-Invoke Start-Sleep -Times 2 -Exactly
             }
         }
-    }
 
-    Context 'A check that looks at the objects that exist' {
+        Context 'A check that looks at the objects that exist' {
 
-        BeforeEach {
-            InModuleScope TestEnvironment {
-                Mock Test-EntraEnvironment {
-                    $checks = $script:LateAnswers.Dequeue()
-                    New-TestEnvironmentVerification -Provider 'Entra' -Target 't' -Check $checks -Quiet
+            BeforeEach {
+                InModuleScope TestEnvironment {
+                    Mock Test-EntraEnvironment {
+                        $checks = $script:LateAnswers.Dequeue()
+                        New-TestEnvironmentVerification -Provider 'Entra' -Target 't' -Check $checks -Quiet
+                    }
                 }
             }
-        }
 
-        It 'is judged again once a late object of <Objects> gives <Values> more to judge' -ForEach @(
-            @{ Objects = 'Directory extensions'; Values = 'Directory extension values' }
-            @{ Objects = 'Users'; Values = 'User display names' }
-        ) {
-            InModuleScope TestEnvironment -Parameters @{ Objects = $Objects; Values = $Values } {
-                param($Objects, $Values)
-                $late = New-TestEnvironmentCheck -Name $Objects -Expected 'a', 'b' -Found 'a'
-                $there = New-TestEnvironmentCheck -Name $Objects -Expected 'a', 'b' -Found 'a', 'b'
-                $script:LateAnswers.Enqueue(@($late, (New-TestEnvironmentCheck -Name $Values -Compared 1)))
-                $first = Test-EntraEnvironment
-                $wrong = New-TestEnvironmentCheck -Name $Values -Compared 2 -Mismatch 'b: not there'
-                $script:LateAnswers.Enqueue(@($there, $wrong))
-                $script:LateAnswers.Enqueue(@($there, (New-TestEnvironmentCheck -Name $Values -Compared 2)))
+            It 'is judged again once a late object of <Objects> gives <Values> more to judge' -ForEach @(
+                @{ Objects = 'Directory extensions'; Values = 'Directory extension values' }
+                @{ Objects = 'Users'; Values = 'User display names' }
+            ) {
+                InModuleScope TestEnvironment -Parameters @{ Objects = $Objects; Values = $Values } {
+                    param($Objects, $Values)
+                    $late = New-TestEnvironmentCheck -Name $Objects -Expected 'a', 'b' -Found 'a'
+                    $there = New-TestEnvironmentCheck -Name $Objects -Expected 'a', 'b' -Found 'a', 'b'
+                    $script:LateAnswers.Enqueue(@($late, (New-TestEnvironmentCheck -Name $Values -Compared 1)))
+                    $first = Test-EntraEnvironment
+                    $wrong = New-TestEnvironmentCheck -Name $Values -Compared 2 -Mismatch 'b: not there'
+                    $script:LateAnswers.Enqueue(@($there, $wrong))
+                    $script:LateAnswers.Enqueue(@($there, (New-TestEnvironmentCheck -Name $Values -Compared 2)))
 
-                $result = Wait-TestLateCheck -Verification $first -Delay 10, 20, 30 -Call { Test-EntraEnvironment }
+                    $waitArgs = @{ Verification = $first; Delay = 10, 20, 30; Call = { Test-EntraEnvironment } }
+                    $result = Wait-TestLateCheck @waitArgs
 
-                $result.Verification.Passed | Should-BeTrue
-                @($result.Verification.Checks.Expected) | Should-BeCollection @(2, 2)
-                Should-Invoke Start-Sleep -Times 2 -Exactly
+                    $result.Verification.Passed | Should-BeTrue
+                    @($result.Verification.Checks.Expected) | Should-BeCollection @(2, 2)
+                    Should-Invoke Start-Sleep -Times 2 -Exactly
+                }
             }
-        }
 
-        It 'fails when what the late object brought is wrong to the end' {
-            InModuleScope TestEnvironment {
-                $late = New-TestEnvironmentCheck -Name 'Users' -Expected 'a', 'b' -Found 'a'
-                $there = New-TestEnvironmentCheck -Name 'Users' -Expected 'a', 'b' -Found 'a', 'b'
-                $script:LateAnswers.Enqueue(
-                    @($late, (New-TestEnvironmentCheck -Name 'User display names' -Compared 1)))
-                $first = Test-EntraEnvironment
-                $wrong = New-TestEnvironmentCheck -Name 'User display names' -Compared 2 -Mismatch 'b: wrong'
-                foreach ($number in 1, 2) { $script:LateAnswers.Enqueue(@($there, $wrong)) }
+            It 'fails when what the late object brought is wrong to the end' {
+                InModuleScope TestEnvironment {
+                    $late = New-TestEnvironmentCheck -Name 'Users' -Expected 'a', 'b' -Found 'a'
+                    $there = New-TestEnvironmentCheck -Name 'Users' -Expected 'a', 'b' -Found 'a', 'b'
+                    $script:LateAnswers.Enqueue(
+                        @($late, (New-TestEnvironmentCheck -Name 'User display names' -Compared 1)))
+                    $first = Test-EntraEnvironment
+                    $wrong = New-TestEnvironmentCheck -Name 'User display names' -Compared 2 -Mismatch 'b: wrong'
+                    foreach ($number in 1, 2) { $script:LateAnswers.Enqueue(@($there, $wrong)) }
 
-                $result = Wait-TestLateCheck -Verification $first -Delay 10, 20 -Call { Test-EntraEnvironment }
+                    $result = Wait-TestLateCheck -Verification $first -Delay 10, 20 -Call { Test-EntraEnvironment }
 
-                $result.Verification.Passed | Should-BeFalse
-                @($result.Verification.Checks[1].Missing) | Should-BeCollection @('b: wrong')
+                    $result.Verification.Passed | Should-BeFalse
+                    @($result.Verification.Checks[1].Missing) | Should-BeCollection @('b: wrong')
+                }
             }
-        }
 
-        It 'does not pass on an answer that judged less than an earlier one' {
-            InModuleScope TestEnvironment {
-                $wrong = New-TestEnvironmentCheck -Name 'User display names' -Compared 2 -Mismatch 'b: wrong'
-                $script:LateAnswers.Enqueue(@($wrong))
-                $first = Test-EntraEnvironment
-                $less = New-TestEnvironmentCheck -Name 'User display names' -Compared 1
-                foreach ($number in 1, 2) { $script:LateAnswers.Enqueue(@($less)) }
+            It 'does not pass on an answer that judged less than an earlier one' {
+                InModuleScope TestEnvironment {
+                    $wrong = New-TestEnvironmentCheck -Name 'User display names' -Compared 2 -Mismatch 'b: wrong'
+                    $script:LateAnswers.Enqueue(@($wrong))
+                    $first = Test-EntraEnvironment
+                    $less = New-TestEnvironmentCheck -Name 'User display names' -Compared 1
+                    foreach ($number in 1, 2) { $script:LateAnswers.Enqueue(@($less)) }
 
-                $result = Wait-TestLateCheck -Verification $first -Delay 10, 20 -Call { Test-EntraEnvironment }
+                    $result = Wait-TestLateCheck -Verification $first -Delay 10, 20 -Call { Test-EntraEnvironment }
 
-                $result.Verification.Passed | Should-BeFalse
-                $result.Verification.Checks[0].Expected | Should-Be 2
-                Should-Invoke Start-Sleep -Times 2 -Exactly
+                    $result.Verification.Passed | Should-BeFalse
+                    $result.Verification.Checks[0].Expected | Should-Be 2
+                    Should-Invoke Start-Sleep -Times 2 -Exactly
+                }
             }
         }
     }

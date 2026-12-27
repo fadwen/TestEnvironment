@@ -37,9 +37,10 @@ function Wait-TestLateCheck {
 
     .EXAMPLE
         $verifyAgain = { Test-EntraEnvironment -Quiet }
-        Wait-TestLateCheck -Verification $after -CheckName 'Groups' -Delay 10, 20 -Call $verifyAgain
+        Wait-TestLateCheck -Verification $after -SettledCheck 'Guests' -Delay 10, 20 -Call $verifyAgain
 
-        Judges the Groups check again after 10 seconds, and after 20 more when it still fails.
+        Verifies again after 10 seconds, and after 20 more when a check other than Guests still lacks
+        something.
     #>
     [CmdletBinding()]
     [OutputType('TestLateCheckResult')]

@@ -16,11 +16,17 @@ Describe 'Test-TestLateCheck' -Tag 'Unit', 'Private' {
             @{ Case = 'a missing object beside a stray one'
                 Check = @{ Expected = 'a'; Found = 'stray' }; Expected = $true
             }
-            @{ Case = 'a stray object alone'; Check = @{ Expected = 'a'; Found = 'a', 'stray' }; Expected = $false }
+            @{ Case = 'a stray object alone'
+                Check = @{ Expected = 'a'; Found = 'a', 'stray' }; Expected = $false
+            }
             @{ Case = 'a check that passed'; Check = @{ Expected = 'a'; Found = 'a' }; Expected = $false }
-            @{ Case = 'a value that is not there'; Check = @{ Compared = 2; Mismatch = 'a: none' }; Expected = $true }
+            @{ Case = 'a value that is not there'
+                Check = @{ Compared = 2; Mismatch = 'a: none' }; Expected = $true
+            }
             @{ Case = 'a count that is too low'; Check = @{ FoundCount = 3; ExpectedCount = 4 }; Expected = $true }
-            @{ Case = 'a count that is too high'; Check = @{ FoundCount = 5; ExpectedCount = 4 }; Expected = $false }
+            @{ Case = 'a count that is too high'
+                Check = @{ FoundCount = 5; ExpectedCount = 4 }; Expected = $false
+            }
             @{ Case = 'a count without a verdict'; Check = @{ FoundCount = 5 }; Expected = $false }
         ) {
             InModuleScope TestEnvironment -Parameters @{ CheckArgs = $Check; Expected = $Expected } {
