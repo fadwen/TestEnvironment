@@ -17,8 +17,9 @@ function Remove-TestCredentialRecord {
     - One that names a vault and a secret. The secret is removed, then the file. A secret that is
       already gone is not a failure. A secret that could not be removed keeps the record: the
       store could not be read, SecretManagement is not installed, Remove-Secret failed, or the
-      vault is not registered, which leaves the secret in the store behind it. When that store has
-      been reset or deleted, the secret went with it, and the file can be deleted by hand.
+      vault is not registered, which leaves the secret in the store behind it. When that store was
+      reset, the secret went with it: register the vault again and run the teardown, or delete the
+      file by hand.
     - One that cannot be interpreted: not JSON, marked SecretStore without naming both the vault
       and the secret, or protected in a way this module does not know. It is kept, because it may
       be all that is left to find a secret by.
@@ -204,10 +205,10 @@ function Remove-TestCredentialRecord {
             $removal.SecretRemoved = [bool](Remove-TestVaultSecret @secret)
         } catch {
             $message = ("Could not remove the vault secret $secretLabel, so the credential record '$Path' was " +
-                "kept: $($_.Exception.Message) The record is the only one of where the secret is. Put that " +
-                'right and run the teardown again with the same switches. A teardown looks only in the default ' +
-                'credential folder: for a record kept anywhere else, remove the secret with Remove-Secret and ' +
-                'then delete the file.')
+                "kept: $($_.Exception.Message) The record is the only thing that says where the secret is. " +
+                'Put that right and run the teardown again with the same switches. A teardown looks only in ' +
+                'the default credential folder: for a record kept anywhere else, remove the secret with ' +
+                'Remove-Secret and then delete the file.')
             $PSCmdlet.ThrowTerminatingError(
                 (& $newFailure $message 'TestCredentialSecretNotRemoved' 'WriteError' $_.Exception))
         }

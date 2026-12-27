@@ -191,7 +191,8 @@ Describe 'Remove-TestCredentialRecord' -Tag 'Unit', 'Destructive', 'Safety' {
                 $removeArgs = @{ Path = $script:RecordPath; Confirm = $false; ErrorAction = 'Continue' }
                 { Remove-TestCredentialRecord @removeArgs } |
                     Should-Throw -FullyQualifiedErrorId 'TestCredentialSecretNotRemoved,*' -ExceptionMessage (
-                        "*'key' in 'Lab'*was kept*not registered*Register-SecretVault -Name 'Lab'*")
+                        "*'key' in 'Lab'*was kept*not registered*Register-SecretVault -Name 'Lab'*" +
+                        'module it had before*store was reset*only thing that says where the secret is*')
 
                 [System.IO.File]::Exists($script:RecordPath) | Should-BeTrue
             }

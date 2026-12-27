@@ -80,8 +80,8 @@ Describe 'Remove-TestReplacedSecret' -Tag 'Unit', 'Private', 'Safety' {
 
                 @($written) | Should-BeCollection -Count $WarningCount
                 if ($WarningCount) {
-                    "$($written[0])" |
-                        Should-BeLikeString "*vault 'Lab' is not registered*Register*'key' and 'key-password'*"
+                    "$($written[0])" | Should-BeLikeString (
+                        "*vault 'Lab' is not registered*Register*module it had before*'key' and 'key-password'*")
                 }
             }
         }
