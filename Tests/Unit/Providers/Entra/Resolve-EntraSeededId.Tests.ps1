@@ -97,7 +97,7 @@ Describe 'Resolve-EntraSeededId' -Tag 'Unit', 'Private', 'Safety' {
 
     Context 'Error Handling' {
 
-        It 'ends with the error of Graph for a <Kind> it answers <Status> for, and asks again next time' -ForEach @(
+        It 'ends with the error of Graph for a <Kind> it answers <Status> for, and asks again later' -ForEach @(
             @{ Kind = 'User'; Key = 'jnino'; Status = 503 }
             @{ Kind = 'User'; Key = 'jnino'; Status = 403 }
             @{ Kind = 'User'; Key = 'jnino'; Status = 0 }
@@ -134,7 +134,9 @@ Describe 'Resolve-EntraSeededId' -Tag 'Unit', 'Private', 'Safety' {
                             param($Kind, $Key)
                             function Get-EntraConnection { @{ TenantId = 'tenant-1' } }
                             function Get-EntraSeedMarker { [PSCustomObject]@{ Prefix = 'X-'; UpnSuffix = 'y.z' } }
-                            function Get-EntraSeedData { [PSCustomObject]@{ Key = 'dept-sales'; DisplayName = 'S' } }
+                            function Get-EntraSeedData {
+                                [PSCustomObject]@{ Key = 'dept-sales'; DisplayName = 'S' }
+                            }
                             function Invoke-EntraRequest {
                                 $failure = [System.Exception]::new('HTTP 503')
                                 $failure.Data['EntraStatusCode'] = 503

@@ -361,6 +361,33 @@ Describe 'Repair-TestEnvironment' -Tag 'Unit', 'Public' {
             }
         }
 
+        It 'runs the guest step for a deleted Entra group, <Case>' -ForEach @(
+            @{ Case = 'which adds the guest again'; SkipMembership = $false
+                Expected = 'AdministrativeUnits,GuestUsers,Groups,Containment'
+            }
+            @{ Case = 'but not under -SkipMembership, which reads no memberships'; SkipMembership = $true
+                Expected = 'AdministrativeUnits,Groups,Containment'
+            }
+        ) {
+            InModuleScope TestEnvironment -Parameters @{ SkipMembership = $SkipMembership; Expected = $Expected } {
+                param($SkipMembership, $Expected)
+                $script:ActiveProvider = 'Entra'
+                # As the verifier answers for it: the memberships of the group's guests are missing with it.
+                Mock Test-EntraEnvironment {
+                    $checks = @(New-TestEnvironmentCheck -Name 'Groups' -Expected 'g' -Found @())
+                    if (-not $SkipMembership) {
+                        $checks += New-TestEnvironmentCheck -Name 'Guest memberships' -Expected 'g <- a' -Found @()
+                    }
+                    [PSCustomObject]@{ Passed = $false; Checks = $checks }
+                }
+                Mock New-EntraEnvironment { }
+
+                $result = Repair-TestEnvironment -SkipMembership:$SkipMembership -WhatIf
+
+                @($result.StepsRun) -join ',' | Should-Be $Expected
+            }
+        }
+
         It 'hands the AD seed what it was given for the passwords, and nothing it was not' {
             InModuleScope TestEnvironment {
                 $script:ActiveProvider = 'AD'
@@ -442,6 +469,48 @@ Describe 'Repair-TestEnvironment' -Tag 'Unit', 'Public' {
                 }
             }
 
+            It 'judges the memberships of a guest who appears late: <Case>' -ForEach @(
+                @{ Case = 'in the group'; Found = 'g <- b', 'g <- c'; IsRepaired = $true; Reads = 3 }
+                @{ Case = 'not in the group'; Found = @('g <- b'); IsRepaired = $false; Reads = 6 }
+            ) {
+                $parameters = @{ Found = $Found; IsRepaired = $IsRepaired; Reads = $Reads }
+                InModuleScope TestEnvironment -Parameters $parameters {
+                    param($Found, $IsRepaired, $Reads)
+                    # The guest check judges the guests who are found, so it passes while one is missing.
+                    $early = @(
+                        New-TestEnvironmentCheck -Name 'Guests' -FoundCount 3 -ExpectedCount 4
+                        New-TestEnvironmentCheck -Name 'Guest memberships' -Expected 'g <- b' -Found 'g <- b'
+                    )
+                    $lateArgs = @{ Name = 'Guest memberships'; Expected = 'g <- b', 'g <- c'; Found = $Found }
+                    $later = @(
+                        New-TestEnvironmentCheck -Name 'Guests' -FoundCount 4 -ExpectedCount 4
+                        New-TestEnvironmentCheck @lateArgs
+                    )
+                    foreach ($verdict in $early, $early, $later) { $script:Verdicts.Add($verdict) }
+
+                    $result = Repair-TestEnvironment
+
+                    $result.Repaired | Should-Be $IsRepaired
+                    $check = $result.After.Checks | Where-Object { $_.Name -eq 'Guest memberships' }
+                    $check.Expected | Should-Be 2
+                    Should-Invoke Test-EntraEnvironment -Times $Reads -Exactly
+                    Should-Invoke Test-EntraEnvironment -Times 0 -Exactly -ParameterFilter { $SkipMembership }
+                }
+            }
+
+            It 'reads no membership again under -SkipMembership, also when a guest is late' {
+                InModuleScope TestEnvironment {
+                    foreach ($found in 3, 3, 4) {
+                        $check = New-TestEnvironmentCheck -Name 'Guests' -FoundCount $found -ExpectedCount 4
+                        $script:Verdicts.Add(@($check))
+                    }
+
+                    (Repair-TestEnvironment -SkipMembership).Repaired | Should-BeTrue
+
+                    Should-Invoke Test-EntraEnvironment -Times 3 -Exactly -ExclusiveFilter { $SkipMembership }
+                }
+            }
+
             It 'ends within two minutes of waiting when the check never passes' {
                 InModuleScope TestEnvironment {
                     $script:Verdicts.Add(@(New-TestEnvironmentCheck -Name 'Groups' -Expected 'a' -Found @()))
@@ -469,9 +538,6 @@ Describe 'Repair-TestEnvironment' -Tag 'Unit', 'Public' {
                 @{ Case = 'a guest whose invitation was refused'; ErrorId = @('Other', 'EntraGuestNotCreated')
                     Check = @{ Name = 'Guests'; FoundCount = 3; ExpectedCount = 4 }
                 }
-                @{ Case = 'a guest that could not be looked up'; ErrorId = @('EntraGuestLookupFailed')
-                    Check = @{ Name = 'Guests'; FoundCount = 3; ExpectedCount = 4 }
-                }
                 # A missing user or group is also missing from the checks that name it.
                 foreach ($name in 'User managers', 'Group memberships', 'Directory extension values') {
                     foreach ($id in 'EntraUserNotCreated', 'EntraUserUpnTaken') {
@@ -480,10 +546,8 @@ Describe 'Repair-TestEnvironment' -Tag 'Unit', 'Public' {
                         }
                     }
                 }
-                foreach ($id in 'LookupFailed', 'GroupLookupFailed', 'MembershipNotAdded') {
-                    @{ Case = "the membership of a guest after EntraGuest$id"; ErrorId = @("EntraGuest$id")
-                        Check = @{ Name = 'Guest memberships'; Compared = 2; Mismatch = 'g <- a' }
-                    }
+                @{ Case = 'a guest membership Graph refused'; ErrorId = @('EntraGuestMembershipNotAdded')
+                    Check = @{ Name = 'Guest memberships'; Compared = 2; Mismatch = 'g <- a' }
                 }
                 foreach ($name in 'Group memberships', 'Guest memberships', 'Directory extension values') {
                     $ids = 'NotCreated', 'KindNotSupported', 'RuleMissing', 'RuleNotScoped'
@@ -518,6 +582,35 @@ Describe 'Repair-TestEnvironment' -Tag 'Unit', 'Public' {
                     $lost = New-TestEnvironmentCheck -Name 'Groups' -Expected 'a' -Found @()
                     $there = New-TestEnvironmentCheck -Name 'Groups' -Expected 'a' -Found 'a'
                     foreach ($check in $lost, $lost, $there) { $script:Verdicts.Add(@($check)) }
+
+                    (Repair-TestEnvironment).Repaired | Should-BeTrue
+
+                    Should-Invoke Start-Sleep -Times 1 -Exactly
+                }
+            }
+
+            It 'waits for <Name> after <ErrorId>, because the object can be there' -ForEach @(
+                @{ Name = 'Guests'; ErrorId = 'EntraGuestLookupFailed'
+                    Lost = @{ FoundCount = 3; ExpectedCount = 4 }; There = @{ FoundCount = 4; ExpectedCount = 4 }
+                }
+                @{ Name = 'Group memberships'; ErrorId = 'EntraGroupUserLookupFailed'
+                    Lost = @{ Expected = 'g <- a'; Found = @() }
+                    There = @{ Expected = 'g <- a'; Found = 'g <- a' }
+                }
+                foreach ($id in 'EntraGuestLookupFailed', 'EntraGuestGroupLookupFailed') {
+                    @{ Name = 'Guest memberships'; ErrorId = $id; Lost = @{ Expected = 'g <- a'; Found = @() }
+                        There = @{ Expected = 'g <- a'; Found = 'g <- a' }
+                    }
+                }
+            ) {
+                $parameters = @{ Name = $Name; ErrorId = $ErrorId; Lost = $Lost; There = $There }
+                InModuleScope TestEnvironment -Parameters $parameters {
+                    param($Name, $ErrorId, $Lost, $There)
+                    $script:EntraSteps[0].Status = 'Failed'
+                    $script:EntraSteps[0].ErrorId = @($ErrorId)
+                    foreach ($answer in $Lost, $Lost, $There) {
+                        $script:Verdicts.Add(@(New-TestEnvironmentCheck -Name $Name @answer))
+                    }
 
                     (Repair-TestEnvironment).Repaired | Should-BeTrue
 

@@ -31,7 +31,7 @@ LONG DESCRIPTION
         Connect-TestEnvironment -Provider Entra -TenantId $tenantId -ClientId $clientId -CertificateThumbprint $thumbprint
         New-TestEnvironment
         Get-TestEnvironmentReport
-        Test-TestEnvironment
+        Test-TestEnvironment -Wait
         Remove-TestEnvironment -WhatIf
 
 THE PROVIDER IS NAMED ONCE
