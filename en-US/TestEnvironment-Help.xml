@@ -6912,7 +6912,12 @@ are retried on their message.
 
 App role assignments use the default access role, an all-zero GUID. That is how Entra represents
 "assigned to the application without a specific role" and it is what the portal creates when an app
-defines no roles of its own.</maml:para>
+defines no roles of its own.
+
+Every error is written once the step's work and its result are done, so under -ErrorAction Stop the
+other applications are still created, assigned and placed in their administrative unit. The first
+error then ends the command: a pipeline or -OutVariable has the result by then, while a variable
+assigned from the call is not assigned.</maml:para>
     </maml:description>
     <command:syntax>
       <command:syntaxItem>
@@ -7575,7 +7580,12 @@ because the property is required. The devices the data describes and the tenant 
 skipped with one warning that names the first three, rather than refused one by one.
 
 A device found under its seeded name, for example one created before Graph closed this, or by
-other means, is reused, so its owner and unit stay as the data describes them.</maml:para>
+other means, is reused, so its owner and unit stay as the data describes them.
+
+Every error is written once the step's work and its result are done, so under -ErrorAction Stop the
+other devices still get their owner and their administrative unit. The first error then ends the
+command: a pipeline or -OutVariable has the result by then, while a variable assigned from the call
+is not assigned.</maml:para>
     </maml:description>
     <command:syntax>
       <command:syntaxItem>
@@ -7839,8 +7849,11 @@ Graph can answer a creation with success and lose the attribute a few seconds la
 of the directory each took a part of them. So a run that creates any waits for the directory to settle,
 creates the lost ones again, and goes on until all of them exist. On a new schema application that
 takes some minutes. An attribute that is lost in every round, one that Graph refuses to create again,
-and one that is still not available to write to after some minutes are each named in an error, which is
-written after the result.
+and one that is still not available to write to after some minutes are each named in an error.
+
+Every error is written once the step's work and its result are done, also under -ErrorAction Stop.
+The first error then ends the command: a pipeline or -OutVariable has the result by then, while a
+variable assigned from the call is not assigned.
 
 The number in a value such as BADGE-12 is the object's row in the seed data, so a second run, or a repair
 that puts one object back, writes the same values as the first.</maml:para>
@@ -8282,7 +8295,12 @@ nesting chain cannot be built until every link exists.
 
 Dynamic groups are created with their rule already on, and every rule is required to scope itself to
 the seed prefix. That is not defensive tidiness. The first live run used (user.userType -eq "Guest")
-and Entra immediately put two real external accounts into a seeded group.</maml:para>
+and Entra immediately put two real external accounts into a seeded group.
+
+Every error is written once the step's work and its result are done, so under -ErrorAction Stop the
+other groups are still created, filled and placed in their administrative unit. The first error then
+ends the command: a pipeline or -OutVariable has the result by then, while a variable assigned from
+the call is not assigned.</maml:para>
     </maml:description>
     <command:syntax>
       <command:syntaxItem>
@@ -8553,7 +8571,12 @@ The prefix goes in the local part of the invited address rather than the domain,
 load-bearing. Entra derives a B2B UPN by replacing the @ in the address, so
 ENTRALAB-gmember@example.com becomes ENTRALAB-gmember_example.com#EXT#@tenant. onmicrosoft.com -
 which still starts with the prefix, and is therefore still found by the same teardown query as every
-other seeded user.</maml:para>
+other seeded user.
+
+Every error is written once the step's work and its result are done, so under -ErrorAction Stop the
+other identities are still created, added to their groups and placed in their administrative unit.
+The first error then ends the command: a pipeline or -OutVariable has the result by then, while a
+variable assigned from the call is not assigned.</maml:para>
     </maml:description>
     <command:syntax>
       <command:syntaxItem>
@@ -9233,8 +9256,7 @@ Create the users that do not exist yet. A seeded user from an earlier run, found
    teardown finds it, is reused, so the phases below still reach a user that a run which stopped
    part way left untagged or outside its unit. A UPN held by anything the seed cannot prove is its
    own, such as a deleted user still in the recycle bin, is reported as an error and that user is
-   not seeded. Every error is written once the step's work and its result are done, so under
-   -ErrorAction Stop the other users still go through all four phases.
+   not seeded.
 2.
 Write the seed tag.
 This cannot go in the create call - Graph rejects
@@ -9246,6 +9268,10 @@ Set managers, once every user exists, because the CSV names managers by key and 
 4.
 Place every user in the Users administrative unit, which is what teardown treats as
    proof of ownership.
+
+Every error is written once the step's work and its result are done, so under -ErrorAction Stop the
+other users still go through all four phases. The first error then ends the command: a pipeline or
+-OutVariable has the result by then, while a variable assigned from the call is not assigned.
 
 Passwords are generated, used once, and never returned or stored. Nothing is expected to sign in as
 these accounts. forceChangePasswordNextSignIn is deliberately false: an account that must change its

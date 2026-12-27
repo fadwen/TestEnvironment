@@ -22,7 +22,7 @@ AfterAll {
     # so that the file the shuffle runs next does not meet them.
     InModuleScope TestEnvironment {
         Remove-Variable -Scope Script -ErrorAction SilentlyContinue -Name @(
-            'TestAssignmentRefusal', 'TestPrincipalRefusal', 'TestPrincipalRequests', 'TestUnseeded'
+            'TestAssignmentRefusal', 'TestPrincipalRequests', 'TestUnseeded'
         )
     }
 }
@@ -61,7 +61,6 @@ Describe 'New-EntraApplication' -Tag 'Unit', 'Public' {
                 "id-$Key"
             }
 
-            $script:TestPrincipalRefusal = $null
             $script:TestAssignmentRefusal = $null
             $script:TestPrincipalRequests = [System.Collections.Generic.List[object]]::new()
             Mock Invoke-EntraRequest {
@@ -73,7 +72,6 @@ Describe 'New-EntraApplication' -Tag 'Unit', 'Public' {
                             RetryOnErrorMatch = $RetryOnErrorMatch
                             RetryOnNotFound = [bool]$RetryOnNotFound
                         })
-                    if ($script:TestPrincipalRefusal) { throw $script:TestPrincipalRefusal }
                     return [PSCustomObject]@{ id = 'sp-1' }
                 }
                 if ($Path -like '*/appRoleAssignedTo' -and $script:TestAssignmentRefusal) {
@@ -247,19 +245,100 @@ Describe 'New-EntraApplication' -Tag 'Unit', 'Public' {
             }
         }
 
-        It 'reports a service principal Graph refused as an error and still returns the application' {
-            InModuleScope TestEnvironment {
-                $script:TestPrincipalRefusal = 'Authorization_RequestDenied: Insufficient privileges'
+        It 'creates the other application when Graph refuses one, under <Preference>' -ForEach @(
+            @{ Preference = 'Continue' }
+            @{ Preference = 'Stop' }
+        ) {
+            InModuleScope TestEnvironment -Parameters @{ Preference = $Preference } {
+                param($Preference)
+                Mock Get-EntraSeedData {
+                    foreach ($key in 'refused', 'sound') {
+                        [PSCustomObject]@{
+                            Key = $key; DisplayName = $key; SignInAudience = 'AzureADMyOrg'
+                            CreateServicePrincipal = 'TRUE'; Tags = ''; AppRoleAssignments = 'dept-finance'
+                            WebRedirectUris = ''; SpaRedirectUris = ''; Purpose = 'x'
+                        }
+                    }
+                }
+                Mock Invoke-EntraRequest {
+                    [PSCustomObject]@{ id = $Body.displayName; appId = $Body.displayName }
+                } -ParameterFilter { $Path -eq '/applications' }
+                Mock Invoke-EntraRequest { throw 'Request_BadRequest' } -ParameterFilter {
+                    $Path -eq '/applications' -and $Body.displayName -eq 'ZZ-TEST-refused'
+                }
+                $runArgs = @{ PassThru = $true; Confirm = $false; ErrorAction = $Preference }
+                $received = [System.Collections.Generic.List[object]]::new()
+                $ended = $false
+                try {
+                    New-EntraApplication @runArgs 2>&1 | ForEach-Object { $received.Add($_) }
+                } catch {
+                    $ended = $true
+                    $received.Add($_)
+                }
 
-                $output = @(New-EntraApplication -PassThru -ErrorAction Continue 2>&1)
+                $ended | Should-Be ($Preference -eq 'Stop')
+                $received | Should-BeCollection -Count 2
+                $received[0].Key | Should-Be 'sound'
+                $received[0].ServicePrincipalId | Should-Be 'sp-1'
+                $received[1].FullyQualifiedErrorId | Should-BeLikeString 'EntraApplicationNotCreated,*'
+                "$($received[1])" |
+                    Should-Be "Failed to create application 'ZZ-TEST-refused': Request_BadRequest"
+                Should-Invoke Invoke-EntraRequest -Times 1 -Exactly -ParameterFilter {
+                    $Path -like '*/appRoleAssignedTo'
+                }
+                Should-Invoke Add-EntraUnitMember -Times 1 -Exactly -ExclusiveFilter {
+                    "$ObjectId" -eq 'ZZ-TEST-sound'
+                }
+            }
+        }
 
-                $errors = @($output | Where-Object { $_ -is [System.Management.Automation.ErrorRecord] })
-                $errors | Should-BeCollection -Count 1
-                "$($errors[0])" | Should-BeLikeString ("Created application 'ZZ-TEST-Expense Portal' but its " +
+        It 'returns both applications when one gets no service principal, under <Preference>' -ForEach @(
+            @{ Preference = 'Continue' }
+            @{ Preference = 'Stop' }
+        ) {
+            InModuleScope TestEnvironment -Parameters @{ Preference = $Preference } {
+                param($Preference)
+                Mock Get-EntraSeedData {
+                    foreach ($key in 'refused', 'sound') {
+                        [PSCustomObject]@{
+                            Key = $key; DisplayName = $key; SignInAudience = 'AzureADMyOrg'
+                            CreateServicePrincipal = 'TRUE'; Tags = ''; AppRoleAssignments = 'dept-finance'
+                            WebRedirectUris = ''; SpaRedirectUris = ''; Purpose = 'x'
+                        }
+                    }
+                }
+                Mock Invoke-EntraRequest {
+                    [PSCustomObject]@{ id = $Body.displayName; appId = $Body.displayName }
+                } -ParameterFilter { $Path -eq '/applications' }
+                Mock Invoke-EntraRequest {
+                    throw 'Authorization_RequestDenied: Insufficient privileges'
+                } -ParameterFilter { $Path -eq '/servicePrincipals' -and $Body.appId -eq 'ZZ-TEST-refused' }
+                $runArgs = @{ PassThru = $true; Confirm = $false; ErrorAction = $Preference }
+                $received = [System.Collections.Generic.List[object]]::new()
+                $ended = $false
+                try {
+                    New-EntraApplication @runArgs 2>&1 | ForEach-Object { $received.Add($_) }
+                } catch {
+                    $ended = $true
+                    $received.Add($_)
+                }
+
+                $ended | Should-Be ($Preference -eq 'Stop')
+                $received | Should-BeCollection -Count 3
+                @($received[0..1].Key) | Should-BeCollection @('refused', 'sound')
+                $received[0].ServicePrincipalId | Should-BeNull
+                $received[1].ServicePrincipalId | Should-Be 'sp-1'
+                $received[2].FullyQualifiedErrorId |
+                    Should-BeLikeString 'EntraApplicationPrincipalNotCreated,*'
+                "$($received[2])" | Should-BeLikeString ("Created application 'ZZ-TEST-refused' but its " +
                     'service principal failed: *Authorization_RequestDenied*Nothing can be assigned to it*')
-                $created = @($output | Where-Object { $_ -isnot [System.Management.Automation.ErrorRecord] })
-                $created | Should-BeCollection -Count 1
-                $created[0].ServicePrincipalId | Should-BeNull
+                # Only the other application has something to assign to, and both are in the unit.
+                Should-Invoke Invoke-EntraRequest -Times 1 -Exactly -ParameterFilter {
+                    $Path -like '*/appRoleAssignedTo'
+                }
+                Should-Invoke Add-EntraUnitMember -Times 1 -Exactly -ExclusiveFilter {
+                    "$ObjectId" -eq 'ZZ-TEST-refused ZZ-TEST-sound'
+                }
             }
         }
 

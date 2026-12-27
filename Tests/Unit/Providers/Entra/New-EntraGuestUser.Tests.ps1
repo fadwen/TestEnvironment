@@ -356,6 +356,110 @@ Describe 'New-EntraGuestUser' -Tag 'Unit', 'Safety' {
             }
         }
 
+        It 'goes on with the other guests when one cannot be created directly, under <Preference>' -ForEach @(
+            @{ Preference = 'Continue' }
+            @{ Preference = 'Stop' }
+        ) {
+            InModuleScope TestEnvironment -Parameters @{ Preference = $Preference } {
+                param($Preference)
+                Mock Invoke-EntraRequest { throw 'Request_BadRequest' } -ParameterFilter {
+                    $Method -eq 'POST' -and $Path -eq '/users'
+                }
+                $runArgs = @{ PassThru = $true; Confirm = $false; ErrorAction = $Preference }
+                $received = [System.Collections.Generic.List[object]]::new()
+                $ended = $false
+                try {
+                    New-EntraGuestUser @runArgs 2>&1 | ForEach-Object { $received.Add($_) }
+                } catch {
+                    $ended = $true
+                    $received.Add($_)
+                }
+
+                $ended | Should-Be ($Preference -eq 'Stop')
+                $received | Should-BeCollection -Count 4
+                @($received[0..2].Key) | Should-BeCollection @('gpending', 'gmember', 'gconverted')
+                $received[3].FullyQualifiedErrorId | Should-BeLikeString 'EntraGuestNotCreated,*'
+                "$($received[3])" |
+                    Should-Be "Could not create 'ENTRALAB-glocal@contoso.onmicrosoft.com': Request_BadRequest"
+                Should-Invoke Add-EntraUnitMember -Times 1 -Exactly -ParameterFilter { @($ObjectId).Count -eq 3 }
+            }
+        }
+
+        It 'returns and contains a guest whose attributes Graph refused, under <Preference>' -ForEach @(
+            @{ Preference = 'Continue' }
+            @{ Preference = 'Stop' }
+        ) {
+            InModuleScope TestEnvironment -Parameters @{ Preference = $Preference } {
+                param($Preference)
+                # The first guest is the second request: the look for an earlier one comes before it.
+                Mock Invoke-EntraRequest { throw 'Authorization_RequestDenied' } -ParameterFilter {
+                    $Method -eq 'PATCH' -and $Path -eq '/users/guest-2'
+                }
+                $runArgs = @{ PassThru = $true; Confirm = $false; ErrorAction = $Preference }
+                $received = [System.Collections.Generic.List[object]]::new()
+                $ended = $false
+                try {
+                    New-EntraGuestUser @runArgs 2>&1 | ForEach-Object { $received.Add($_) }
+                } catch {
+                    $ended = $true
+                    $received.Add($_)
+                }
+
+                $ended | Should-Be ($Preference -eq 'Stop')
+                $received | Should-BeCollection -Count 5
+                @($received[0..3].Key) | Should-BeCollection @('gpending', 'gmember', 'gconverted', 'glocal')
+                $received[0].Id | Should-Be 'guest-2'
+                $received[4].FullyQualifiedErrorId | Should-BeLikeString 'EntraGuestAttributesNotWritten,*'
+                "$($received[4])" | Should-BeLikeString ("Created 'ENTRALAB-gpending@example.com' but could " +
+                    'not write its attributes: *Authorization_RequestDenied*')
+                Should-Invoke Invoke-EntraBatch -Times 1 -Exactly -ParameterFilter { @($Request).Count -eq 3 }
+                Should-Invoke Add-EntraUnitMember -Times 1 -Exactly -ParameterFilter {
+                    @($ObjectId).Count -eq 4 -and $ObjectId -contains 'guest-2'
+                }
+            }
+        }
+
+        It 'returns and contains the guests when Graph refuses their groups, under <Preference>' -ForEach @(
+            @{ Preference = 'Continue' }
+            @{ Preference = 'Stop' }
+        ) {
+            InModuleScope TestEnvironment -Parameters @{ Preference = $Preference } {
+                param($Preference)
+                Mock Invoke-EntraBatch {
+                    foreach ($item in $Request) {
+                        [PSCustomObject]@{
+                            PSTypeName = 'EntraBatchResult'
+                            Reference = $item.Reference
+                            Success = $false
+                            Status = 403
+                            Body = $null
+                            Error = 'Authorization_RequestDenied'
+                        }
+                    }
+                }
+                $runArgs = @{ PassThru = $true; Confirm = $false; ErrorAction = $Preference }
+                $received = [System.Collections.Generic.List[object]]::new()
+                $ended = $false
+                try {
+                    New-EntraGuestUser @runArgs 2>&1 | ForEach-Object { $received.Add($_) }
+                } catch {
+                    $ended = $true
+                    $received.Add($_)
+                }
+
+                $ended | Should-Be ($Preference -eq 'Stop')
+                # Three guests join a group. Under Stop the first of the three errors ends the command.
+                $errorCount = if ($Preference -eq 'Stop') { 1 } else { 3 }
+                $received | Should-BeCollection -Count (4 + $errorCount)
+                @($received[0..3].Key) | Should-BeCollection @('gpending', 'gmember', 'gconverted', 'glocal')
+                $received[4..($received.Count - 1)] | Should-All {
+                    $_.FullyQualifiedErrorId -like 'EntraGuestMembershipNotAdded,*' -and
+                    "$_" -like 'Could not add *->*: Authorization_RequestDenied'
+                }
+                Should-Invoke Add-EntraUnitMember -Times 1 -Exactly -ParameterFilter { @($ObjectId).Count -eq 4 }
+            }
+        }
+
         It 'returns what it seeded, then the error, when no unit can be listed, under <Preference>' -ForEach @(
             @{ Preference = 'Continue' }
             @{ Preference = 'Stop' }
@@ -419,63 +523,6 @@ Describe 'New-EntraGuestUser' -Tag 'Unit', 'Safety' {
                     $errors | Should-BeCollection -Count 3
                     "$($errors[0])" |
                         Should-Be "Could not invite 'ENTRALAB-gpending@example.com': Authorization_RequestDenied"
-                }
-            }
-
-            It 'reports a guest Graph refused to create directly as an error' {
-                InModuleScope TestEnvironment {
-                    Mock Invoke-EntraRequest {
-                        throw 'Request_BadRequest'
-                    } -ParameterFilter { $Method -eq 'POST' -and $Path -eq '/users' }
-
-                    $output = @(New-EntraGuestUser -PassThru -ErrorAction Continue 2>&1)
-
-                    $errors = @($output | Where-Object { $_ -is [System.Management.Automation.ErrorRecord] })
-                    $errors | Should-BeCollection -Count 1
-                    "$($errors[0])" |
-                        Should-Be "Could not create 'ENTRALAB-glocal@contoso.onmicrosoft.com': Request_BadRequest"
-                    @($output | Where-Object { $_ -isnot [System.Management.Automation.ErrorRecord] }) | Should-BeCollection -Count 3
-                }
-            }
-
-            It 'reports attributes it could not write as an error and still returns the identity' {
-                InModuleScope TestEnvironment {
-                    Mock Invoke-EntraRequest {
-                        throw 'Authorization_RequestDenied'
-                    } -ParameterFilter { $Method -eq 'PATCH' }
-
-                    $output = @(New-EntraGuestUser -PassThru -ErrorAction Continue 2>&1)
-
-                    $errors = @($output | Where-Object { $_ -is [System.Management.Automation.ErrorRecord] })
-                    $errors | Should-BeCollection -Count 4
-                    $errors | Should-All {
-                        "$_" -like "Created '*' but could not write its attributes: *Authorization_RequestDenied*"
-                    }
-                    @($output | Where-Object { $_ -isnot [System.Management.Automation.ErrorRecord] }) | Should-BeCollection -Count 4
-                }
-            }
-
-            It 'reports each group membership Graph refused as an error' {
-                InModuleScope TestEnvironment {
-                    Mock Invoke-EntraBatch {
-                        foreach ($item in $Request) {
-                            [PSCustomObject]@{
-                                PSTypeName = 'EntraBatchResult'
-                                Reference = $item.Reference
-                                Success = $false
-                                Status = 403
-                                Body = $null
-                                Error = 'Authorization_RequestDenied'
-                            }
-                        }
-                    }
-
-                    $output = @(New-EntraGuestUser -PassThru -ErrorAction Continue 2>&1)
-
-                    $errors = @($output | Where-Object { $_ -is [System.Management.Automation.ErrorRecord] })
-                    $errors | Should-BeCollection -Count 3
-                    $errors | Should-All { "$_" -like 'Could not add *->*: Authorization_RequestDenied' }
-                    @($output | Where-Object { $_ -isnot [System.Management.Automation.ErrorRecord] }) | Should-BeCollection -Count 4
                 }
             }
         }
