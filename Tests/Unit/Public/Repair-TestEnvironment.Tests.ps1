@@ -469,6 +469,22 @@ Describe 'Repair-TestEnvironment' -Tag 'Unit', 'Public' {
                 @{ Case = 'a guest whose invitation was refused'; ErrorId = @('Other', 'EntraGuestNotCreated')
                     Check = @{ Name = 'Guests'; FoundCount = 3; ExpectedCount = 4 }
                 }
+                # A missing user or group is also missing from the checks that name it.
+                foreach ($name in 'User managers', 'Group memberships', 'Directory extension values') {
+                    foreach ($id in 'EntraUserNotCreated', 'EntraUserUpnTaken') {
+                        @{ Case = "the $name of a user after $id"; ErrorId = @($id)
+                            Check = @{ Name = $name; Compared = 2; Mismatch = 'a: missing' }
+                        }
+                    }
+                }
+                foreach ($name in 'Group memberships', 'Directory extension values') {
+                    $ids = 'NotCreated', 'KindNotSupported', 'RuleMissing', 'RuleNotScoped'
+                    foreach ($id in $ids | ForEach-Object { "EntraGroup$_" }) {
+                        @{ Case = "the $name of a group after $id"; ErrorId = @($id)
+                            Check = @{ Name = $name; Compared = 2; Mismatch = 'a: missing' }
+                        }
+                    }
+                }
             ) {
                 InModuleScope TestEnvironment -Parameters @{ CheckArgs = $Check; ErrorId = $ErrorId } {
                     param($CheckArgs, $ErrorId)
@@ -485,6 +501,7 @@ Describe 'Repair-TestEnvironment' -Tag 'Unit', 'Public' {
             It 'waits although the step reported <ErrorId>, which says nothing about the check' -ForEach @(
                 @{ ErrorId = 'EntraContainmentFailed' }
                 @{ ErrorId = 'EntraGroupMembershipNotAdded' }
+                @{ ErrorId = 'EntraUserNotCreated' }
             ) {
                 InModuleScope TestEnvironment -Parameters @{ ErrorId = $ErrorId } {
                     param($ErrorId)

@@ -13,8 +13,8 @@ function Test-TestLateCheck {
         The check, as New-TestEnvironmentCheck builds it
 
     .PARAMETER SettledCheck
-        The names of the checks that waiting cannot change: no step owns them, or the step that does has
-        reported that it could not do its work
+        The names of the checks that waiting cannot change: no step owns them, or a step has reported that
+        it could not write what they look for
 
     .INPUTS
         None.

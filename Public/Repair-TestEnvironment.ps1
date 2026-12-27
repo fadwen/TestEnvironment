@@ -222,8 +222,8 @@ function Repair-TestEnvironment {
         if ($null -ne $verifyCall.Failure) { $passOn.Add($verifyCall.Failure) }
 
         # A directory that answers from several copies may not show yet what the repair wrote. Waiting
-        # cannot change a check that no step owns, or one whose step has just reported that it could not
-        # write what the check looks for, such as a guest whose invitation was refused.
+        # cannot change a check that no step owns, or one that looks for something that a step has just
+        # reported as not written, such as a guest whose invitation was refused.
         $late = @()
         $settled = @()
         if ($null -ne $after -and $map.ContainsKey('LateReadDelay')) {

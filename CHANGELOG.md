@@ -406,7 +406,7 @@ All notable changes to this module are recorded here. Format follows
 
 - **`Repair-TestEnvironment` no longer reports an Entra tenant as not repaired because the directory was
   behind.** It verified as soon as its steps had ended, and Entra can answer from a copy that does not have
-  the last writes yet. A check that still fails is now read again for up to two minutes, unless its step
+  the last writes yet. A check that still fails is now read again for up to two minutes, unless a step
   reported that it could not write what the check looks for. The other providers do not wait. Each step in
   the result of an Entra seed has the ids of its errors in `ErrorId`. (#444)
 

@@ -677,8 +677,10 @@ read again, because Graph can answer from a copy that is behind. A check that ha
 because the next answer can come from an older copy, unless that answer judged more: the display names and
 the extension values are judged on the objects that exist, so they pass while an object is missing. Waited
 for is only what time can change, which `Test-TestLateCheck` alone decides, so a stray object costs no two
-minutes. `SettledBy` names the error ids of a step after which a check cannot pass, such as a refused
-invitation; an error about a tag or a unit is not among them, because it says nothing about the check.
+minutes. `SettledBy` names for each check the error ids after which it cannot pass, such as a refused
+invitation. The error can come from another step than the one that owns the check: a user who could not be
+created also has no manager, membership or value. One about a tag or a unit is not among them, because it
+says nothing about the check.
 `MembershipCheck` names what `-SkipMembership` leaves out. A map with the delay has all three.
 `Repair-TestEnvironment.Tests.ps1` reads each verifier's source and fails a map that does not cover
 every judged check, so a new check has to say which step puts it back.
