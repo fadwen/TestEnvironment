@@ -26,14 +26,16 @@ Describe 'Invoke-TestLateVerification' -Tag 'Unit', 'Private' {
             Mock Start-Sleep { }
             Mock Write-TestMessage { }
             $script:LateMap = @{
-                Step = @{ 'Groups' = 'Groups'; 'Memberships' = 'Groups' }
+                Step = @{ 'Groups' = 'Groups'; 'Memberships' = 'Groups'; 'People' = 'People' }
                 LateReadDelay = @(5, 10)
                 MembershipCheck = @('Memberships')
+                MembershipOf = @{ 'Memberships' = 'People' }
             }
             # A verification in which the named checks fail for want of an object.
             $script:NewLateVerification = {
-                param([string[]]$Missing)
-                $checks = foreach ($name in 'Groups', 'Memberships', 'Unowned') {
+                param([string[]]$Missing, [string[]]$LeftOut)
+                $checks = foreach ($name in 'Groups', 'Memberships', 'People', 'Unowned') {
+                    if ($LeftOut -contains $name) { continue }
                     $found = if ($Missing -contains $name) { @() } else { 'a' }
                     New-TestEnvironmentCheck -Name $name -Expected 'a' -Found $found
                 }
@@ -56,23 +58,28 @@ Describe 'Invoke-TestLateVerification' -Tag 'Unit', 'Private' {
                 $result.Verification.Passed | Should-BeTrue
                 $result.Failure | Should-BeNull
                 Should-Invoke Start-Sleep -Times 1 -Exactly -ExclusiveFilter { $Seconds -eq 5 }
-                Should-Invoke Test-EntraEnvironment -Times 1 -Exactly -ExclusiveFilter { $Quiet -and $SkipMembership }
+                Should-Invoke Test-EntraEnvironment -Times 1 -Exactly -ExclusiveFilter {
+                    $Quiet -and $SkipMembership
+                }
                 Should-Invoke Write-TestMessage -Times 1 -Exactly -ExclusiveFilter {
                     $Message -like 'Still failing: Groups. Entra can answer from a copy*up to 15 seconds.'
                 }
             }
         }
 
-        It 'reads the memberships again only when they are what fails: <Missing>' -ForEach @(
-            @{ Missing = 'Memberships'; IsSkipped = $false }
-            @{ Missing = 'Groups'; IsSkipped = $true }
+        It 'reads the memberships again when <Case>: <IsRead>' -ForEach @(
+            @{ Case = 'they fail'; Missing = 'Memberships'; LeftOut = @(); IsRead = $true }
+            @{ Case = 'the objects they belong to are missing'; Missing = 'People'; LeftOut = @(); IsRead = $true }
+            @{ Case = 'something else fails'; Missing = 'Groups'; LeftOut = @(); IsRead = $false }
+            @{ Case = 'they were left out'; Missing = 'People'; LeftOut = 'Memberships'; IsRead = $false }
         ) {
-            InModuleScope TestEnvironment -Parameters @{ Missing = $Missing; Expected = $IsSkipped } {
-                param($Missing, $Expected)
+            $parameters = @{ Missing = $Missing; LeftOut = $LeftOut; Expected = -not $IsRead }
+            InModuleScope TestEnvironment -Parameters $parameters {
+                param($Missing, $LeftOut, $Expected)
                 $lateArgs = @{
                     Command = 'Test-EntraEnvironment'
                     Map = $script:LateMap
-                    Verification = & $script:NewLateVerification $Missing
+                    Verification = & $script:NewLateVerification $Missing $LeftOut
                 }
                 $isSkipped = $Expected
 
