@@ -22,7 +22,12 @@
     $connection = Get-EntraConnection
     $cache = @{}
 
-    $skus = @((Invoke-EntraRequest -Method GET -Path '/subscribedSkus').value)
+    # A refused read is an error of its own, not a tenant without a subscription.
+    try {
+        $skus = @((Invoke-EntraRequest -Method GET -Path '/subscribedSkus').value)
+    } catch {
+        $PSCmdlet.ThrowTerminatingError($_)
+    }
     if (-not $skus) {
         Write-Error "The tenant reports no subscribed SKUs, so nothing can be licensed." -ErrorAction Stop
         return

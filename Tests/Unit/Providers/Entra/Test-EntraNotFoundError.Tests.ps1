@@ -23,11 +23,12 @@ Describe 'Test-EntraNotFoundError' -Tag 'Unit', 'Private', 'Safety' {
             @{ Case = 'a request that is throttled'; Status = 429; Expected = $false }
             @{ Case = 'a server error'; Status = 503; Expected = $false }
             @{ Case = 'a connection that dropped'; Status = 0; Expected = $false }
-            @{ Case = 'an error that carries no status, whatever its text says'; Status = $null; Expected = $false }
+            @{ Case = 'an error without a status, whatever its text says'; Status = $null; Expected = $false }
         ) {
             $exception = [System.Exception]::new('Graph GET failed with HTTP 404')
             if ($null -ne $Status) { $exception.Data['EntraStatusCode'] = $Status }
-            $record = [System.Management.Automation.ErrorRecord]::new($exception, 'GraphFailed', 'NotSpecified', $null)
+            $record = [System.Management.Automation.ErrorRecord]::new(
+                $exception, 'GraphFailed', 'NotSpecified', $null)
 
             InModuleScope TestEnvironment -Parameters @{ Record = $record; Expected = $Expected } {
                 param($Record, $Expected)
