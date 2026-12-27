@@ -689,7 +689,9 @@ minutes. `SettledBy` names for each check the error ids after which it cannot pa
 invitation. The error can come from another step than the one that owns the check: a user who could not be
 created also has no manager, membership or value. One about a tag or a unit is not among them, because it
 says nothing about the check.
-`MembershipCheck` names what `-SkipMembership` leaves out. A map with the delay has all three.
+`MembershipCheck` names what `-SkipMembership` leaves out. `MembershipOf` names, for a membership check
+that judges only the objects found, the check that finds them: `Guest memberships` and `Guests`. When that
+one is late, the memberships are read again with it. A map with the delay has all four.
 `Repair-TestEnvironment.Tests.ps1` reads each verifier's source and fails a map that does not cover
 every judged check, so a new check has to say which step puts it back.
 
