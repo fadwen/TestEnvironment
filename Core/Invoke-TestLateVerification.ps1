@@ -42,6 +42,8 @@ function Invoke-TestLateVerification {
 
         Gives the verdict on a tenant that was seeded a moment ago.
     #>
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSReviewUnusedParameter', 'Command',
+        Justification = 'Used inside the Call scriptblock, which the analyzer does not follow.')]
     [CmdletBinding()]
     [OutputType('TestLateCheckResult')]
     param(
