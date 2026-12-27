@@ -10,10 +10,11 @@
         Both halves are checked independently, because they fail apart. The record on disk says
         which application and which certificate; the tenant says whether the application still
         exists and what it is consented for; the certificate store says whether the private key
-        is still here. Any one of the three can be missing while the others look fine - a
-        certificate deleted from the store leaves a perfectly valid application nobody can
-        authenticate as, and an application deleted in the portal leaves a record and a
-        certificate that point at nothing.
+        is still here. ApplicationExists and GrantedNow are $null when the tenant did not say: no
+        connection to it, or a read that Graph refused, which a warning names. Any one of the three
+        can be missing while the others look fine - a certificate deleted from the store leaves a
+        perfectly valid application nobody can authenticate as, and an application deleted in the
+        portal leaves a record and a certificate that point at nothing.
 
         The certificate is never exported and its private key is never returned. There is
         nothing here that would be dangerous in a transcript.
@@ -104,24 +105,41 @@
         Write-Verbose "The private key is not usable: $($_.Exception.Message)"
     }
 
-    # The application, checked separately again. Only attempted when connected, since reading
-    # it needs a token of its own.
+    # The application, checked separately again. Only attempted when connected to the tenant of the
+    # record, since reading it needs a token of its own, and another tenant would answer that it does
+    # not exist. Both stay $null while the answer is not known: "gone" is what sends a reader off to
+    # bootstrap a second application.
     $applicationExists = $null
-    $grantedNow = @()
-    if ($script:EntraConnection) {
+    $grantedNow = $null
+    $isRecordTenant = $script:EntraConnection -and [string]::Equals([string]$script:EntraConnection.TenantId,
+        [string]$record.tenantId, [System.StringComparison]::OrdinalIgnoreCase)
+    if ($isRecordTenant) {
         try {
             $requestArgs = @{
                 Method = 'GET'
                 Path = "/applications/$($record.applicationObjectId)"
                 Query = @{ '$select' = 'id' }
+                ErrorAction = 'Stop'
             }
             $null = Invoke-EntraRequest @requestArgs
             $applicationExists = $true
-
+        } catch {
+            if (Test-EntraNotFoundError -ErrorRecord $_) {
+                $applicationExists = $false
+                $grantedNow = @()
+            } else {
+                Write-Warning ('Could not read the application, so whether it exists is not known: ' +
+                    "$($_.Exception.Message)")
+            }
+        }
+    }
+    if ($applicationExists) {
+        try {
             $requestArgs = @{
                 Method = 'GET'
                 Paginate = $true
                 Path = "/servicePrincipals/$($record.servicePrincipalId)/appRoleAssignments"
+                ErrorAction = 'Stop'
             }
             $assignments = @(Invoke-EntraRequest @requestArgs)
             $catalogue = @{}
@@ -132,8 +150,13 @@
                     if ($catalogue.ContainsKey($_.appRoleId)) { $catalogue[$_.appRoleId] } else { $_.appRoleId }
                 } | Sort-Object)
         } catch {
-            $applicationExists = $false
-            Write-Verbose "Could not read the application back: $($_.Exception.Message)"
+            if (Test-EntraNotFoundError -ErrorRecord $_) {
+                # The application has lost its service principal, and every consent with it.
+                $grantedNow = @()
+            } else {
+                Write-Warning ('Could not read what the application is consented for, so it is not known: ' +
+                    "$($_.Exception.Message)")
+            }
         }
     }
 

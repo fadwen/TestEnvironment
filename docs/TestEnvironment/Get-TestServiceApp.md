@@ -34,6 +34,12 @@ The provider's own parameters are mirrored onto this function at binding time, s
 switches keep working through it with tab completion and validation intact, and a parameter the
 provider does not have fails at binding rather than being quietly dropped.
 
+ApplicationExists on Entra and AccountExists on Authentik and FreeIPA are $true or $false only when the
+service has said so. They are $null when it has not: the session is not connected to the tenant, instance
+or realm of the record, or the read was refused, which a warning names with its reason. Do not bootstrap
+again because of a $null. On Entra the same holds for GrantedNow, which is an empty list when nothing is
+consented and $null when that could not be read.
+
 ## EXAMPLES
 
 ### Example 1: Runs against the connected provider

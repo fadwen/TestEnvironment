@@ -117,6 +117,43 @@ Describe 'Get-FreeIPAServiceApp' -Tag 'Unit', 'Public', 'Safety' {
 
     Context 'Error Handling' {
 
+        It 'says that the account is gone only when the realm says so' {
+            InModuleScope TestEnvironment {
+                Mock Invoke-FreeIPARequest {
+                    if ($IgnoreError -notcontains 'NotFound') { throw 'user not found' }
+                }
+
+                $output = @(Get-FreeIPAServiceApp 3>&1)
+
+                $output | Should-BeCollection -Count 1
+                $output[0].AccountExists | Should-Be $false
+            }
+        }
+
+        It 'leaves AccountExists unknown, with a warning that says why, when the read was refused' {
+            InModuleScope TestEnvironment {
+                Mock Invoke-FreeIPARequest { throw 'the service failed with HTTP 503' }
+
+                $output = @(Get-FreeIPAServiceApp 3>&1)
+
+                $output | Should-BeCollection -Count 2
+                $output[0] | Should-HaveType ([System.Management.Automation.WarningRecord])
+                "$($output[0])" | Should-BeLikeString '*whether it exists is not known*HTTP 503'
+                $output[1].Username | Should-Be 'zz-test-automation'
+                $output[1].AccountExists | Should-BeNull
+            }
+        }
+
+        It 'does not ask another realm than the one of the record' {
+            InModuleScope TestEnvironment {
+                $script:FreeIPAConnection.BaseUrl = 'https://other.example.com'
+
+                (Get-FreeIPAServiceApp).AccountExists | Should-BeNull
+
+                Should-NotInvoke Invoke-FreeIPARequest
+            }
+        }
+
         It 'reports a password that no longer authenticates as not working, without throwing' {
             InModuleScope TestEnvironment {
                 Mock Connect-FreeIPASession { [PSCustomObject]@{ Success = $false; Reason = 'invalid-password' } }

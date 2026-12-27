@@ -133,7 +133,8 @@ Get-TestServiceApp -TestCredential   # what am I meant to connect as, and does i
 
 That checks the three things independently, because they fail apart: the record on disk, the
 application in the tenant, and the private key in the store. Any one can be missing while the
-others look fine.
+others look fine. An empty `ApplicationExists` or `GrantedNow` means that the tenant did not say, and a
+warning gives the reason. Only `False` means that the application is gone.
 
 ### Running interactively, without a service app
 

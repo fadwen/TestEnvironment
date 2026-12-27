@@ -29,7 +29,8 @@ function Get-AuthentikServiceApp {
 
     .OUTPUTS
         AuthentikServiceAppStatus, with BaseUrl, Username, UserPk, Protection, VaultName, SecretName,
-        CredentialPath, CreatedUtc, AccountExists and CredentialWorks.
+        CredentialPath, CreatedUtc, AccountExists and CredentialWorks. AccountExists is $null when
+        the instance did not say.
 
     .EXAMPLE
         Get-AuthentikServiceApp -TestCredential
@@ -88,19 +89,21 @@ function Get-AuthentikServiceApp {
 
     $credential = Import-AuthentikCredential -Path $recordPath -VaultPassword $VaultPassword
 
+    # $null while the answer is not known: not connected to the instance of the record, or a read that it
+    # refused. Another instance would answer about its own account with that number.
     $accountExists = $null
-    if ($connection) {
+    if ($connection -and (Test-TestSameOrigin -Uri $credential.BaseUrl -Reference $connection.BaseUrl)) {
         try {
             $requestArgs = @{
                 Method = 'GET'
                 Path = "/core/users/$($credential.UserPk)/"
                 Connection = $connection
+                IgnoreStatus = 404
+                ErrorAction = 'Stop'
             }
-            $null = Invoke-AuthentikRequest @requestArgs
-            $accountExists = $true
+            $accountExists = $null -ne (Invoke-AuthentikRequest @requestArgs)
         } catch {
-            $accountExists = $false
-            Write-Verbose "Could not read the account back: $($_.Exception.Message)"
+            Write-Warning "Could not read the account, so whether it exists is not known: $($_.Exception.Message)"
         }
     }
 

@@ -30,7 +30,8 @@ function Get-FreeIPAServiceApp {
 
     .OUTPUTS
         FreeIPAServiceAppStatus, with BaseUrl, Username, Protection, VaultName, SecretName, PinnedCa,
-        CredentialPath, CreatedUtc, AccountExists and CredentialWorks.
+        CredentialPath, CreatedUtc, AccountExists and CredentialWorks. AccountExists is $null when
+        the realm did not say.
 
     .EXAMPLE
         Get-FreeIPAServiceApp -TestCredential
@@ -88,14 +89,21 @@ function Get-FreeIPAServiceApp {
 
     $credential = Import-FreeIPACredential -Path $recordPath -VaultPassword $VaultPassword
 
+    # $null while the answer is not known: not connected to the realm of the record, or a read that it
+    # refused. Another realm would answer about its own account of that name.
     $accountExists = $null
-    if ($connection) {
+    if ($connection -and (Test-TestSameOrigin -Uri $credential.BaseUrl -Reference $connection.BaseUrl)) {
         try {
-            $shown = Invoke-FreeIPARequest -Method 'user_show' -Arguments $credential.Username -IgnoreError 'NotFound' -Connection $connection
-            $accountExists = [bool]$shown
+            $requestArgs = @{
+                Method = 'user_show'
+                Arguments = $credential.Username
+                IgnoreError = 'NotFound'
+                Connection = $connection
+                ErrorAction = 'Stop'
+            }
+            $accountExists = $null -ne (Invoke-FreeIPARequest @requestArgs)
         } catch {
-            $accountExists = $false
-            Write-Verbose "Could not read the account back: $($_.Exception.Message)"
+            Write-Warning "Could not read the account, so whether it exists is not known: $($_.Exception.Message)"
         }
     }
 

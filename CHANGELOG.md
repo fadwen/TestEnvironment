@@ -440,6 +440,13 @@ All notable changes to this module are recorded here. Format follows
   error now too. The Conditional Access, role eligibility and licence steps now write their
   errors after their result, so under `-ErrorAction Stop` they finish their work first. (#466)
 
+- **`Get-TestServiceApp` no longer says that an account is gone when it could not be read.**
+  `ApplicationExists` on Entra and `AccountExists` on Authentik and FreeIPA were `$false` for every failure,
+  a refused read of the consents and a connection to another tenant included, and a reader who believes that
+  bootstraps a second account. They are `$false` only when the service says that the account does not exist,
+  and `$null`, with a warning that gives the reason, when it did not say. `GrantedNow` is `$null` when it is
+  not known. (#478)
+
 - **An Entra seed step ends when Graph refuses the listing of what exists.** Called on its own with
   `-ErrorAction SilentlyContinue`, a step took the refusal for an empty tenant and created every group,
   application, named location, policy, role and unit a second time. The directory extension step reports a

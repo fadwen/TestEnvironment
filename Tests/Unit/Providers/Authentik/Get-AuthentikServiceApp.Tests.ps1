@@ -102,6 +102,43 @@ Describe 'Get-AuthentikServiceApp' -Tag 'Unit', 'Public', 'Safety' {
 
     Context 'Error Handling' {
 
+        It 'says that the account is gone only when the instance says so' {
+            InModuleScope TestEnvironment {
+                Mock Invoke-AuthentikRequest {
+                    if ($IgnoreStatus -notcontains 404) { throw 'Authentik GET failed with HTTP 404' }
+                }
+
+                $output = @(Get-AuthentikServiceApp 3>&1)
+
+                $output | Should-BeCollection -Count 1
+                $output[0].AccountExists | Should-Be $false
+            }
+        }
+
+        It 'leaves AccountExists unknown, with a warning that says why, when the read was refused' {
+            InModuleScope TestEnvironment {
+                Mock Invoke-AuthentikRequest { throw 'the service failed with HTTP 503' }
+
+                $output = @(Get-AuthentikServiceApp 3>&1)
+
+                $output | Should-BeCollection -Count 2
+                $output[0] | Should-HaveType ([System.Management.Automation.WarningRecord])
+                "$($output[0])" | Should-BeLikeString '*whether it exists is not known*HTTP 503'
+                $output[1].Username | Should-Be 'zz-test-automation'
+                $output[1].AccountExists | Should-BeNull
+            }
+        }
+
+        It 'does not ask another instance than the one of the record' {
+            InModuleScope TestEnvironment {
+                Mock Get-AuthentikConnection { @{ BaseUrl = 'https://other.example.com'; CredentialPath = $null } }
+
+                (Get-AuthentikServiceApp).AccountExists | Should-BeNull
+
+                Should-NotInvoke Invoke-AuthentikRequest
+            }
+        }
+
         It 'reports a credential that no longer authenticates as not working, without throwing' {
             InModuleScope TestEnvironment {
                 Mock Invoke-AuthentikRequest {
