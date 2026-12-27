@@ -58,15 +58,15 @@
         step.
 
         Re-running over an existing environment is safe but not a no-op. Administrative units,
-        groups, devices, guest users, applications, directory extensions, custom roles, role
-        eligibilities, named locations, authentication strengths and Conditional Access
+        users, groups, devices, guest users, applications, directory extensions, custom roles,
+        role eligibilities, named locations, authentication strengths and Conditional Access
         policies are looked for first, and the ones that exist are returned rather than
-        created again. Users are not looked for: every create is sent, a user whose
-        userPrincipalName already exists is taken as present, and the step reports 0 created
-        without an error. Memberships, owners, assignments
-        and a group licence that already exist are recognised and skipped quietly. To rebuild
-        cleanly, tear down first with -PurgeRecycleBin, because a soft-deleted group keeps its
-        name reserved for thirty days and the re-seed will collide with it.
+        created again. A user that exists is given the seed tag, the manager and the place in
+        its administrative unit again. A userPrincipalName held by something the seed cannot
+        prove is its own is an error, and that user is not seeded. Memberships, owners,
+        assignments and a group licence that already exist are recognised and skipped quietly.
+        To rebuild cleanly, tear down first with -PurgeRecycleBin, because a soft-deleted group
+        keeps its name reserved for thirty days and the re-seed will collide with it.
 
     .PARAMETER Skip
         Steps to leave out. Takes the same names as Remove-EntraEnvironment's -Keep.
