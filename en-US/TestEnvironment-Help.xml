@@ -20823,6 +20823,14 @@ guests are counted and not named, because a tenant can refuse an invitation, and
 to be in the groups the data puts them in. A user is one by type, or by the #EXT# in the login, which a guest who
 was converted to a member keeps.
 
+Entra answers a read from one of several copies of the directory, and for some minutes one can be behind
+what a seed has just written. A verification made right after a seed can then fail for a tenant that is in
+order. With -Wait a check that fails is read again after 10, 20, 30 and 60 seconds until it passes, and
+the verdict is given once, for the last answer. A check that has passed stays passed, unless a later read
+has more to judge. An object that the data does not describe is not waited for. A check that cannot pass,
+such as the guests of a tenant that refuses invitations, costs all four reads and the two minutes. On the
+other providers -Wait changes nothing, so one script can use it on all of them.
+
 Memberships are judged on what is missing only. A dynamic group, a group rule and an automember
 rule each add members the data never lists, and that is not a fault. Identifiers a directory folds -
 a UPN, a SAM account name, an Okta login, a FreeIPA uid or host name, a PingOne username - are
@@ -20834,9 +20842,28 @@ and -Quiet keep working through it with tab completion and validation intact.</m
     <command:syntax>
       <command:syntaxItem>
         <maml:name>Test-TestEnvironment</maml:name>
+        <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="false" position="named" aliases="none">
+          <maml:name>Wait</maml:name>
+          <maml:description />
+          <dev:type>
+            <maml:name>System.Management.Automation.SwitchParameter</maml:name>
+          </dev:type>
+        </command:parameter>
       </command:syntaxItem>
     </command:syntax>
-    <command:parameters />
+    <command:parameters>
+      <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="false" position="Named" aliases="none">
+        <maml:name>Wait</maml:name>
+        <maml:description>
+          <maml:para>Read the checks that fail again, for up to two minutes and the time of four more verifications, while the
+directory can still be behind what was just written. Use it right after a seed. Only Entra needs it; on
+the other providers every check is read once, with or without it.</maml:para>
+        </maml:description>
+        <dev:type>
+          <maml:name>System.Management.Automation.SwitchParameter</maml:name>
+        </dev:type>
+      </command:parameter>
+    </command:parameters>
     <command:inputTypes>
       <command:inputType>
         <dev:type>
@@ -20885,13 +20912,14 @@ against it.</maml:para>
         <maml:title>--------- Example 2: Gates a pipeline on the estate matching the data ---------</maml:title>
         <maml:introduction>
           <maml:para>```powershell
-if (-not (Test-TestEnvironment -Quiet).Passed) { throw 'The seed does not match the data.' }
+if (-not (Test-TestEnvironment -Wait -Quiet).Passed) { throw 'The seed does not match the data.' }
 ```</maml:para>
           <maml:para>&#x80;</maml:para>
           <maml:para>Output: Nothing on the console; the result object alone.</maml:para>
           <maml:para>&#x80;</maml:para>
           <maml:para>Use case: A pipeline that seeds and then runs a test suite should stop when the seed is incomplete,
-rather than let the suite fail on a missing user.</maml:para>
+rather than let the suite fail on a missing user. -Wait keeps it from stopping because Entra does not
+show yet what the seed has just written.</maml:para>
         </maml:introduction>
         <dev:code />
         <dev:remarks />

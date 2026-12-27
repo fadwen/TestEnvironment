@@ -224,40 +224,25 @@ function Repair-TestEnvironment {
         # A directory that answers from several copies may not show yet what the repair wrote. Waiting
         # cannot change a check that no step owns, or one that looks for something that a step has just
         # reported as not written, such as a guest whose invitation was refused.
-        $late = @()
-        $settled = @()
-        if ($null -ne $after -and $map.ContainsKey('LateReadDelay')) {
+        if ($null -ne $after) {
             $errorIds = @()
             if ($null -ne $seedCall.Result -and $seedCall.Result.PSObject.Properties['Steps']) {
                 $errorIds = @($seedCall.Result.Steps | ForEach-Object { $_.ErrorId })
             }
-            $settled = @($after.Checks | ForEach-Object { $_.Name } | Where-Object {
-                    $name = $_
-                    $settledBy = @(if ($map.SettledBy.ContainsKey($name)) { $map.SettledBy[$name] })
-                    -not $map.Step.ContainsKey($name) -or
-                    @($errorIds | Where-Object { $settledBy -contains $_ }).Count -gt 0
-                })
-            $late = @($after.Checks | Where-Object { Test-TestLateCheck -Check $_ -SettledCheck $settled } |
-                    ForEach-Object { $_.Name })
-        }
-        if ($late.Count -gt 0) {
-            $seconds = ($map.LateReadDelay | Measure-Object -Sum).Sum
-            $line = ('Still failing: {0}. {1} can answer from a copy that does not have the repair yet, so this ' +
-                'is read again for up to {2} seconds.') -f ($late -join ', '), $provider, $seconds
-            Write-TestMessage -Message $line -Type Info
-            $lateVerifyArgs = @{
-                Quiet = $true
-                SkipMembership = ($SkipMembership -or
-                    @($map.MembershipCheck | Where-Object { $late -contains $_ }).Count -eq 0)
-                ErrorAction = 'Stop'
+            $settled = @()
+            if ($map.ContainsKey('SettledBy')) {
+                $settled = @($map.SettledBy.Keys | Where-Object {
+                        $settledBy = @($map.SettledBy[$_])
+                        @($errorIds | Where-Object { $settledBy -contains $_ }).Count -gt 0
+                    })
             }
             $lateArgs = @{
+                Command = $verify
+                Map = $map
                 Verification = $after
                 SettledCheck = $settled
-                Delay = $map.LateReadDelay
-                Call = { & $verify @lateVerifyArgs }
             }
-            $lateResult = Wait-TestLateCheck @lateArgs
+            $lateResult = Invoke-TestLateVerification @lateArgs
             $after = $lateResult.Verification
             if ($null -ne $lateResult.Failure) { $passOn.Add($lateResult.Failure) }
         }
