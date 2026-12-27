@@ -16,7 +16,8 @@ BeforeAll {
     $root = Join-Path -Path $TestDrive -ChildPath 'cycle'
     $verifyFolder = Join-Path -Path $root -ChildPath 'Verify'
     $null = New-Item -Path $verifyFolder -ItemType Directory -Force
-    $scriptPath = Join-Path -Path (Join-Path -Path $moduleRoot -ChildPath 'Verify') -ChildPath 'Invoke-LiveCycle.ps1'
+    $sourceFolder = Join-Path -Path $moduleRoot -ChildPath 'Verify'
+    $scriptPath = Join-Path -Path $sourceFolder -ChildPath 'Invoke-LiveCycle.ps1'
     Copy-Item -LiteralPath $scriptPath -Destination $verifyFolder
     $script:CyclePath = Join-Path -Path $verifyFolder -ChildPath 'Invoke-LiveCycle.ps1'
 
@@ -54,7 +55,8 @@ function Test-TestEnvironment {
     $modulePath = Join-Path -Path $root -ChildPath 'TestEnvironment.psm1'
     Set-Content -LiteralPath $modulePath -Value $standIn.Replace('INITIALIZE', $quoted) -Encoding utf8
     $manifest = "@{ RootModule = 'TestEnvironment.psm1'; ModuleVersion = '1.0.0'; FunctionsToExport = '*' }"
-    Set-Content -LiteralPath (Join-Path -Path $root -ChildPath 'TestEnvironment.psd1') -Value $manifest -Encoding utf8
+    $manifestPath = Join-Path -Path $root -ChildPath 'TestEnvironment.psd1'
+    Set-Content -LiteralPath $manifestPath -Value $manifest -Encoding utf8
 
     # Each text of Found is one read after the teardown: the users, groups and named locations in it.
     # The last one answers every read after it.
