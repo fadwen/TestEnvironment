@@ -382,6 +382,58 @@ Describe 'New-EntraDirectoryExtension' -Tag 'Unit', 'Public', 'Safety' {
     }
 
     Context 'Error Handling' {
+        It 'creates the extensions when the schema application is not contained, under <Preference>' -ForEach @(
+            @{ Preference = 'Continue' }
+            @{ Preference = 'Stop' }
+        ) {
+            InModuleScope TestEnvironment -Parameters @{ Preference = $Preference } {
+                param($Preference)
+                Mock Get-EntraSeededObject { } -ParameterFilter { $Type -eq 'Applications' }
+                Mock Get-EntraSeededObject { throw 'HTTP 503 reading units' } -ParameterFilter {
+                    $Type -eq 'AdministrativeUnits'
+                }
+                Mock Invoke-EntraRequest {
+                    [PSCustomObject]@{ id = 'schema-app'; appId = '11111111-2222-3333-4444-555555555555' }
+                } -ParameterFilter { $Method -eq 'POST' -and $Path -eq '/applications' }
+                $runArgs = @{ PassThru = $true; Confirm = $false; ErrorAction = $Preference }
+                $received = [System.Collections.Generic.List[object]]::new()
+                $ended = $false
+                try {
+                    New-EntraDirectoryExtension @runArgs 2>&1 | ForEach-Object { $received.Add($_) }
+                } catch {
+                    $ended = $true
+                    $received.Add($_)
+                }
+
+                $ended | Should-Be ($Preference -eq 'Stop')
+                $received | Should-BeCollection -Count 11
+                @($received[0..9] | ForEach-Object { $_.PSObject.TypeNames[0] }) |
+                    Should-All { $_ -eq 'EntraDirectoryExtension' }
+                $received[10].FullyQualifiedErrorId | Should-BeLikeString 'EntraContainmentFailed,*'
+                @($script:TestWrites | Where-Object { $_ -like 'PATCH *' }) | Should-BeCollection -Count 3
+            }
+        }
+
+        It 'warns that the schema application is not contained when there is no unit for it' {
+            InModuleScope TestEnvironment {
+                Mock Get-EntraSeededObject { } -ParameterFilter { $Type -in 'Applications', 'AdministrativeUnits' }
+                Mock Invoke-EntraRequest {
+                    [PSCustomObject]@{ id = 'schema-app'; appId = '11111111-2222-3333-4444-555555555555' }
+                } -ParameterFilter { $Method -eq 'POST' -and $Path -eq '/applications' }
+                $runArgs = @{
+                    PassThru = $true; Confirm = $false; ErrorAction = 'Stop'
+                    WarningVariable = 'warned'; WarningAction = 'SilentlyContinue'
+                }
+
+                $result = @(New-EntraDirectoryExtension @runArgs)
+
+                $result | Should-BeCollection -Count 10
+                @($warned) | Should-BeCollection -Count 1
+                "$($warned[0])" | Should-BeLikeString ('No ENTRALAB-Applications administrative unit exists, so ' +
+                    'the seeded applications are not contained.*')
+            }
+        }
+
         It 'leaves out what was declined, and says so, when the listing after the answer fails' {
             $manifest = (Get-Module -Name TestEnvironment).Path -replace '\.psm1$', '.psd1'
             . (Join-Path -Path (Split-Path -Path $manifest -Parent) -ChildPath 'Tests/Helpers/AnsweringHost.ps1')

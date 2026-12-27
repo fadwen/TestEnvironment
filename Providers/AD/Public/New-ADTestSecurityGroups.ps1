@@ -247,12 +247,20 @@
 
                     foreach ($row in $nestingRow) {
                         $childFilter = "Name -eq '$($nestPrefix)$($row.GroupName.Replace("'", "''"))'"
-                        $adGroupArgs = @{
-                            Filter = $childFilter
-                            SearchBase = $seedRoot
-                            ErrorAction = 'SilentlyContinue'
+                        # A lookup that fails costs its own row. Outside a try it ended the step, and
+                        # with it went the result and every error kept so far.
+                        try {
+                            $adGroupArgs = @{
+                                Filter = $childFilter
+                                SearchBase = $seedRoot
+                                ErrorAction = 'Stop'
+                            }
+                            $child = Get-ADGroup @adGroupArgs
+                        } catch {
+                            $errors.Add(("Nesting skipped: child '$($row.GroupName)' could not be " +
+                                    "looked up: $($_.Exception.Message)"))
+                            continue
                         }
-                        $child = Get-ADGroup @adGroupArgs
 
                         if (-not $child) {
                             $errors.Add("Nesting skipped: child '$($row.GroupName)' not found")
@@ -267,12 +275,18 @@
                             }
 
                             $parentFilter = "Name -eq '$($nestPrefix)$($parentName.Replace("'", "''"))'"
-                            $adGroupArgs = @{
-                                Filter = $parentFilter
-                                SearchBase = $seedRoot
-                                ErrorAction = 'SilentlyContinue'
+                            try {
+                                $adGroupArgs = @{
+                                    Filter = $parentFilter
+                                    SearchBase = $seedRoot
+                                    ErrorAction = 'Stop'
+                                }
+                                $parent = Get-ADGroup @adGroupArgs
+                            } catch {
+                                $errors.Add(("Nesting skipped: parent '$parentName' of " +
+                                        "'$($row.GroupName)' could not be looked up: $($_.Exception.Message)"))
+                                continue
                             }
-                            $parent = Get-ADGroup @adGroupArgs
 
                             if (-not $parent) {
                                 $nestingError = ("Nesting skipped: parent '$parentName' " +

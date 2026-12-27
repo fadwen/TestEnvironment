@@ -226,6 +226,36 @@ Describe 'New-EntraUser' -Tag 'Unit', 'Public' {
 
     Context 'Error Handling' {
 
+        It 'writes the created user and the refused one when no unit can be listed, under <Preference>' -ForEach @(
+            @{ Preference = 'Continue'; Ids = 'EntraUserNotCreated', 'EntraContainmentFailed' }
+            @{ Preference = 'Stop'; Ids = @('EntraUserNotCreated') }
+        ) {
+            InModuleScope TestEnvironment -Parameters @{ Preference = $Preference; Ids = $Ids } {
+                param($Preference, $Ids)
+                $script:CreateRefusal = 'Request_BadRequest: The specified password is too short.'
+                Mock Get-EntraSeededObject { throw 'HTTP 503 reading units' } -ParameterFilter {
+                    $Type -eq 'AdministrativeUnits'
+                }
+                $received = [System.Collections.Generic.List[object]]::new()
+                $ended = $false
+                try {
+                    New-EntraUser -PassThru -Confirm:$false -ErrorAction $Preference 2>&1 |
+                        ForEach-Object { $received.Add($_) }
+                } catch {
+                    $ended = $true
+                    $received.Add($_)
+                }
+
+                $ended | Should-Be ($Preference -eq 'Stop')
+                $received | Should-BeCollection -Count (1 + $Ids.Count)
+                $received[0].Key | Should-Be 'zmueller'
+                $errorIds = $received | Select-Object -Skip 1 |
+                    ForEach-Object { ($_.FullyQualifiedErrorId -split ',')[0] }
+                @($errorIds) | Should-BeCollection $Ids
+                "$($received[1])" | Should-BeLikeString "Could not create user 'hkobayashi'*"
+            }
+        }
+
         It 'reports a user Graph refused for any other reason as an error' {
             InModuleScope TestEnvironment {
                 $script:CreateRefusal = 'Request_BadRequest: The specified password does not comply with password complexity requirements.'
@@ -238,63 +268,65 @@ Describe 'New-EntraUser' -Tag 'Unit', 'Public' {
             }
         }
 
-        It 'reports users that could not be tagged as one error' {
-            InModuleScope TestEnvironment {
-                Mock Invoke-EntraBatch {
-                    foreach ($item in $Request) {
-                        $refused = $item.Method -eq 'PATCH'
-                        [PSCustomObject]@{
-                            PSTypeName = 'EntraBatchResult'
-                            Reference = $item.Reference
-                            Success = -not $refused
-                            Status = if ($refused) { 403 } else { 201 }
-                            Body = if ($refused) { $null } else { [PSCustomObject]@{ id = "id-$($item.Reference)" } }
-                            Error = if ($refused) { 'Authorization_RequestDenied' } else { $null }
-                        }
-                    }
+        It 'goes through every phase when Graph refuses each <Method>, under <Preference>' -ForEach @(
+            foreach ($preference in 'Continue', 'Stop') {
+                @{
+                    Method = 'PATCH'; Preference = $preference; Id = 'EntraUserNotTagged'
+                    Message = '2 user(s) could not be tagged.*First error: Authorization_RequestDenied'
                 }
-
-                $output = @(New-EntraUser -PassThru -Confirm:$false -ErrorAction Continue 2>&1)
-
-                $errors = @($output | Where-Object { $_ -is [System.Management.Automation.ErrorRecord] })
-                $errors | Should-BeCollection -Count 1
-                "$($errors[0])" | Should-BeLikeString '2 user(s) could not be tagged.*First error: Authorization_RequestDenied'
-                @($output | Where-Object { $_ -isnot [System.Management.Automation.ErrorRecord] }) | Should-BeCollection -Count 2
+                @{
+                    Method = 'PUT'; Preference = $preference; Id = 'EntraUserManagerNotSet'
+                    Message = ('1 manager relationship(s) could not be set. ' +
+                        'First error: Authorization_RequestDenied')
+                }
             }
-        }
-
-        It 'reports manager relationships Graph refused as one error naming the first refusal' {
-            InModuleScope TestEnvironment {
+        ) {
+            InModuleScope TestEnvironment -Parameters @{
+                Refused = $Method; Id = $Id; Message = $Message; Preference = $Preference
+            } {
+                param($Refused, $Id, $Message, $Preference)
                 Mock Get-EntraSeedData {
-                    foreach ($row in @{ Key = 'zmueller'; Manager = 'hkobayashi' }, @{ Key = 'hkobayashi'; Manager = '' }) {
+                    foreach ($row in @(@('zmueller', 'hkobayashi'), @('hkobayashi', ''))) {
                         [PSCustomObject]@{
-                            Key = $row.Key; DisplayName = $row.Key; GivenName = ''; Surname = ''; Department = ''
+                            Key = $row[0]; DisplayName = $row[0]; GivenName = ''; Surname = ''; Department = ''
                             JobTitle = ''; EmployeeId = ''; EmployeeType = ''; UsageLocation = 'US'
-                            AccountEnabled = 'TRUE'; Manager = $row.Manager; Tier = 'Core'
+                            AccountEnabled = 'TRUE'; Manager = $row[1]; Tier = 'Core'
                         }
                     }
                 }
+                $refusedMethod = $Refused
                 Mock Invoke-EntraBatch {
                     foreach ($item in $Request) {
-                        $refused = $item.Method -eq 'PUT'
+                        $isRefused = $item.Method -eq $refusedMethod
+                        $user = [PSCustomObject]@{ id = "id-$($item.Reference)" }
                         [PSCustomObject]@{
                             PSTypeName = 'EntraBatchResult'
                             Reference = $item.Reference
-                            Success = -not $refused
-                            Status = if ($refused) { 403 } else { 201 }
-                            Body = if ($refused) { $null } else { [PSCustomObject]@{ id = "id-$($item.Reference)" } }
-                            Error = if ($refused) { 'Authorization_RequestDenied' } else { $null }
+                            Success = -not $isRefused
+                            Status = if ($isRefused) { 403 } else { 201 }
+                            Body = if ($isRefused) { $null } else { $user }
+                            Error = if ($isRefused) { 'Authorization_RequestDenied' } else { $null }
                         }
                     }
                 }
+                $runArgs = @{ PassThru = $true; Confirm = $false; ErrorAction = $Preference }
+                $received = [System.Collections.Generic.List[object]]::new()
+                $ended = $false
+                try {
+                    New-EntraUser @runArgs 2>&1 | ForEach-Object { $received.Add($_) }
+                } catch {
+                    $ended = $true
+                    $received.Add($_)
+                }
 
-                $output = @(New-EntraUser -PassThru -Confirm:$false -ErrorAction Continue 2>&1)
-
-                $errors = @($output | Where-Object { $_ -is [System.Management.Automation.ErrorRecord] })
-                $errors | Should-BeCollection -Count 1
-                "$($errors[0])" |
-                    Should-Be '1 manager relationship(s) could not be set. First error: Authorization_RequestDenied'
-                @($output | Where-Object { $_ -isnot [System.Management.Automation.ErrorRecord] }) | Should-BeCollection -Count 2
+                $ended | Should-Be ($Preference -eq 'Stop')
+                $received | Should-BeCollection -Count 3
+                @($received[0..1].Key) | Should-BeCollection @('zmueller', 'hkobayashi') -IgnoreOrder
+                $received[2].FullyQualifiedErrorId | Should-BeLikeString "$Id,*"
+                "$($received[2])" | Should-BeLikeString $Message
+                # Created, tagged, managers set, and both in their unit.
+                Should-Invoke Invoke-EntraBatch -Times 3 -Exactly
+                Should-Invoke Add-EntraUnitMember -Times 1 -Exactly -ParameterFilter { @($ObjectId).Count -eq 2 }
             }
         }
     }

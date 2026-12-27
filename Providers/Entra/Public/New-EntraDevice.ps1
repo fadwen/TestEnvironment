@@ -79,13 +79,33 @@
             'the service app or as a signed-in administrator.')
     }
 
+    # Written once the result is out. Under -ErrorAction Stop an error written where the failure is
+    # found would end the step there, with objects in the tenant and no result that names them.
+    $passOn = [System.Collections.Generic.List[System.Management.Automation.ErrorRecord]]::new()
+
     # --- Registered owners -------------------------------------------------------------
     if (-not $SkipOwners -and $idByKey.Count -gt 0) {
         $userIdByKey = @{}
-        foreach ($user in (Get-EntraSeededObject -Type Users -Connection $connection)) {
-            if ($user.userPrincipalName -match "^$([regex]::Escape($marker.Prefix))(?<key>.+?)@") {
-                $userIdByKey[$Matches['key']] = $user.id
+        $usersAreKnown = $true
+        try {
+            $userArgs = @{ Type = 'Users'; Connection = $connection; ErrorAction = 'Stop' }
+            foreach ($user in @(Get-EntraSeededObject @userArgs)) {
+                if ($user.userPrincipalName -match "^$([regex]::Escape($marker.Prefix))(?<key>.+?)@") {
+                    $userIdByKey[$Matches['key']] = $user.id
+                }
             }
+        } catch {
+            # The devices still go into their unit.
+            $usersAreKnown = $false
+            $errorArgs = @{
+                Message = ('The seeded users could not be listed, so no device was given an owner: ' +
+                    (Get-TestErrorMessage -ErrorRecord $_))
+                ErrorId = 'EntraDeviceUserLookupFailed'
+                Category = [System.Management.Automation.ErrorCategory]::ReadError
+                TargetObject = 'Users'
+                InnerException = $_.Exception
+            }
+            $passOn.Add((New-TestErrorRecord @errorArgs))
         }
 
         $ownerRequests = [System.Collections.Generic.List[object]]::new()
@@ -93,7 +113,7 @@
 
         foreach ($key in $idByKey.Keys) {
             $owner = $definitionByKey[$key].RegisteredOwner
-            if (-not $owner) { continue }
+            if (-not $owner -or -not $usersAreKnown) { continue }
             if (-not $userIdByKey.ContainsKey($owner)) { $missingOwners++; continue }
 
             $ownerRequests.Add([PSCustomObject]@{
@@ -127,7 +147,13 @@
             $duplicate = 'already exist|added object references already exist|A conflicting object'
             $failed = @($ownerResults | Where-Object { -not $_.Success -and $_.Error -notmatch $duplicate })
             if ($failed.Count -gt 0) {
-                Write-Error "$($failed.Count) device owner(s) could not be set. First error: $($failed[0].Error)"
+                $errorArgs = @{
+                    Message = "$($failed.Count) device owner(s) could not be set. First error: $($failed[0].Error)"
+                    ErrorId = 'EntraDeviceOwnerNotSet'
+                    Category = [System.Management.Automation.ErrorCategory]::WriteError
+                    TargetObject = @($failed.Reference)
+                }
+                $passOn.Add((New-TestErrorRecord @errorArgs))
             }
             Write-Verbose "Set $(@($ownerResults | Where-Object -Property Success).Count) device owner(s)"
         }
@@ -135,23 +161,17 @@
 
     # --- Containment -------------------------------------------------------------------
     if ($idByKey.Count -gt 0) {
-        $unit = @(Get-EntraSeededObject -Type AdministrativeUnits -Connection $connection) |
-            Where-Object { $_.displayName -eq ('{0}Devices' -f $marker.Prefix) } | Select-Object -First 1
-
-        if ($unit) {
-            $memberArgs = @{
-                UnitId = $unit.id
-                UnitName = $unit.displayName
+        try {
+            $containmentArgs = @{
+                Type = 'Devices'
                 ObjectId = @($idByKey.Values)
+                What = 'devices'
                 Connection = $connection
-                Activity = 'Placing devices in their administrative unit'
                 ShowProgress = $ShowProgress
             }
-            $placed = Add-EntraUnitMember @memberArgs
-            Write-Verbose "Placed $placed device(s) in '$($unit.displayName)'"
-        } else {
-            Write-Warning ("No $($marker.Prefix)Devices administrative unit exists, so the seeded devices found are not " +
-                "contained. Run New-EntraAdministrativeUnit first.")
+            Add-EntraSeedContainment @containmentArgs
+        } catch {
+            $passOn.Add($_)
         }
     }
 
@@ -174,5 +194,8 @@
                 Purpose = $definition.Purpose
             }
         }
+    }
+    foreach ($errorRecord in $passOn) {
+        $PSCmdlet.WriteError($errorRecord)
     }
 }

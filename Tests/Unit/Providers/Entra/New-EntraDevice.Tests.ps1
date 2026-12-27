@@ -188,6 +188,91 @@ Describe 'New-EntraDevice' -Tag 'Unit', 'Public' {
 
     Context 'Error Handling' {
 
+        It 'goes on without the owners when the users cannot be listed, under <Preference>' -ForEach @(
+            @{ Preference = 'Continue' }
+            @{ Preference = 'Stop' }
+        ) {
+            InModuleScope TestEnvironment -Parameters @{ Preference = $Preference } {
+                param($Preference)
+                Mock Get-EntraSeededObject { throw 'HTTP 503 reading users' } -ParameterFilter {
+                    $Type -eq 'Users'
+                }
+                $runArgs = @{
+                    PassThru = $true; Confirm = $false; ErrorAction = $Preference
+                    WarningVariable = 'warned'; WarningAction = 'SilentlyContinue'
+                }
+                $received = [System.Collections.Generic.List[object]]::new()
+                $ended = $false
+                try {
+                    New-EntraDevice @runArgs 2>&1 | ForEach-Object { $received.Add($_) }
+                } catch {
+                    $ended = $true
+                    $received.Add($_)
+                }
+
+                $ended | Should-Be ($Preference -eq 'Stop')
+                $received | Should-BeCollection -Count 3
+                @($received[0..1].Key) | Should-BeCollection @('laptop', 'phone') -IgnoreOrder
+                $received[2].FullyQualifiedErrorId | Should-BeLikeString 'EntraDeviceUserLookupFailed,*'
+                "$($received[2])" | Should-BeLikeString '*no device was given an owner*HTTP 503 reading users'
+                @($warned) | Should-BeCollection -Count 0
+                Should-Invoke Invoke-EntraBatch -Times 0 -Exactly
+                Should-Invoke Add-EntraUnitMember -Times 1 -Exactly -ParameterFilter { @($ObjectId).Count -eq 2 }
+            }
+        }
+
+        It 'contains and returns the devices whose owners Graph refused, under <Preference>' -ForEach @(
+            @{ Preference = 'Continue' }
+            @{ Preference = 'Stop' }
+        ) {
+            InModuleScope TestEnvironment -Parameters @{ Preference = $Preference } {
+                param($Preference)
+                $script:TestOwnerRefusal = 'Authorization_RequestDenied'
+                $runArgs = @{ PassThru = $true; Confirm = $false; ErrorAction = $Preference }
+                $received = [System.Collections.Generic.List[object]]::new()
+                $ended = $false
+                try {
+                    New-EntraDevice @runArgs 2>&1 | ForEach-Object { $received.Add($_) }
+                } catch {
+                    $ended = $true
+                    $received.Add($_)
+                }
+
+                $ended | Should-Be ($Preference -eq 'Stop')
+                $received | Should-BeCollection -Count 3
+                $received[2].FullyQualifiedErrorId | Should-BeLikeString 'EntraDeviceOwnerNotSet,*'
+                Should-Invoke Add-EntraUnitMember -Times 1 -Exactly -ParameterFilter { @($ObjectId).Count -eq 2 }
+            }
+        }
+
+        It 'returns what it seeded, then the error, when no unit can be listed, under <Preference>' -ForEach @(
+            @{ Preference = 'Continue' }
+            @{ Preference = 'Stop' }
+        ) {
+            InModuleScope TestEnvironment -Parameters @{ Preference = $Preference } {
+                param($Preference)
+                Mock Get-EntraSeededObject { throw 'HTTP 503 reading units' } -ParameterFilter {
+                    $Type -eq 'AdministrativeUnits'
+                }
+                $runArgs = @{ PassThru = $true; Confirm = $false; ErrorAction = $Preference }
+                $received = [System.Collections.Generic.List[object]]::new()
+                $ended = $false
+                try {
+                    New-EntraDevice @runArgs 2>&1 | ForEach-Object { $received.Add($_) }
+                } catch {
+                    $ended = $true
+                    $received.Add($_)
+                }
+
+                $ended | Should-Be ($Preference -eq 'Stop')
+                $received | Should-BeCollection -Count 3
+                @($received[0..1] | ForEach-Object { $_.PSObject.TypeNames[0] }) |
+                    Should-All { $_ -eq 'EntraDevice' }
+                $received[2].FullyQualifiedErrorId | Should-BeLikeString 'EntraContainmentFailed,*'
+                "$($received[2])" | Should-BeLikeString '*were not placed in*HTTP 503 reading units*'
+            }
+        }
+
         It 'reports owners Graph refused as one error naming how many and the first refusal' {
             InModuleScope TestEnvironment {
                 $script:TestOwnerRefusal = 'Authorization_RequestDenied'

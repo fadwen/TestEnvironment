@@ -404,6 +404,16 @@ All notable changes to this module are recorded here. Format follows
 
 ### Fixed
 
+- **An Entra step no longer loses its result when a later lookup fails.** The user, guest, group, device and
+  application steps look up the administrative units after they have created their objects, and four of them
+  the members, owners or assignees before that. When Graph refused such a lookup the step ended there,
+  without its result and without the errors it had kept. It now does the rest of its work, writes the
+  result, and reports the lookup as one more error. The guest, group, device and application steps write
+  every other error after the result as well, so with `-ErrorAction Stop` one refused object no longer
+  leaves the others without a unit. The schema application of the directory extensions is used even when it
+  could not be placed, and a missing unit for it is a warning. The Active Directory group step had the same
+  fault in the lookups for its nested groups; one that fails is now an entry in `Errors`. (#453)
+
 - **`Test-TestEnvironment -Provider Entra` counts the guest that is a member.** One of the four seeded guests is
   converted to a member on purpose, and the verification told guests from users by their type alone. In a
   tenant that accepts the invitations it named that guest as an unexpected user and found one guest too

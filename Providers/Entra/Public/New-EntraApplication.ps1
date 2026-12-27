@@ -45,6 +45,10 @@
         $existingByName[$application.displayName] = $application
     }
 
+    # Written once the result is out. Under -ErrorAction Stop an error written where the failure is
+    # found would end the step there, with objects in the tenant and no result that names them.
+    $passOn = [System.Collections.Generic.List[System.Management.Automation.ErrorRecord]]::new()
+
     $created = [System.Collections.Generic.List[object]]::new()
     $cache = @{}
     $index = 0
@@ -122,7 +126,14 @@
         try {
             $application = Invoke-EntraRequest -Method POST -Path '/applications' -Body $body
         } catch {
-            Write-Error "Failed to create application '${displayName}': $($_.Exception.Message)"
+            $errorArgs = @{
+                Message = "Failed to create application '${displayName}': $($_.Exception.Message)"
+                ErrorId = 'EntraApplicationNotCreated'
+                Category = [System.Management.Automation.ErrorCategory]::WriteError
+                TargetObject = $definition.Key
+                InnerException = $_.Exception
+            }
+            $passOn.Add((New-TestErrorRecord @errorArgs))
             continue
         }
 
@@ -149,8 +160,16 @@
                 $servicePrincipalId = $servicePrincipal.id
                 Write-Verbose "Created service principal for '$displayName' ($servicePrincipalId)"
             } catch {
-                Write-Error ("Created application '$displayName' but its service principal failed: " +
-                    "$(Get-TestErrorMessage -ErrorRecord $_). Nothing can be assigned to it until one exists.")
+                $errorArgs = @{
+                    Message = ("Created application '$displayName' but its service principal failed: " +
+                        "$(Get-TestErrorMessage -ErrorRecord $_). " +
+                        'Nothing can be assigned to it until one exists.')
+                    ErrorId = 'EntraApplicationPrincipalNotCreated'
+                    Category = [System.Management.Automation.ErrorCategory]::WriteError
+                    TargetObject = $definition.Key
+                    InnerException = $_.Exception
+                }
+                $passOn.Add((New-TestErrorRecord @errorArgs))
             }
         }
 
@@ -162,9 +181,25 @@
                 # keys are already unique across both files. Groups are tried first: the
                 # group seed file is the smaller lookup and a group key never collides with
                 # a user key.
-                $principalId = Resolve-EntraSeededId -Key $key -Kind Group -Cache $cache -Connection $connection
-                if (-not $principalId) {
-                    $principalId = Resolve-EntraSeededId -Key $key -Kind User -Cache $cache -Connection $connection
+                $principalId = $null
+                try {
+                    $lookupArgs = @{ Key = $key; Cache = $cache; Connection = $connection; ErrorAction = 'Stop' }
+                    $principalId = Resolve-EntraSeededId @lookupArgs -Kind Group
+                    if (-not $principalId) {
+                        $principalId = Resolve-EntraSeededId @lookupArgs -Kind User
+                    }
+                } catch {
+                    # The application exists, so it stays in the result, and the next assignee is tried.
+                    $errorArgs = @{
+                        Message = ("Could not look up '$key', so it was not assigned to '$displayName': " +
+                            (Get-TestErrorMessage -ErrorRecord $_))
+                        ErrorId = 'EntraAssigneeLookupFailed'
+                        Category = [System.Management.Automation.ErrorCategory]::ReadError
+                        TargetObject = $key
+                        InnerException = $_.Exception
+                    }
+                    $passOn.Add((New-TestErrorRecord @errorArgs))
+                    continue
                 }
                 if (-not $principalId) {
                     Write-Warning ("Application '$($definition.Key)' assigns '$key', which matches no seeded user " +
@@ -185,7 +220,14 @@
                     if ($_.Exception.Message -match 'already exist|Permission being assigned already exists') {
                         Write-Verbose "'$key' is already assigned to '$displayName'"
                     } else {
-                        Write-Error "Could not assign '$key' to '$displayName': $($_.Exception.Message)"
+                        $errorArgs = @{
+                            Message = "Could not assign '$key' to '$displayName': $($_.Exception.Message)"
+                            ErrorId = 'EntraApplicationNotAssigned'
+                            Category = [System.Management.Automation.ErrorCategory]::WriteError
+                            TargetObject = $key
+                            InnerException = $_.Exception
+                        }
+                        $passOn.Add((New-TestErrorRecord @errorArgs))
                     }
                 }
             }
@@ -210,27 +252,24 @@
     # cannot - Graph accepts only users, groups, devices and applications as unit members - so
     # those stay identified by the name prefix and their seed tag.
     if ($created.Count -gt 0) {
-        $unit = @(Get-EntraSeededObject -Type AdministrativeUnits -Connection $connection) |
-            Where-Object { $_.displayName -eq ('{0}Applications' -f $marker.Prefix) } | Select-Object -First 1
-
-        if ($unit) {
-            $memberArgs = @{
-                UnitId = $unit.id
-                UnitName = $unit.displayName
+        try {
+            $containmentArgs = @{
+                Type = 'Applications'
                 ObjectId = @($created.Id)
+                What = 'applications'
                 Connection = $connection
-                Activity = 'Placing applications in their administrative unit'
                 ShowProgress = $ShowProgress
             }
-            $placed = Add-EntraUnitMember @memberArgs
-            Write-Verbose "Placed $placed application(s) in '$($unit.displayName)'"
-        } else {
-            Write-Warning ("No $($marker.Prefix)Applications administrative unit exists, so the created " +
-                "applications are not contained. Run New-EntraAdministrativeUnit first.")
+            Add-EntraSeedContainment @containmentArgs
+        } catch {
+            $passOn.Add($_)
         }
     }
 
     Write-TestProgress -Activity 'Seeding applications' -Completed -ShowProgress:$ShowProgress
 
-    if ($PassThru) { return $created.ToArray() }
+    if ($PassThru) { $created.ToArray() }
+    foreach ($errorRecord in $passOn) {
+        $PSCmdlet.WriteError($errorRecord)
+    }
 }

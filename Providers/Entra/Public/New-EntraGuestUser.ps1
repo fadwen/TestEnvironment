@@ -36,6 +36,10 @@ function New-EntraGuestUser {
 
     Write-Verbose "Creating $($definitions.Count) external identity/identities"
 
+    # Written once the result is out. Under -ErrorAction Stop an error written where the failure is
+    # found would end the step there, with objects in the tenant and no result that names them.
+    $passOn = [System.Collections.Generic.List[System.Management.Automation.ErrorRecord]]::new()
+
     $created = [System.Collections.Generic.List[object]]::new()
     $idByKey = @{}
     $index = 0
@@ -140,14 +144,19 @@ function New-EntraGuestUser {
                 # app requests as optional. So the message points there rather than at the tenant
                 # setting - the setting is the gate, but the permission is what opens it.
                 if ($message -match 'Guest invitations not allowed') {
-                    Write-Error ("Could not invite '$email': this tenant restricts who may invite guests " +
+                    $message = ('this tenant restricts who may invite guests ' +
                         '(see allowInvitesFrom on /policies/authorizationPolicy) and this application is not ' +
                         'permitted. Grant it User.Invite.All - verified insufficient are User.ReadWrite.All ' +
                         'alone and the Guest Inviter directory role - or skip the step with -Skip GuestUsers.')
-                    continue
                 }
-
-                Write-Error "Could not invite '$email': $message"
+                $errorArgs = @{
+                    Message = "Could not invite '$email': $message"
+                    ErrorId = 'EntraGuestNotCreated'
+                    Category = [System.Management.Automation.ErrorCategory]::WriteError
+                    TargetObject = $definition.Key
+                    InnerException = $_.Exception
+                }
+                $passOn.Add((New-TestErrorRecord @errorArgs))
                 continue
             }
         } else {
@@ -168,7 +177,14 @@ function New-EntraGuestUser {
                 }
                 $newId = $user.id
             } catch {
-                Write-Error "Could not create '$target': $($_.Exception.Message)"
+                $errorArgs = @{
+                    Message = "Could not create '$target': $($_.Exception.Message)"
+                    ErrorId = 'EntraGuestNotCreated'
+                    Category = [System.Management.Automation.ErrorCategory]::WriteError
+                    TargetObject = $definition.Key
+                    InnerException = $_.Exception
+                }
+                $passOn.Add((New-TestErrorRecord @errorArgs))
                 continue
             }
         }
@@ -196,9 +212,16 @@ function New-EntraGuestUser {
         try {
             Invoke-EntraRequest -Method PATCH -Path "/users/$newId" -Body $patch -RetryOnNotFound -Connection $connection | Out-Null
         } catch {
-            Write-Error ("Created '$target' but could not write its attributes: " +
-                "$(Get-TestErrorMessage -ErrorRecord $_). " +
-                'It remains identifiable by its prefixed UPN and its administrative unit.')
+            $errorArgs = @{
+                Message = ("Created '$target' but could not write its attributes: " +
+                    "$(Get-TestErrorMessage -ErrorRecord $_). " +
+                    'It remains identifiable by its prefixed UPN and its administrative unit.')
+                ErrorId = 'EntraGuestAttributesNotWritten'
+                Category = [System.Management.Automation.ErrorCategory]::WriteError
+                TargetObject = $definition.Key
+                InnerException = $_.Exception
+            }
+            $passOn.Add((New-TestErrorRecord @errorArgs))
         }
 
         $created.Add([PSCustomObject]@{
@@ -224,7 +247,22 @@ function New-EntraGuestUser {
             if (-not $definition.Groups -or -not $idByKey.ContainsKey($definition.Key)) { continue }
 
             foreach ($groupKey in @($definition.Groups -split ';' | Where-Object { $_ })) {
-                $groupId = Resolve-EntraSeededId -Key $groupKey.Trim() -Kind Group -Cache $groupCache -Connection $connection
+                $groupId = $null
+                try {
+                    $lookupArgs = @{ Cache = $groupCache; Connection = $connection; ErrorAction = 'Stop' }
+                    $groupId = Resolve-EntraSeededId -Key $groupKey.Trim() -Kind Group @lookupArgs
+                } catch {
+                    $errorArgs = @{
+                        Message = ("Could not look up group '$groupKey', so '$($definition.Key)' was not added " +
+                            "to it: $(Get-TestErrorMessage -ErrorRecord $_)")
+                        ErrorId = 'EntraGuestGroupLookupFailed'
+                        Category = [System.Management.Automation.ErrorCategory]::ReadError
+                        TargetObject = $groupKey
+                        InnerException = $_.Exception
+                    }
+                    $passOn.Add((New-TestErrorRecord @errorArgs))
+                    continue
+                }
                 if (-not $groupId) {
                     Write-Warning "Guest '$($definition.Key)' names group '$groupKey', which does not exist. Skipping it."
                     continue
@@ -261,34 +299,37 @@ function New-EntraGuestUser {
                     Write-Verbose "Membership $($result.Reference) already existed"
                     continue
                 }
-                Write-Error "Could not add $($result.Reference): $($result.Error)"
+                $errorArgs = @{
+                    Message = "Could not add $($result.Reference): $($result.Error)"
+                    ErrorId = 'EntraGuestMembershipNotAdded'
+                    Category = [System.Management.Automation.ErrorCategory]::WriteError
+                    TargetObject = $result.Reference
+                }
+                $passOn.Add((New-TestErrorRecord @errorArgs))
             }
         }
     }
 
     # --- Containment -------------------------------------------------------------------
     if ($idByKey.Count -gt 0) {
-        $unit = @(Get-EntraSeededObject -Type AdministrativeUnits -Connection $connection) |
-            Where-Object { $_.displayName -eq ('{0}Users' -f $marker.Prefix) } | Select-Object -First 1
-
-        if ($unit) {
-            $memberArgs = @{
-                UnitId = $unit.id
-                UnitName = $unit.displayName
+        try {
+            $containmentArgs = @{
+                Type = 'Users'
                 ObjectId = @($idByKey.Values)
+                What = 'external identities'
                 Connection = $connection
-                Activity = 'Placing external identities in their administrative unit'
                 ShowProgress = $ShowProgress
             }
-            $placed = Add-EntraUnitMember @memberArgs
-            Write-Verbose "Placed $placed external identity/identities in '$($unit.displayName)'"
-        } else {
-            Write-Warning ("No $($marker.Prefix)Users administrative unit exists, so the external identities are " +
-                'not contained. Run New-EntraAdministrativeUnit first.')
+            Add-EntraSeedContainment @containmentArgs
+        } catch {
+            $passOn.Add($_)
         }
     }
 
     Write-TestProgress -Activity 'Seeding external identities' -Completed -ShowProgress:$ShowProgress
 
-    if ($PassThru) { return $created.ToArray() }
+    if ($PassThru) { $created.ToArray() }
+    foreach ($errorRecord in $passOn) {
+        $PSCmdlet.WriteError($errorRecord)
+    }
 }
