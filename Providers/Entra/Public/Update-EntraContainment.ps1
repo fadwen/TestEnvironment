@@ -82,7 +82,26 @@
         Applications = 'application'
     }
 
-    $units = @(Get-EntraSeededObject -Type AdministrativeUnits -Connection $connection)
+    try {
+        $units = @(Get-EntraSeededObject -Type AdministrativeUnits -Connection $connection -ErrorAction Stop)
+    } catch {
+        $PSCmdlet.ThrowTerminatingError($_)
+    }
+
+    # Written once the result is out, so that a caller whose error preference is Stop has every type
+    # reconciled and gets the summary.
+    $passOn = [System.Collections.Generic.List[System.Management.Automation.ErrorRecord]]::new()
+    $keepError = {
+        param([string]$Message, [string]$ErrorId, [object]$Target, [System.Exception]$Cause)
+        $errorArgs = @{
+            Message = $Message
+            ErrorId = $ErrorId
+            Category = [System.Management.Automation.ErrorCategory]::NotSpecified
+            TargetObject = $Target
+            InnerException = $Cause
+        }
+        $passOn.Add((New-TestErrorRecord @errorArgs))
+    }
     $results = [System.Collections.Generic.List[object]]::new()
     $unplacedTypes = [System.Collections.Generic.List[string]]::new()
     $index = 0
@@ -105,7 +124,13 @@
         }
 
         # Everything the module can account for, by either route.
-        $seeded = @(Get-EntraSeededObject -Type $type -Connection $connection)
+        try {
+            $seeded = @(Get-EntraSeededObject -Type $type -Connection $connection -ErrorAction Stop)
+        } catch {
+            $message = "Could not read the seeded ${type}, so none was placed: $($_.Exception.Message)"
+            & $keepError $message 'EntraContainmentReadFailed' $type $_.Exception
+            continue
+        }
         if ($seeded.Count -eq 0) { continue }
 
         $contained = @{}
@@ -121,7 +146,8 @@
                 $contained[$member.id] = $true
             }
         } catch {
-            Write-Error "Could not read the members of '$unitName': $($_.Exception.Message)"
+            $message = "Could not read the members of '$unitName': $($_.Exception.Message)"
+            & $keepError $message 'EntraContainmentReadFailed' $unitName $_.Exception
             continue
         }
 
@@ -140,7 +166,13 @@
                     Activity = "Placing $type in $unitName"
                     ShowProgress = $ShowProgress
                 }
-                $added = Add-EntraUnitMember @memberArgs
+                try {
+                    $added = Add-EntraUnitMember @memberArgs
+                } catch {
+                    $message = "Could not place $type in '$unitName': $($_.Exception.Message)"
+                    & $keepError $message 'EntraContainmentPlacementFailed' $unitName $_.Exception
+                    continue
+                }
 
                 # Judged only here, where the placement was attempted. Under -WhatIf or a
                 # declined -Confirm nothing was tried, so nothing failed.
@@ -164,10 +196,13 @@
     Write-TestProgress -Activity 'Reconciling containment' -Completed -ShowProgress:$ShowProgress
 
     if ($unplacedTypes.Count -gt 0) {
-        Write-Error ("Some objects could not be placed in their administrative unit. They remain identifiable " +
-            "by the name prefix, so teardown will still find them, but by the weaker route. Run this again once " +
-            "the directory has settled.")
+        $message = ('Some objects could not be placed in their administrative unit. They remain identifiable ' +
+            'by the name prefix, so teardown will still find them, but by the weaker route. Run this again once ' +
+            'the directory has settled.')
+        & $keepError $message 'EntraContainmentIncomplete' $unplacedTypes.ToArray() $null
     }
 
-    if ($PassThru) { return $results.ToArray() }
+    if ($PassThru) { $results.ToArray() }
+
+    foreach ($record in $passOn) { $PSCmdlet.WriteError($record) }
 }

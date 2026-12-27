@@ -745,6 +745,39 @@ Describe 'New-EntraDirectoryExtension' -Tag 'Unit', 'Public', 'Safety' {
             }
         }
 
+        It 'creates no service principal when the look for one was refused, under <Preference>' -ForEach @(
+            @{ Preference = 'Continue' }
+            @{ Preference = 'Stop' }
+        ) {
+            InModuleScope TestEnvironment -Parameters @{ Preference = $Preference } {
+                param($Preference)
+                Mock Invoke-EntraRequest { throw 'Graph is not available: HTTP 503' } -ParameterFilter {
+                    $Method -eq 'GET' -and $Path -eq '/servicePrincipals'
+                }
+
+                $output = [System.Collections.Generic.List[object]]::new()
+                $runArgs = @{ PassThru = $true; Confirm = $false; WarningAction = 'SilentlyContinue' }
+                $thrown = $null
+                try {
+                    New-EntraDirectoryExtension @runArgs -ErrorAction $Preference 2>&1 |
+                        ForEach-Object { $output.Add($_) }
+                } catch {
+                    $thrown = $_
+                }
+
+                $errors = @(@($output) + $thrown |
+                        Where-Object { $_ -is [System.Management.Automation.ErrorRecord] })
+                $errors | Should-BeCollection -Count 1
+                $errors[0].FullyQualifiedErrorId | Should-BeLikeString 'EntraExtensionPrincipalLookupFailed*'
+                "$($errors[0])" | Should-BeLikeString '*so none was created: Graph is not available: HTTP 503.*'
+                @($output | Where-Object { $_ -isnot [System.Management.Automation.ErrorRecord] }) |
+                    Should-BeCollection -Count 10
+                Should-Invoke Invoke-EntraRequest -Times 0 -Exactly -ParameterFilter {
+                    $Method -eq 'POST' -and $Path -eq '/servicePrincipals'
+                }
+            }
+        }
+
         It 'reports a service principal Graph refused as an error' {
             InModuleScope TestEnvironment {
                 Mock Invoke-EntraRequest { } -ParameterFilter { $Method -eq 'GET' -and $Path -eq '/servicePrincipals' }

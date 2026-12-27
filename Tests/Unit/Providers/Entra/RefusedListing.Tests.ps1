@@ -19,14 +19,22 @@ BeforeAll {
 Describe 'A listing that Graph refused' -Tag 'Unit', 'Safety' {
 
     It '<Step> creates nothing when the listing of <Refused> is refused from read <From> on' -ForEach @(
+        @{ Step = 'New-EntraAdministrativeUnit'; Refused = 'AdministrativeUnits'; From = 1 }
         @{ Step = 'New-EntraApplication'; Refused = 'Applications'; From = 1 }
+        @{ Step = 'New-EntraAuthenticationStrength'; Refused = 'AuthenticationStrengths'; From = 1 }
         @{ Step = 'New-EntraConditionalAccessPolicy'; Refused = 'NamedLocations'; From = 1 }
         @{ Step = 'New-EntraConditionalAccessPolicy'; Refused = 'NamedLocations'; From = 2 }
         @{ Step = 'New-EntraConditionalAccessPolicy'; Refused = 'Applications'; From = 1 }
         @{ Step = 'New-EntraConditionalAccessPolicy'; Refused = 'ConditionalAccessPolicies'; From = 1 }
+        @{ Step = 'New-EntraDevice'; Refused = 'Devices'; From = 1 }
+        @{ Step = 'New-EntraDirectoryExtension'; Refused = 'Applications'; From = 1 }
+        @{ Step = 'New-EntraDirectoryRole'; Refused = 'DirectoryRoles'; From = 1 }
+        @{ Step = 'New-EntraGroup'; Refused = 'Groups'; From = 1 }
+        @{ Step = 'New-EntraNamedLocation'; Refused = 'NamedLocations'; From = 1 }
         @{ Step = 'New-EntraRoleEligibility'; Refused = 'DirectoryRoles'; From = 1 }
         @{ Step = 'New-EntraRoleEligibility'; Refused = 'AdministrativeUnits'; From = 1 }
         @{ Step = 'Set-EntraLicense'; Refused = '/subscribedSkus'; From = 1 }
+        @{ Step = 'Update-EntraContainment'; Refused = 'AdministrativeUnits'; From = 1 }
     ) {
         $manifest = Join-Path -Path $script:ModuleRoot -ChildPath 'TestEnvironment.psd1'
         $runner = [powershell]::Create()
@@ -63,6 +71,7 @@ Describe 'A listing that Graph refused' -Tag 'Unit', 'Safety' {
                                 }
                             }
                         }
+                        function script:Invoke-EntraBatch { param($Request) $script:Written += @($Request).Count }
                         function script:Invoke-EntraRequest {
                             param($Method, $Path)
                             if ($Method -ne 'GET') { $script:Written++ }

@@ -31,7 +31,12 @@
         }
     }
 
-    $existing = @(Get-EntraSeededObject -Type AuthenticationStrengths -Connection $connection)
+    try {
+        $listArgs = @{ Type = 'AuthenticationStrengths'; Connection = $connection; ErrorAction = 'Stop' }
+        $existing = @(Get-EntraSeededObject @listArgs)
+    } catch {
+        $PSCmdlet.ThrowTerminatingError($_)
+    }
     $index = 0
 
     foreach ($definition in $definitions) {

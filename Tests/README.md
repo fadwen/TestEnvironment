@@ -20,7 +20,8 @@ literal on the way to the call. It follows a variable along every path that can 
 through branches, loops, `try` and jumps, and finds each table it can hold there; `Get-TestSplatSet`
 gives the sets of tables one call can get, so that each is judged on its own; the contract suite and
 `Providers\AD\SeedLookupScope.Tests.ps1` dot-source it, and a suite that needs to read a splatted
-table uses it rather than writing its own. `CsvField.ps1` finds the rows of a CSV file whose field
+table uses it rather than writing its own. `Get-TestUnguardedCall` finds the calls of a command that are
+not in a `try` with `-ErrorAction Stop`. `CsvField.ps1` finds the rows of a CSV file whose field
 count differs from the header's, which `Import-Csv` passes without a word:
 `Get-TestCsvFieldCountMismatch` emits each one, and `Get-TestCsvFieldCountReport` joins them into
 the one line a test asserts is empty. Every provider's seed data suite and
@@ -213,7 +214,7 @@ promise the README makes, or a regression for a bug that reached a real director
 | `Providers\Entra\Add-EntraSeedContainment.Tests.ps1` | That objects go into the unit of their type, that a unit that does not exist is a warning, and that a refused lookup or placement ends with one error the step can keep |
 | `Providers\Entra\New-EntraGroup.Tests.ps1` | That a dynamic rule without the seed prefix is refused, that an uncreatable group kind is refused, that nesting is built and groups are contained, and that a failed lookup, a refused group or refused members cost neither the rest of the work nor the result, under `Continue` and `Stop` |
 | `Providers\Entra\New-EntraConditionalAccessPolicy.Tests.ps1` | That every policy is report-only, that no parameter can enable one, that an unscoped policy is refused, that `includeLocations` survives JSON as an array, and that a policy is not created without a group, user or strength that Graph refused to look up, while the others are, under `Continue` and `Stop` |
-| `Providers\Entra\RefusedListing.Tests.ps1` | That a seed step creates nothing when Graph refuses the listing of what exists, for a caller with `-ErrorAction SilentlyContinue` and no `try`, in a runspace of its own |
+| `Providers\Entra\RefusedListing.Tests.ps1` | That each seed step creates nothing when Graph refuses the listing of what exists, for a caller with `-ErrorAction SilentlyContinue` and no `try`, in a runspace of its own |
 | `Providers\Entra\Test-EntraNotFoundError.Tests.ps1`, `Providers\Entra\Resolve-EntraSeededId.Tests.ps1` | That only a 404 means that an object is not there, and that a lookup Graph refused ends with its error, is not cached and is asked again |
 | `Providers\Entra\Split-EntraOwnedObject.Tests.ps1` | That an app the connected identity does not own is set aside before anything is deleted, and that one whose owners cannot be read is attempted |
 | `Providers\Entra\Remove-EntraEnvironment.Tests.ps1` | That `-WhatIf` beats `-Force`, the licence-before-group, untrust-before-delete and units-last ordering, and that the bin purge spares objects that are not ours |

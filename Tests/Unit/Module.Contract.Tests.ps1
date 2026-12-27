@@ -4012,6 +4012,47 @@ Contoso.Files\Get-Content -Path $eleven
         $found | Should-BeCollection -Count ([int]$Refused)
     }
 
+    It 'ends an Entra seed step whose listing of what exists was refused' {
+        # Entra does not require a display name to be unique, so a step that takes a refused listing for an
+        # empty tenant creates everything again. The other providers and the reading commands are #480.
+        $steps = @($script:ModuleSource | Where-Object {
+                $_.Path -match '^Providers.Entra.(Public.(New|Set|Update)|Private.Add)-' })
+        $listing = 'Get-EntraSeededObject'
+        @($steps | Where-Object { $_.Ast.Extent.Text.Contains($listing) }).Count | Should-BeGreaterThan 12
+
+        $offending = @(
+            foreach ($source in $steps) {
+                foreach ($line in Get-TestUnguardedCall -Ast $source.Ast -Name $listing) {
+                    '{0}:{1}' -f $source.Path, $line
+                }
+            }
+        )
+
+        $offending | Should-BeCollection @()
+    }
+
+    It 'accepts a listing in a try under Stop and refuses every other: <Source>' -ForEach @(
+        @{ Source = 'try { Get-Listing -Type A -ErrorAction Stop } catch { }'; Refused = $false }
+        @{ Source = 'try { foreach ($i in @(Get-Listing -ErrorAction:Stop)) { $i } } catch { }'; Refused = $false }
+        @{ Source = '$a = @{ ErrorAction = "Stop" }; try { Get-Listing @a } catch { }'; Refused = $false }
+        @{ Source = 'try { Get-Listing -Type A } catch { }'; Refused = $true }
+        @{ Source = 'try { Get-Listing -ErrorAction Continue } catch { }'; Refused = $true }
+        @{ Source = 'Get-Listing -ErrorAction Stop'; Refused = $true }
+        @{ Source = 'try { } catch { Get-Listing -ErrorAction Stop }'; Refused = $true }
+        @{ Source = '$a = @{ Type = "A" }; try { Get-Listing @a } catch { }'; Refused = $true }
+        @{ Source = 'try { Get-Listing @unknown } catch { }'; Refused = $true }
+        @{
+            Source = '$a = @{ T = 1 }; if ($b) { $a = @{ ErrorAction = "Stop" } }; try { Get-Listing @a } catch { }'
+            Refused = $true
+        }
+    ) {
+        $ast = [System.Management.Automation.Language.Parser]::ParseInput($Source, [ref]$null, [ref]$null)
+
+        $found = @(Get-TestUnguardedCall -Ast $ast -Name 'Get-Listing')
+
+        $found | Should-BeCollection -Count ([int]$Refused)
+    }
+
     It 'names no command in a message that the module does not export' {
         # A message that tells its reader to run a command names one they can run. The provider
         # commands behind the dispatchers are not exported, so "Run Connect-OktaEnvironment" or

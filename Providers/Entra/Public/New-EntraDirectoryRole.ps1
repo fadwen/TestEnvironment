@@ -31,7 +31,11 @@
         }
     }
 
-    $existing = @(Get-EntraSeededObject -Type DirectoryRoles -Connection $connection)
+    try {
+        $existing = @(Get-EntraSeededObject -Type DirectoryRoles -Connection $connection -ErrorAction Stop)
+    } catch {
+        $PSCmdlet.ThrowTerminatingError($_)
+    }
     $index = 0
 
     foreach ($definition in $definitions) {

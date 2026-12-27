@@ -47,8 +47,12 @@
     # owner and its unit put back below, and the ones that do not exist are skipped with one
     # warning rather than one refusal each.
     $existingByName = @{}
-    foreach ($device in (Get-EntraSeededObject -Type Devices -Connection $connection)) {
-        $existingByName[$device.displayName] = $device
+    try {
+        foreach ($device in @(Get-EntraSeededObject -Type Devices -Connection $connection -ErrorAction Stop)) {
+            $existingByName[$device.displayName] = $device
+        }
+    } catch {
+        $PSCmdlet.ThrowTerminatingError($_)
     }
     if ($existingByName.Count -gt 0) {
         Write-Verbose "$($existingByName.Count) seeded device(s) already exist and will be reused"
