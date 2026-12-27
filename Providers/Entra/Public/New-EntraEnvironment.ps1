@@ -129,9 +129,10 @@
         Justification = 'Used inside the Licenses step scriptblock, which the analyzer does not follow.')]
     param(
         [Parameter()]
-        [ValidateSet('AdministrativeUnits', 'Users', 'GuestUsers', 'Groups', 'Licenses', 'Devices', 'Applications',
-            'NamedLocations', 'ConditionalAccessPolicies', 'DirectoryExtensions', 'DirectoryRoles',
-            'RoleEligibilities', 'AuthenticationStrengths', 'Containment')]
+        # In the order in which the steps run, which Repair-TestEnvironment reads from here.
+        [ValidateSet('AdministrativeUnits', 'Users', 'Groups', 'GuestUsers', 'Licenses', 'Devices', 'Applications',
+            'DirectoryExtensions', 'DirectoryRoles', 'RoleEligibilities', 'NamedLocations',
+            'AuthenticationStrengths', 'ConditionalAccessPolicies', 'Containment')]
         [string[]]$Skip,
 
         [Parameter()]
