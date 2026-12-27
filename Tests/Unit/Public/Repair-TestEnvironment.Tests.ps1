@@ -469,9 +469,6 @@ Describe 'Repair-TestEnvironment' -Tag 'Unit', 'Public' {
                 @{ Case = 'a guest whose invitation was refused'; ErrorId = @('Other', 'EntraGuestNotCreated')
                     Check = @{ Name = 'Guests'; FoundCount = 3; ExpectedCount = 4 }
                 }
-                @{ Case = 'a guest that could not be looked up'; ErrorId = @('EntraGuestLookupFailed')
-                    Check = @{ Name = 'Guests'; FoundCount = 3; ExpectedCount = 4 }
-                }
                 # A missing user or group is also missing from the checks that name it.
                 foreach ($name in 'User managers', 'Group memberships', 'Directory extension values') {
                     foreach ($id in 'EntraUserNotCreated', 'EntraUserUpnTaken') {
@@ -518,6 +515,29 @@ Describe 'Repair-TestEnvironment' -Tag 'Unit', 'Public' {
                     $lost = New-TestEnvironmentCheck -Name 'Groups' -Expected 'a' -Found @()
                     $there = New-TestEnvironmentCheck -Name 'Groups' -Expected 'a' -Found 'a'
                     foreach ($check in $lost, $lost, $there) { $script:Verdicts.Add(@($check)) }
+
+                    (Repair-TestEnvironment).Repaired | Should-BeTrue
+
+                    Should-Invoke Start-Sleep -Times 1 -Exactly
+                }
+            }
+
+            It 'waits after a lookup that failed, because the object can be there: <Name>' -ForEach @(
+                @{ Name = 'Guests'; ErrorId = 'EntraGuestLookupFailed'
+                    Lost = @{ FoundCount = 3; ExpectedCount = 4 }; There = @{ FoundCount = 4; ExpectedCount = 4 }
+                }
+                @{ Name = 'Group memberships'; ErrorId = 'EntraGroupUserLookupFailed'
+                    Lost = @{ Expected = 'g <- a'; Found = @() }; There = @{ Expected = 'g <- a'; Found = 'g <- a' }
+                }
+            ) {
+                $parameters = @{ Name = $Name; ErrorId = $ErrorId; Lost = $Lost; There = $There }
+                InModuleScope TestEnvironment -Parameters $parameters {
+                    param($Name, $ErrorId, $Lost, $There)
+                    $script:EntraSteps[0].Status = 'Failed'
+                    $script:EntraSteps[0].ErrorId = @($ErrorId)
+                    foreach ($answer in $Lost, $Lost, $There) {
+                        $script:Verdicts.Add(@(New-TestEnvironmentCheck -Name $Name @answer))
+                    }
 
                     (Repair-TestEnvironment).Repaired | Should-BeTrue
 

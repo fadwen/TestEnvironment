@@ -37,8 +37,9 @@ $script:EntraRepairStep = @{
     # The errors of the seed steps after which a check cannot pass, whatever time does: what it looks for
     # was not written. The step that wrote the error can be another than the one that owns the check: a
     # user who was not created also has no manager, no membership and no value. Any other error, such as
-    # one about a tag or an administrative unit, says nothing about the check. An error that is not here
-    # only costs the wait.
+    # one about a tag or an administrative unit, says nothing about the check. Nor does one about a lookup
+    # that failed: the object, or its membership, can be there from before. An error that is not here only
+    # costs the wait.
     SettledBy = & {
         $noUser = @('EntraUserNotCreated', 'EntraUserUpnTaken')
         $noGroup = @(
@@ -47,22 +48,15 @@ $script:EntraRepairStep = @{
             'EntraGroupRuleMissing'
             'EntraGroupRuleNotScoped'
         )
-        $noMember = @('EntraGroupMembershipNotAdded', 'EntraGroupUserLookupFailed')
-        # A guest that was not created is in no check but the count of the guests. One that could not be
-        # looked up may exist, and the step wrote nothing for it.
-        $noGuestMember = @(
-            'EntraGuestLookupFailed'
-            'EntraGuestGroupLookupFailed'
-            'EntraGuestMembershipNotAdded'
-        )
         $noValue = @('EntraExtensionNotAvailable', 'EntraExtensionValuesNotWritten')
         @{
             'Users' = $noUser
             'User managers' = $noUser + 'EntraUserManagerNotSet'
-            'Guests' = @('EntraGuestNotCreated', 'EntraGuestLookupFailed')
+            'Guests' = @('EntraGuestNotCreated')
             'Groups' = $noGroup
-            'Group memberships' = $noUser + $noGroup + $noMember
-            'Guest memberships' = $noGroup + $noGuestMember
+            'Group memberships' = $noUser + $noGroup + 'EntraGroupMembershipNotAdded'
+            # A guest that was not created is in no check but the count of the guests.
+            'Guest memberships' = $noGroup + 'EntraGuestMembershipNotAdded'
             'Applications' = @('EntraApplicationNotCreated')
             'Directory extensions' = @('EntraExtensionNotCreated', 'EntraExtensionNotKept')
             'Directory extension values' = $noUser + $noGroup + $noValue

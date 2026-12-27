@@ -419,7 +419,10 @@ All notable changes to this module are recorded here. Format follows
   read. An external identity that cannot be looked up is not created either, because that
   could make a second one. A failed look for the service principal of an application that exists is an
   error now too. The Conditional Access, role eligibility and licence steps now write their
-  errors after their result, so under `-ErrorAction Stop` they finish their work first. (#466)
+  errors after their result, so under `-ErrorAction Stop` they finish their work first. Those three and the
+  application step also end when Graph refuses the listing of what exists. Called on their own with
+  `-ErrorAction SilentlyContinue`, they took it for an empty tenant and created every policy and
+  application a second time. (#466)
 
 - **`Repair-TestEnvironment` no longer reports an Entra tenant as not repaired because the directory was
   behind.** It verified as soon as its steps had ended, and Entra can answer from a copy that does not have

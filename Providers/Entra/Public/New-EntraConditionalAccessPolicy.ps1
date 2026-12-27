@@ -50,7 +50,15 @@
     $locationsByKey = @{}
     $buildLocationMap = {
         $locationsByKey = @{}
-        foreach ($locationDefinition in (@(Get-EntraSeededObject -Type NamedLocations -Connection $connection))) {
+        # A refused listing ends the step here and below, before anything is created. Taken for an empty one,
+        # it would cost a policy its conditions or create a second copy of it.
+        $listArgs = @{ Type = 'NamedLocations'; Connection = $connection; ErrorAction = 'Stop' }
+        try {
+            $seededLocations = @(Get-EntraSeededObject @listArgs)
+        } catch {
+            $PSCmdlet.ThrowTerminatingError($_)
+        }
+        foreach ($locationDefinition in $seededLocations) {
             foreach ($candidate in $locationDefinitions) {
                 if ($locationDefinition.displayName -eq ('{0}{1}' -f $marker.Prefix, $candidate.DisplayName)) {
                     $locationsByKey[$candidate.Key] = $locationDefinition.id
@@ -67,7 +75,12 @@
     # nothing at all. Built once here for the same reason the location map is.
     $applicationDefinitions = @(Get-EntraSeedData -Name 'EntraApplications')
     $applicationsByKey = @{}
-    foreach ($seededApp in (@(Get-EntraSeededObject -Type Applications -Connection $connection))) {
+    try {
+        $seededApps = @(Get-EntraSeededObject -Type Applications -Connection $connection -ErrorAction Stop)
+    } catch {
+        $PSCmdlet.ThrowTerminatingError($_)
+    }
+    foreach ($seededApp in $seededApps) {
         foreach ($candidate in $applicationDefinitions) {
             if ($seededApp.displayName -eq ('{0}{1}' -f $marker.Prefix, $candidate.DisplayName)) {
                 $applicationsByKey[$candidate.Key] = $seededApp.appId
@@ -112,8 +125,13 @@
     # creates a second copy of every policy - and a duplicated Conditional Access policy is a
     # worse thing to leave behind than a duplicated group.
     $existingByName = @{}
-    foreach ($policy in (Get-EntraSeededObject -Type ConditionalAccessPolicies -Connection $connection)) {
-        $existingByName[$policy.displayName] = $policy
+    $listArgs = @{ Type = 'ConditionalAccessPolicies'; Connection = $connection; ErrorAction = 'Stop' }
+    try {
+        foreach ($policy in @(Get-EntraSeededObject @listArgs)) {
+            $existingByName[$policy.displayName] = $policy
+        }
+    } catch {
+        $PSCmdlet.ThrowTerminatingError($_)
     }
 
     # Written once the result is out. Under -ErrorAction Stop an error written where the failure is
