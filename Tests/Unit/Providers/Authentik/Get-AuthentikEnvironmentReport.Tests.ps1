@@ -25,7 +25,7 @@ AfterAll {
     # so that the file the shuffle runs next does not meet them.
     InModuleScope TestEnvironment {
         Remove-Variable -Scope Script -ErrorAction SilentlyContinue -Name @(
-            'Fixture'
+            'Fixture', 'HostLines', 'RefusedTarget'
         )
     }
 }
@@ -289,6 +289,44 @@ Describe 'Get-AuthentikEnvironmentReport' -Tag 'Unit', 'Public' {
     }
 
     Context 'Error Handling' {
+
+        It 'reports the grants of a target whose bindings cannot be read as unknown: <Label>' -ForEach @(
+            @{ Label = 'an application'; Target = 'pbm-wiki'; Section = 'Applications'; Property = 'GrantedTo' }
+            @{ Label = 'an entitlement'; Target = 'pbm-editor'; Section = 'Entitlements'; Property = 'GrantedTo' }
+            @{ Label = 'a rule'; Target = 'rule-alert'; Section = 'NotificationRules'; Property = 'Triggers' }
+        ) {
+            $case = @{ Target = $Target; Section = $Section; Property = $Property }
+            InModuleScope TestEnvironment -Parameters $case {
+                param($Target, $Section, $Property)
+                $script:RefusedTarget = $Target
+                Mock Invoke-AuthentikRequest { throw 'HTTP 429' } -ParameterFilter {
+                    $Path -eq '/policies/bindings/' -and $Query['target'] -eq $script:RefusedTarget
+                }
+                $script:HostLines = [System.Collections.Generic.List[string]]::new()
+                Mock Write-TestInformation { $script:HostLines.Add([string]$MessageData) }
+
+                $quiet = @{ WarningVariable = 'warnings'; WarningAction = 'SilentlyContinue' }
+                $r = Get-AuthentikEnvironmentReport -PassThru @quiet
+
+                $expected = @{
+                    Applications = 'GrantedTo'; Entitlements = 'GrantedTo'; NotificationRules = 'Triggers'
+                }
+                foreach ($name in $expected.Keys) {
+                    $isRefused = $name -eq $Section
+                    $row = @($r.$name)[0]
+                    ($null -eq $row.($expected[$name])) | Should-Be $isRefused
+                    @($row.Unread) -join ',' | Should-Be $(if ($isRefused) { $Property } else { '' })
+                }
+                # A policy can be bound to the target that was not read, whichever it is.
+                $r.Policies | Should-All { $null -eq $_.BoundTo -and $null -eq $_.Enabled }
+                $r.Policies | Should-All { ($_.Unread -join ',') -eq 'BoundTo,Enabled' }
+                @($warnings) | Should-BeCollection -Count 1
+                "$($warnings[0])" | Should-BeLikeString '*bindings of 1 out of 3 *First error: HTTP 429'
+                $unknownTables = @($script:HostLines | Where-Object { $_ -match "(?s)$Property.*unknown" })
+                $unknownTables | Should-BeCollection -Count 1
+                $unknownTables[0] | Should-NotMatchString 'Unread'
+            }
+        }
 
         It 'refuses a file format with no path' {
             InModuleScope TestEnvironment {

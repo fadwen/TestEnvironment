@@ -23,6 +23,12 @@ function Get-AuthentikEnvironmentReport {
         own facts, Counts, Sections, and one property per section. Each row of a section is an
         AuthentikReport<Noun> named for its section, such as AuthentikReportUser.
 
+        Who is granted what, and what a policy is bound to, is read binding by binding from each
+        application, entitlement and rule. A read that failed is reported as unknown and never as no
+        grant: the value is $null, the Unread property of its row names it, and one warning says how
+        many reads failed. What a policy is bound to is unknown as soon as one read failed, because the
+        target that could not be read can be one of its own.
+
     .PARAMETER OutputFormat
         Console, JSON, HTML or CSV.
 
@@ -166,6 +172,8 @@ function Get-AuthentikEnvironmentReport {
         $bindingTargets.Add(@{ Uuid = [string]$entitlement.pbm_uuid; Label = $label })
     }
     foreach ($rule in $rules) { $bindingTargets.Add(@{ Uuid = [string]$rule.pk; Label = $rule.name }) }
+    $unreadTargets = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::Ordinal)
+    $firstError = $null
     foreach ($bindingTarget in $bindingTargets) {
         try {
             $requestArgs = @{
@@ -197,9 +205,18 @@ function Get-AuthentikEnvironmentReport {
                 $grantedTo[$bindingTarget.Uuid].Add($subject)
             }
         } catch {
+            $null = $unreadTargets.Add($bindingTarget.Uuid)
+            if ($null -eq $firstError) { $firstError = $_.Exception.Message }
             Write-Verbose "Could not read bindings for $($bindingTarget.Label): $($_.Exception.Message)"
         }
     }
+    $warningArgs = @{
+        What = 'bindings of {0} out of {1} application(s), entitlement(s) and notification rule(s)'
+        UnreadCount = $unreadTargets.Count
+        RequestCount = $bindingTargets.Count
+        FirstError = $firstError
+    }
+    Write-TestUnreadWarning @warningArgs
 
     $attribute = {
         param($object, $name)
@@ -274,6 +291,7 @@ function Get-AuthentikEnvironmentReport {
                 }
             })
         Applications = @($applications | Sort-Object name | ForEach-Object {
+                $isUnread = $unreadTargets.Contains([string]$_.pbm_uuid)
                 [PSCustomObject]@{
                     PSTypeName = 'AuthentikReportApplication'
                     Name = $_.name
@@ -281,7 +299,8 @@ function Get-AuthentikEnvironmentReport {
                     ProviderType = $(if ($_.provider_obj) { $_.provider_obj.verbose_name } else { 'None' })
                     LaunchUrl = $_.meta_launch_url
                     Hidden = [bool]$_.meta_hide
-                    GrantedTo = (@($grantedTo[[string]$_.pbm_uuid]) -join '; ')
+                    GrantedTo = if ($isUnread) { $null } else { @($grantedTo[[string]$_.pbm_uuid]) -join '; ' }
+                    Unread = @(if ($isUnread) { 'GrantedTo' })
                 }
             })
         Outposts = @($outposts | Sort-Object name | ForEach-Object {
@@ -320,24 +339,32 @@ function Get-AuthentikEnvironmentReport {
                 }
             })
         Entitlements = @($entitlements | Sort-Object app_slug, name | ForEach-Object {
+                $isUnread = $unreadTargets.Contains([string]$_.pbm_uuid)
                 [PSCustomObject]@{
                     PSTypeName = 'AuthentikReportEntitlement'
                     Application = $_.app_slug
                     Name = $_.name
-                    GrantedTo = (@($grantedTo[[string]$_.pbm_uuid]) -join '; ')
+                    GrantedTo = if ($isUnread) { $null } else { @($grantedTo[[string]$_.pbm_uuid]) -join '; ' }
+                    Unread = @(if ($isUnread) { 'GrantedTo' })
                 }
             })
         Policies = @($policies | Sort-Object name | ForEach-Object {
                 $bindings = @($boundTo[[string]$_.pk])
+                $boundLabels = @($bindings | ForEach-Object { $_.Slug })
+                $enabledStates = @($bindings | ForEach-Object { $_.Enabled })
+                # A binding is read from its target, so any target that was not read can be bound to it.
+                $isUnread = $unreadTargets.Count -gt 0
                 [PSCustomObject]@{
                     PSTypeName = 'AuthentikReportPolicy'
                     Name = $_.name
                     Type = $_.verbose_name
-                    BoundTo = (@($bindings | ForEach-Object { $_.Slug }) -join '; ')
-                    Enabled = (@($bindings | ForEach-Object { $_.Enabled }) -join '; ')
+                    BoundTo = if ($isUnread) { $null } else { $boundLabels -join '; ' }
+                    Enabled = if ($isUnread) { $null } else { $enabledStates -join '; ' }
+                    Unread = @(if ($isUnread) { 'BoundTo', 'Enabled' })
                 }
             })
         NotificationRules = @($rules | Sort-Object name | ForEach-Object {
+                $isUnread = $unreadTargets.Contains([string]$_.pk)
                 [PSCustomObject]@{
                     PSTypeName = 'AuthentikReportNotificationRule'
                     Name = $_.name
@@ -348,8 +375,9 @@ function Get-AuthentikEnvironmentReport {
                         $triggered = @($policies | Where-Object {
                                 @($boundTo[[string]$_.pk] | Where-Object { $_.Slug -eq $ruleName }).Count -gt 0
                             })
-                        (@($triggered | ForEach-Object { $_.name }) -join '; ')
+                        if ($isUnread) { $null } else { @($triggered | ForEach-Object { $_.name }) -join '; ' }
                     )
+                    Unread = @(if ($isUnread) { 'Triggers' })
                 }
             })
         Tokens = @($tokens | Sort-Object identifier | ForEach-Object {
@@ -397,7 +425,8 @@ function Get-AuthentikEnvironmentReport {
             foreach ($section in $script:AuthentikReportSections) {
                 Write-TestInformation "$section ($(@($report.$section).Count)):" -ForegroundColor Cyan
                 if (@($report.$section).Count -gt 0) {
-                    $report.$section | Format-Table -AutoSize | Out-String -Width 200 | Write-TestInformation
+                    $report.$section | ConvertTo-TestConsoleRow | Format-Table -AutoSize |
+                        Out-String -Width 200 | Write-TestInformation
                 } else { Write-TestInformation '' }
             }
         }

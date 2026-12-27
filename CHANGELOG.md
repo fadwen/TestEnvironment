@@ -406,6 +406,14 @@ All notable changes to this module are recorded here. Format follows
   run and a repair give every object the values it had: on PowerShell 7 nearly all of them got other
   ones. A first seed takes some minutes longer. (#429)
 
+- **The AD, Authentik and Okta reports no longer show a failed read as none or zero.** On Active Directory
+  a listing that failed was an empty section, and a group whose members could not be read had 0 of
+  them. On Authentik an application, entitlement or rule whose bindings could not be read was granted
+  to nobody, and on Okta a group had 0 members, an app no users and a user type no attributes. Such a
+  value is now `$null` in the report, named in a new `Unread` property of its row, and unknown on the
+  console, and one warning for each kind of read says how many failed. A section that failed, or that
+  rows are missing from, has `$null` in `Counts`. (#441, #451)
+
 - **The Entra report no longer shows a refused read as none or zero.** A manager, a licence state or a member
   count that Graph did not give, as when it throttles, was dropped without a message, so a group of 90
   could be reported with 0 members. A warning now says how many could not be read and why, the console

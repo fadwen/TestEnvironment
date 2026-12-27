@@ -25,6 +25,15 @@ BeforeAll {
     }
 }
 
+AfterAll {
+    # The variables these tests write into the module's scope, which every test file shares,
+    # so that the file the shuffle runs next does not meet them.
+    InModuleScope TestEnvironment {
+        Remove-Variable -Scope Script -ErrorAction SilentlyContinue -Name @('FailingBase', 'HostLines')
+    }
+}
+
+
 Describe 'Get-ADEnvironmentReport' -Tag 'Unit', 'Public' {
 
     BeforeEach {
@@ -94,6 +103,91 @@ Describe 'Get-ADEnvironmentReport' -Tag 'Unit', 'Public' {
     }
 
     Context 'Error Handling' {
+
+        It 'reports <Section> as unknown, not as none, when its listing fails' -ForEach @(
+            @{ Section = 'OrganizationalUnits'; Command = 'Get-ADOrganizationalUnit'; Container = '' }
+            @{ Section = 'Users'; Command = 'Get-ADUser'; Container = 'OU=Users,' }
+            @{ Section = 'ServiceAccounts'; Command = 'Get-ADUser'; Container = 'OU=ServiceAccounts,' }
+            @{ Section = 'Devices'; Command = 'Get-ADComputer'; Container = 'OU=Devices,' }
+            @{ Section = 'Groups'; Command = 'Get-ADGroup'; Container = 'OU=Groups,' }
+        ) {
+            $case = @{ Section = $Section; Command = $Command; Container = $Container }
+            InModuleScope TestEnvironment -Parameters $case {
+                param($Section, $Command, $Container)
+                $script:FailingBase = "${Container}OU=ZZ-TEST-TestData,DC=contoso,DC=com"
+                Mock $Command { throw 'The server has rejected the client credentials.' } -ParameterFilter {
+                    $SearchBase -eq $script:FailingBase
+                }
+                $script:HostLines = [System.Collections.Generic.List[string]]::new()
+                Mock Write-TestInformation { $script:HostLines.Add([string]$MessageData) }
+
+                $quiet = @{ WarningVariable = 'warnings'; WarningAction = 'SilentlyContinue' }
+                $report = Get-ADEnvironmentReport -PassThru @quiet
+
+                # Without its groups the members are unknown as well.
+                $unknown = @($Section; if ($Section -eq 'Groups') { 'GroupMembers' })
+                foreach ($name in $report.Sections) {
+                    ($null -eq $report.Counts.$name) | Should-Be ($unknown -contains $name)
+                    ($null -eq $report.$name) | Should-Be ($unknown -contains $name)
+                }
+                @($warnings) | Should-BeCollection -Count 1
+                "$($warnings[0])" | Should-BeLikeString '*reported as unknown: The server has rejected*'
+                @($script:HostLines | Where-Object { $_ -eq "Total ${Section}: unknown" }) |
+                    Should-BeCollection -Count 1
+            }
+        }
+
+        It 'reports a section as empty, without a warning, when its organizational unit does not exist' {
+            InModuleScope TestEnvironment {
+                Mock Get-ADComputer {
+                    Write-Error -Message 'Directory object not found' -Category ObjectNotFound -ErrorAction Stop
+                }
+
+                $quiet = @{ WarningVariable = 'warnings'; WarningAction = 'SilentlyContinue' }
+                $report = Get-ADEnvironmentReport -PassThru @quiet
+
+                $report.Counts.Devices | Should-Be 0
+                @($warnings) | Should-BeCollection -Count 0
+            }
+        }
+
+        It 'reports the members of a group that could not be read as unknown, and those of the others' {
+            InModuleScope TestEnvironment {
+                $root = 'OU=Groups,OU=ZZ-TEST-TestData,DC=contoso,DC=com'
+                Mock Get-ADGroup {
+                    foreach ($name in 'Read', 'Refused', 'Refused too') {
+                        [PSCustomObject]@{
+                            Name = $name; GroupScope = 'Global'; GroupCategory = 'Security'; Description = ''
+                            DistinguishedName = "CN=$name,$root"
+                        }
+                    }
+                }
+                Mock Get-ADGroupMember {
+                    Write-Error -Message "Refused for $Identity" -ErrorAction $ErrorActionPreference
+                } -ParameterFilter { $Identity -like 'CN=Refused*' }
+                $script:HostLines = [System.Collections.Generic.List[string]]::new()
+                Mock Write-TestInformation { $script:HostLines.Add([string]$MessageData) }
+
+                $quiet = @{ WarningVariable = 'warnings'; WarningAction = 'SilentlyContinue' }
+                $report = Get-ADEnvironmentReport -PassThru @quiet
+
+                $report.Groups | Should-BeCollection -Count 3
+                $report.Groups[0].MemberCount | Should-Be 1
+                @($report.Groups[0].Unread) | Should-BeCollection -Count 0
+                $null -eq $report.Groups[1].MemberCount | Should-BeTrue
+                @($report.Groups[1].Unread) | Should-BeCollection @('MemberCount')
+                # The rows that were read stay, and a number for them would be taken for the whole.
+                $null -eq $report.Counts.GroupMembers | Should-BeTrue
+                @($report.GroupMembers.GroupName) | Should-BeCollection @('Read', 'Refused', 'Refused too')
+                @($report.GroupMembers[0].Unread) | Should-BeCollection -Count 0
+                @($report.GroupMembers[1].Unread) | Should-ContainCollection 'MemberName'
+                @($warnings) | Should-BeCollection -Count 1
+                "$($warnings[0])" |
+                    Should-BeLikeString 'Could not read the members of 2 out of 3 group(s)*CN=Refused,*'
+                ($script:HostLines -join "`n") | Should-MatchString 'Refused +Global +unknown'
+                $script:HostLines | Should-ContainCollection 'Total GroupMembers: unknown'
+            }
+        }
 
         It 'requires a path for a file format' {
             InModuleScope TestEnvironment {

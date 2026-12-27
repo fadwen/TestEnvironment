@@ -618,7 +618,11 @@ none, because RFC 8259 forbids it; HTML has none, because the page names its cha
 section is an empty file. One rule for every format would break one of the three. The seed side of
 the same decision is `Write-SeedCsv`, in the section on the shared people's names. A section that
 could not be read is given to the builder as `$null`, never as an empty array: its rows and its count
-are then `$null`, and every format says unknown, in the CSV file with the one column `Unread`. The
+are then `$null`, and every format says unknown, in the CSV file with the one column `Unread`. One
+that some rows are missing from is named in `-PartialSection`: the rows stay and the count is `$null`.
+A value of a row that could not be read is `$null`, named in the row's `Unread` property, which every
+row of a section with such a value has. `Write-TestUnreadWarning` says it once for each kind of read,
+and `ConvertTo-TestConsoleRow` turns it into the word unknown in a console table. The
 three parameters are the same on every provider, `-OutputFormat`, `-OutputPath` and `-PassThru`, and
 Entra keeps `-Format` and `-Path` as aliases only so an old call binds; a contract test in
 `Tests/Unit/Public/Get-TestEnvironmentReport.Tests.ps1` holds every provider folder to them. The

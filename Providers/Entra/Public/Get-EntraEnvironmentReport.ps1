@@ -178,15 +178,6 @@
     # takes twenty seconds, and it is the same six hundred requests either way.
     Write-Verbose "Reading managers and licence states for $($users.Count) user(s)"
 
-    # One warning for each kind of read, however many of them failed. $What is its text, with the
-    # number that failed and the number that was asked for.
-    $warnUnread = {
-        param([string]$What, [int]$UnreadCount, [int]$RequestCount, [string]$FirstError)
-
-        $unreadText = $What -f $UnreadCount, $RequestCount
-        Write-Warning "Could not read the $unreadText, reported as unknown. First error: $FirstError"
-    }
-
     # What each request answered, by its reference, and which ones got no answer. A failed read is
     # never dropped: these run in one go for every user and group, which is when Graph throttles,
     # and a group of ninety shown with no members reads as an answer.
@@ -206,9 +197,13 @@
                 if ($null -eq $firstError) { $firstError = $result.Error }
             }
         }
-        if ($read.Unread.Count -gt 0) {
-            & $warnUnread $What $read.Unread.Count $BatchRequest.Count $firstError
+        $warningArgs = @{
+            What = $What
+            UnreadCount = $read.Unread.Count
+            RequestCount = $BatchRequest.Count
+            FirstError = $firstError
         }
+        Write-TestUnreadWarning @warningArgs
         $read
     }
 
@@ -373,10 +368,13 @@
             Unread = @(if (-not $assignmentsRead) { 'Assignments', 'AssignmentCount' })
         }
     }
-    if ($assignmentReads.Refused -gt 0) {
-        $assignmentText = 'assignments of {0} out of {1} application(s)'
-        & $warnUnread $assignmentText $assignmentReads.Refused $assignmentReads.Asked $assignmentReads.FirstError
+    $warningArgs = @{
+        What = 'assignments of {0} out of {1} application(s)'
+        UnreadCount = $assignmentReads.Refused
+        RequestCount = $assignmentReads.Asked
+        FirstError = $assignmentReads.FirstError
     }
+    Write-TestUnreadWarning @warningArgs
 
     # $null, and not an empty list, when the read was refused: the section is then unknown.
     $eligibilityDetail = if ($null -ne $eligibilities) {
@@ -468,34 +466,24 @@
         }
         Write-TestInformation ''
         Write-TestInformation 'Users'
-        foreach ($u in $report.Users) {
-            $managerText = if ($u.Unread -contains 'Manager') {
-                'unknown'
-            } elseif ($u.Manager) {
-                $u.Manager
-            } else {
-                '(none)'
-            }
+        foreach ($u in $report.Users | ConvertTo-TestConsoleRow) {
+            $managerText = if ($u.Manager) { $u.Manager } else { '(none)' }
             Write-TestInformation ('  {0,-40} enabled={1,-5} manager={2}' -f
                 $u.DisplayName, $u.Enabled, $managerText)
-            if ($u.Unread -contains 'Licenses') { Write-TestInformation '      licence: unknown' }
             foreach ($licence in $u.Licenses) { Write-TestInformation "      licence: $licence" }
         }
         Write-TestInformation ''
         Write-TestInformation 'Groups'
-        foreach ($g in $report.Groups) {
-            $directText = if ($null -eq $g.DirectMembers) { 'unknown' } else { $g.DirectMembers }
-            $transitiveText = if ($null -eq $g.TransitiveMembers) { 'unknown' } else { $g.TransitiveMembers }
+        foreach ($g in $report.Groups | ConvertTo-TestConsoleRow) {
             Write-TestInformation ('  {0,-40} {1,-9} direct={2,-3} transitive={3,-3}{4}' -f
-                $g.DisplayName, $g.Membership, $directText, $transitiveText,
+                $g.DisplayName, $g.Membership, $g.DirectMembers, $g.TransitiveMembers,
                 $(if ($g.Licenses) { " licences=$($g.Licenses -join ',')" } else { '' }))
         }
         Write-TestInformation ''
         Write-TestInformation 'Applications'
-        foreach ($a in $report.Applications) {
-            $assignmentText = if ($null -eq $a.AssignmentCount) { 'unknown' } else { $a.AssignmentCount }
+        foreach ($a in $report.Applications | ConvertTo-TestConsoleRow) {
             Write-TestInformation ('  {0,-40} sp={1,-5} assignments={2}' -f
-                $a.DisplayName, $a.HasServicePrincipal, $assignmentText)
+                $a.DisplayName, $a.HasServicePrincipal, $a.AssignmentCount)
         }
         Write-TestInformation ''
         Write-TestInformation 'Conditional Access policies'
