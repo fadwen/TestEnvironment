@@ -15,6 +15,7 @@ $script:EntraRepairStep = @{
     Step = @{
         'Users' = 'Users'
         'User display names' = 'Users'
+        'User managers' = 'Users'
         'Guests' = 'GuestUsers'
         'Groups' = 'Groups'
         'Group memberships' = 'Groups'

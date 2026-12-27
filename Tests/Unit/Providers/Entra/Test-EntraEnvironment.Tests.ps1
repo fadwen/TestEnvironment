@@ -32,7 +32,7 @@ AfterAll {
     InModuleScope TestEnvironment {
         Remove-Variable -Scope Script -ErrorAction SilentlyContinue -Name @(
             'Asked', 'AskedOfUsers', 'CoreNames', 'ExpectedPairs', 'ExtensionNames', 'Fixture', 'GuestRows',
-            'MembersByGroupId', 'StaticGroups', 'UserRows'
+            'ManagerOf', 'MembersByGroupId', 'StaticGroups', 'UserRows'
         )
     }
 }
@@ -141,7 +141,24 @@ Describe 'Test-EntraEnvironment' -Tag 'Unit', 'Public' {
                     [PSCustomObject]@{ Reference = $item.Reference; Success = $true; Status = 200; Body = [PSCustomObject]@{ value = $script:MembersByGroupId[$matches[1]].ToArray() } }
                 }
             }
-            Mock Invoke-EntraRequest { throw "Unexpected request $Method $Path" }
+            # The manager of each user by id, as the data names them.
+            $script:ManagerOf = @{}
+            foreach ($row in $userRows | Where-Object { $_.Manager }) {
+                $script:ManagerOf["u-$($row.Key)"] = "u-$($row.Manager)"
+            }
+            Mock Invoke-EntraRequest {
+                if ($Path -ne '/users' -or $Query['$expand'] -ne 'manager($select=id)') {
+                    throw "Unexpected request $Method $Path"
+                }
+                foreach ($user in $script:Fixture.Users) {
+                    $answer = [PSCustomObject]@{ id = $user.id }
+                    if ($script:ManagerOf.ContainsKey($user.id)) {
+                        $manager = [PSCustomObject]@{ id = $script:ManagerOf[$user.id] }
+                        Add-Member -InputObject $answer -NotePropertyName manager -NotePropertyValue $manager
+                    }
+                    $answer
+                }
+            }
         }
     }
 
@@ -165,6 +182,9 @@ Describe 'Test-EntraEnvironment' -Tag 'Unit', 'Public' {
                 @($script:GuestRows.UserType) | Should-ContainCollection 'Member'
                 @($script:GuestRows.CreationMethod) | Should-ContainCollection 'Direct'
                 ($result.Checks | Where-Object { $_.Name -eq 'Group memberships' }).Expected | Should-Be $script:ExpectedPairs
+                $withManager = @($script:UserRows | Where-Object { $_.Manager }).Count
+                $withManager | Should-BeGreaterThan 0
+                ($result.Checks | Where-Object { $_.Name -eq 'User managers' }).Expected | Should-Be $withManager
 
                 $policies = $result.Checks | Where-Object { $_.Name -eq 'ConditionalAccessPolicies' }
                 $policies.Found | Should-Be 1
@@ -173,6 +193,48 @@ Describe 'Test-EntraEnvironment' -Tag 'Unit', 'Public' {
 
                 # One batch, one request per static group with members, never a request per member.
                 Should-Invoke Invoke-EntraBatch -Times 1 -Exactly -ParameterFilter { @($Request).Count -eq $script:StaticGroups }
+            }
+        }
+
+        It 'names a user <Case>' -ForEach @(
+            @{ Case = 'without a manager'; Manager = $null }
+            @{ Case = 'with another manager than the data names'; Manager = 'u-svcreporting' }
+            @{ Case = 'whose manager is nobody the seed made'; Manager = 'somebody-real' }
+        ) {
+            InModuleScope TestEnvironment -Parameters @{ Manager = $Manager } {
+                param($Manager)
+                $row = @($script:UserRows | Where-Object { $_.Manager })[0]
+                $script:ManagerOf.Remove("u-$($row.Key)")
+                if ($Manager) { $script:ManagerOf["u-$($row.Key)"] = $Manager }
+
+                $result = Test-EntraEnvironment -SkipMembership -Quiet
+
+                $result.Passed | Should-BeFalse
+                $failed = @($result.Checks | Where-Object { $_.Passed -eq $false })
+                $failed.Name | Should-BeCollection @('User managers')
+                $expected = 'ZZ-TEST-{0}@lab.example.com <- ZZ-TEST-{1}@lab.example.com' -f $row.Key, $row.Manager
+                @($failed[0].Missing) | Should-BeCollection @($expected)
+            }
+        }
+
+        It 'names a missing user among the managers, and everybody who reported to them' {
+            InModuleScope TestEnvironment {
+                $gone = @($script:UserRows | Where-Object { $_.Manager } |
+                        Where-Object { @($script:UserRows.Manager) -contains $_.Key })[0]
+                $user = $script:Fixture.Users | Where-Object { $_.id -eq "u-$($gone.Key)" }
+                $null = $script:Fixture.Users.Remove($user)
+                $reports = @($script:UserRows | Where-Object { $_.Manager -eq $gone.Key })
+                # Entra clears the manager with the user.
+                foreach ($row in $reports) { $script:ManagerOf.Remove("u-$($row.Key)") }
+
+                $managers = (Test-EntraEnvironment -SkipMembership -Quiet).Checks |
+                    Where-Object { $_.Name -eq 'User managers' }
+
+                $reports.Count | Should-BeGreaterThan 0
+                $expected = @($gone) + $reports | ForEach-Object {
+                    'ZZ-TEST-{0}@lab.example.com <- ZZ-TEST-{1}@lab.example.com' -f $_.Key, $_.Manager
+                }
+                @($managers.Missing) | Should-BeCollection @($expected) -IgnoreOrder
             }
         }
 

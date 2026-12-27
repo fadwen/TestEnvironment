@@ -404,6 +404,13 @@ All notable changes to this module are recorded here. Format follows
 
 ### Fixed
 
+- **The Entra seed no longer loses managers to the delay of the directory, and verification notices one that
+  is missing.** The managers are set moments after the users are created. Entra answered 404 for a user that
+  had not reached every copy of the directory yet, and the seed did not ask again. It does now, and so it
+  does for the tag of a user and for the group memberships of the guests.
+  `Test-TestEnvironment` compares the manager of each user with the data, and `Repair-TestEnvironment` puts
+  back one that is missing. (#443)
+
 - **An Entra step no longer loses its result when a later lookup fails.** The user, guest, group, device and
   application steps look up the administrative units after they have created their objects, and four of them
   the members, owners or assignees before that. When Graph refused such a lookup the step ended there,

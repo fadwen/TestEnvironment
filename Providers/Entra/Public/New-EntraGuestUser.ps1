@@ -284,6 +284,8 @@ function New-EntraGuestUser {
             $batchArgs = @{
                 Request = $memberRequests.ToArray()
                 Connection = $connection
+                # A guest or a group made moments before is a 404 to a copy it has not reached.
+                RetryOnNotFound = $true
                 Activity = 'Adding external identities to groups'
                 ShowProgress = $ShowProgress
             }

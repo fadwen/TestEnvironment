@@ -17,7 +17,7 @@ AfterAll {
     # so that the file the shuffle runs next does not meet them.
     InModuleScope TestEnvironment {
         Remove-Variable -Scope Script -ErrorAction SilentlyContinue -Name @(
-            'CreateRefusal', 'ExistingUsers', 'Sent'
+            'CreateRefusal', 'ExistingUsers', 'ExpectedActivity', 'Sent'
         )
     }
 }
@@ -171,6 +171,39 @@ Describe 'New-EntraUser' -Tag 'Unit', 'Public' {
                     }
                     @($output | ForEach-Object { $_.Id } | Sort-Object) | Should-BeCollection -Count 2
                     ($output | Where-Object { $_.Key -eq 'zmueller' }).Id | Should-Be 'old-zmueller'
+                }
+            }
+
+            It 'sets the manager when both users exist, and creates nobody' {
+                InModuleScope TestEnvironment {
+                    $script:ExistingUsers = @('zmueller', 'hkobayashi' | ForEach-Object {
+                            [PSCustomObject]@{ id = "old-$_"; userPrincipalName = "ZZ-TEST-$_@lab.example.com" }
+                        })
+
+                    New-EntraUser -Confirm:$false -ErrorAction Stop
+
+                    @($script:Sent | Where-Object { $_.Method -eq 'POST' }) | Should-BeCollection -Count 0
+                    $manager = @($script:Sent | Where-Object { $_.Method -eq 'PUT' })
+                    $manager | Should-BeCollection -Count 1
+                    $manager[0].Url | Should-Be '/users/old-hkobayashi/manager/$ref'
+                    $manager[0].Body['@odata.id'] |
+                        Should-Be 'https://graph.microsoft.com/v1.0/users/old-zmueller'
+                }
+            }
+
+            It 'has a 404 sent again while <Activity>, for a user the directory does not show yet' -ForEach @(
+                @{ Activity = 'Tagging users' }
+                @{ Activity = 'Setting managers' }
+            ) {
+                InModuleScope TestEnvironment -Parameters @{ Expected = $Activity } {
+                    param($Expected)
+                    $script:ExpectedActivity = $Expected
+
+                    New-EntraUser -Confirm:$false -ErrorAction Stop
+
+                    Should-Invoke Invoke-EntraBatch -Times 1 -Exactly -ParameterFilter {
+                        $Activity -eq $script:ExpectedActivity -and $RetryOnNotFound
+                    }
                 }
             }
 
