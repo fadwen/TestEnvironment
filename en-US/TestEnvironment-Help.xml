@@ -20836,7 +20836,9 @@ fewer guests than the data, and their memberships are not judged. A user is a gu
 
 On FreeIPA, Okta and Authentik that includes the manager of each user. Okta keeps a manager by login and
 by name, and both have to be the ones the seed wrote. On FreeIPA the managers of preserved users are not
-judged, because the seed does not write to a preserved entry again.
+judged, because the seed does not write to a preserved entry again. The host groups of FreeIPA are judged
+by name like the groups, and every group and host group has to be in the parents that the data names. A
+realm that was seeded with `-Skip Hostgroups` fails those checks.
 
 Entra answers a read from one of several copies of the directory, and for some minutes one can be behind
 what a seed has just written. A verification made right after a seed can then fail for a tenant that is in

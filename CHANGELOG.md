@@ -415,6 +415,14 @@ All notable changes to this module are recorded here. Format follows
 
 ### Fixed
 
+- **`Repair-TestEnvironment` puts a deleted FreeIPA host group back.** The host groups were only counted, so
+  a missing one failed the check of its hosts, and the repair ran the step that adds hosts to host groups
+  and never makes one. Every later repair did the same. `Test-TestEnvironment` now compares the host groups
+  with the seed data by name, and the repair makes the missing one and adds its hosts again. The nesting of
+  the groups and of the host groups is checked as well, so a parent that was removed is named and put back.
+  A realm that was seeded with `-Skip Hostgroups` now fails these checks, as it does for any other step
+  left out. (#468)
+
 - **`Verify/Invoke-LiveCycle.ps1` no longer fails an Entra teardown that worked.** Entra goes on listing
   objects for a while after they were deleted, and the script counted what a single read right after the
   teardown still found. It now reads again after 10, 20, 30 and 60 seconds while something is found, and

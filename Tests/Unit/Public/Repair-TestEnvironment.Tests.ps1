@@ -388,6 +388,33 @@ Describe 'Repair-TestEnvironment' -Tag 'Unit', 'Public' {
             }
         }
 
+        It 'runs the FreeIPA hosts step after the host groups step for a deleted host group, <Case>' -ForEach @(
+            @{ Case = 'which fills it again'; SkipMembership = $false; Expected = 'Hostgroups,Hosts' }
+            @{ Case = 'but not under -SkipMembership, which reads no memberships'; SkipMembership = $true
+                Expected = 'Hostgroups'
+            }
+        ) {
+            InModuleScope TestEnvironment -Parameters @{ SkipMembership = $SkipMembership; Expected = $Expected } {
+                param($SkipMembership, $Expected)
+                $script:ActiveProvider = 'FreeIPA'
+                # As the verifier answers for it: every host is there, and none is in the host group.
+                Mock Test-FreeIPAEnvironment {
+                    $checks = @(New-TestEnvironmentCheck -Name 'Hostgroups' -Expected 'g' -Found @())
+                    if (-not $SkipMembership) {
+                        foreach ($name in 'Hostgroup memberships', 'Hostgroup nesting') {
+                            $checks += New-TestEnvironmentCheck -Name $name -Expected 'g <- h' -Found @()
+                        }
+                    }
+                    [PSCustomObject]@{ Passed = $false; Checks = $checks }
+                }
+                Mock New-FreeIPAEnvironment { }
+
+                $result = Repair-TestEnvironment -SkipMembership:$SkipMembership -WhatIf
+
+                @($result.StepsRun) -join ',' | Should-Be $Expected
+            }
+        }
+
         It 'hands the AD seed what it was given for the passwords, and nothing it was not' {
             InModuleScope TestEnvironment {
                 $script:ActiveProvider = 'AD'
