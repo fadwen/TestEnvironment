@@ -134,6 +134,81 @@ Describe 'Export-TestEnvironmentReport' -Tag 'Unit', 'Private' {
             }
         }
 
+        It 'writes every date in the JSON as ISO 8601 text, and leaves them dates in the report' {
+            InModuleScope TestEnvironment {
+                $expires = [datetime]::new(2026, 12, 26, 9, 5, 7, [System.DateTimeKind]::Utc)
+                $reportArgs = @{
+                    Provider = 'Authentik'
+                    Target = 'x'
+                    Section = ([ordered]@{ Tokens = @([PSCustomObject]@{ Name = 'a'; Expires = $expires }) })
+                }
+                $report = New-TestEnvironmentReport @reportArgs
+                $path = Join-Path -Path $TestDrive -ChildPath 'dates.json'
+
+                Export-TestEnvironmentReport -Report $report -OutputFormat JSON -OutputPath $path
+
+                # The text of the file, because ConvertFrom-Json turns such a string into a date on 7.
+                $text = [System.IO.File]::ReadAllText($path)
+                $generatedOn = $report.GeneratedOn.ToString('o', [cultureinfo]::InvariantCulture)
+                $text | Should-MatchString ('"GeneratedOn": +"{0}"' -f [regex]::Escape($generatedOn))
+                $text | Should-MatchString '"Expires": +"2026-12-26T09:05:07.0000000Z"'
+                $report.GeneratedOn | Should-HaveType ([datetime])
+                $report.Tokens[0].Expires | Should-HaveType ([datetime])
+            }
+        }
+
+        It 'writes the dates of a CSV and an HTML table as ISO 8601 text under the culture <Culture>' -ForEach @(
+            @{ Culture = 'de-DE' }
+            @{ Culture = 'en-US' }
+        ) {
+            InModuleScope TestEnvironment -Parameters @{ Culture = $Culture } {
+                param($Culture)
+                $expires = [datetime]::new(2026, 12, 26, 9, 5, 7, [System.DateTimeKind]::Utc)
+                $text = '2026-12-26T09:05:07.0000000Z'
+                $used = @($expires, $expires.AddHours(1))
+                $row = [PSCustomObject]@{ Name = 'a'; Expires = $expires; Used = $used }
+                $reportArgs = @{ Provider = 'Authentik'; Target = 'x'; Section = ([ordered]@{ Tokens = @($row) }) }
+                $report = New-TestEnvironmentReport @reportArgs
+                $folder = Join-Path -Path $TestDrive -ChildPath "dates-$Culture"
+                $page = Join-Path -Path $TestDrive -ChildPath "dates-$Culture.html"
+                $generatedOn = $report.GeneratedOn.ToString('o', [cultureinfo]::InvariantCulture)
+
+                $thread = [System.Threading.Thread]::CurrentThread
+                $before = $thread.CurrentCulture
+                try {
+                    $thread.CurrentCulture = [cultureinfo]::GetCultureInfo($Culture)
+                    Export-TestEnvironmentReport -Report $report -OutputFormat CSV -OutputPath $folder
+                    Export-TestEnvironmentReport -Report $report -OutputFormat HTML -OutputPath $page
+                } finally {
+                    $thread.CurrentCulture = $before
+                }
+
+                $rows = @(Import-Csv -LiteralPath (Join-Path -Path $folder -ChildPath 'Tokens.csv') -Encoding UTF8)
+                $rows | Should-BeCollection -Count 1
+                $rows[0].Expires | Should-Be $text
+                $rows[0].Used | Should-Be "$text; 2026-12-26T10:05:07.0000000Z"
+                $html = [System.IO.File]::ReadAllText($page)
+                $html | Should-MatchString "<td>$text</td><td>$text; 2026-12-26T10:05:07.0000000Z</td>"
+                $html | Should-MatchString ('Generated {0}</p>' -f [regex]::Escape($generatedOn))
+            }
+        }
+
+        It 'writes a date inside a nested object of a CSV row as ISO 8601 text' {
+            InModuleScope TestEnvironment {
+                $expires = [datetime]::new(2026, 12, 26, 9, 5, 7, [System.DateTimeKind]::Utc)
+                $row = [PSCustomObject]@{ Name = 'a'; Facts = [PSCustomObject]@{ Expires = $expires } }
+                $reportArgs = @{ Provider = 'Authentik'; Target = 'x'; Section = ([ordered]@{ Tokens = @($row) }) }
+                $report = New-TestEnvironmentReport @reportArgs
+                $folder = Join-Path -Path $TestDrive -ChildPath 'dates-csv'
+
+                Export-TestEnvironmentReport -Report $report -OutputFormat CSV -OutputPath $folder
+
+                $rows = @(Import-Csv -LiteralPath (Join-Path -Path $folder -ChildPath 'Tokens.csv') -Encoding UTF8)
+                $rows | Should-BeCollection -Count 1
+                $rows[0].Facts | Should-Be '{"Expires":"2026-12-26T09:05:07.0000000Z"}'
+            }
+        }
+
         It 'writes one CSV per section with the prefix, an empty file for an empty section, lists joined and objects as JSON' {
             InModuleScope TestEnvironment {
                 $folder = Join-Path -Path $TestDrive -ChildPath 'csv'
