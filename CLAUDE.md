@@ -722,7 +722,8 @@ about its protection refused - and each provider's `Export-<Provider>Credential`
 predates the shared shape and is read by the Okta wrapper alone. `Remove-TestCredentialRecord` is the
 one place a record and its vault secret are deleted, the secret first: the record is the only pointer
 to the secret, so one whose secret could not be removed is kept, and so is one that cannot be
-interpreted. So is one whose account still exists, because the credential in it still works. The account
+interpreted. A vault that is not registered is a secret that could not be removed: the store behind it
+still holds the secret, and `Remove-TestVaultSecret` says so with an error of its own. So is one whose account still exists, because the credential in it still works. The account
 that the record itself names decides, and the caller looks it up in the `-FindAccount` block: the record
 is kept for each host, so it can belong to an account of another prefix or label that the teardown never
 looked for, and a failed lookup or a record that names no account keeps it as well.

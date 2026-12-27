@@ -63,11 +63,12 @@ Describe 'Remove-TestReplacedSecret' -Tag 'Unit', 'Private', 'Safety' {
             $case = @{ IsRegistered = $IsRegistered; WarningCount = $WarningCount }
             InModuleScope TestEnvironment -Parameters $case {
                 param($IsRegistered, $WarningCount)
-                Mock Remove-TestVaultSecret { $false }
                 if ($IsRegistered) {
-                    Mock Get-TestSecretVault { [PSCustomObject]@{ Name = $VaultName } }
+                    Mock Remove-TestVaultSecret { $false }
                 } else {
-                    Mock Get-TestSecretVault { }
+                    Mock Remove-TestVaultSecret {
+                        Write-Error -Message 'x' -ErrorId 'TestSecretVaultNotRegistered' -ErrorAction Stop
+                    }
                 }
                 $removeArgs = @{
                     ReplacedSecret = [PSCustomObject]@{ VaultName = 'Lab'; SecretName = 'key'; Action = 'Remove' }

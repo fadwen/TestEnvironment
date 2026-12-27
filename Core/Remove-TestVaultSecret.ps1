@@ -10,11 +10,13 @@
 
         A missing secret is not an error. Teardown runs this after the app has been deleted, and
         the common reason for the secret being absent is that a previous teardown already
-        removed it, which is the desired end state either way. A vault that is not registered is
-        the same. A lookup that failed, of the vault for any other reason or of the secret, as
-        with a store that is locked, is an error, because the secret may still be there. So is a
-        version of PowerShell that has no SecretManagement: the store is the user's and not the
-        version's, and the secret can be in it.
+        removed it, which is the desired end state either way. A lookup that failed, of the vault
+        or of the secret, as with a store that is locked, is an error, because the secret may
+        still be there. So is a vault that is not registered, with the error id
+        TestSecretVaultNotRegistered: Unregister-SecretVault drops the registration alone, and the
+        secret stays in the store behind it, where only a vault that is registered again reaches
+        it. So is a version of PowerShell that has no SecretManagement: the store is the user's
+        and not the version's, and the secret can be in it.
 
         A store that is locked is unlocked first, with -VaultPassword or, without it, with the
         published default passwords Unlock-TestSecretStore tries. It is then left open.
@@ -66,11 +68,15 @@
 
     Import-Module Microsoft.PowerShell.SecretManagement -ErrorAction Stop -Verbose:$false
 
-    # Throws when the lookup itself failed, which the calling teardown reports: only a vault that
-    # is not registered means there is nothing to remove.
+    # Throws when the lookup itself failed, which the calling teardown reports.
     if (-not (Get-TestSecretVault -VaultName $VaultName)) {
-        Write-Verbose "Vault '$VaultName' is not registered; nothing to remove."
-        return $false
+        # Not a secret that is gone either: the registration is gone, and the store keeps the secret.
+        $message = ("The vault '$VaultName' is not registered, and the secret '$SecretName' can still be in " +
+            "the store behind it. Register the vault again with Register-SecretVault -Name '$VaultName' " +
+            '-ModuleName Microsoft.PowerShell.SecretStore.')
+        $PSCmdlet.ThrowTerminatingError([System.Management.Automation.ErrorRecord]::new(
+                [System.InvalidOperationException]::new($message), 'TestSecretVaultNotRegistered',
+                [System.Management.Automation.ErrorCategory]::ObjectNotFound, $VaultName))
     }
 
     try {

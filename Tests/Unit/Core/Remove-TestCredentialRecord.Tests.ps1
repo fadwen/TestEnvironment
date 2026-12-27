@@ -22,7 +22,7 @@ AfterAll {
     # so that the file the shuffle runs next does not meet them.
     InModuleScope TestEnvironment {
         Remove-Variable -Scope Script -ErrorAction SilentlyContinue -Name @(
-            'Asked', 'RecordPath'
+            'Asked', 'RecordPath', 'RemoveVaultSecret'
         )
     }
 }
@@ -77,7 +77,7 @@ Describe 'Remove-TestCredentialRecord' -Tag 'Unit', 'Destructive', 'Safety' {
 
         It 'removes the record when the secret is already gone' {
             InModuleScope TestEnvironment {
-                # Remove-TestVaultSecret answers a secret or a vault that is not there with $false.
+                # Remove-TestVaultSecret answers a secret that is not in its vault with $false.
                 Mock Remove-TestVaultSecret { $false }
 
                 $removal = Remove-TestCredentialRecord -Path $script:RecordPath -Confirm:$false
@@ -175,6 +175,24 @@ Describe 'Remove-TestCredentialRecord' -Tag 'Unit', 'Destructive', 'Safety' {
                 $caught.Exception.InnerException.Message | Should-Be 'The SecretStore vault could not be read.'
                 $caught.TargetObject | Should-HaveType 'TestEnvironment.CredentialRecordRemoval'
                 @($caught.TargetObject.Removed) | Should-BeCollection -Count 0
+                [System.IO.File]::Exists($script:RecordPath) | Should-BeTrue
+            }
+        }
+
+        It 'keeps the record of a secret whose vault is not registered, and says how to reach it' {
+            InModuleScope TestEnvironment {
+                # The real function, with a lookup that finds no vault.
+                $script:RemoveVaultSecret = Get-Command -Name Remove-TestVaultSecret -CommandType Function
+                Mock Remove-TestVaultSecret { & $script:RemoveVaultSecret @PesterBoundParameters }
+                Mock Get-Module { 'installed' } -ParameterFilter { $ListAvailable }
+                Mock Import-Module { }
+                Mock Get-TestSecretVault { }
+
+                $removeArgs = @{ Path = $script:RecordPath; Confirm = $false; ErrorAction = 'Continue' }
+                { Remove-TestCredentialRecord @removeArgs } |
+                    Should-Throw -FullyQualifiedErrorId 'TestCredentialSecretNotRemoved,*' -ExceptionMessage (
+                        "*'key' in 'Lab'*was kept*not registered*Register-SecretVault -Name 'Lab'*")
+
                 [System.IO.File]::Exists($script:RecordPath) | Should-BeTrue
             }
         }

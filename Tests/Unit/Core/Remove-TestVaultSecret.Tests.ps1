@@ -2,10 +2,10 @@
 
 <#
     Remove-TestVaultSecret is what the Okta, Authentik, FreeIPA and OneLogin teardowns call to
-    delete a service credential from a SecretStore vault. A secret that is already gone, in a
-    vault that is registered or not, is the end state a teardown wants and is not an error. A
-    vault lookup that failed is something else: the secret may still be there, so the caller has
-    to hear about it.
+    delete a service credential from a SecretStore vault. A secret that is already gone from its
+    vault is the end state a teardown wants and is not an error. A vault lookup that failed, or a
+    vault that is not registered, is something else: the secret may still be there, so the caller
+    has to hear about it.
 #>
 
 BeforeAll {
@@ -76,17 +76,6 @@ Describe 'Remove-TestVaultSecret' -Tag 'Unit', 'Destructive', 'Safety' {
             }
         }
 
-        It 'removes nothing and reports no error when the vault is not registered' {
-            InModuleScope TestEnvironment {
-                Mock Get-TestSecretVault { }
-
-                $removed = Remove-TestVaultSecret -VaultName 'Lab' -SecretName 'key' -Confirm:$false -ErrorAction Stop
-
-                $removed | Should-BeFalse
-                Should-NotInvoke Remove-Secret
-            }
-        }
-
         It 'removes nothing when the secret is already gone' {
             InModuleScope TestEnvironment {
                 Mock Get-SecretInfo { }
@@ -117,6 +106,18 @@ Describe 'Remove-TestVaultSecret' -Tag 'Unit', 'Destructive', 'Safety' {
                 { Remove-TestVaultSecret -VaultName 'Lab' -SecretName 'key' -Confirm:$false } |
                     Should-Throw -FullyQualifiedErrorId 'TestSecretManagementNotInstalled,*' -ExceptionMessage (
                         "*'key'*'Lab'*SecretManagement is not installed*")
+                Should-NotInvoke Remove-Secret
+            }
+        }
+
+        It 'ends with an error, and not with nothing to remove, when the vault is not registered' {
+            InModuleScope TestEnvironment {
+                Mock Get-TestSecretVault { }
+
+                { Remove-TestVaultSecret -VaultName 'Lab' -SecretName 'key' -Confirm:$false } |
+                    Should-Throw -FullyQualifiedErrorId 'TestSecretVaultNotRegistered,*' -ExceptionMessage (
+                        "*'Lab' is not registered*'key' can still be in the store*Register-SecretVault -Name 'Lab'*")
+                Should-NotInvoke Unlock-TestSecretStore
                 Should-NotInvoke Remove-Secret
             }
         }
