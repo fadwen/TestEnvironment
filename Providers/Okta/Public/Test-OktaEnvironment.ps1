@@ -7,8 +7,9 @@ function Test-OktaEnvironment {
         trusted origins and event hooks the module owns in the connected org, the same way
         teardown finds them, and compares them with the seed files: every seeded login, group
         name, application label and object name should be present, nothing the module owns should be there that
-        the data does not describe, every display name should match the data by codepoint, and
-        every membership a group row lists should hold.
+        the data does not describe, every display name should match the data by codepoint, every
+        user should have the manager the data names, by login and by name, and every membership a
+        group row lists should hold.
 
         Names are compared ordinally, not with -eq, because a decomposed and a precomposed name are
         equal to -eq and different on the wire; a name that came back mangled is the fault this
@@ -83,6 +84,34 @@ function Test-OktaEnvironment {
         }
     }
     $checks.Add((New-TestEnvironmentCheck -Name 'User display names' -Compared $compared -Mismatch @($mismatch)))
+
+    # Okta keeps a manager in two attributes that nothing ties together, the login in managerId and the
+    # name in manager. The seed writes both, so a pair holds both. Okta folds the case of a login and not
+    # of a name, so the logins are folded here and the pairs are compared exactly.
+    $displayNameByLogin = @{}
+    foreach ($row in $userRows) { $displayNameByLogin[$row.LoginPrefix] = $row.DisplayName }
+    $managerPair = {
+        param([string]$login, [string]$managerId, $manager)
+        '{0} <- {1} ({2})' -f $login.ToLowerInvariant(), $managerId.ToLowerInvariant(), $manager
+    }
+    $pairs = @{
+        Expected = @(foreach ($row in $userRows) {
+                if (-not $row.ManagerLoginPrefix) { continue }
+                $managerName = $displayNameByLogin[$row.ManagerLoginPrefix]
+                & $managerPair (& $loginOf $row.LoginPrefix) (& $loginOf $row.ManagerLoginPrefix) $managerName
+            })
+        Found = @(foreach ($user in $users) {
+                # Okta can leave out an attribute that has no value.
+                $managerId, $manager = foreach ($name in 'managerId', 'manager') {
+                    $property = $user.profile.PSObject.Properties[$name]
+                    if ($null -ne $property) { [string]$property.Value } else { '' }
+                }
+                if (-not ($managerId -or $manager)) { continue }
+                & $managerPair $user.profile.login $managerId $manager
+            })
+        MissingOnly = $true
+    }
+    $checks.Add((New-TestEnvironmentCheck -Name 'User managers' @pairs))
 
     # --- Groups and applications -----------------------------------------------------------
     $groupRows = & $read 'OktaGroups.csv'

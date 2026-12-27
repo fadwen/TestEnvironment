@@ -21,6 +21,7 @@ $script:OktaRepairStep = @{
     Step = @{
         'Users' = 'Users'
         'User display names' = 'Users'
+        'User managers' = 'Users'
         'Groups' = 'Groups'
         'Group memberships' = 'Groups'
         'Applications' = 'Apps'

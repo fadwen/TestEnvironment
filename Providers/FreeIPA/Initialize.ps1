@@ -33,6 +33,7 @@ $script:FreeIPARepairStep = @{
         'Staged users' = 'Users'
         'Preserved users' = 'Users'
         'User display names' = 'Users'
+        'User managers' = 'Users'
         'Groups' = 'Groups'
         'Group memberships' = 'Users'
         'Hosts' = 'Hosts'

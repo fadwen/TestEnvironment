@@ -54,7 +54,14 @@ Describe 'Test-AuthentikEnvironment' -Tag 'Unit', 'Public' {
             # is what a user row names in its Groups column.
             $script:Fixture = @{
                 Users = [System.Collections.Generic.List[object]]@($userRows | ForEach-Object {
-                        [PSCustomObject]@{ pk = "u-$($_.Username)"; username = $_.Username; name = $_.Name; path = 'zz-test'; groups = @($_.Groups -split ';' | Where-Object { $_ }) }
+                        [PSCustomObject]@{
+                            pk = "u-$($_.Username)"
+                            username = $_.Username
+                            name = $_.Name
+                            path = 'zz-test'
+                            attributes = [PSCustomObject]@{ labSeedTag = 'ZZ-TEST-seed'; labManager = $_.Manager }
+                            groups = @($_.Groups -split ';' | Where-Object { $_ })
+                        }
                     })
                 Groups = [System.Collections.Generic.List[object]]@($groupRows | ForEach-Object {
                         [PSCustomObject]@{ pk = $_.Name; name = 'ZZ-TEST-{0}' -f $_.DisplayName }
@@ -86,6 +93,8 @@ Describe 'Test-AuthentikEnvironment' -Tag 'Unit', 'Public' {
 
                 ($result.Checks | Where-Object { $_.Name -eq 'Users' }).Expected | Should-Be $script:UserRows.Count
                 ($result.Checks | Where-Object { $_.Name -eq 'Group memberships' }).Expected | Should-Be $script:ExpectedPairs
+                $managed = @($script:UserRows | Where-Object { $_.Manager })
+                ($result.Checks | Where-Object { $_.Name -eq 'User managers' }).Expected | Should-Be $managed.Count
 
                 $flows = $result.Checks | Where-Object { $_.Name -eq 'Flows' }
                 $flows.Kind | Should-Be 'Count'
@@ -115,6 +124,38 @@ Describe 'Test-AuthentikEnvironment' -Tag 'Unit', 'Public' {
                 @($names.Missing).Count | Should-Be 1
                 $names.Missing[0] | Should-MatchString '^jnino:'
                 @(($result.Checks | Where-Object { $_.Name -eq 'Groups' }).Unexpected) | Should-BeCollection @('ZZ-TEST-Stray')
+            }
+        }
+
+        It 'reads a user without a manager under strict mode' {
+            InModuleScope TestEnvironment {
+                Set-StrictMode -Version Latest
+                $user = @($script:Fixture.Users | Where-Object { -not $_.attributes.labManager })[0]
+                $user.attributes.PSObject.Properties.Remove('labManager')
+
+                $result = Test-AuthentikEnvironment -SkipMembership -Quiet
+
+                $result.Passed | Should-BeTrue
+            }
+        }
+
+        It 'names each user who has no manager or another than the data names' {
+            InModuleScope TestEnvironment {
+                $managed = @($script:Fixture.Users | Where-Object { $_.attributes.labManager })
+                $none, $empty, $other = $managed[0, 1, 2]
+                $expected = @(foreach ($user in $none, $empty, $other) {
+                        '{0} <- {1}' -f $user.username, $user.attributes.labManager
+                    })
+                $none.attributes.PSObject.Properties.Remove('labManager')
+                $empty.attributes.labManager = ''
+                $other.attributes.labManager = 'somebody-else'
+
+                $result = Test-AuthentikEnvironment -Quiet
+
+                $failed = @($result.Checks | Where-Object { $_.Passed -eq $false })
+                $failed.Name | Should-BeCollection @('User managers')
+                @($failed[0].Missing) | Should-BeCollection $expected -IgnoreOrder
+                @($failed[0].Unexpected) | Should-BeCollection -Count 0
             }
         }
 

@@ -21,6 +21,7 @@ $script:AuthentikRepairStep = @{
     Step = @{
         'Users' = 'Users'
         'User names' = 'Users'
+        'User managers' = 'Users'
         'Groups' = 'Groups'
         'Group memberships' = 'Users'
         'Applications' = 'Applications'

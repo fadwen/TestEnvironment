@@ -49,8 +49,20 @@ Describe 'Test-OktaEnvironment' -Tag 'Unit', 'Public' {
             $appRows = @(Import-Csv -Path (Join-Path -Path $DataPath -ChildPath 'OktaApps.csv') -Encoding UTF8)
 
             # The org as the seed builds it.
+            $nameOf = @{}
+            foreach ($row in $userRows) { $nameOf[$row.LoginPrefix] = $row.DisplayName }
             $script:Users = [System.Collections.Generic.List[object]]@($userRows | ForEach-Object {
-                    [PSCustomObject]@{ id = "u-$($_.LoginPrefix)"; profile = [PSCustomObject]@{ login = '{0}@oktalab.example.com' -f $_.LoginPrefix; displayName = $_.DisplayName } }
+                    $userProfile = [PSCustomObject]@{
+                        login = '{0}@oktalab.example.com' -f $_.LoginPrefix
+                        displayName = $_.DisplayName
+                        managerId = $null
+                        manager = $null
+                    }
+                    if ($_.ManagerLoginPrefix) {
+                        $userProfile.managerId = '{0}@oktalab.example.com' -f $_.ManagerLoginPrefix
+                        $userProfile.manager = $nameOf[$_.ManagerLoginPrefix]
+                    }
+                    [PSCustomObject]@{ id = "u-$($_.LoginPrefix)"; profile = $userProfile }
                 })
             $script:Groups = [System.Collections.Generic.List[object]]@($groupRows | ForEach-Object {
                     [PSCustomObject]@{ id = "g-$($_.Name)"; profile = [PSCustomObject]@{ name = 'OKTALAB-{0}' -f $_.DisplayName; description = 'x [ZZ-TEST-seed]' } }
@@ -125,6 +137,8 @@ Describe 'Test-OktaEnvironment' -Tag 'Unit', 'Public' {
                 $users.Expected | Should-Be $script:UserRows.Count
                 $users.Found | Should-Be $script:UserRows.Count
                 ($result.Checks | Where-Object { $_.Name -eq 'Group memberships' }).Expected | Should-Be $script:ExpectedPairs
+                $managed = @($script:UserRows | Where-Object { $_.ManagerLoginPrefix })
+                ($result.Checks | Where-Object { $_.Name -eq 'User managers' }).Expected | Should-Be $managed.Count
 
                 Should-Invoke Get-OktaSeededUser -Times 1 -Exactly -ParameterFilter { $Prefix -eq 'OKTALAB' -and $EmailDomain -eq 'oktalab.example.com' }
                 Should-Invoke Get-OktaSeededGroup -Times 1 -Exactly -ParameterFilter { $SeedMarker -eq '[ZZ-TEST-seed]' }
@@ -159,6 +173,62 @@ Describe 'Test-OktaEnvironment' -Tag 'Unit', 'Public' {
 
                 $groups = $result.Checks | Where-Object { $_.Name -eq 'Groups' }
                 @($groups.Unexpected) | Should-BeCollection @('OKTALAB-Stray')
+            }
+        }
+
+        It 'compares <Attribute> <Rule>' -ForEach @(
+            @{ Attribute = 'managerId'; Rule = 'without regard to case'; Change = 'Upper'; Passed = $true }
+            @{ Attribute = 'manager'; Rule = 'with its case'; Change = 'Upper'; Passed = $false }
+            @{ Attribute = 'manager'; Rule = 'by codepoint'; Change = 'Decompose'; Passed = $false }
+        ) {
+            $parameters = @{ Attribute = $Attribute; Change = $Change; Passed = $Passed }
+            InModuleScope TestEnvironment -Parameters $parameters {
+                param($Attribute, $Change, $Passed)
+                # The manager whose name has accents.
+                $user = @($script:Users | Where-Object { $_.profile.managerId -like 'jnino@*' })[0]
+                $value = $user.profile.$Attribute
+                $user.profile.$Attribute = if ($Change -eq 'Upper') {
+                    $value.ToUpperInvariant()
+                } else {
+                    $value.Normalize([System.Text.NormalizationForm]::FormD)
+                }
+
+                $result = Test-OktaEnvironment -Quiet
+
+                ($result.Checks | Where-Object { $_.Name -eq 'User managers' }).Passed | Should-Be $Passed
+            }
+        }
+
+        It 'reads a user without a manager under strict mode' {
+            InModuleScope TestEnvironment {
+                Set-StrictMode -Version Latest
+                $user = @($script:Users | Where-Object { -not $_.profile.managerId })[0]
+                foreach ($name in 'managerId', 'manager') { $user.profile.PSObject.Properties.Remove($name) }
+
+                $result = Test-OktaEnvironment -SkipMembership -Quiet
+
+                $result.Passed | Should-BeTrue
+            }
+        }
+
+        It 'names each user who has no manager, or another than the data names by login or by name' {
+            InModuleScope TestEnvironment {
+                $managed = @($script:Users | Where-Object { $_.profile.managerId })
+                $none, $otherLogin, $otherName = $managed[0, 1, 2].profile
+                $expected = @(foreach ($item in $none, $otherLogin, $otherName) {
+                        '{0} <- {1} ({2})' -f $item.login, $item.managerId, $item.manager
+                    })
+                $none.managerId = $null
+                $none.manager = $null
+                $otherLogin.managerId = 'somebody-else@oktalab.example.com'
+                $otherName.manager = 'Somebody Else'
+
+                $result = Test-OktaEnvironment -Quiet
+
+                $failed = @($result.Checks | Where-Object { $_.Passed -eq $false })
+                $failed.Name | Should-BeCollection @('User managers')
+                @($failed[0].Missing) | Should-BeCollection $expected -IgnoreOrder
+                @($failed[0].Unexpected) | Should-BeCollection -Count 0
             }
         }
 

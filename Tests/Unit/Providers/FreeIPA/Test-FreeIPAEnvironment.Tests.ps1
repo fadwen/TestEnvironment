@@ -43,16 +43,19 @@ Describe 'Test-FreeIPAEnvironment' -Tag 'Unit', 'Public' {
         InModuleScope TestEnvironment -Parameters @{ DataPath = $script:DataPath } {
             param($DataPath)
             Mock Write-TestMessage { }
-            Mock Get-FreeIPAConnection { @{ BaseUrl = 'https://ipa.example.com'; Prefix = 'ZZ-TEST-'; AuthType = 'ServiceAccount' } }
+            Mock Get-FreeIPAConnection {
+                @{
+                    BaseUrl = 'https://ipa.example.com'
+                    Prefix = 'ZZ-TEST-'
+                    AuthType = 'ServiceAccount'
+                    Domain = 'ipa.example.com'
+                }
+            }
             Mock Get-FreeIPASeedMarker {
                 [PSCustomObject]@{ Prefix = 'ZZ-TEST-'; NamePrefix = 'zz-test-'; Tag = 'ZZ-TEST-seed'; Marker = '[ZZ-TEST-seed]'; Attribute = 'userclass' }
             }
-            # The naming rule, as one deterministic function the fixture and the verifier share.
-            Mock Resolve-FreeIPASeedName {
-                if ($Kind -eq 'Host') { return 'zz-test-{0}.zz-test-lab.ipa.example.com' -f $Key.ToLowerInvariant() }
-                'zz-test-{0}' -f $Key.ToLowerInvariant()
-            }
-
+            # Resolve-FreeIPASeedName is the real one. It only builds a string, and the realm below spells
+            # out what it has to give.
             $userRows = @(Import-Csv -Path (Join-Path -Path $DataPath -ChildPath 'FreeIPAUsers.csv') -Encoding UTF8)
             $groupRows = @(Import-Csv -Path (Join-Path -Path $DataPath -ChildPath 'FreeIPAGroups.csv') -Encoding UTF8)
             $hostRows = @(Import-Csv -Path (Join-Path -Path $DataPath -ChildPath 'FreeIPAHosts.csv') -Encoding UTF8)
@@ -61,6 +64,7 @@ Describe 'Test-FreeIPAEnvironment' -Tag 'Unit', 'Public' {
                 [PSCustomObject]@{
                     uid = @($row.Username)
                     displayname = @($row.DisplayName)
+                    manager = @($row.Manager | Where-Object { $_ })
                     userclass = @('ZZ-TEST-seed', $row.Class)
                     memberof_group = @($row.Groups -split ';' | Where-Object { $_ } | ForEach-Object { 'zz-test-{0}' -f $_.ToLowerInvariant() })
                 }
@@ -106,6 +110,8 @@ Describe 'Test-FreeIPAEnvironment' -Tag 'Unit', 'Public' {
                 ($result.Checks | Where-Object { $_.Name -eq 'Users' }).Expected | Should-Be $script:ActiveRows.Count
                 ($result.Checks | Where-Object { $_.Name -eq 'Staged users' }).Expected | Should-Be $script:StagedRows.Count
                 ($result.Checks | Where-Object { $_.Name -eq 'Hostgroup memberships' }).Passed | Should-BeTrue
+                $managed = @($script:ActiveRows + $script:StagedRows | Where-Object { $_.Manager })
+                ($result.Checks | Where-Object { $_.Name -eq 'User managers' }).Expected | Should-Be $managed.Count
 
                 $rules = $result.Checks | Where-Object { $_.Name -eq 'HbacRules' }
                 $rules.Found | Should-Be 1
@@ -114,6 +120,10 @@ Describe 'Test-FreeIPAEnvironment' -Tag 'Unit', 'Public' {
                 # The detail read is what carries display names and memberships.
                 Should-Invoke Get-FreeIPASeededObject -Times 1 -Exactly -ParameterFilter { $Type -eq 'Users' -and $Detail }
                 Should-Invoke Get-FreeIPASeededObject -Times 1 -Exactly -ParameterFilter { $Type -eq 'Hosts' -and $Detail }
+                # And managers, which a plain listing of the staged users leaves out.
+                Should-Invoke Get-FreeIPASeededObject -Times 1 -Exactly -ParameterFilter {
+                    $Type -eq 'StagedUsers' -and $Detail
+                }
             }
         }
 
@@ -137,6 +147,47 @@ Describe 'Test-FreeIPAEnvironment' -Tag 'Unit', 'Public' {
                 @($names.Missing).Count | Should-Be 1
                 $names.Missing[0] | Should-MatchString '^jnino:'
                 @(($result.Checks | Where-Object { $_.Name -eq 'Groups' }).Unexpected) | Should-BeCollection @('zz-test-stray')
+            }
+        }
+
+        It 'reads a user without a manager under strict mode' {
+            InModuleScope TestEnvironment {
+                Set-StrictMode -Version Latest
+                $user = @($script:Fixture.Users | Where-Object { @($_.manager).Count -eq 0 })[0]
+                $user.PSObject.Properties.Remove('manager')
+
+                $result = Test-FreeIPAEnvironment -SkipMembership -Quiet
+
+                $result.Passed | Should-BeTrue
+            }
+        }
+
+        It 'names each user, active or staged, who has no manager or another than the data names' {
+            InModuleScope TestEnvironment {
+                $managed = @($script:Fixture.Users | Where-Object { @($_.manager).Count -gt 0 })
+                $none, $other = $managed[0, 1]
+                $staged = $script:Fixture.StagedUsers[0]
+                $expected = @(foreach ($user in $none, $other, $staged) {
+                        '{0} <- {1}' -f $user.uid[0], $user.manager[0]
+                    })
+                $none.PSObject.Properties.Remove('manager')
+                $other.manager = @('somebody-else')
+                $staged.manager = @()
+
+                $result = Test-FreeIPAEnvironment -Quiet
+
+                $failed = @($result.Checks | Where-Object { $_.Passed -eq $false })
+                $failed.Name | Should-BeCollection @('User managers')
+                @($failed[0].Missing) | Should-BeCollection $expected -IgnoreOrder
+                @($failed[0].Unexpected) | Should-BeCollection -Count 0
+            }
+        }
+
+        It 'does not judge the manager of a preserved user, whom the seed never writes to again' {
+            InModuleScope TestEnvironment {
+                foreach ($user in $script:Fixture.PreservedUsers) { $user.manager = @() }
+
+                (Test-FreeIPAEnvironment -Quiet).Passed | Should-BeTrue
             }
         }
 
