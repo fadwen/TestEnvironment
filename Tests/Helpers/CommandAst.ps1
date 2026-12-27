@@ -1700,9 +1700,8 @@ function Get-TestUnguardedCall {
         param($value)
         $value -is "$language.StringConstantExpressionAst" -and $value.Value -eq 'Stop'
     }
-    $calls = $Ast.FindAll({
-            param($node) $node -is "$language.CommandAst" -and $node.GetCommandName() -eq $Name
-        }, $true)
+    $calls = @($Ast.FindAll({ param($node) $node -is "$language.CommandAst" }, $true) |
+            Where-Object { $_.GetCommandName() -eq $Name })
 
     foreach ($call in $calls) {
         $child = $call
