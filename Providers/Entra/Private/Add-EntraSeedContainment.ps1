@@ -4,9 +4,9 @@ function Add-EntraSeedContainment {
         Places seeded objects of one type in the administrative unit of that type
 
     .DESCRIPTION
-        The last thing each seed step does. It looks up the administrative unit that the seed made for the
-        type and places the objects in it. A unit that does not exist is a warning, because teardown finds
-        the objects by their prefix as well.
+        Places the objects for each seed step that has any to place. It looks up the administrative unit that
+        the seed made for the type and places the objects in it. A unit that does not
+        exist is a warning, because teardown finds the objects by their prefix as well.
 
         A lookup that Graph refuses ends the function with one error. A step calls it in a try and writes
         that error after its own result, so that what it created and what it had kept until then is not lost.

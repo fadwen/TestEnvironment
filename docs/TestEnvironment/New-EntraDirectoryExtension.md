@@ -61,8 +61,11 @@ Graph can answer a creation with success and lose the attribute a few seconds la
 of the directory each took a part of them. So a run that creates any waits for the directory to settle,
 creates the lost ones again, and goes on until all of them exist. On a new schema application that
 takes some minutes. An attribute that is lost in every round, one that Graph refuses to create again,
-and one that is still not available to write to after some minutes are each named in an error, which is
-written after the result.
+and one that is still not available to write to after some minutes are each named in an error.
+
+Every error is written once the step's work and its result are done, also under -ErrorAction Stop.
+The first error then ends the command: a pipeline or -OutVariable has the result by then, while a
+variable assigned from the call is not assigned.
 
 The number in a value such as BADGE-12 is the object's row in the seed data, so a second run, or a repair
 that puts one object back, writes the same values as the first.
