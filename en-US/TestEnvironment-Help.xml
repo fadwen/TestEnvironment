@@ -34,6 +34,10 @@ between two directories is the finding a hybrid match would trip over, and it is
 command judges. Whether the account is enabled is compared and reported without a verdict, because
 the seed hangs different states on the same person in different providers on purpose.
 
+The external identities of an Entra tenant are left out: they are neither compared nor counted, because
+no other provider seeds them. One is known by its type, or by the #EXT# in the login of a guest who was
+converted to a member.
+
 Both providers must be connected in this session. Connect-TestEnvironment keeps one active for the
 other commands, but every provider keeps its own connection, so connecting to a second does not drop
 the first.</maml:para>
@@ -20752,7 +20756,8 @@ of them and the groups they apply to are reported missing. A domain that was see
 
 On Entra that includes the directory extensions, the values that the seed gives every user, every
 group and every guest that is there, and the six that only the first nine users get. A tenant that was
-seeded with `-Skip DirectoryExtensions` fails those checks.
+seeded with `-Skip DirectoryExtensions` fails those checks. The guests are counted and not named. A user
+is one by type, or by the #EXT# in the login, which a guest who was converted to a member keeps.
 
 Memberships are judged on what is missing only. A dynamic group, a group rule and an automember
 rule each add members the data never lists, and that is not a fault. Identifiers a directory folds -

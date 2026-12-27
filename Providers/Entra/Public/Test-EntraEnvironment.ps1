@@ -105,8 +105,9 @@ function Test-EntraEnvironment {
     $guestRows = @(Get-EntraSeedData -Name EntraGuestUsers)
     $userProperty = @(@($userExtensions) + @($coreExtensions) | ForEach-Object { & $fullNameOf $_ })
     $allUsers = @(Get-EntraSeededObject -Type Users -Property $userProperty -Connection $connection)
-    $members = @($allUsers | Where-Object { $_.userType -ne 'Guest' })
-    $guests = @($allUsers | Where-Object { $_.userType -eq 'Guest' })
+    # One guest is a member of the tenant by its type and one has an ordinary UPN.
+    $members = @($allUsers | Where-Object { -not (Test-EntraExternalUser -User $_) })
+    $guests = @($allUsers | Where-Object { Test-EntraExternalUser -User $_ })
 
     $expected = @($userRows | ForEach-Object { & $upnOf $_.Key })
     $found = @($members | ForEach-Object { [string]$_.userPrincipalName })
@@ -180,12 +181,8 @@ function Test-EntraEnvironment {
             }
         }
         # The guests that are there. One that is not is counted above, and its invitation can have been
-        # refused by the tenant's policy. One of them is invited as a member and one is created here as a
-        # guest, so neither the type nor the #EXT# of an invited UPN finds them all.
-        $external = @($allUsers | Where-Object {
-                $_.userType -eq 'Guest' -or ([string]$_.userPrincipalName).Contains('#EXT#')
-            })
-        foreach ($guest in $external) {
+        # refused by the tenant's policy.
+        foreach ($guest in $guests) {
             foreach ($name in $userExtensions) {
                 $compared++
                 if (-not (& $hasValue $guest $name)) { '{0}: no {1}' -f $guest.userPrincipalName, $name }

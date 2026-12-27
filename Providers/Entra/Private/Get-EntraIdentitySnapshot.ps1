@@ -3,8 +3,8 @@ function Get-EntraIdentitySnapshot {
     .SYNOPSIS
         Reads the tenant's seeded members as identities for Compare-TestEnvironment
     .DESCRIPTION
-        The users teardown would find, guests left out because an invited guest's login is
-        minted by Entra and matches nothing anywhere else. The key is the UPN's local part with
+        The users teardown would find, without the external identities: the login of an invited one is
+        minted by Entra, and none of them is in another provider. The key is the UPN's local part with
         the seed prefix stripped, so ZZ-TEST-jnino@lab.example.com is jnino, which is what every
         other provider that keeps the shared logins calls the same person.
     .INPUTS
@@ -22,7 +22,7 @@ function Get-EntraIdentitySnapshot {
     $connection = Get-EntraConnection
     $marker = Get-EntraSeedMarker -Connection $connection
     $identities = foreach ($user in @(Get-EntraSeededObject -Type Users -Connection $connection)) {
-        if ($user.userType -eq 'Guest') { continue }
+        if (Test-EntraExternalUser -User $user) { continue }
         $login = [string]$user.userPrincipalName
         $local = ($login -split '@', 2)[0]
         if ($local.StartsWith($marker.Prefix, [StringComparison]::OrdinalIgnoreCase)) { $local = $local.Substring($marker.Prefix.Length) }

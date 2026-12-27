@@ -404,6 +404,11 @@ All notable changes to this module are recorded here. Format follows
 
 ### Fixed
 
+- **`Test-TestEnvironment -Provider Entra` counts the guest that is a member.** One of the four seeded guests is
+  converted to a member on purpose, and the verification told guests from users by their type alone. In a
+  tenant that accepts the invitations it named that guest as an unexpected user and found one guest too
+  few, which no repair could put right. `Compare-TestEnvironment` took it for an employee as well. (#454)
+
 - **An Entra seed keeps all ten directory extensions.** Graph answered every creation on a new schema
   application with success and kept one to five of the ten, so a first seed left the others out with a
   warning, and one that was lost late cost every object all its values. The step now waits until the

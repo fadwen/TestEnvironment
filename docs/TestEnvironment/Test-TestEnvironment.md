@@ -51,7 +51,8 @@ of them and the groups they apply to are reported missing. A domain that was see
 
 On Entra that includes the directory extensions, the values that the seed gives every user, every
 group and every guest that is there, and the six that only the first nine users get. A tenant that was
-seeded with `-Skip DirectoryExtensions` fails those checks.
+seeded with `-Skip DirectoryExtensions` fails those checks. The guests are counted and not named. A user
+is one by type, or by the #EXT# in the login, which a guest who was converted to a member keeps.
 
 Memberships are judged on what is missing only. A dynamic group, a group rule and an automember
 rule each add members the data never lists, and that is not a fault. Identifiers a directory folds -
