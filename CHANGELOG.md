@@ -414,7 +414,8 @@ All notable changes to this module are recorded here. Format follows
   external identities belong to a group, and a tenant that had lost those memberships passed.
   `Repair-TestEnvironment` lost them itself when it put a deleted group back without the guest. They are a
   check of their own, `Guest memberships`, for the guests that are there, and a repair of it runs the guest
-  step. (#463)
+  step. With `-SkipMembership` a repair does not read them, so a group it puts back stays without its
+  guests, as the help says. (#463)
 
 - **The Entra seed no longer takes a user that Graph refuses to look up for one that does not exist.** A
   Conditional Access policy was then created without its excluded user, and a licence, an eligibility or
@@ -425,7 +426,10 @@ All notable changes to this module are recorded here. Format follows
   read. An external identity that cannot be looked up is not created either, because that
   could make a second one. A failed look for the service principal of an application that exists is an
   error now too. The Conditional Access, role eligibility and licence steps now write their
-  errors after their result, so under `-ErrorAction Stop` they finish their work first. (#466)
+  errors after their result, so under `-ErrorAction Stop` they finish their work first. Those three and the
+  application step also end when Graph refuses the listing of what exists. Called on their own with
+  `-ErrorAction SilentlyContinue`, they took it for an empty tenant and created every policy and
+  application a second time. (#466)
 
 - **`Repair-TestEnvironment` no longer reports an Entra tenant as not repaired because the directory was
   behind.** It verified as soon as its steps had ended, and Entra can answer from a copy that does not have

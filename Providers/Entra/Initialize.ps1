@@ -27,12 +27,12 @@ $script:EntraRepairStep = @{
         'Directory extension values' = 'DirectoryExtensions'
     }
     Always = @('AdministrativeUnits', 'Containment')
-    # Seconds before each further look at a check that fails right after a repair. Graph answers a read
+    # Seconds before each further look at a check that fails right after a repair or a seed. Graph answers a read
     # from any copy of the directory. Measured on a tenant: one missed a value that had just been
     # written, and 30 seconds later it was there.
     LateReadDelay = @(10, 20, 30, 60)
     # The checks that -SkipMembership leaves out. They are the costly ones, so a further look reads them
-    # only when one of them is what still fails.
+    # only when one of them still fails, or the check that MembershipOf names for it.
     MembershipCheck = @('Group memberships', 'Guest memberships')
     # A membership check that judges only the objects another check has found. When that one is behind,
     # the memberships are read with it, or those of a guest who appears late would never be judged.
@@ -40,8 +40,9 @@ $script:EntraRepairStep = @{
     # The errors of the seed steps after which a check cannot pass, whatever time does: what it looks for
     # was not written. The step that wrote the error can be another than the one that owns the check: a
     # user who was not created also has no manager, no membership and no value. Any other error, such as
-    # one about a tag or an administrative unit, says nothing about the check. An error that is not here
-    # only costs the wait.
+    # one about a tag or an administrative unit, says nothing about the check. Nor does one about a lookup
+    # that failed: the object, or its membership, can be there from before. An error that is not here only
+    # costs the wait.
     SettledBy = & {
         $noUser = @('EntraUserNotCreated', 'EntraUserUpnTaken')
         $noGroup = @(
@@ -50,22 +51,15 @@ $script:EntraRepairStep = @{
             'EntraGroupRuleMissing'
             'EntraGroupRuleNotScoped'
         )
-        $noMember = @('EntraGroupMembershipNotAdded', 'EntraGroupUserLookupFailed')
-        # A guest that was not created is in no check but the count of the guests. One that could not be
-        # looked up may exist, and the step wrote nothing for it.
-        $noGuestMember = @(
-            'EntraGuestLookupFailed'
-            'EntraGuestGroupLookupFailed'
-            'EntraGuestMembershipNotAdded'
-        )
         $noValue = @('EntraExtensionNotAvailable', 'EntraExtensionValuesNotWritten')
         @{
             'Users' = $noUser
             'User managers' = $noUser + 'EntraUserManagerNotSet'
-            'Guests' = @('EntraGuestNotCreated', 'EntraGuestLookupFailed')
+            'Guests' = @('EntraGuestNotCreated')
             'Groups' = $noGroup
-            'Group memberships' = $noUser + $noGroup + $noMember
-            'Guest memberships' = $noGroup + $noGuestMember
+            'Group memberships' = $noUser + $noGroup + 'EntraGroupMembershipNotAdded'
+            # A guest that was not created is in no check but the count of the guests.
+            'Guest memberships' = $noGroup + 'EntraGuestMembershipNotAdded'
             'Applications' = @('EntraApplicationNotCreated')
             'Directory extensions' = @('EntraExtensionNotCreated', 'EntraExtensionNotKept')
             'Directory extension values' = $noUser + $noGroup + $noValue
