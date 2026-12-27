@@ -944,7 +944,7 @@ Describe 'The repair map' -Tag 'Unit', 'Contract' {
         }
     }
 
-    It 'the <Name> provider''s repair map says what a later read needs, if there is one' -ForEach $script:Provider {
+    It 'the <Name> provider''s repair map says what its later reads need, if any' -ForEach $script:Provider {
         $folder = Join-Path -Path $script:ModuleRoot -ChildPath "Providers/$Name/Public"
         $source = @(Get-ChildItem -LiteralPath $folder -File -ErrorAction Stop |
                 ForEach-Object { [System.IO.File]::ReadAllText($_.FullName) }) -join "`n"
