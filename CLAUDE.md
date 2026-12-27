@@ -673,9 +673,13 @@ accounts exist, and no later run gives those a password. Okta's map leaves out t
 its seed has them: only the service app step uses them, and no check belongs to that step. A contract
 test holds each map to the parameters of its seed.
 `LateReadDelay`, on Entra alone, says how often and how long a check that fails right after the repair is
-read again, because Graph can answer from a copy that is behind. A check that has passed is never judged
-again: the next answer can come from an older copy. Waited for is only what time can change, so a stray
-object, or a guest whose invitation the step has just reported as refused, costs no two minutes.
+read again, because Graph can answer from a copy that is behind. A check that has passed stays passed,
+because the next answer can come from an older copy, unless that answer judged more: the display names and
+the extension values are judged on the objects that exist, so they pass while an object is missing. Waited
+for is only what time can change, which `Test-TestLateCheck` alone decides, so a stray object costs no two
+minutes. `SettledBy` names the error ids of a step after which a check cannot pass, such as a refused
+invitation; an error about a tag or a unit is not among them, because it says nothing about the check.
+`MembershipCheck` names what `-SkipMembership` leaves out. A map with the delay has all three.
 `Repair-TestEnvironment.Tests.ps1` reads each verifier's source and fails a map that does not cover
 every judged check, so a new check has to say which step puts it back.
 

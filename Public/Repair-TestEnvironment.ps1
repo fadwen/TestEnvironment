@@ -221,21 +221,24 @@ function Repair-TestEnvironment {
         $after = $verifyCall.Result
         if ($null -ne $verifyCall.Failure) { $passOn.Add($verifyCall.Failure) }
 
-        # A directory that answers from several copies may not show yet what the repair wrote. Waited for
-        # is only what time can change: not an object the data does not describe, not a check no step owns,
-        # and not one whose step has just said what it could not do, such as invite a guest.
+        # A directory that answers from several copies may not show yet what the repair wrote. Waiting
+        # cannot change a check that no step owns, or one whose step has just reported that it could not
+        # write what the check looks for, such as a guest whose invitation was refused.
         $late = @()
+        $settled = @()
         if ($null -ne $after -and $map.ContainsKey('LateReadDelay')) {
-            $failedSteps = @()
+            $errorIds = @()
             if ($null -ne $seedCall.Result -and $seedCall.Result.PSObject.Properties['Steps']) {
-                $failedSteps = @($seedCall.Result.Steps | Where-Object { $_.Status -eq 'Failed' } |
-                        ForEach-Object { $_.Step })
+                $errorIds = @($seedCall.Result.Steps | ForEach-Object { $_.ErrorId })
             }
-            $late = @($after.Checks | Where-Object {
-                    $_.Passed -eq $false -and $map.Step.ContainsKey($_.Name) -and
-                    $failedSteps -notcontains $map.Step[$_.Name] -and
-                    (@($_.Missing).Count -gt 0 -or @($_.Unexpected).Count -eq 0)
-                } | ForEach-Object { $_.Name })
+            $settled = @($after.Checks | ForEach-Object { $_.Name } | Where-Object {
+                    $name = $_
+                    $settledBy = @(if ($map.SettledBy.ContainsKey($name)) { $map.SettledBy[$name] })
+                    -not $map.Step.ContainsKey($name) -or
+                    @($errorIds | Where-Object { $settledBy -contains $_ }).Count -gt 0
+                })
+            $late = @($after.Checks | Where-Object { Test-TestLateCheck -Check $_ -SettledCheck $settled } |
+                    ForEach-Object { $_.Name })
         }
         if ($late.Count -gt 0) {
             $seconds = ($map.LateReadDelay | Measure-Object -Sum).Sum
@@ -244,12 +247,13 @@ function Repair-TestEnvironment {
             Write-TestMessage -Message $line -Type Info
             $lateVerifyArgs = @{
                 Quiet = $true
-                SkipMembership = $SkipMembership -or $late -notcontains 'Group memberships'
+                SkipMembership = ($SkipMembership -or
+                    @($map.MembershipCheck | Where-Object { $late -contains $_ }).Count -eq 0)
                 ErrorAction = 'Stop'
             }
             $lateArgs = @{
                 Verification = $after
-                CheckName = $late
+                SettledCheck = $settled
                 Delay = $map.LateReadDelay
                 Call = { & $verify @lateVerifyArgs }
             }

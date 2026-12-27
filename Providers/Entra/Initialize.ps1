@@ -29,6 +29,27 @@ $script:EntraRepairStep = @{
     # from any copy of the directory. Measured on a tenant: one missed a value that had just been
     # written, and 30 seconds later it was there.
     LateReadDelay = @(10, 20, 30, 60)
+    # The checks that -SkipMembership leaves out. They are the costly ones, so a further look reads them
+    # only when one of them is what still fails.
+    MembershipCheck = @('Group memberships')
+    # The errors of a seed step after which a check cannot pass, whatever time does: what it looks for was
+    # not written. Any other error of the step, such as one about a tag or an administrative unit, says
+    # nothing about the check. An error that is not here only costs the wait.
+    SettledBy = @{
+        'Users' = @('EntraUserNotCreated', 'EntraUserUpnTaken')
+        'User managers' = @('EntraUserManagerNotSet')
+        'Guests' = @('EntraGuestNotCreated')
+        'Groups' = @(
+            'EntraGroupNotCreated'
+            'EntraGroupKindNotSupported'
+            'EntraGroupRuleMissing'
+            'EntraGroupRuleNotScoped'
+        )
+        'Group memberships' = @('EntraGroupMembershipNotAdded', 'EntraGroupUserLookupFailed')
+        'Applications' = @('EntraApplicationNotCreated')
+        'Directory extensions' = @('EntraExtensionNotCreated', 'EntraExtensionNotKept')
+        'Directory extension values' = @('EntraExtensionNotAvailable', 'EntraExtensionValuesNotWritten')
+    }
 }
 
 # A directory extension whose row says core gets a value on this many users, the first rows of

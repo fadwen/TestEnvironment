@@ -398,7 +398,9 @@ Describe 'Repair-TestEnvironment' -Tag 'Unit', 'Public' {
                     $script:ActiveProvider = 'Entra'
                     Mock Start-Sleep { }
                     $script:EntraRead = 0
-                    $script:EntraSteps = @([PSCustomObject]@{ Step = 'Groups'; Status = 'Completed' })
+                    $script:EntraSteps = @(
+                        [PSCustomObject]@{ Step = 'Groups'; Status = 'Completed'; ErrorId = @() }
+                    )
                     Mock New-EntraEnvironment { [PSCustomObject]@{ Steps = $script:EntraSteps } }
                     Mock Test-EntraEnvironment {
                         $script:EntraRead++
@@ -455,18 +457,61 @@ Describe 'Repair-TestEnvironment' -Tag 'Unit', 'Public' {
             }
 
             It 'does not wait for <Case>' -ForEach @(
-                @{ Case = 'an object the data does not describe'; Found = 'a', 'stray'; Status = 'Completed' }
-                @{ Case = 'a check whose step reported an error'; Found = @(); Status = 'Failed' }
+                @{ Case = 'an object the data does not describe'; ErrorId = @()
+                    Check = @{ Name = 'Groups'; Expected = 'a'; Found = 'a', 'stray' }
+                }
+                @{ Case = 'one guest too many'; ErrorId = @()
+                    Check = @{ Name = 'Guests'; FoundCount = 5; ExpectedCount = 4 }
+                }
+                @{ Case = 'a group that Graph refused'; ErrorId = @('EntraGroupNotCreated')
+                    Check = @{ Name = 'Groups'; Expected = 'a'; Found = @() }
+                }
+                @{ Case = 'a guest whose invitation was refused'; ErrorId = @('Other', 'EntraGuestNotCreated')
+                    Check = @{ Name = 'Guests'; FoundCount = 3; ExpectedCount = 4 }
+                }
             ) {
-                InModuleScope TestEnvironment -Parameters @{ Found = $Found; Status = $Status } {
-                    param($Found, $Status)
-                    $script:EntraSteps[0].Status = $Status
-                    $script:Verdicts.Add(@(New-TestEnvironmentCheck -Name 'Groups' -Expected 'a' -Found $Found))
+                InModuleScope TestEnvironment -Parameters @{ CheckArgs = $Check; ErrorId = $ErrorId } {
+                    param($CheckArgs, $ErrorId)
+                    $script:EntraSteps[0].ErrorId = $ErrorId
+                    $script:Verdicts.Add(@(New-TestEnvironmentCheck @CheckArgs))
 
                     (Repair-TestEnvironment).Repaired | Should-BeFalse
 
                     Should-Invoke Start-Sleep -Times 0 -Exactly
                     Should-Invoke Test-EntraEnvironment -Times 2 -Exactly
+                }
+            }
+
+            It 'waits although the step reported <ErrorId>, which says nothing about the check' -ForEach @(
+                @{ ErrorId = 'EntraContainmentFailed' }
+                @{ ErrorId = 'EntraGroupMembershipNotAdded' }
+            ) {
+                InModuleScope TestEnvironment -Parameters @{ ErrorId = $ErrorId } {
+                    param($ErrorId)
+                    $script:EntraSteps[0].Status = 'Failed'
+                    $script:EntraSteps[0].ErrorId = @($ErrorId)
+                    $lost = New-TestEnvironmentCheck -Name 'Groups' -Expected 'a' -Found @()
+                    $there = New-TestEnvironmentCheck -Name 'Groups' -Expected 'a' -Found 'a'
+                    foreach ($check in $lost, $lost, $there) { $script:Verdicts.Add(@($check)) }
+
+                    (Repair-TestEnvironment).Repaired | Should-BeTrue
+
+                    Should-Invoke Start-Sleep -Times 1 -Exactly
+                }
+            }
+
+            It 'stops waiting when the missing object is there and only a stray one is left' {
+                InModuleScope TestEnvironment {
+                    $lost = New-TestEnvironmentCheck -Name 'Groups' -Expected 'a' -Found 'stray'
+                    $there = New-TestEnvironmentCheck -Name 'Groups' -Expected 'a' -Found 'a', 'stray'
+                    foreach ($check in $lost, $lost, $there) { $script:Verdicts.Add(@($check)) }
+
+                    $result = Repair-TestEnvironment
+
+                    $result.Repaired | Should-BeFalse
+                    @($result.After.Checks[0].Missing) | Should-BeCollection -Count 0
+                    @($result.After.Checks[0].Unexpected) | Should-BeCollection @('stray')
+                    Should-Invoke Start-Sleep -Times 1 -Exactly
                 }
             }
 
@@ -896,6 +941,31 @@ Describe 'The repair map' -Tag 'Unit', 'Contract' {
             $left = @('AccountPassword', 'ExportPasswordFile' |
                     Where-Object { $seed.ContainsKey($_) -and $named -notcontains $_ })
             ($left -join ', ') | Should-Be ''
+        }
+    }
+
+    It 'the <Name> provider''s repair map says what a later read needs, if there is one' -ForEach $script:Provider {
+        $folder = Join-Path -Path $script:ModuleRoot -ChildPath "Providers/$Name/Public"
+        $source = @(Get-ChildItem -LiteralPath $folder -File -ErrorAction Stop |
+                ForEach-Object { [System.IO.File]::ReadAllText($_.FullName) }) -join "`n"
+        InModuleScope TestEnvironment -Parameters @{ Provider = $Name; Source = $source } {
+            param($Provider, $Source)
+            $map = Get-Variable -Name ('{0}RepairStep' -f $Provider) -Scope Script -ValueOnly
+            $used = @('MembershipCheck', 'SettledBy' | Where-Object { $map.ContainsKey($_) })
+            if (-not $map.ContainsKey('LateReadDelay')) {
+                $used | Should-BeCollection -Count 0
+                return
+            }
+
+            $used | Should-BeCollection @('MembershipCheck', 'SettledBy')
+            @($map.MembershipCheck).Count | Should-BeGreaterThan 0
+            $unknown = @(@($map.MembershipCheck) + @($map.SettledBy.Keys) |
+                    Where-Object { -not $map.Step.ContainsKey($_) })
+            ($unknown -join ', ') | Should-Be ''
+            # An id that no step writes settles nothing, and the repair waits as if there were none.
+            $unwritten = @($map.SettledBy.Values | ForEach-Object { $_ } |
+                    Where-Object { -not $Source.Contains("'$_'") })
+            ($unwritten -join ', ') | Should-Be ''
         }
     }
 

@@ -83,7 +83,8 @@
 
     .PARAMETER PassThru
         Returns a summary of each step. Status is Completed, Failed or Skipped, and Errors holds
-        every error a failed step wrote or threw, with Error the first of them. A step's Count
+        every error a failed step wrote or threw, with Error the first of them and ErrorId the ids of
+        all of them in the same order. A step's Count
         is the number of objects it wrote: the objects it found already present as well as those
         it created, so a re-run over a seeded tenant reports the same counts as the first run.
 
@@ -251,6 +252,7 @@
                     Items = @()
                     Error = $null
                     Errors = @()
+                    ErrorId = @()
                     Reason = $reason
                 })
             continue
@@ -301,6 +303,8 @@
                 Items = $items.ToArray()
                 Error = $firstError
                 Errors = $messages
+                # Without the name of the command that wrote it, which follows after a comma.
+                ErrorId = @($stepErrors | ForEach-Object { ([string]$_.FullyQualifiedErrorId -split ',')[0] })
                 Reason = $null
             })
         Write-Verbose "Step $($step.Name) produced $($items.Count) object(s) and $($messages.Count) error(s)"

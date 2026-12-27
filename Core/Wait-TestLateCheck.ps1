@@ -6,10 +6,13 @@ function Wait-TestLateCheck {
     .DESCRIPTION
         A directory with several copies can answer a read from one that does not have the last writes yet.
         A check that fails right after a repair is then not known to have failed. This verifies again after
-        each of the given pauses until every named check has passed or the pauses are used up.
+        each of the given pauses until no failed check is left that time can change, which
+        Test-TestLateCheck decides, or the pauses are used up.
 
-        Only the named checks are judged again. One that has passed stays passed, because a later answer can
-        come from a copy that is further behind. One that still fails is reported as the last read found it.
+        A later answer can come from a copy that is further behind. So one that judged less than an earlier
+        one is not used, and a check that has passed stays passed. The exception is an answer that judged
+        more: some checks look at the objects that exist, and one that passed before a late object was there
+        says nothing about that object. A check that still fails is reported as the last answer found it.
 
         A verification that fails to run ends the waiting. Its error is in Failure, and what was known until
         then is the answer.
@@ -17,8 +20,8 @@ function Wait-TestLateCheck {
     .PARAMETER Verification
         The verification that was made right after the repair
 
-    .PARAMETER CheckName
-        The names of the failed checks to judge again
+    .PARAMETER SettledCheck
+        The names of the checks that waiting cannot change, for Test-TestLateCheck
 
     .PARAMETER Delay
         The seconds to wait before each further verification
@@ -44,8 +47,9 @@ function Wait-TestLateCheck {
         [Parameter(Mandatory)]
         [PSObject]$Verification,
 
-        [Parameter(Mandatory)]
-        [string[]]$CheckName,
+        [Parameter()]
+        [AllowEmptyCollection()]
+        [string[]]$SettledCheck = @(),
 
         [Parameter(Mandatory)]
         [int[]]$Delay,
@@ -55,9 +59,11 @@ function Wait-TestLateCheck {
     )
 
     $checks = @($Verification.Checks)
-    $waiting = @($CheckName)
     $failure = $null
     foreach ($seconds in $Delay) {
+        $waiting = @($checks | Where-Object { Test-TestLateCheck -Check $_ -SettledCheck $SettledCheck } |
+                ForEach-Object { $_.Name })
+        if ($waiting.Count -eq 0) { break }
         Write-Verbose "Verifying again in $seconds second(s): $($waiting -join ', ')"
         Start-Sleep -Seconds $seconds
         $verifyCall = Invoke-TestResultCall -Call $Call
@@ -67,16 +73,12 @@ function Wait-TestLateCheck {
         }
 
         $checks = @(foreach ($check in $checks) {
-                $again = $null
-                if ($waiting -contains $check.Name) {
-                    $again = $verifyCall.Result.Checks | Where-Object { $_.Name -eq $check.Name } |
-                        Select-Object -First 1
-                }
-                if ($null -ne $again) { $again } else { $check }
+                $again = $verifyCall.Result.Checks | Where-Object { $_.Name -eq $check.Name } |
+                    Select-Object -First 1
+                $isUsed = $null -ne $again -and ($again.Expected -gt $check.Expected -or
+                    ($again.Expected -eq $check.Expected -and $waiting -contains $check.Name))
+                if ($isUsed) { $again } else { $check }
             })
-        $waiting = @($checks | Where-Object { $waiting -contains $_.Name -and $_.Passed -eq $false } |
-                ForEach-Object { $_.Name })
-        if ($waiting.Count -eq 0) { break }
     }
 
     $verificationArgs = @{

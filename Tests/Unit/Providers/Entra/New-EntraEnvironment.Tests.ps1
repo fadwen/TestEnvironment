@@ -326,7 +326,9 @@ Describe 'New-EntraEnvironment' -Tag 'Unit' {
                         $script:StepOrder.Add('Devices')
                         Write-Error "Could not create device 'd2': Graph said no"
                         [PSCustomObject]@{ Key = 'd1' }
-                        Write-Error "Could not create device 'd3': Graph said no"
+                        # The id as a step's error has it, with the name of the command behind it.
+                        $errorId = 'EntraTestRefusal,New-EntraDevice'
+                        Write-Error "Could not create device 'd3': Graph said no" -ErrorId $errorId
                     }
                 }
             }
@@ -341,6 +343,9 @@ Describe 'New-EntraEnvironment' -Tag 'Unit' {
                     $devices[0].Count | Should-Be 1
                     @($devices[0].Errors) | Should-BeCollection -Count 2
                     $devices[0].Error | Should-BeLikeString "*'d2'*"
+                    # In the order of Errors, without the command that wrote each.
+                    @($devices[0].ErrorId) | Should-BeCollection -Count 2
+                    $devices[0].ErrorId[1] | Should-Be 'EntraTestRefusal'
                     @($script:StepOrder) | Should-ContainCollection @('Containment')
                 }
             }

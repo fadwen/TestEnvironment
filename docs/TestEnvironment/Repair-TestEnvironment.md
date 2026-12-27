@@ -53,9 +53,10 @@ group back applies the policy to it again.
 Entra answers a read from one of several copies of the directory, and one can be behind what the repair
 has just written. There, a check that still fails after the repair is read again after 10, 20, 30 and 60
 seconds until it passes, so the command can take two minutes longer, and the time of up to four more
-verifications. A check that has passed is not judged again. It does not wait for an object that the data
-does not describe, or for a check whose step reported an error. The other providers show at once what
-was written, so nothing is read again there.
+verifications. A check that has passed stays passed, unless a later read has more to judge, as with the
+values of an object that was not there before. It does not wait for an object that the data does not
+describe, or for a check whose step reported that it could not write what the check looks for, such as a
+guest whose invitation was refused. On the other providers nothing is read again.
 
 What is there that the data does not describe is reported and left alone. Removing an object the
 module owns is teardown's job, with its confirmation, not repair's.
