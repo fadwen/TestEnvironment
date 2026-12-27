@@ -57,113 +57,114 @@ Describe 'Test-TestEnvironment' -Tag 'Unit', 'Public' {
                 Should-Invoke Test-OktaEnvironment -Times 1 -Exactly -ParameterFilter { $SkipMembership -and $Quiet }
             }
         }
-    }
 
-    Context 'Core Functionality, right after a seed' {
+        Context 'Right after a seed' {
 
-        BeforeEach {
-            InModuleScope TestEnvironment {
-                $script:ActiveProvider = 'Entra'
-                Mock Start-Sleep { }
-                Mock Write-TestMessage { }
-                # What the group check of each read finds. The last answer is repeated.
-                $script:WaitReads = 0
-                $script:WaitAnswers = @(@(), @(), 'a')
-                Mock Test-EntraEnvironment {
-                    $answer = $script:WaitAnswers[[Math]::Min($script:WaitReads, $script:WaitAnswers.Count - 1)]
-                    $script:WaitReads++
-                    if ($answer -eq 'fail') { throw 'The service did not answer.' }
-                    $check = New-TestEnvironmentCheck -Name 'Groups' -Expected 'a' -Found $answer
-                    New-TestEnvironmentVerification -Provider 'Entra' -Target 't' -Check $check -Quiet:$Quiet
+            BeforeEach {
+                InModuleScope TestEnvironment {
+                    $script:ActiveProvider = 'Entra'
+                    Mock Start-Sleep { }
+                    Mock Write-TestMessage { }
+                    # What the group check of each read finds. The last answer is repeated.
+                    $script:WaitReads = 0
+                    $script:WaitAnswers = @(@(), @(), 'a')
+                    Mock Test-EntraEnvironment {
+                        $last = $script:WaitAnswers.Count - 1
+                        $answer = $script:WaitAnswers[[Math]::Min($script:WaitReads, $last)]
+                        $script:WaitReads++
+                        if ($answer -eq 'fail') { throw 'The service did not answer.' }
+                        $check = New-TestEnvironmentCheck -Name 'Groups' -Expected 'a' -Found $answer
+                        New-TestEnvironmentVerification -Provider 'Entra' -Target 't' -Check $check -Quiet:$Quiet
+                    }
                 }
             }
-        }
 
-        It 'reads once without -Wait, and fails a tenant that Entra does not show yet' {
-            InModuleScope TestEnvironment {
-                $result = @(Test-TestEnvironment -Quiet)
+            It 'reads once without -Wait, and fails a tenant that Entra does not show yet' {
+                InModuleScope TestEnvironment {
+                    $result = @(Test-TestEnvironment -Quiet)
 
-                $result | Should-BeCollection -Count 1
-                $result[0].Passed | Should-BeFalse
-                Should-Invoke Test-EntraEnvironment -Times 1 -Exactly
-                Should-Invoke Start-Sleep -Times 0 -Exactly
-            }
-        }
-
-        It 'passes with -Wait once a later read shows what was missing' {
-            InModuleScope TestEnvironment {
-                $result = @(Test-TestEnvironment -Wait -Quiet)
-
-                $result | Should-BeCollection -Count 1
-                $result[0] | Should-HaveType 'TestEnvironmentVerification'
-                $result[0].Passed | Should-BeTrue
-                $result[0].Target | Should-Be 't'
-                Should-Invoke Test-EntraEnvironment -Times 3 -Exactly
-                Should-Invoke Write-TestMessage -Times 0 -Exactly
-            }
-        }
-
-        It 'prints one verdict with -Wait, the last one' {
-            InModuleScope TestEnvironment {
-                $null = Test-TestEnvironment -Wait
-
-                Should-Invoke Write-TestMessage -Times 1 -Exactly -ParameterFilter { $Type -eq 'Header' }
-                Should-Invoke Write-TestMessage -Times 1 -Exactly -ParameterFilter {
-                    $Message -eq 'Verified: all 1 checks passed.'
-                }
-                Should-Invoke Write-TestMessage -Times 0 -Exactly -ParameterFilter {
-                    $Message -like 'Not verified*'
-                }
-                Should-Invoke Write-TestMessage -Times 1 -Exactly -ParameterFilter {
-                    $Message -like 'Still failing*'
+                    $result | Should-BeCollection -Count 1
+                    $result[0].Passed | Should-BeFalse
+                    Should-Invoke Test-EntraEnvironment -Times 1 -Exactly
+                    Should-Invoke Start-Sleep -Times 0 -Exactly
                 }
             }
-        }
 
-        It 'passes -SkipMembership on to every read' {
-            InModuleScope TestEnvironment {
-                $null = Test-TestEnvironment -Wait -Quiet -SkipMembership
+            It 'passes with -Wait once a later read shows what was missing' {
+                InModuleScope TestEnvironment {
+                    $result = @(Test-TestEnvironment -Wait -Quiet)
 
-                Should-Invoke Test-EntraEnvironment -Times 3 -Exactly -ExclusiveFilter { $SkipMembership }
-            }
-        }
-
-        It 'reads a provider that is never behind once, also with -Wait' {
-            InModuleScope TestEnvironment {
-                $script:ActiveProvider = 'Okta'
-                Mock Test-OktaEnvironment {
-                    $check = New-TestEnvironmentCheck -Name 'Groups' -Expected 'a' -Found @()
-                    New-TestEnvironmentVerification -Provider 'Okta' -Target 'o' -Check $check -Quiet:$Quiet
+                    $result | Should-BeCollection -Count 1
+                    $result[0] | Should-HaveType 'TestEnvironmentVerification'
+                    $result[0].Passed | Should-BeTrue
+                    $result[0].Target | Should-Be 't'
+                    Should-Invoke Test-EntraEnvironment -Times 3 -Exactly
+                    Should-Invoke Write-TestMessage -Times 0 -Exactly
                 }
-
-                (Test-TestEnvironment -Wait -Quiet).Passed | Should-BeFalse
-
-                Should-Invoke Test-OktaEnvironment -Times 1 -Exactly
-                Should-Invoke Start-Sleep -Times 0 -Exactly
             }
-        }
 
-        It 'writes what was known and then the error of a later read that failed, under <Preference>' -ForEach @(
-            @{ Preference = 'Stop' }
-            @{ Preference = 'Continue' }
-        ) {
-            InModuleScope TestEnvironment -Parameters @{ Preference = $Preference } {
-                param($Preference)
-                $script:WaitAnswers = @(@(), 'fail')
-                $received = [System.Collections.Generic.List[object]]::new()
-                $ended = $false
-                try {
-                    Test-TestEnvironment -Wait -Quiet -ErrorAction $Preference 2>&1 |
-                        ForEach-Object { $received.Add($_) }
-                } catch {
-                    $ended = $true
-                    $received.Add($_)
+            It 'prints one verdict with -Wait, the last one' {
+                InModuleScope TestEnvironment {
+                    $null = Test-TestEnvironment -Wait
+
+                    Should-Invoke Write-TestMessage -Times 1 -Exactly -ParameterFilter { $Type -eq 'Header' }
+                    Should-Invoke Write-TestMessage -Times 1 -Exactly -ParameterFilter {
+                        $Message -eq 'Verified: all 1 checks passed.'
+                    }
+                    Should-Invoke Write-TestMessage -Times 0 -Exactly -ParameterFilter {
+                        $Message -like 'Not verified*'
+                    }
+                    Should-Invoke Write-TestMessage -Times 1 -Exactly -ParameterFilter {
+                        $Message -like 'Still failing*'
+                    }
                 }
+            }
 
-                $ended | Should-Be ($Preference -eq 'Stop')
-                $received | Should-BeCollection -Count 2
-                $received[0].Passed | Should-BeFalse
-                "$($received[1])" | Should-Be 'The service did not answer.'
+            It 'passes -SkipMembership on to every read' {
+                InModuleScope TestEnvironment {
+                    $null = Test-TestEnvironment -Wait -Quiet -SkipMembership
+
+                    Should-Invoke Test-EntraEnvironment -Times 3 -Exactly -ExclusiveFilter { $SkipMembership }
+                }
+            }
+
+            It 'reads a provider that is never behind once, also with -Wait' {
+                InModuleScope TestEnvironment {
+                    $script:ActiveProvider = 'Okta'
+                    Mock Test-OktaEnvironment {
+                        $check = New-TestEnvironmentCheck -Name 'Groups' -Expected 'a' -Found @()
+                        New-TestEnvironmentVerification -Provider 'Okta' -Target 'o' -Check $check -Quiet:$Quiet
+                    }
+
+                    (Test-TestEnvironment -Wait -Quiet).Passed | Should-BeFalse
+
+                    Should-Invoke Test-OktaEnvironment -Times 1 -Exactly
+                    Should-Invoke Start-Sleep -Times 0 -Exactly
+                }
+            }
+
+            It 'writes what was known, then the error of a later read that failed, under <Preference>' -ForEach @(
+                @{ Preference = 'Stop' }
+                @{ Preference = 'Continue' }
+            ) {
+                InModuleScope TestEnvironment -Parameters @{ Preference = $Preference } {
+                    param($Preference)
+                    $script:WaitAnswers = @(@(), 'fail')
+                    $received = [System.Collections.Generic.List[object]]::new()
+                    $ended = $false
+                    try {
+                        Test-TestEnvironment -Wait -Quiet -ErrorAction $Preference 2>&1 |
+                            ForEach-Object { $received.Add($_) }
+                    } catch {
+                        $ended = $true
+                        $received.Add($_)
+                    }
+
+                    $ended | Should-Be ($Preference -eq 'Stop')
+                    $received | Should-BeCollection -Count 2
+                    $received[0].Passed | Should-BeFalse
+                    "$($received[1])" | Should-Be 'The service did not answer.'
+                }
             }
         }
     }

@@ -976,17 +976,19 @@ Describe 'The repair map' -Tag 'Unit', 'Contract' {
         InModuleScope TestEnvironment -Parameters @{ Provider = $Name; Source = $source } {
             param($Provider, $Source)
             $map = Get-Variable -Name ('{0}RepairStep' -f $Provider) -Scope Script -ValueOnly
-            $used = @('MembershipCheck', 'SettledBy' | Where-Object { $map.ContainsKey($_) })
+            $used = @('MembershipCheck', 'MembershipOf', 'SettledBy' | Where-Object { $map.ContainsKey($_) })
             if (-not $map.ContainsKey('LateReadDelay')) {
                 $used | Should-BeCollection -Count 0
                 return
             }
 
-            $used | Should-BeCollection @('MembershipCheck', 'SettledBy')
+            $used | Should-BeCollection @('MembershipCheck', 'MembershipOf', 'SettledBy')
             @($map.MembershipCheck).Count | Should-BeGreaterThan 0
             $unknown = @(@($map.MembershipCheck) + @($map.SettledBy.Keys) |
                     Where-Object { -not $map.Step.ContainsKey($_) })
             ($unknown -join ', ') | Should-Be ''
+            @($map.MembershipOf.Keys | Where-Object { $map.MembershipCheck -notcontains $_ }).Count | Should-Be 0
+            @($map.MembershipOf.Values | Where-Object { -not $map.Step.ContainsKey($_) }).Count | Should-Be 0
             # An id that no step writes settles nothing, and the repair waits as if there were none.
             $unwritten = @($map.SettledBy.Values | ForEach-Object { $_ } |
                     Where-Object { -not $Source.Contains("'$_'") })
