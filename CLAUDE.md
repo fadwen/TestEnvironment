@@ -682,8 +682,9 @@ test holds each map to the parameters of its seed.
 read again, because Graph can answer from a copy that is behind. `Test-TestEnvironment -Wait` does the same
 after a seed, through the same `Invoke-TestLateVerification`; without the switch it reads once, so a person
 who only looks does not wait. A check that has passed stays passed,
-because the next answer can come from an older copy, unless that answer judged more: the display names and
-the extension values are judged on the objects that exist, so they pass while an object is missing. Waited
+because the next answer can come from an older copy, unless that answer judged more: the display names,
+the extension values and the guest memberships are judged on the objects that exist, so they pass while an
+object is missing. Waited
 for is only what time can change, which `Test-TestLateCheck` alone decides, so a stray object costs no two
 minutes. `SettledBy` names for each check the error ids after which it cannot pass, such as a refused
 invitation. The error can come from another step than the one that owns the check: a user who could not be

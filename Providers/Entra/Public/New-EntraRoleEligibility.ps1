@@ -31,8 +31,14 @@ function New-EntraRoleEligibility {
         }
     }
 
-    # Resolved once. Both collections are small, and asking per row would cost a call each.
-    $roleDefinitions = @(Get-EntraSeededObject -Type DirectoryRoles -Connection $connection)
+    # Resolved once. Both collections are small, and asking per row would cost a call each. A refused
+    # listing ends the step, because an empty one means that the role or the unit was not seeded.
+    try {
+        $roleDefinitions = @(Get-EntraSeededObject -Type DirectoryRoles -Connection $connection -ErrorAction Stop)
+        $units = @(Get-EntraSeededObject -Type AdministrativeUnits -Connection $connection -ErrorAction Stop)
+    } catch {
+        $PSCmdlet.ThrowTerminatingError($_)
+    }
     if ($roleDefinitions.Count -eq 0) {
         Write-Warning ('No seeded custom role definitions exist, so there is nothing to be eligible for. ' +
             'Run New-EntraDirectoryRole first.')
@@ -40,7 +46,6 @@ function New-EntraRoleEligibility {
     }
 
     $roleSeed = @(Get-EntraSeedData -Name 'EntraDirectoryRoles')
-    $units = @(Get-EntraSeededObject -Type AdministrativeUnits -Connection $connection)
 
     # Existing eligibilities, read once so a re-run is quiet rather than a wall of conflicts.
     $existing = @()
