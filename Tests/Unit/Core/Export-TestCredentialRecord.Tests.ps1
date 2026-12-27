@@ -32,7 +32,7 @@ AfterAll {
     # so that the file the shuffle runs next does not meet them.
     InModuleScope TestEnvironment {
         Remove-Variable -Scope Script -ErrorAction SilentlyContinue -Name @(
-            'Fields', 'StandInProfile', 'TestRecord', 'TestVault'
+            'Fields', 'OwnPassword', 'RecordAtRemoval', 'Removed', 'StandInProfile', 'TestRecord', 'TestVault'
         )
     }
 }
@@ -51,6 +51,13 @@ Describe 'Export-TestCredentialRecord' -Tag 'Unit', 'Private', 'Safety' {
             Mock Initialize-TestSecretVault { [PSCustomObject]@{ Available = $true } }
             Mock Set-TestVaultSecret { $script:TestVault[$SecretName] = ConvertFrom-TestSecureString -SecureString $Secret }
             Mock Get-TestVaultSecret { $script:TestVault[$SecretName] }
+            Mock Get-TestSecretVault {
+                $extension = 'Microsoft.PowerShell.SecretStore'
+                if ($VaultName -eq 'CloudVault') { $extension = 'Example.CloudVault' }
+                [PSCustomObject]@{ Name = $VaultName; ModuleName = $extension }
+            }
+            Mock Remove-TestVaultSecret { $script:Removed.Add("$VaultName/$SecretName"); $true }
+            $script:Removed = [System.Collections.Generic.List[string]]::new()
         }
     }
 
@@ -67,6 +74,7 @@ Describe 'Export-TestCredentialRecord' -Tag 'Unit', 'Private', 'Safety' {
                     Path = $script:TestRecord
                     Record = $script:Fields
                     Secret = [System.Security.SecureString]::new()
+                    ServiceField = 'baseUrl'
                     SecretField = 'tokenProtected'
                     SecretName = 'Lab-x'
                     Confirm = $false
@@ -90,6 +98,7 @@ Describe 'Export-TestCredentialRecord' -Tag 'Unit', 'Private', 'Safety' {
                     Path = $script:TestRecord
                     Record = $script:Fields
                     Secret = ConvertTo-TestSecureString -PlainText 'tok-Zoë-秘密'
+                    ServiceField = 'baseUrl'
                     SecretField = 'tokenProtected'
                     SecretName = 'Lab-x'
                     Confirm = $false
@@ -119,6 +128,7 @@ Describe 'Export-TestCredentialRecord' -Tag 'Unit', 'Private', 'Safety' {
                     Path = $script:TestRecord
                     Record = $script:Fields
                     Secret = ConvertTo-TestSecureString -PlainText 'tok'
+                    ServiceField = 'baseUrl'
                     SecretField = 'tokenProtected'
                     SecretName = 'Lab-x'
                     UseSecretStore = $true
@@ -153,14 +163,30 @@ Describe 'Export-TestCredentialRecord' -Tag 'Unit', 'Private', 'Safety' {
 
         It 'writes nothing under -WhatIf' {
             InModuleScope TestEnvironment {
-                $null = Export-TestCredentialRecord -Path $script:TestRecord -Record $script:Fields -Secret (ConvertTo-TestSecureString -PlainText 'tok') -SecretField tokenProtected -SecretName 'Lab-x' -WhatIf
+                $exportArgs = @{
+                    Path = $script:TestRecord
+                    Record = $script:Fields
+                    ServiceField = 'baseUrl'
+                    Secret = ConvertTo-TestSecureString -PlainText 'tok'
+                    SecretField = 'tokenProtected'
+                    SecretName = 'Lab-x'
+                }
+                $null = Export-TestCredentialRecord @exportArgs -WhatIf
                 Test-Path -LiteralPath $script:TestRecord | Should-BeFalse
             }
         }
 
         It 'restricts the record and its folder to the current user' -Skip:(-not $script:OnWindows) {
             InModuleScope TestEnvironment {
-                $null = Export-TestCredentialRecord -Path $script:TestRecord -Record $script:Fields -Secret (ConvertTo-TestSecureString -PlainText 'tok') -SecretField tokenProtected -SecretName 'Lab-x' -Confirm:$false
+                $exportArgs = @{
+                    Path = $script:TestRecord
+                    Record = $script:Fields
+                    ServiceField = 'baseUrl'
+                    Secret = ConvertTo-TestSecureString -PlainText 'tok'
+                    SecretField = 'tokenProtected'
+                    SecretName = 'Lab-x'
+                }
+                $null = Export-TestCredentialRecord @exportArgs -Confirm:$false
 
                 $me = [System.Security.Principal.WindowsIdentity]::GetCurrent().User
                 foreach ($target in $script:TestRecord, (Split-Path -Path $script:TestRecord -Parent)) {
@@ -168,6 +194,136 @@ Describe 'Export-TestCredentialRecord' -Tag 'Unit', 'Private', 'Safety' {
                     $acl.AreAccessRulesProtected | Should-BeTrue
                     $rules = @($acl.GetAccessRules($true, $true, [System.Security.Principal.SecurityIdentifier]))
                     @($rules | ForEach-Object { $_.IdentityReference.Value } | Sort-Object -Unique) | Should-BeCollection @($me.Value)
+                }
+            }
+        }
+
+        Context 'The vault secret that only the replaced record names' {
+
+            BeforeEach {
+                Set-TestStandInEncryption
+                InModuleScope TestEnvironment {
+                    $folder = Split-Path -Path $script:TestRecord -Parent
+                    $null = New-Item -Path $folder -ItemType Directory -Force
+                    $old = @{
+                        baseUrl = 'https://x.example.com/'; protection = 'SecretStore'
+                        vaultName = 'LabVault'; secretName = 'Lab-x'
+                    }
+                    [System.IO.File]::WriteAllText($script:TestRecord, ($old | ConvertTo-Json))
+                    $script:OwnPassword = ConvertTo-TestSecureString -PlainText 'example-vault-value'
+                }
+            }
+
+            It 'is <Expected> when the new secret goes to <Case>' -ForEach @(
+                @{ Case = 'another name'
+                    Arguments = @{ UseSecretStore = $true; VaultName = 'LabVault'; SecretName = 'Lab-y' }
+                    Expected = 'removed'
+                }
+                @{ Case = 'the same name in a vault of another extension'
+                    Arguments = @{ UseSecretStore = $true; VaultName = 'CloudVault'; SecretName = 'Lab-x' }
+                    Expected = 'removed'
+                }
+                @{ Case = 'the record itself'; Arguments = @{ VaultName = 'LabVault'; SecretName = 'Lab-x' }
+                    Expected = 'removed'
+                }
+                @{ Case = 'the same vault and name'
+                    Arguments = @{ UseSecretStore = $true; VaultName = 'LabVault'; SecretName = 'Lab-x' }
+                    Expected = 'kept'
+                }
+                @{ Case = 'the same name under another name of the one store'
+                    Arguments = @{ UseSecretStore = $true; VaultName = 'OtherVault'; SecretName = 'Lab-x' }
+                    Expected = 'kept'
+                }
+            ) {
+                InModuleScope TestEnvironment -Parameters @{ Arguments = $Arguments; Expected = $Expected } {
+                    param($Arguments, $Expected)
+                    Mock Remove-TestVaultSecret {
+                        $script:Removed.Add("$VaultName/$SecretName")
+                        $script:RecordAtRemoval = [System.IO.File]::ReadAllText($script:TestRecord)
+                        $true
+                    }
+                    $recordArgs = @{
+                        Path = $script:TestRecord
+                        Record = $script:Fields
+                        ServiceField = 'baseUrl'
+                        Secret = ConvertTo-TestSecureString -PlainText 'tok'
+                        SecretField = 'tokenProtected'
+                        VaultPassword = $script:OwnPassword
+                        Confirm = $false
+                    }
+
+                    $null = Export-TestCredentialRecord @recordArgs @Arguments
+
+                    if ($Expected -eq 'kept') {
+                        $script:Removed | Should-BeCollection -Count 0
+                        return
+                    }
+                    $script:Removed | Should-BeCollection @('LabVault/Lab-x')
+                    Should-Invoke Remove-TestVaultSecret -Times 1 -Exactly -ExclusiveFilter {
+                        [object]::ReferenceEquals($VaultPassword, $script:OwnPassword) -and $Confirm -eq $false
+                    }
+                    # The new record was there first: a failed write must not cost the old secret.
+                    ($script:RecordAtRemoval | ConvertFrom-Json).username | Should-Be 'svc'
+                }
+            }
+
+            It 'is in a warning when it cannot be removed, and the record stands, under <Preference>' -ForEach @(
+                @{ Preference = 'Stop' }
+                @{ Preference = 'Continue' }
+            ) {
+                InModuleScope TestEnvironment -Parameters @{ Preference = $Preference } {
+                    param($Preference)
+                    Mock Remove-TestVaultSecret { throw 'A valid password is required.' }
+                    $recordArgs = @{
+                        Path = $script:TestRecord
+                        Record = $script:Fields
+                        ServiceField = 'baseUrl'
+                        Secret = ConvertTo-TestSecureString -PlainText 'tok'
+                        SecretField = 'tokenProtected'
+                        SecretName = 'Lab-x'
+                        Confirm = $false
+                        ErrorAction = $Preference
+                        WarningVariable = 'warnings'
+                        WarningAction = 'SilentlyContinue'
+                    }
+
+                    $written = Export-TestCredentialRecord @recordArgs
+
+                    $written.Protection | Should-Be 'DPAPI'
+                    $stored = [System.IO.File]::ReadAllText($script:TestRecord) | ConvertFrom-Json
+                    $stored.username | Should-Be 'svc'
+                    @($warnings) | Should-BeCollection -Count 1
+                    "$($warnings[0])" | Should-BeLikeString "*vault 'LabVault'*'Lab-x'*valid password is required"
+                }
+            }
+
+            It 'ends before anything is stored when the vault cannot be looked up, under <Preference>' -ForEach @(
+                @{ Preference = 'Stop' }
+                @{ Preference = 'Continue' }
+            ) {
+                InModuleScope TestEnvironment -Parameters @{ Preference = $Preference } {
+                    param($Preference)
+                    Mock Get-TestSecretVault { throw 'The registry cannot be read.' }
+                    $before = [System.IO.File]::ReadAllText($script:TestRecord)
+                    $recordArgs = @{
+                        Path = $script:TestRecord
+                        Record = $script:Fields
+                        ServiceField = 'baseUrl'
+                        Secret = ConvertTo-TestSecureString -PlainText 'tok'
+                        SecretField = 'tokenProtected'
+                        SecretName = 'Lab-x'
+                        UseSecretStore = $true
+                        VaultName = 'OtherVault'
+                        Confirm = $false
+                        ErrorAction = $Preference
+                    }
+
+                    { Export-TestCredentialRecord @recordArgs } |
+                        Should-Throw -ExceptionMessage 'The registry cannot be read.'
+
+                    [System.IO.File]::ReadAllText($script:TestRecord) | Should-Be $before
+                    Should-NotInvoke Set-TestVaultSecret
+                    $script:Removed | Should-BeCollection -Count 0
                 }
             }
         }
@@ -183,6 +339,7 @@ Describe 'Export-TestCredentialRecord' -Tag 'Unit', 'Private', 'Safety' {
                     Path = Join-Path -Path $folder -ChildPath 'record.json'
                     Record = $script:Fields
                     Secret = ConvertTo-TestSecureString -PlainText 'tok'
+                    ServiceField = 'baseUrl'
                     SecretField = 'tokenProtected'
                     SecretName = 'Lab-x'
                     Confirm = $false
@@ -199,7 +356,18 @@ Describe 'Export-TestCredentialRecord' -Tag 'Unit', 'Private', 'Safety' {
             InModuleScope TestEnvironment {
                 Mock Initialize-TestSecretVault { [PSCustomObject]@{ Available = $false } }
 
-                { Export-TestCredentialRecord -Path $script:TestRecord -Record $script:Fields -Secret (ConvertTo-TestSecureString -PlainText 'tok') -SecretField tokenProtected -SecretName 'Lab-x' -UseSecretStore -VaultName 'LabVault' -Confirm:$false } |
+                $exportArgs = @{
+                    Path = $script:TestRecord
+                    Record = $script:Fields
+                    ServiceField = 'baseUrl'
+                    Secret = ConvertTo-TestSecureString -PlainText 'tok'
+                    SecretField = 'tokenProtected'
+                    SecretName = 'Lab-x'
+                    UseSecretStore = $true
+                    VaultName = 'LabVault'
+                    Confirm = $false
+                }
+                { Export-TestCredentialRecord @exportArgs } |
                     Should-Throw -ExceptionMessage '*not usable*'
                 Test-Path -LiteralPath $script:TestRecord | Should-BeFalse
                 Should-NotInvoke Set-TestVaultSecret

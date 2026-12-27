@@ -256,8 +256,6 @@
         # of that one is not removed. The new key can still be written over it, and that is said.
         $secretName = "EntraEnvironment-$($connection.TenantId)"
         $oldThumbprint = ''
-        $oldSecret = $null
-        $isChecked = $false
         if (Test-Path -LiteralPath $recordArgs.Path) {
             try {
                 $oldRecord = Get-Content -LiteralPath $recordArgs.Path -Raw -Encoding UTF8 -ErrorAction Stop |
@@ -270,13 +268,6 @@
                 if ($isChecked -and $null -ne $oldField -and $oldProtection -eq 'CertificateStore') {
                     $oldThumbprint = [string]$oldField.Value
                 }
-                $oldVaultField = $oldRecord.PSObject.Properties['vaultName']
-                $oldNameField = $oldRecord.PSObject.Properties['secretName']
-                if ($oldProtection -eq 'SecretStore' -and
-                    $null -ne $oldVaultField -and $oldVaultField.Value -and
-                    $null -ne $oldNameField -and $oldNameField.Value) {
-                    $oldSecret = @{ VaultName = [string]$oldVaultField.Value; Name = [string]$oldNameField.Value }
-                }
             } catch {
                 # Only with -Force, which writes over a record that cannot be read. It names no key.
                 Write-Verbose "The previous record names no key: $(Get-TestErrorMessage -ErrorRecord $_)"
@@ -284,19 +275,16 @@
         }
         # Outside the try above: a vault that cannot be looked up ends the command before it changes
         # anything. Taken for another vault, the removal below would delete the key just stored.
-        $isOverwritten = $false
-        if ($null -ne $oldSecret -and $UseSecretStore) {
-            $sameArgs = @{
-                VaultName = $VaultName
-                SecretName = $secretName
-                OtherVaultName = $oldSecret.VaultName
-                OtherSecretName = $oldSecret.Name
-            }
-            $isOverwritten = Test-TestSameVaultSecret @sameArgs
+        $replacedArgs = @{
+            Path = $recordArgs.Path
+            ServiceField = 'tenantId'
+            ServiceValue = $connection.TenantId
         }
-        if (-not $isOverwritten -and -not $isChecked) {
-            $oldSecret = $null
+        if ($UseSecretStore) {
+            $replacedArgs['VaultName'] = $VaultName
+            $replacedArgs['SecretName'] = $secretName
         }
+        $oldSecret = Get-TestReplacedSecret @replacedArgs
 
         # One question for the whole replacement, as New-OktaServiceApp asks. Asked apart, the deletion
         # could be declined and the creation accepted, which leaves two apps with one name, and the key
@@ -313,12 +301,12 @@
                 'from this computer')
         }
         if ($null -ne $oldSecret) {
-            $oldSecretText = ("the private key of the previous app, '$($oldSecret.Name)' in vault " +
+            $oldSecretText = ("the private key of the previous app, '$($oldSecret.SecretName)' in vault " +
                 "'$($oldSecret.VaultName)'")
-            if ($isOverwritten) {
-                $action += ", and write the new private key over $oldSecretText"
-            } else {
-                $action += ", then remove $oldSecretText"
+            $action += switch ($oldSecret.Action) {
+                'Overwrite' { ", and write the new private key over $oldSecretText" }
+                'Remove' { ", then remove $oldSecretText" }
+                default { ", $($oldSecret.Consequence)" }
             }
         }
         if (-not $PSCmdlet.ShouldProcess($appName, $action)) {
@@ -692,26 +680,16 @@
                     (Get-TestErrorMessage -ErrorRecord $_))
             }
         }
-        if ($null -ne $oldSecret -and -not $isOverwritten) {
-            # The key and the password that unwraps it are two secrets.
-            $oldNames = $oldSecret.Name, "$($oldSecret.Name)-password"
-            try {
-                foreach ($oldName in $oldNames) {
-                    $removeArgs = @{
-                        VaultName = $oldSecret.VaultName
-                        SecretName = $oldName
-                        VaultPassword = $VaultPassword
-                        Confirm = $false
-                    }
-                    if (Remove-TestVaultSecret @removeArgs) {
-                        Write-Verbose "Removed '$oldName' of the previous app from vault '$($oldSecret.VaultName)'"
-                    }
-                }
-            } catch {
-                Write-Warning ("Could not remove the private key of the previous app from vault " +
-                    "'$($oldSecret.VaultName)', and no record names it any more. Remove " +
-                    "'$($oldNames -join "' and '")' with Remove-Secret: $(Get-TestErrorMessage -ErrorRecord $_)")
+        if ($null -ne $oldSecret) {
+            $removeArgs = @{
+                ReplacedSecret = $oldSecret
+                # The key and the password that unwraps it are two secrets.
+                SecretName = $oldSecret.SecretName, "$($oldSecret.SecretName)-password"
+                What = 'private key of the previous app'
+                VaultPassword = $VaultPassword
+                Confirm = $false
             }
+            Remove-TestReplacedSecret @removeArgs
         }
     } catch {
         $PSCmdlet.ThrowTerminatingError($_)

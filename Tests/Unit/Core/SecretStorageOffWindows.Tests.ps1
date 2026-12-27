@@ -42,6 +42,7 @@ Describe 'Saving a secret off Windows' -Tag 'Unit', 'Private', 'Safety' -Skip:(-
                 $exportArgs = @{
                     Path = Join-Path -Path $Folder -ChildPath 'record.json'
                     Record = @{ baseUrl = 'https://lab.example.com' }
+                    ServiceField = 'baseUrl'
                     Secret = ConvertTo-TestSecureString -PlainText 'example-value'
                     SecretField = 'token'
                     SecretName = 'example'
@@ -78,6 +79,7 @@ Describe 'Saving a secret off Windows' -Tag 'Unit', 'Private', 'Safety' -Skip:(-
                             $exportArgs = @{
                                 Path = $Path
                                 Record = @{ baseUrl = 'https://lab.example.com' }
+                                ServiceField = 'baseUrl'
                                 Secret = ConvertTo-TestSecureString -PlainText 'example-value'
                                 SecretField = 'token'
                                 SecretName = 'example'

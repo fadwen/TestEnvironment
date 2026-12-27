@@ -680,17 +680,24 @@ Describe 'New-EntraServiceApp' -Tag 'Unit', 'Safety' {
 
             It 'is not removed when <Case>' -ForEach @(
                 # -Force passes this record without a look at whether its app still exists.
-                @{ Case = 'the old record names no tenant'; Change = @{ tenantId = '' } }
-                @{ Case = 'the old record names no secret'; Change = @{ secretName = '' } }
+                @{ Case = 'the old record names no tenant'; Change = @{ tenantId = '' }; WarningCount = 1 }
+                @{ Case = 'the old record names no secret'; Change = @{ secretName = '' }; WarningCount = 0 }
             ) {
                 foreach ($name in $Change.Keys) { $script:OldRecord[$name] = $Change[$name] }
                 [System.IO.File]::WriteAllText($script:RecordPath, ($script:OldRecord | ConvertTo-Json))
-                InModuleScope TestEnvironment {
-                    $runArgs = @{ Force = $true; UseSecretStore = $true; VaultName = 'NewVault'; Confirm = $false }
+                InModuleScope TestEnvironment -Parameters @{ WarningCount = $WarningCount } {
+                    param($WarningCount)
+                    $runArgs = @{
+                        Force = $true; UseSecretStore = $true; VaultName = 'NewVault'; Confirm = $false
+                        WarningAction = 'SilentlyContinue'; WarningVariable = 'leftWarning'
+                    }
                     New-EntraServiceApp @runArgs 6>$null | Out-Null
 
                     @($script:Calls | Where-Object { $_.Method -eq 'RECORD' }) | Should-BeCollection -Count 1
                     Should-Invoke Remove-TestVaultSecret -Times 0 -Exactly
+                    # What is left, and which no record names any more, is said.
+                    @($leftWarning | Where-Object { "$_" -like "*'OldVault'*'old-key' and 'old-key-password'*" }) |
+                        Should-BeCollection -Count $WarningCount
                 }
             }
 

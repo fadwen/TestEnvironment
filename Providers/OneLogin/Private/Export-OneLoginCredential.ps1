@@ -96,6 +96,7 @@ function Export-OneLoginCredential {
     $recordArgs = @{
         Path = $Path
         Record = $record
+        ServiceField = 'subdomain'
         Secret = $ClientSecret
         SecretField = 'clientSecretProtected'
         SecretName = ('OneLoginEnvironment-{0}' -f $Subdomain)

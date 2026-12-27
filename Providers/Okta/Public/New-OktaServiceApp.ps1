@@ -65,8 +65,8 @@
         Vault to use when -UseSecretStore is specified
 
     .PARAMETER VaultPassword
-        Password for the vault when -UseSecretStore is specified. Defaults to a known lab value
-        so that unattended runs are not blocked by a prompt.
+        The password of the SecretStore, when it is not the module default. It is used with
+        -UseSecretStore, and also without it when the old record keeps its key in a vault.
 
     .PARAMETER KeySize
         RSA key size in bits
@@ -293,6 +293,15 @@
         if ($existing.Count -gt 0) {
             $action = "Delete the existing app $($existingIds -join ', ') and register an OAuth service app with an admin role"
         }
+        # The vault secret that only the record written over at the end names. Its name holds the client
+        # ID, and the new app has none yet, so the new key never goes to the same place.
+        $replacedArgs = @{
+            Path = $resolvedCredentialPath
+            ServiceField = 'orgUrl'
+            ServiceValue = $connection.OrgUrl
+        }
+        $replaced = Get-TestReplacedSecret @replacedArgs
+        if ($null -ne $replaced) { $action += ", $($replaced.Consequence)" }
         if (-not $PSCmdlet.ShouldProcess($appLabel, $action)) {
             return
         }
@@ -399,8 +408,9 @@
         if ($UseSecretStore) {
             $exportArgs.UseSecretStore = $true
             $exportArgs.VaultName = $VaultName
-            if ($VaultPassword) { $exportArgs.VaultPassword = $VaultPassword }
         }
+        # Also without -UseSecretStore, because the key of the previous record can be in a vault.
+        if ($VaultPassword) { $exportArgs.VaultPassword = $VaultPassword }
 
         $export = Export-OktaAppCredential @exportArgs
     } catch {

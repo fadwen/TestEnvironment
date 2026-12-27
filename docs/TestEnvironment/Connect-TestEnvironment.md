@@ -37,6 +37,12 @@ it: -UseSecretStore on Entra, -ServiceApp on Okta, -ServiceAccount on Authentik 
 -UseStoredSecret on PingOne. A script that reconnects to whichever provider it is handed can use the
 one name. Active Directory connects as the caller's own identity and stores nothing.
 
+On PingOne and OneLogin, -SaveSecret writes a credential record once the connection has been proved, in
+place of the one before. When that one kept its secret in a vault, the secret is removed from it after the
+new record is written, unless the new one was stored in its place, and a warning names one that was left.
+A SecretStore with a password of its own needs -VaultPassword for the removal, also without
+-UseSecretStore.
+
 It was written the other way first, with a parameter set per provider and credential type, and that
 broke the moment a second provider arrived. The sets were all Entra's, so 'Connect-TestEnvironment
 -Provider AD' - which needs no credentials at all, because Active Directory uses the caller's own

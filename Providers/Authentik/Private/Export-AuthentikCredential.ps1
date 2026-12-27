@@ -99,9 +99,10 @@ function Export-AuthentikCredential {
     $recordArgs = @{
         Path = $Path
         Record = $record
+        ServiceField = 'baseUrl'
         Secret = $Token
         SecretField = 'tokenProtected'
-        SecretName = ('AuthentikEnvironment-{0}-{1}' -f ([uri]$BaseUrl).Host, $Username)
+        SecretName = Get-TestVaultSecretName -Provider Authentik -BaseUrl $BaseUrl -Account $Username
         UseSecretStore = $UseSecretStore
         VaultName = $VaultName
         VaultPassword = $VaultPassword

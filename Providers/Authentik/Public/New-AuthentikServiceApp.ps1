@@ -35,7 +35,8 @@ function New-AuthentikServiceApp {
         The vault to use with -UseSecretStore.
 
     .PARAMETER VaultPassword
-        The vault's password, when it is not the module default.
+        The password of the SecretStore, when it is not the module default. It is used with
+        -UseSecretStore, and also without it when the old record keeps its token in a vault.
 
     .PARAMETER Force
         Replace an existing service account and mint a new token. The hidden role Authentik may have
@@ -162,7 +163,22 @@ function New-AuthentikServiceApp {
         }
         Assert-TestCredentialRecordFree @recordArgs
 
+        # The vault secret that only the record written over at the end names. Looked up here as well as
+        # there, so that the question names it and a vault that cannot be looked up changes nothing.
+        $replacedArgs = @{
+            Path = $recordPath
+            ServiceField = 'baseUrl'
+            ServiceValue = $connection.BaseUrl
+        }
+        if ($UseSecretStore) {
+            $replacedArgs['VaultName'] = $VaultName
+            $nameArgs = @{ Provider = 'Authentik'; BaseUrl = $connection.BaseUrl; Account = $username }
+            $replacedArgs['SecretName'] = Get-TestVaultSecretName @nameArgs
+        }
+        $replaced = Get-TestReplacedSecret @replacedArgs
+
         $action = 'Create a superuser service account with a non-expiring api-intent token'
+        if ($null -ne $replaced) { $action += ", $($replaced.Consequence)" }
         if (-not $PSCmdlet.ShouldProcess($username, $action)) {
             return
         }

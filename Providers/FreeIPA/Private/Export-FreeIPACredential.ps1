@@ -105,9 +105,10 @@ function Export-FreeIPACredential {
     $recordArgs = @{
         Path = $Path
         Record = $record
+        ServiceField = 'baseUrl'
         Secret = $Password
         SecretField = 'passwordProtected'
-        SecretName = ('FreeIPAEnvironment-{0}-{1}' -f ([uri]$BaseUrl).Host, $Username)
+        SecretName = Get-TestVaultSecretName -Provider FreeIPA -BaseUrl $BaseUrl -Account $Username
         UseSecretStore = $UseSecretStore
         VaultName = $VaultName
         VaultPassword = $VaultPassword

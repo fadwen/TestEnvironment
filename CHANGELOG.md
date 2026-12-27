@@ -85,6 +85,14 @@ All notable changes to this module are recorded here. Format follows
   question and `-WhatIf` name the certificate. To go on using an app that was deleted in the portal,
   answer No and restore the app there. (#427)
 
+- **A replaced credential record no longer leaves its secret in the vault.** Each `New-TestServiceApp -Force
+  -UseSecretStore` on Okta left the key of the app before, and on every provider a run with another
+  `-VaultName`, or without `-UseSecretStore`, left the old token, password or client secret, which no
+  record named any more. It is now removed once the new record is written, and a warning names it when
+  that fails or its vault is no longer registered. A store with a password of its own needs
+  `-VaultPassword` for it, also without `-UseSecretStore`. The question of `New-TestServiceApp` and `-WhatIf` say so on Okta, Authentik and FreeIPA as
+  they did on Entra. (#442)
+
 - **`New-TestServiceApp` on Entra names the vault key that it replaces.** The key of an app that is gone from
   the tenant, or that `-Force` replaces, was written over in its vault without a word, although an app
   deleted in the portal can be restored for 30 days and would need it. The question and `-WhatIf` now say

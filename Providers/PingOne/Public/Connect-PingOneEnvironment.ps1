@@ -56,14 +56,17 @@ function Connect-PingOneEnvironment {
         runs can use -UseStoredSecret. Nothing is written if the connection fails. The record is
         restricted to the current user, and the secret in it is encrypted with DPAPI, which only
         Windows has. Elsewhere the command ends with an error before it connects unless
-        -UseSecretStore is given as well.
+        -UseSecretStore is given as well. The secret that the record before named in a vault is
+        removed from it, unless the new one was stored in its place.
 
     .PARAMETER UseSecretStore
         With -SaveSecret, keep the secret in a SecretStore vault rather than in the record. The
         only way to save it off Windows.
 
     .PARAMETER VaultPassword
-        The vault's password, when the secret is in a vault whose password is not a default.
+        The password of the SecretStore, when it is not the module default. It is used to read or
+        store the secret there, and with -SaveSecret also without -UseSecretStore when the old record
+        keeps its secret in a vault.
 
     .PARAMETER AuthEnvironmentId
         The environment the worker application lives in, when that is not the one being seeded.

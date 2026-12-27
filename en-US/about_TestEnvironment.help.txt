@@ -254,6 +254,13 @@ CREDENTIALS AND THE SECRETSTORE
     works. A store with a password of its own needs -VaultPassword, also on a
     teardown that removes secrets from it.
 
+    A new credential record replaces the one before. When New-TestServiceApp, or
+    Connect-TestEnvironment with -SaveSecret, replaces a record whose secret is
+    in a vault, that secret is removed once the new record is written, unless
+    the new one was stored in its place. A warning names one that was left. A
+    store with a password of its own needs -VaultPassword for the removal, also
+    without -UseSecretStore.
+
     The Active Directory teardown removes the passwords this module stored and
     then unregisters the vault, without resetting the store other modules
     share. A vault stays registered, with an error, while one of those

@@ -94,9 +94,10 @@
     $recordArgs = @{
         Path = $Path
         Record = $record
+        ServiceField = 'orgUrl'
         Secret = ConvertTo-TestSecureString -PlainText ($PrivateJwk | ConvertTo-Json -Depth 10 -Compress)
         SecretField = 'privateJwkProtected'
-        SecretName = ('OktaEnvironment-{0}-{1}' -f ([uri]$OrgUrl).Host, $ClientId)
+        SecretName = Get-TestVaultSecretName -Provider Okta -BaseUrl $OrgUrl -Account $ClientId
         UseSecretStore = $UseSecretStore
         VaultName = $VaultName
         VaultPassword = $VaultPassword

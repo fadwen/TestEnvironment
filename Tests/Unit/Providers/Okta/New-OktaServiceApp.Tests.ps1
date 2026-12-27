@@ -251,6 +251,18 @@ Describe 'New-OktaServiceApp' -Tag 'Unit', 'Public', 'Safety' {
                 }
             }
 
+            It 'hands on the vault password without -UseSecretStore, for the key of the previous record' {
+                InModuleScope TestEnvironment {
+                    $script:OwnPassword = ConvertTo-TestSecureString -PlainText 'example-vault-value'
+
+                    $null = New-OktaServiceApp -VaultPassword $script:OwnPassword -Confirm:$false
+
+                    Should-Invoke Export-OktaAppCredential -Times 1 -Exactly -ParameterFilter {
+                        -not $UseSecretStore -and [object]::ReferenceEquals($VaultPassword, $script:OwnPassword)
+                    }
+                }
+            }
+
             It 'says so when the file could not be locked down' {
                 InModuleScope TestEnvironment {
                     Mock Export-OktaAppCredential {

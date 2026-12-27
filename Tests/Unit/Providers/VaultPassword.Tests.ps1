@@ -27,7 +27,12 @@ BeforeDiscovery {
             Command = 'Export-TestCredentialRecord'
             Next = $vault
             Secret = 'Secret'
-            Arguments = $writerArgs + @{ Record = @{ a = 1 }; SecretField = 'f'; SecretName = 'n' }
+            Arguments = $writerArgs + @{
+                Record = @{ a = 1 }
+                ServiceField = 'a'
+                SecretField = 'f'
+                SecretName = 'n'
+            }
         }
         @{
             Command = 'Export-AuthentikCredential'
@@ -323,6 +328,18 @@ BeforeDiscovery {
             Command = 'Remove-ADEnvironment'
             Next = 'Remove-ADTestSecretVault'
             Suite = 'Providers/AD/Remove-ADEnvironment'
+        }
+        @{
+            Command = 'Remove-TestReplacedSecret'
+            Next = 'Remove-TestVaultSecret'
+            Suite = 'Core/Remove-TestReplacedSecret'
+        }
+        # Through Remove-TestReplacedSecret, which runs for real in its suite, as it does in that of
+        # New-EntraServiceApp above.
+        @{
+            Command = 'Export-TestCredentialRecord'
+            Next = 'Remove-TestVaultSecret'
+            Suite = 'Core/Export-TestCredentialRecord'
         }
         # These two reach the store through Get-ADTestVaultSecretInfo, which runs for real in their suites.
         @{
