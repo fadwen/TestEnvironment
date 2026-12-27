@@ -522,7 +522,8 @@ Describe 'Repair-TestEnvironment' -Tag 'Unit', 'Public' {
                     Lost = @{ FoundCount = 3; ExpectedCount = 4 }; There = @{ FoundCount = 4; ExpectedCount = 4 }
                 }
                 @{ Name = 'Group memberships'; ErrorId = 'EntraGroupUserLookupFailed'
-                    Lost = @{ Expected = 'g <- a'; Found = @() }; There = @{ Expected = 'g <- a'; Found = 'g <- a' }
+                    Lost = @{ Expected = 'g <- a'; Found = @() }
+                    There = @{ Expected = 'g <- a'; Found = 'g <- a' }
                 }
             ) {
                 $parameters = @{ Name = $Name; ErrorId = $ErrorId; Lost = $Lost; There = $There }
