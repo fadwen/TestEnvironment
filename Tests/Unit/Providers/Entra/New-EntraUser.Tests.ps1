@@ -327,9 +327,10 @@ Describe 'New-EntraUser' -Tag 'Unit', 'Public' {
                         }
                     }
                 }
+                $refusedMethod = $Refused
                 Mock Invoke-EntraBatch {
                     foreach ($item in $Request) {
-                        $isRefused = $item.Method -eq $Refused
+                        $isRefused = $item.Method -eq $refusedMethod
                         $user = [PSCustomObject]@{ id = "id-$($item.Reference)" }
                         [PSCustomObject]@{
                             PSTypeName = 'EntraBatchResult'
