@@ -410,6 +410,13 @@ All notable changes to this module are recorded here. Format follows
 
 ### Fixed
 
+- **A teardown keeps a credential record whose vault is no longer registered.** `Unregister-SecretVault` drops
+  the registration and leaves the secret in the SecretStore. The teardowns of Okta, Authentik, FreeIPA and
+  OneLogin took that for a secret that is gone and deleted the record, the last thing that named it, without a
+  word. The record is kept now, and the error names the vault and the secret and says how to register the vault
+  again. When the store itself was reset, register the vault again and run the teardown, or delete the record
+  by hand. (#467)
+
 - **`Test-TestEnvironment -Provider Entra` checks the group memberships of the guests.** Three of the four
   external identities belong to a group, and a tenant that had lost those memberships passed.
   `Repair-TestEnvironment` lost them itself when it put a deleted group back without the guest. They are a
@@ -898,8 +905,8 @@ All notable changes to this module are recorded here. Format follows
   vault and the service account passwords in it stayed behind. A failed lookup is now a warning and
   an entry in the result's `Errors`, and neither the vault removal nor `-ResetSecretStore` is
   attempted on a store that could not be read. The Okta, Authentik, FreeIPA and OneLogin teardowns
-  get the same distinction when they delete a stored credential. A vault that is not registered is
-  still a clean result. (#303)
+  get the same distinction when they delete a stored credential. For the AD teardown a vault that is
+  not registered is still a clean result. (#303)
 
 - **`New-TestEnvironment -Provider Entra -PassThru` no longer loses its result when a step failed and
   the caller asked to stop.** The errors the steps wrote were passed on before the result, so under

@@ -69,7 +69,6 @@ function Remove-TestReplacedSecret {
     if (-not $PSCmdlet.ShouldProcess("$vault\$nameText", "Remove the $What")) { return }
 
     try {
-        $isRegistered = $true
         foreach ($name in $names) {
             $removeArgs = @{
                 VaultName = $vault
@@ -79,18 +78,16 @@ function Remove-TestReplacedSecret {
             }
             if (Remove-TestVaultSecret @removeArgs) {
                 Write-Verbose "Removed '$name', the $What, from vault '$vault'"
-            } elseif ($null -eq (Get-TestSecretVault -VaultName $vault)) {
-                # The answer is the same for a secret that is gone and for a vault that is not registered.
-                $isRegistered = $false
-                break
             }
         }
-        if (-not $isRegistered) {
+    } catch {
+        if ($_.FullyQualifiedErrorId -like 'TestSecretVaultNotRegistered*') {
             Write-Warning ("The $What was not removed, because its vault '$vault' is not registered, and no " +
                 "record names it any more. It can still be in the store behind that vault. Register the vault " +
-                "again with Register-SecretVault, then remove $nameText with Remove-Secret.")
+                "again with Register-SecretVault and the extension module it had before, then remove $nameText " +
+                "with Remove-Secret.")
+            return
         }
-    } catch {
         Write-Warning ("Could not remove the $What from vault '$vault', and no record names it any more. " +
             "Remove $nameText with Remove-Secret: $(Get-TestErrorMessage -ErrorRecord $_)")
     }

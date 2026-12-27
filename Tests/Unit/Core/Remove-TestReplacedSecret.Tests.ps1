@@ -63,11 +63,12 @@ Describe 'Remove-TestReplacedSecret' -Tag 'Unit', 'Private', 'Safety' {
             $case = @{ IsRegistered = $IsRegistered; WarningCount = $WarningCount }
             InModuleScope TestEnvironment -Parameters $case {
                 param($IsRegistered, $WarningCount)
-                Mock Remove-TestVaultSecret { $false }
                 if ($IsRegistered) {
-                    Mock Get-TestSecretVault { [PSCustomObject]@{ Name = $VaultName } }
+                    Mock Remove-TestVaultSecret { $false }
                 } else {
-                    Mock Get-TestSecretVault { }
+                    Mock Remove-TestVaultSecret {
+                        Write-Error -Message 'x' -ErrorId 'TestSecretVaultNotRegistered' -ErrorAction Stop
+                    }
                 }
                 $removeArgs = @{
                     ReplacedSecret = [PSCustomObject]@{ VaultName = 'Lab'; SecretName = 'key'; Action = 'Remove' }
@@ -79,8 +80,8 @@ Describe 'Remove-TestReplacedSecret' -Tag 'Unit', 'Private', 'Safety' {
 
                 @($written) | Should-BeCollection -Count $WarningCount
                 if ($WarningCount) {
-                    "$($written[0])" |
-                        Should-BeLikeString "*vault 'Lab' is not registered*Register*'key' and 'key-password'*"
+                    "$($written[0])" | Should-BeLikeString (
+                        "*vault 'Lab' is not registered*Register*module it had before*'key' and 'key-password'*")
                 }
             }
         }
