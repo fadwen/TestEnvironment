@@ -18,6 +18,9 @@
         the same handful of users dozens of times across groups, devices, applications and
         policies, and each miss is a network round trip.
 
+        A lookup that Graph refuses, or cannot answer, is not a miss. It ends the function with
+        Graph's error and is not cached, so the next caller asks again.
+
     .PARAMETER Key
         The seed data key, for example 'jnino' or 'dept-engineering'
 
@@ -34,7 +37,7 @@
         None.
 
     .OUTPUTS
-        System.String, the object id, or $null when the object does not exist
+        System.String, the object id, or $null when Graph answers that the object does not exist
 
     .EXAMPLE
         Resolve-EntraSeededId -Key jnino -Kind User -Cache $cache
@@ -89,7 +92,10 @@
             $user = Invoke-EntraRequest @requestArgs
             $id = $user.id
         } catch {
-            Write-Verbose "No seeded user for key '$Key' ($upn): $($_.Exception.Message)"
+            if (-not (Test-EntraNotFoundError -ErrorRecord $_)) {
+                $PSCmdlet.ThrowTerminatingError($_)
+            }
+            Write-Verbose "No seeded user for key '$Key' ($upn)"
         }
     } else {
         $definition = @(Get-EntraSeedData -Name 'EntraGroups') | Where-Object { $_.Key -eq $Key } | Select-Object -First 1
@@ -113,7 +119,13 @@
                 ConsistencyLevel = $true
                 Query = @{ '$filter' = "displayName eq '$literal'"; '$select' = 'id,displayName' }
             }
-            $found = @(Invoke-EntraRequest @requestArgs)
+            try {
+                $found = @(Invoke-EntraRequest @requestArgs)
+            } catch {
+                # A filter that matches nothing is answered with an empty list, so every error is a
+                # failed lookup.
+                $PSCmdlet.ThrowTerminatingError($_)
+            }
 
             if ($found.Count -gt 1) {
                 Write-Warning ("Found $($found.Count) groups called '$displayName'. Using the first; the " +

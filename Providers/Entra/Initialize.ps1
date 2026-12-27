@@ -50,7 +50,7 @@ $script:EntraRepairStep = @{
         @{
             'Users' = $noUser
             'User managers' = $noUser + 'EntraUserManagerNotSet'
-            'Guests' = @('EntraGuestNotCreated')
+            'Guests' = @('EntraGuestNotCreated', 'EntraGuestLookupFailed')
             'Groups' = $noGroup
             'Group memberships' = $noUser + $noGroup + $noMember
             'Applications' = @('EntraApplicationNotCreated')

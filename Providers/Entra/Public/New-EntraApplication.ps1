@@ -81,7 +81,15 @@
                 $existingPrincipal = @(Invoke-EntraRequest @requestArgs) |
                     Select-Object -First 1
             } catch {
-                Write-Verbose "Could not look up the service principal for '$displayName': $($_.Exception.Message)"
+                $errorArgs = @{
+                    Message = ("Could not look up the service principal of '$displayName', which exists, so " +
+                        "the result does not name it: $(Get-TestErrorMessage -ErrorRecord $_)")
+                    ErrorId = 'EntraApplicationPrincipalLookupFailed'
+                    Category = [System.Management.Automation.ErrorCategory]::ReadError
+                    TargetObject = $definition.Key
+                    InnerException = $_.Exception
+                }
+                $passOn.Add((New-TestErrorRecord @errorArgs))
             }
 
             $created.Add([PSCustomObject]@{

@@ -469,6 +469,9 @@ Describe 'Repair-TestEnvironment' -Tag 'Unit', 'Public' {
                 @{ Case = 'a guest whose invitation was refused'; ErrorId = @('Other', 'EntraGuestNotCreated')
                     Check = @{ Name = 'Guests'; FoundCount = 3; ExpectedCount = 4 }
                 }
+                @{ Case = 'a guest that could not be looked up'; ErrorId = @('EntraGuestLookupFailed')
+                    Check = @{ Name = 'Guests'; FoundCount = 3; ExpectedCount = 4 }
+                }
                 # A missing user or group is also missing from the checks that name it.
                 foreach ($name in 'User managers', 'Group memberships', 'Directory extension values') {
                     foreach ($id in 'EntraUserNotCreated', 'EntraUserUpnTaken') {

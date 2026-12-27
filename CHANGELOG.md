@@ -404,6 +404,17 @@ All notable changes to this module are recorded here. Format follows
 
 ### Fixed
 
+- **The Entra seed no longer takes a user that Graph refuses to look up for one that does not exist.** A
+  Conditional Access policy was then created without its excluded user, and a licence, an eligibility or
+  an application assignment was left out, each with a warning that the user did not exist, and the seed
+  counted the step as completed. Only an answer of 404 means that now. Any other answer is an error for
+  that row, the other rows are still made, and a policy is not created at all without a group, user or
+  authentication strength it could not look up: it got a plain MFA grant when the strengths could not be
+  read. An external identity that cannot be looked up is not created either, because that
+  could make a second one. A failed look for the service principal of an application that exists is an
+  error now too. The Conditional Access, role eligibility and licence steps now write their
+  errors after their result, so under `-ErrorAction Stop` they finish their work first. (#466)
+
 - **`Repair-TestEnvironment` no longer reports an Entra tenant as not repaired because the directory was
   behind.** It verified as soon as its steps had ended, and Entra can answer from a copy that does not have
   the last writes yet. A check that still fails is now read again for up to two minutes, unless a step

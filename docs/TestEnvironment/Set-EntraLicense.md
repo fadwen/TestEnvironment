@@ -48,6 +48,13 @@ because a seeding module that fails on a tenant with a different subscription mi
 Anything with no free units is skipped, since assigning from an exhausted SKU fails for a reason
 that has nothing to do with this module.
 
+A licence group or user that was not seeded is skipped with a warning. One that Graph refuses to look
+up is an error, because nobody knows then whether it exists.
+
+Every error is written once the step's work and its result are done, so under -ErrorAction Stop the
+other assignments are still made. The first error then ends the command: a pipeline or -OutVariable has
+the result by then, while a variable assigned from the call is not assigned.
+
 ## EXAMPLES
 
 ### Example 1: Assigns an automatically chosen spare SKU by group and directly

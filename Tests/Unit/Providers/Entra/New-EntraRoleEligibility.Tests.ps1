@@ -257,6 +257,79 @@ Describe 'New-EntraRoleEligibility' -Tag 'Unit', 'Safety' {
 
     Context 'Error Handling' {
 
+        It 'makes the other rows when <Kind> <Principal> cannot be looked up, under <Preference>' -ForEach @(
+            foreach ($preference in 'Continue', 'Stop') {
+                @{
+                    Preference = $preference
+                    Kind = 'user'
+                    Principal = 'talvarez'
+                    Row = 'elig-groupreader-user'
+                }
+                @{
+                    Preference = $preference
+                    Kind = 'group'
+                    Principal = 'role-support'
+                    Row = 'elig-appreader-group'
+                }
+            }
+        ) {
+            $parameters = @{ Kind = $Kind; Principal = $Principal; Row = $Row; Preference = $Preference }
+            InModuleScope TestEnvironment -Parameters $parameters {
+                param($Kind, $Principal, $Row, $Preference)
+                $refusedKey = $Principal
+                Mock Resolve-EntraSeededId { throw 'HTTP 503 from Graph' } -ParameterFilter {
+                    $Key -eq $refusedKey
+                }
+                $runArgs = @{ PassThru = $true; Confirm = $false; ErrorAction = $Preference }
+                $received = [System.Collections.Generic.List[object]]::new()
+                $ended = $false
+                try {
+                    New-EntraRoleEligibility @runArgs 2>&1 | ForEach-Object { $received.Add($_) }
+                } catch {
+                    $ended = $true
+                    $received.Add($_)
+                }
+
+                $ended | Should-Be ($Preference -eq 'Stop')
+                $received | Should-BeCollection -Count 3
+                $others = @('elig-groupreader-user', 'elig-userwriter-au', 'elig-appreader-group' |
+                        Where-Object { $_ -ne $Row })
+                @($received[0..1].Key) | Should-BeCollection $others
+                $received[2].FullyQualifiedErrorId | Should-BeLikeString 'EntraEligibilityPrincipalLookupFailed,*'
+                "$($received[2])" | Should-Be ("Could not look up $Kind '$Principal', so the eligibility " +
+                    "'$Row' was not created: HTTP 503 from Graph")
+                Should-Invoke Invoke-EntraRequest -Times 2 -Exactly -ParameterFilter { $Method -eq 'POST' }
+            }
+        }
+
+        It 'goes on with the other rows when Graph refuses one, under <Preference>' -ForEach @(
+            @{ Preference = 'Continue' }
+            @{ Preference = 'Stop' }
+        ) {
+            InModuleScope TestEnvironment -Parameters @{ Preference = $Preference } {
+                param($Preference)
+                Mock Invoke-EntraRequest { throw 'Authorization_RequestDenied' } -ParameterFilter {
+                    $Method -eq 'POST' -and $Body.principalId -eq 'principal-talvarez'
+                }
+                $runArgs = @{ PassThru = $true; Confirm = $false; ErrorAction = $Preference }
+                $received = [System.Collections.Generic.List[object]]::new()
+                $ended = $false
+                try {
+                    New-EntraRoleEligibility @runArgs 2>&1 | ForEach-Object { $received.Add($_) }
+                } catch {
+                    $ended = $true
+                    $received.Add($_)
+                }
+
+                $ended | Should-Be ($Preference -eq 'Stop')
+                $received | Should-BeCollection -Count 3
+                @($received[0..1].Key) | Should-BeCollection @('elig-userwriter-au', 'elig-appreader-group')
+                $received[2].FullyQualifiedErrorId | Should-BeLikeString 'EntraEligibilityNotCreated,*'
+                "$($received[2])" | Should-Be ("Could not create the eligibility 'elig-groupreader-user': " +
+                    'Authorization_RequestDenied')
+            }
+        }
+
         Context 'Refusals' {
 
             It 'reports an eligibility Graph refused as an error, which the seed counts as a failed step' {
