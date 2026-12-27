@@ -63,11 +63,10 @@
         policies are looked for first, and the ones that exist are returned rather than
         created again. A user that exists is given the seed tag, the manager and the place in
         its administrative unit again. A userPrincipalName held by something the seed cannot
-        prove is its own, such as a deleted user in the recycle bin, is an error, and that user
-        is not seeded. Memberships, owners, assignments and a group licence that already exist
-        are recognised and skipped quietly. To rebuild cleanly, tear down first with
-        -PurgeRecycleBin, because a soft-deleted group keeps its name reserved for thirty days
-        and the re-seed will collide with it.
+        prove is its own is an error, and that user is not seeded. Memberships, owners,
+        assignments and a group licence that already exist are recognised and skipped quietly.
+        To rebuild cleanly, tear down first with -PurgeRecycleBin, because a soft-deleted group
+        keeps its name reserved for thirty days and the re-seed will collide with it.
 
     .PARAMETER Skip
         Steps to leave out. Takes the same names as Remove-EntraEnvironment's -Keep.
