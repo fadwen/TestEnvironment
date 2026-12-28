@@ -17,16 +17,20 @@ function New-PingOneResource {
 
     $connection = Get-PingOneConnection
     # Every listing below is a paged GET on this connection.
-    $listing = @{ Method = 'GET'; Paginate = $true; Connection = $connection }
+    $listing = @{ Method = 'GET'; Paginate = $true; Connection = $connection; ErrorAction = 'Stop' }
     $marker = Get-PingOneSeedMarker -Prefix $connection.Prefix
 
     $dataFile = Join-Path -Path (Get-PingOneDataPath) -ChildPath 'PingOneResources.csv'
     $rows = @(Import-Csv -LiteralPath $dataFile -Encoding UTF8)
     if ($Key) { $rows = @($rows | Where-Object { $Key -contains $_.Key }) }
 
-    $existing = @{}
-    foreach ($resource in (Invoke-PingOneRequest @listing -Path 'resources')) {
-        $existing[[string]$resource.name] = $resource
+    try {
+        $existing = @{}
+        foreach ($resource in (Invoke-PingOneRequest @listing -Path 'resources')) {
+            $existing[[string]$resource.name] = $resource
+        }
+    } catch {
+        $PSCmdlet.ThrowTerminatingError($_)
     }
 
     $created = [System.Collections.Generic.List[object]]::new()
@@ -77,8 +81,14 @@ function New-PingOneResource {
         }
 
         $existingScopes = @{}
-        foreach ($scope in (Invoke-PingOneRequest @listing -Path "resources/$($resource.id)/scopes")) {
-            $existingScopes[[string]$scope.name] = $scope
+        try {
+            foreach ($scope in (Invoke-PingOneRequest @listing -Path "resources/$($resource.id)/scopes")) {
+                $existingScopes[[string]$scope.name] = $scope
+            }
+        } catch {
+            $errors.Add("Could not read the scopes of resource ${name}, so none was added: " +
+                $_.Exception.Message)
+            continue
         }
 
         foreach ($scopeName in @(($row.Scopes -split ';') | Where-Object { $_ })) {

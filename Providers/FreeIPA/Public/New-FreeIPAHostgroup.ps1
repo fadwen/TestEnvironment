@@ -61,9 +61,14 @@ function New-FreeIPAHostgroup {
         Errors = [System.Collections.Generic.List[string]]::new()
     }
 
-    $existing = @{}
-    foreach ($hostgroup in (Get-FreeIPASeededObject -Type Hostgroups -Connection $connection)) {
-        $existing[[string](@($hostgroup.cn)[0])] = $hostgroup
+    $listArgs = @{ Connection = $connection; ErrorAction = 'Stop' }
+    try {
+        $existing = @{}
+        foreach ($hostgroup in (Get-FreeIPASeededObject -Type Hostgroups @listArgs)) {
+            $existing[[string](@($hostgroup.cn)[0])] = $hostgroup
+        }
+    } catch {
+        $PSCmdlet.ThrowTerminatingError($_)
     }
 
     $split = { param($value) @([string]$value -split ';' | Where-Object { $_ }) }

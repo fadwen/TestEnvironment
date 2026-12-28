@@ -36,22 +36,28 @@ function New-AuthentikOutpost {
         Errors = [System.Collections.Generic.List[string]]::new()
     }
 
-    $existingByName = @{}
-    foreach ($existing in (Get-AuthentikSeededObject -Type Outposts -Connection $connection)) {
-        $existingByName[[string]$existing.name] = $existing
-    }
+    $listArgs = @{ Connection = $connection; ErrorAction = 'Stop' }
+    try {
+        $existingByName = @{}
+        foreach ($existing in (Get-AuthentikSeededObject -Type Outposts @listArgs)) {
+            $existingByName[[string]$existing.name] = $existing
+        }
 
-    # Each application's provider, with the type the outpost list reports, so a provider of
-    # the wrong kind is caught before the API refuses it less clearly.
-    $providerBySlug = @{}
-    foreach ($application in (Get-AuthentikSeededObject -Type Applications -Connection $connection)) {
-        if ($application.provider) {
-            $component = if ($application.provider_obj) { [string]$application.provider_obj.component } else { '' }
-            $providerBySlug[[string]$application.slug] = @{
-                Pk = [int]$application.provider
-                Component = $component
+        # Each application's provider, with the type the outpost list reports, so a provider of
+        # the wrong kind is caught before the API refuses it less clearly.
+        $providerBySlug = @{}
+        foreach ($application in (Get-AuthentikSeededObject -Type Applications @listArgs)) {
+            if ($application.provider) {
+                $component = ''
+                if ($application.provider_obj) { $component = [string]$application.provider_obj.component }
+                $providerBySlug[[string]$application.slug] = @{
+                    Pk = [int]$application.provider
+                    Component = $component
+                }
             }
         }
+    } catch {
+        $PSCmdlet.ThrowTerminatingError($_)
     }
     $componentOfType = @{
         proxy = 'ak-provider-proxy-form'

@@ -93,7 +93,12 @@ function Repair-TestEnvironment {
         }
 
         Write-TestMessage -Message "Repairing the $provider seed" -Type Header
-        $before = & $verify -Quiet -SkipMembership:$SkipMembership
+        # A seed that could not be read is not one with everything missing, so nothing is run for it.
+        try {
+            $before = & $verify -Quiet -SkipMembership:$SkipMembership
+        } catch {
+            $PSCmdlet.ThrowTerminatingError($_)
+        }
         $failed = @($before.Checks | Where-Object { $_.Passed -eq $false })
         $result = [ordered]@{
             PSTypeName = 'TestEnvironmentRepair'

@@ -41,29 +41,34 @@ function New-AuthentikBinding {
     $targets = @{}
     $subjects = @{}
 
-    foreach ($application in (Get-AuthentikSeededObject -Type Applications -Connection $connection)) {
-        $key = $application.slug.Substring($marker.SlugPrefix.Length + 1)
-        $targets["app:$key"] = [string]$application.pbm_uuid
-    }
-    foreach ($entitlement in (Get-AuthentikSeededObject -Type Entitlements -Connection $connection)) {
-        if ($entitlement.attributes.PSObject.Properties['labKey']) {
-            $targets["entitlement:$($entitlement.attributes.labKey)"] = [string]$entitlement.pbm_uuid
+    $listArgs = @{ Connection = $connection; ErrorAction = 'Stop' }
+    try {
+        foreach ($application in (Get-AuthentikSeededObject -Type Applications @listArgs)) {
+            $key = $application.slug.Substring($marker.SlugPrefix.Length + 1)
+            $targets["app:$key"] = [string]$application.pbm_uuid
         }
-    }
-    foreach ($rule in (Get-AuthentikSeededObject -Type NotificationRules -Connection $connection)) {
-        # A notification rule is itself a policy-binding model, so its pk is the target.
-        $targets["rule:$($rule.name.Substring($marker.Prefix.Length))"] = [string]$rule.pk
-    }
-    foreach ($group in (Get-AuthentikSeededObject -Type Groups -Connection $connection)) {
-        if ($group.attributes.PSObject.Properties['labKey']) {
-            $subjects["group:$($group.attributes.labKey)"] = @{ group = [string]$group.pk }
+        foreach ($entitlement in (Get-AuthentikSeededObject -Type Entitlements @listArgs)) {
+            if ($entitlement.attributes.PSObject.Properties['labKey']) {
+                $targets["entitlement:$($entitlement.attributes.labKey)"] = [string]$entitlement.pbm_uuid
+            }
         }
-    }
-    foreach ($user in (Get-AuthentikSeededObject -Type Users -Connection $connection)) {
-        $subjects["user:$($user.username)"] = @{ user = [int]$user.pk }
-    }
-    foreach ($policy in (Get-AuthentikSeededObject -Type Policies -Connection $connection)) {
-        $subjects["policy:$($policy.name.Substring($marker.Prefix.Length))"] = @{ policy = [string]$policy.pk }
+        foreach ($rule in (Get-AuthentikSeededObject -Type NotificationRules @listArgs)) {
+            # A notification rule is itself a policy-binding model, so its pk is the target.
+            $targets["rule:$($rule.name.Substring($marker.Prefix.Length))"] = [string]$rule.pk
+        }
+        foreach ($group in (Get-AuthentikSeededObject -Type Groups @listArgs)) {
+            if ($group.attributes.PSObject.Properties['labKey']) {
+                $subjects["group:$($group.attributes.labKey)"] = @{ group = [string]$group.pk }
+            }
+        }
+        foreach ($user in (Get-AuthentikSeededObject -Type Users @listArgs)) {
+            $subjects["user:$($user.username)"] = @{ user = [int]$user.pk }
+        }
+        foreach ($policy in (Get-AuthentikSeededObject -Type Policies @listArgs)) {
+            $subjects["policy:$($policy.name.Substring($marker.Prefix.Length))"] = @{ policy = [string]$policy.pk }
+        }
+    } catch {
+        $PSCmdlet.ThrowTerminatingError($_)
     }
 
     $existingByTarget = @{}

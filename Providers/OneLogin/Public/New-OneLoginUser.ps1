@@ -48,21 +48,26 @@ function New-OneLoginUser {
     # its own, or empty ones of its names. Nobody is ever added to a role or group holding someone
     # this module did not make, and only ids from this list and from users created below are ever
     # sent anywhere, so no real person can be moved, managed or given a role by the seed.
-    $seededByLogin = @{}
-    $idByKey = @{}
-    foreach ($user in @(Get-OneLoginSeededObject -Type Users -Connection $connection)) {
-        $login = ([string]$user.username).ToLowerInvariant()
-        $seededByLogin[$login] = $user
-        $idByKey[$login.Substring($marker.Prefix.Length)] = [string]$user.id
-    }
-    $ownedIds = @($idByKey.Values)
-    $groupByName = @{}
-    foreach ($group in @(Get-OneLoginSeededObject -Type Groups -AllowEmpty -OwnedUserId $ownedIds -Connection $connection)) {
-        $groupByName[[string]$group.name] = $group
-    }
-    $roleByName = @{}
-    foreach ($role in @(Get-OneLoginSeededObject -Type Roles -AllowEmpty -OwnedUserId $ownedIds -Connection $connection)) {
-        $roleByName[[string]$role.name] = $role
+    $listArgs = @{ Connection = $connection; ErrorAction = 'Stop' }
+    try {
+        $seededByLogin = @{}
+        $idByKey = @{}
+        foreach ($user in @(Get-OneLoginSeededObject -Type Users @listArgs)) {
+            $login = ([string]$user.username).ToLowerInvariant()
+            $seededByLogin[$login] = $user
+            $idByKey[$login.Substring($marker.Prefix.Length)] = [string]$user.id
+        }
+        $ownedIds = @($idByKey.Values)
+        $groupByName = @{}
+        foreach ($group in @(Get-OneLoginSeededObject -Type Groups -AllowEmpty -OwnedUserId $ownedIds @listArgs)) {
+            $groupByName[[string]$group.name] = $group
+        }
+        $roleByName = @{}
+        foreach ($role in @(Get-OneLoginSeededObject -Type Roles -AllowEmpty -OwnedUserId $ownedIds @listArgs)) {
+            $roleByName[[string]$role.name] = $role
+        }
+    } catch {
+        $PSCmdlet.ThrowTerminatingError($_)
     }
 
     $created = [System.Collections.Generic.List[object]]::new()
@@ -297,9 +302,16 @@ function New-OneLoginUser {
         $attempt = 0
         while ($true) {
             $attempt++
+            # A listing that is refused shows no grant, so this attempt counts as one that came too early.
             $visible = @{}
-            foreach ($role in @(Invoke-OneLoginRequest -Method GET -Path 'roles' -Paginate -Connection $connection)) {
-                if ($null -ne $role -and $grantedTo.ContainsKey([string]$role.id)) { $visible[[string]$role.id] = @($role.users | ForEach-Object { [string]$_ }) }
+            try {
+                foreach ($role in @(Invoke-OneLoginRequest -Method GET -Path 'roles' -Paginate @listArgs)) {
+                    if ($null -ne $role -and $grantedTo.ContainsKey([string]$role.id)) {
+                        $visible[[string]$role.id] = @($role.users | ForEach-Object { [string]$_ })
+                    }
+                }
+            } catch {
+                Write-Verbose "Could not read the role grants: $($_.Exception.Message)"
             }
             $pendingGrants = 0
             $missingByRole = @{}
@@ -338,9 +350,15 @@ function New-OneLoginUser {
         $approved = $script:OneLoginUserState['Approved']
         $wanted = @{}
         foreach ($row in $rows) { if ($script:OneLoginUserState[$row.State] -eq $approved) { $wanted[(Resolve-OneLoginSeedName -Key $row.Key -Kind Username -Connection $connection)] = $true } }
-        $unlicensed = @(Get-OneLoginSeededObject -Type Users -Connection $connection | Where-Object {
-                $wanted.ContainsKey(([string]$_.username).ToLowerInvariant()) -and [int]$_.state -eq $script:OneLoginUserState['Unlicensed']
-            } | ForEach-Object { [string]$_.username } | Sort-Object)
+        $unlicensed = @()
+        try {
+            $state = $script:OneLoginUserState['Unlicensed']
+            $unlicensed = @(Get-OneLoginSeededObject -Type Users @listArgs | Where-Object {
+                    $wanted.ContainsKey(([string]$_.username).ToLowerInvariant()) -and [int]$_.state -eq $state
+                } | ForEach-Object { [string]$_.username } | Sort-Object)
+        } catch {
+            $errors.Add("Could not read back who got a user licence: $($_.Exception.Message)")
+        }
         if ($unlicensed.Count -gt 0) {
             $shown = @($unlicensed | Select-Object -First 5) -join ', '
             if ($unlicensed.Count -gt 5) { $shown = '{0}, ...' -f $shown }

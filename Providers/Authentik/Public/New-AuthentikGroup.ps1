@@ -64,11 +64,16 @@ function New-AuthentikGroup {
 
     # Groups that already exist, keyed by CSV key, so a parent created in an earlier run or
     # earlier in this loop resolves to its pk.
-    $pkByKey = @{}
-    foreach ($existing in (Get-AuthentikSeededObject -Type Groups -Connection $connection)) {
-        if ($existing.attributes.PSObject.Properties['labKey']) {
-            $pkByKey[[string]$existing.attributes.labKey] = [string]$existing.pk
+    $listArgs = @{ Connection = $connection; ErrorAction = 'Stop' }
+    try {
+        $pkByKey = @{}
+        foreach ($existing in (Get-AuthentikSeededObject -Type Groups @listArgs)) {
+            if ($existing.attributes.PSObject.Properties['labKey']) {
+                $pkByKey[[string]$existing.attributes.labKey] = [string]$existing.pk
+            }
         }
+    } catch {
+        $PSCmdlet.ThrowTerminatingError($_)
     }
 
     $groups = [System.Collections.Generic.List[object]]::new()

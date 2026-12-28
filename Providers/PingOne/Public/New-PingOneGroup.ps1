@@ -17,7 +17,7 @@ function New-PingOneGroup {
 
     $connection = Get-PingOneConnection
     # Every listing below is a paged GET on this connection.
-    $listing = @{ Method = 'GET'; Paginate = $true; Connection = $connection }
+    $listing = @{ Method = 'GET'; Paginate = $true; Connection = $connection; ErrorAction = 'Stop' }
     $marker = Get-PingOneSeedMarker -Prefix $connection.Prefix
 
     $dataFile = Join-Path -Path (Get-PingOneDataPath) -ChildPath 'PingOneGroups.csv'
@@ -34,14 +34,18 @@ function New-PingOneGroup {
         }
         $populationNameByKey[$populationRow.Key] = Resolve-PingOneSeedName @nameArgs
     }
-    $populationId = @{}
-    foreach ($population in (Invoke-PingOneRequest @listing -Path 'populations')) {
-        $populationId[[string]$population.name] = $population.id
-    }
+    try {
+        $populationId = @{}
+        foreach ($population in (Invoke-PingOneRequest @listing -Path 'populations')) {
+            $populationId[[string]$population.name] = $population.id
+        }
 
-    $groupByName = @{}
-    foreach ($group in (Invoke-PingOneRequest @listing -Path 'groups')) {
-        $groupByName[[string]$group.name] = $group
+        $groupByName = @{}
+        foreach ($group in (Invoke-PingOneRequest @listing -Path 'groups')) {
+            $groupByName[[string]$group.name] = $group
+        }
+    } catch {
+        $PSCmdlet.ThrowTerminatingError($_)
     }
 
     $created = [System.Collections.Generic.List[object]]::new()

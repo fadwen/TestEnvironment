@@ -34,7 +34,18 @@
         Errors = [System.Collections.Generic.List[string]]::new()
     }
 
-    $existingHooks = @(Invoke-OktaRequest -Method GET -Path '/api/v1/eventHooks' -Query @{ limit = 200 } -Paginate)
+    try {
+        $requestArgs = @{
+            Method = 'GET'
+            Path = '/api/v1/eventHooks'
+            Query = @{ limit = 200 }
+            Paginate = $true
+            ErrorAction = 'Stop'
+        }
+        $existingHooks = @(Invoke-OktaRequest @requestArgs)
+    } catch {
+        $PSCmdlet.ThrowTerminatingError($_)
+    }
     $hooks = [System.Collections.Generic.List[object]]::new()
 
     foreach ($row in $rows) {

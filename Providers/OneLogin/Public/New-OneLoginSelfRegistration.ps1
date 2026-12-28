@@ -21,11 +21,20 @@ function New-OneLoginSelfRegistration {
     $rows = @(Import-Csv -LiteralPath (Join-Path -Path (Get-OneLoginDataPath) -ChildPath 'OneLoginSelfRegistrations.csv') -Encoding UTF8)
     if ($Key) { $rows = @($rows | Where-Object { $Key -contains $_.Key }) }
 
-    $listed = Invoke-OneLoginRequest -Method GET -Path 'self_registration_profiles' -Connection $connection
-    $byName = @{}
-    foreach ($summary in @($listed.self_registration_profiles | Where-Object { $null -ne $_ })) { $byName[[string]$summary.name] = $summary }
-    $ours = @{}
-    foreach ($registration in @(Get-OneLoginSeededObject -Type SelfRegistration -Connection $connection)) { $ours[[string]$registration.id] = $registration }
+    $listArgs = @{ Connection = $connection; ErrorAction = 'Stop' }
+    try {
+        $listed = Invoke-OneLoginRequest -Method GET -Path 'self_registration_profiles' @listArgs
+        $byName = @{}
+        foreach ($summary in @($listed.self_registration_profiles | Where-Object { $null -ne $_ })) {
+            $byName[[string]$summary.name] = $summary
+        }
+        $ours = @{}
+        foreach ($registration in @(Get-OneLoginSeededObject -Type SelfRegistration @listArgs)) {
+            $ours[[string]$registration.id] = $registration
+        }
+    } catch {
+        $PSCmdlet.ThrowTerminatingError($_)
+    }
 
     $created = [System.Collections.Generic.List[object]]::new()
     $reused = [System.Collections.Generic.List[object]]::new()

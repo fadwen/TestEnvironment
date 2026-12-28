@@ -17,23 +17,27 @@ function New-PingOneProfileAttribute {
 
     $connection = Get-PingOneConnection
     # Every listing below is a paged GET on this connection.
-    $listing = @{ Method = 'GET'; Paginate = $true; Connection = $connection }
+    $listing = @{ Method = 'GET'; Paginate = $true; Connection = $connection; ErrorAction = 'Stop' }
 
     $dataFile = Join-Path -Path (Get-PingOneDataPath) -ChildPath 'PingOneProfileAttributes.csv'
     $rows = @(Import-Csv -LiteralPath $dataFile -Encoding UTF8)
     if ($Name) { $rows = @($rows | Where-Object { $Name -contains $_.Name }) }
 
-    $schema = @(Invoke-PingOneRequest @listing -Path 'schemas' |
-            Where-Object { $_.name -eq 'User' })
-    if (-not $schema) {
-        # Every environment has exactly one user schema, but its name has changed before.
-        $schema = @(Invoke-PingOneRequest @listing -Path 'schemas')
-    }
-    $schemaId = $schema[0].id
+    try {
+        $schema = @(Invoke-PingOneRequest @listing -Path 'schemas' |
+                Where-Object { $_.name -eq 'User' })
+        if (-not $schema) {
+            # Every environment has exactly one user schema, but its name has changed before.
+            $schema = @(Invoke-PingOneRequest @listing -Path 'schemas')
+        }
+        $schemaId = $schema[0].id
 
-    $existing = @{}
-    foreach ($attribute in (Invoke-PingOneRequest @listing -Path "schemas/$schemaId/attributes")) {
-        $existing[[string]$attribute.name] = $attribute
+        $existing = @{}
+        foreach ($attribute in (Invoke-PingOneRequest @listing -Path "schemas/$schemaId/attributes")) {
+            $existing[[string]$attribute.name] = $attribute
+        }
+    } catch {
+        $PSCmdlet.ThrowTerminatingError($_)
     }
 
     $created = [System.Collections.Generic.List[object]]::new()

@@ -48,9 +48,14 @@ function New-FreeIPAHost {
         Errors = [System.Collections.Generic.List[string]]::new()
     }
 
-    $existing = @{}
-    foreach ($entry in (Get-FreeIPASeededObject -Type Hosts -Connection $connection)) {
-        $existing[[string](@($entry.fqdn)[0])] = $entry
+    $listArgs = @{ Connection = $connection; ErrorAction = 'Stop' }
+    try {
+        $existing = @{}
+        foreach ($entry in (Get-FreeIPASeededObject -Type Hosts @listArgs)) {
+            $existing[[string](@($entry.fqdn)[0])] = $entry
+        }
+    } catch {
+        $PSCmdlet.ThrowTerminatingError($_)
     }
 
     $split = { param($value) @([string]$value -split ';' | Where-Object { $_ }) }

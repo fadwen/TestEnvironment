@@ -132,6 +132,10 @@ The PingOne report, when -PassThru is supplied: Provider, Target, GeneratedOn, t
 
 ## NOTES
 
+A read that is refused, and without which there is no report, ends the command with a terminating error and no
+report, whatever -ErrorAction says. A script goes on after it unless it sets `$ErrorActionPreference` to
+`Stop` or makes the call in a `try`. A refused read of one section leaves that section unknown instead.
+
 Author: Jeffrey Stuhr
 Blog: https://www.techbyjeff.net
 LinkedIn: https://www.linkedin.com/in/jeffrey-stuhr-034214aa/

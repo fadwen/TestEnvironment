@@ -33,14 +33,25 @@ function Test-TestEnvironment {
         $arguments = @{} + $PSBoundParameters
         $arguments.Remove('Wait')
         if (-not $Wait) {
-            & $target @arguments
+            # The try is what stops a read that is refused. Without one up the stack, a caller who passes
+            # -ErrorAction SilentlyContinue has the provider command go on past it, as if nothing was there.
+            try {
+                $verification = & $target @arguments
+            } catch {
+                $PSCmdlet.ThrowTerminatingError($_)
+            }
+            if ($null -ne $verification) { $verification }
             return
         }
 
         # The verdict is printed once, for the last answer, so every read is a quiet one.
         $isQuiet = $arguments.ContainsKey('Quiet') -and $arguments['Quiet']
         $arguments['Quiet'] = $true
-        $verification = & $target @arguments
+        try {
+            $verification = & $target @arguments
+        } catch {
+            $PSCmdlet.ThrowTerminatingError($_)
+        }
         if ($null -eq $verification) { return }
 
         $map = Get-Variable -Name "$($script:ActiveProvider)RepairStep" -Scope Script -ValueOnly

@@ -73,12 +73,23 @@ function New-FreeIPAUser {
 
     $split = { param($value) @([string]$value -split ';' | Where-Object { $_ }) }
 
-    $existingActive = @{}
-    foreach ($user in (Get-FreeIPASeededObject -Type Users -Connection $connection)) { $existingActive[[string](@($user.uid)[0])] = $user }
-    $existingStaged = @{}
-    foreach ($user in (Get-FreeIPASeededObject -Type StagedUsers -Connection $connection)) { $existingStaged[[string](@($user.uid)[0])] = $user }
-    $existingPreserved = @{}
-    foreach ($user in (Get-FreeIPASeededObject -Type PreservedUsers -Connection $connection)) { $existingPreserved[[string](@($user.uid)[0])] = $user }
+    $listArgs = @{ Connection = $connection; ErrorAction = 'Stop' }
+    try {
+        $existingActive = @{}
+        foreach ($user in (Get-FreeIPASeededObject -Type Users @listArgs)) {
+            $existingActive[[string](@($user.uid)[0])] = $user
+        }
+        $existingStaged = @{}
+        foreach ($user in (Get-FreeIPASeededObject -Type StagedUsers @listArgs)) {
+            $existingStaged[[string](@($user.uid)[0])] = $user
+        }
+        $existingPreserved = @{}
+        foreach ($user in (Get-FreeIPASeededObject -Type PreservedUsers @listArgs)) {
+            $existingPreserved[[string](@($user.uid)[0])] = $user
+        }
+    } catch {
+        $PSCmdlet.ThrowTerminatingError($_)
+    }
 
     $plainPassword = $null
     if ($AccountPassword) { $plainPassword = ConvertFrom-TestSecureString -SecureString $AccountPassword }

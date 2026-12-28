@@ -48,12 +48,23 @@ function New-FreeIPARole {
     $describe = { param($text) ('{0} {1}' -f $text, $marker.Marker).Trim() }
     $record = { param($problem) $result.Errors.Add($problem); Write-Error $problem }
 
-    $existingPermissions = @{}
-    foreach ($entry in (Get-FreeIPASeededObject -Type Permissions -Connection $connection)) { $existingPermissions[[string](@($entry.cn)[0])] = $entry }
-    $existingPrivileges = @{}
-    foreach ($entry in (Get-FreeIPASeededObject -Type Privileges -Connection $connection)) { $existingPrivileges[[string](@($entry.cn)[0])] = $entry }
-    $existingRoles = @{}
-    foreach ($entry in (Get-FreeIPASeededObject -Type Roles -Connection $connection)) { $existingRoles[[string](@($entry.cn)[0])] = $entry }
+    $listArgs = @{ Connection = $connection; ErrorAction = 'Stop' }
+    try {
+        $existingPermissions = @{}
+        foreach ($entry in (Get-FreeIPASeededObject -Type Permissions @listArgs)) {
+            $existingPermissions[[string](@($entry.cn)[0])] = $entry
+        }
+        $existingPrivileges = @{}
+        foreach ($entry in (Get-FreeIPASeededObject -Type Privileges @listArgs)) {
+            $existingPrivileges[[string](@($entry.cn)[0])] = $entry
+        }
+        $existingRoles = @{}
+        foreach ($entry in (Get-FreeIPASeededObject -Type Roles @listArgs)) {
+            $existingRoles[[string](@($entry.cn)[0])] = $entry
+        }
+    } catch {
+        $PSCmdlet.ThrowTerminatingError($_)
+    }
 
     # --- Permissions ----------------------------------------------------------------------------
     foreach ($row in $permissionRows) {

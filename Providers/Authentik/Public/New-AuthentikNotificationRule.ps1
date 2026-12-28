@@ -37,13 +37,18 @@ function New-AuthentikNotificationRule {
         Errors = [System.Collections.Generic.List[string]]::new()
     }
 
-    $existingRuleByName = @{}
-    foreach ($existing in (Get-AuthentikSeededObject -Type NotificationRules -Connection $connection)) {
-        $existingRuleByName[[string]$existing.name] = $existing
-    }
-    $existingTransportByName = @{}
-    foreach ($existing in (Get-AuthentikSeededObject -Type NotificationTransports -Connection $connection)) {
-        $existingTransportByName[[string]$existing.name] = $existing
+    $listArgs = @{ Connection = $connection; ErrorAction = 'Stop' }
+    try {
+        $existingRuleByName = @{}
+        foreach ($existing in (Get-AuthentikSeededObject -Type NotificationRules @listArgs)) {
+            $existingRuleByName[[string]$existing.name] = $existing
+        }
+        $existingTransportByName = @{}
+        foreach ($existing in (Get-AuthentikSeededObject -Type NotificationTransports @listArgs)) {
+            $existingTransportByName[[string]$existing.name] = $existing
+        }
+    } catch {
+        $PSCmdlet.ThrowTerminatingError($_)
     }
 
     $rules = [System.Collections.Generic.List[object]]::new()

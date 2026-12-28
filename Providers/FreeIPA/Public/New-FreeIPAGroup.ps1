@@ -65,9 +65,14 @@ function New-FreeIPAGroup {
         Errors = [System.Collections.Generic.List[string]]::new()
     }
 
-    $existing = @{}
-    foreach ($group in (Get-FreeIPASeededObject -Type Groups -Connection $connection)) {
-        $existing[[string](@($group.cn)[0])] = $group
+    $listArgs = @{ Connection = $connection; ErrorAction = 'Stop' }
+    try {
+        $existing = @{}
+        foreach ($group in (Get-FreeIPASeededObject -Type Groups @listArgs)) {
+            $existing[[string](@($group.cn)[0])] = $group
+        }
+    } catch {
+        $PSCmdlet.ThrowTerminatingError($_)
     }
 
     $split = { param($value) @([string]$value -split ';' | Where-Object { $_ }) }

@@ -44,12 +44,19 @@ function New-OneLoginApp {
     }
     # Only a role the seed may use: its own, or an empty one of its names. An app is never granted
     # to a role that holds anybody else, because that would give them the app.
-    $roleByName = @{}
-    foreach ($role in @(Get-OneLoginSeededObject -Type Roles -AllowEmpty -Connection $connection)) { $roleByName[[string]$role.name] = $role }
+    $listArgs = @{ Connection = $connection; ErrorAction = 'Stop' }
+    try {
+        $roleByName = @{}
+        foreach ($role in @(Get-OneLoginSeededObject -Type Roles -AllowEmpty @listArgs)) {
+            $roleByName[[string]$role.name] = $role
+        }
 
-    $existing = @{}
-    foreach ($app in @(Invoke-OneLoginRequest -Method GET -Path 'apps' -Paginate -Connection $connection)) {
-        if ($null -ne $app -and $app.name) { $existing[[string]$app.name] = $app }
+        $existing = @{}
+        foreach ($app in @(Invoke-OneLoginRequest -Method GET -Path 'apps' -Paginate @listArgs)) {
+            if ($null -ne $app -and $app.name) { $existing[[string]$app.name] = $app }
+        }
+    } catch {
+        $PSCmdlet.ThrowTerminatingError($_)
     }
 
     $created = [System.Collections.Generic.List[object]]::new()
@@ -193,8 +200,15 @@ function New-OneLoginApp {
         $current = @()
         if ($grant.Role) {
             $listing = @{ Method = 'GET'; Path = "roles/$($grant.Role.id)/apps"; Paginate = $true }
-            $current = @(Invoke-OneLoginRequest @listing -Connection $connection |
-                    Where-Object { $null -ne $_ } | ForEach-Object { [string]$_.id })
+            try {
+                $current = @(Invoke-OneLoginRequest @listing @listArgs |
+                        Where-Object { $null -ne $_ } | ForEach-Object { [string]$_.id })
+            } catch {
+                # The grant below replaces the apps of the role, so without them it would take some away.
+                $errors.Add("Could not read the apps of role $($grant.Name), so none was granted: " +
+                    $_.Exception.Message)
+                continue
+            }
         }
         $missing = @($grant.AppIds | Where-Object { $current -notcontains $_ } | Sort-Object -Unique)
         if ($missing.Count -eq 0) { continue }

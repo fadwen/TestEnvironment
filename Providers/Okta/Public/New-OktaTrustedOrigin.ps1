@@ -34,13 +34,18 @@
         Errors = [System.Collections.Generic.List[string]]::new()
     }
 
-    $requestArgs = @{
-        Method = 'GET'
-        Path = '/api/v1/trustedOrigins'
-        Query = @{ limit = 200 }
-        Paginate = $true
+    try {
+        $requestArgs = @{
+            Method = 'GET'
+            Path = '/api/v1/trustedOrigins'
+            Query = @{ limit = 200 }
+            Paginate = $true
+            ErrorAction = 'Stop'
+        }
+        $existingOrigins = @(Invoke-OktaRequest @requestArgs)
+    } catch {
+        $PSCmdlet.ThrowTerminatingError($_)
     }
-    $existingOrigins = @(Invoke-OktaRequest @requestArgs)
     $origins = [System.Collections.Generic.List[object]]::new()
 
     foreach ($row in $rows) {

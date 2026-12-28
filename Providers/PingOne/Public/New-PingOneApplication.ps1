@@ -17,7 +17,7 @@ function New-PingOneApplication {
 
     $connection = Get-PingOneConnection
     # Every listing below is a paged GET on this connection.
-    $listing = @{ Method = 'GET'; Paginate = $true; Connection = $connection }
+    $listing = @{ Method = 'GET'; Paginate = $true; Connection = $connection; ErrorAction = 'Stop' }
     $marker = Get-PingOneSeedMarker -Prefix $connection.Prefix
     $dataPath = Get-PingOneDataPath
 
@@ -32,25 +32,29 @@ function New-PingOneApplication {
         $seedName = Resolve-PingOneSeedName -Key $groupRow.Name -Kind DisplayName -Connection $connection
         $groupNameByKey[$groupRow.Key] = $seedName
     }
-    $groupByName = @{}
-    foreach ($group in (Invoke-PingOneRequest @listing -Path 'groups')) {
-        $groupByName[[string]$group.name] = $group
-    }
+    try {
+        $groupByName = @{}
+        foreach ($group in (Invoke-PingOneRequest @listing -Path 'groups')) {
+            $groupByName[[string]$group.name] = $group
+        }
 
-    $resourceNameByKey = @{}
-    $dataFile = Join-Path -Path $dataPath -ChildPath 'PingOneResources.csv'
-    foreach ($resourceRow in @(Import-Csv -LiteralPath $dataFile -Encoding UTF8)) {
-        $seedName = Resolve-PingOneSeedName -Key $resourceRow.Name -Kind DisplayName -Connection $connection
-        $resourceNameByKey[$resourceRow.Key] = $seedName
-    }
-    $resourceByName = @{}
-    foreach ($resource in (Invoke-PingOneRequest @listing -Path 'resources')) {
-        $resourceByName[[string]$resource.name] = $resource
-    }
+        $resourceNameByKey = @{}
+        $dataFile = Join-Path -Path $dataPath -ChildPath 'PingOneResources.csv'
+        foreach ($resourceRow in @(Import-Csv -LiteralPath $dataFile -Encoding UTF8)) {
+            $seedName = Resolve-PingOneSeedName -Key $resourceRow.Name -Kind DisplayName -Connection $connection
+            $resourceNameByKey[$resourceRow.Key] = $seedName
+        }
+        $resourceByName = @{}
+        foreach ($resource in (Invoke-PingOneRequest @listing -Path 'resources')) {
+            $resourceByName[[string]$resource.name] = $resource
+        }
 
-    $existing = @{}
-    foreach ($application in (Invoke-PingOneRequest @listing -Path 'applications')) {
-        $existing[[string]$application.name] = $application
+        $existing = @{}
+        foreach ($application in (Invoke-PingOneRequest @listing -Path 'applications')) {
+            $existing[[string]$application.name] = $application
+        }
+    } catch {
+        $PSCmdlet.ThrowTerminatingError($_)
     }
 
     $created = [System.Collections.Generic.List[object]]::new()
@@ -145,7 +149,13 @@ function New-PingOneApplication {
         }
         if ($scopesByResource.Count -eq 0) { continue }
 
-        $existingGrants = @(Invoke-PingOneRequest @listing -Path "applications/$($application.id)/grants")
+        try {
+            $existingGrants = @(Invoke-PingOneRequest @listing -Path "applications/$($application.id)/grants")
+        } catch {
+            $errors.Add("Could not read the grants of application ${name}, so none was added: " +
+                $_.Exception.Message)
+            continue
+        }
 
         foreach ($resourceKey in $scopesByResource.Keys) {
             $resourceName = $resourceNameByKey[$resourceKey]
@@ -164,7 +174,13 @@ function New-PingOneApplication {
 
             $scopeObjects = @()
             if ($resource) {
-                $scopeObjects = @(Invoke-PingOneRequest @listing -Path "resources/$($resource.id)/scopes")
+                try {
+                    $scopeObjects = @(Invoke-PingOneRequest @listing -Path "resources/$($resource.id)/scopes")
+                } catch {
+                    $errors.Add("Could not read the scopes of $resourceName, so application $name was not " +
+                        "granted any: $($_.Exception.Message)")
+                    continue
+                }
             }
             $wanted = foreach ($scopeName in $scopesByResource[$resourceKey]) {
                 $match = @($scopeObjects | Where-Object { $_.name -eq $scopeName })

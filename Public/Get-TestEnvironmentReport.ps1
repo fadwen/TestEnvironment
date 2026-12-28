@@ -34,6 +34,13 @@ function Get-TestEnvironmentReport {
             return
         }
 
-        & $target @PSBoundParameters
+        # The try is what stops a read that is refused. Without one up the stack, a caller who passes
+        # -ErrorAction SilentlyContinue has the provider command go on past it and report nothing there.
+        try {
+            $report = & $target @PSBoundParameters
+        } catch {
+            $PSCmdlet.ThrowTerminatingError($_)
+        }
+        if ($null -ne $report) { $report }
     }
 }

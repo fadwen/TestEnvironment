@@ -1472,7 +1472,11 @@ provider does not have fails at binding rather than being quietly dropped.</maml
     </command:returnValues>
     <maml:alertSet>
       <maml:alert>
-        <maml:para>Author: Jeffrey Stuhr
+        <maml:para>A read that is refused, and without which there is no report, ends the command with a terminating error and no
+report, whatever -ErrorAction says. A script goes on after it unless it sets `$ErrorActionPreference` to
+`Stop` or makes the call in a `try`. A refused read of one section leaves that section unknown instead.
+
+Author: Jeffrey Stuhr
 Blog: https://www.techbyjeff.net
 LinkedIn: https://www.linkedin.com/in/jeffrey-stuhr-034214aa/</maml:para>
       </maml:alert>
@@ -20287,6 +20291,8 @@ cannot sign in, and no warning says so. The options work only on the repair that
 later one leaves the password of an account that exists alone, so a password that was not kept or not
 given has to be reset.
 
+When the first verification cannot read the directory, the command ends with that error and runs no step.
+
 A seed that fails does not cost the repair its result. The second verification runs and the result is
 written. An error that ended the seed or the verification follows the result, as a non-terminating
 error, so without -ErrorAction Stop a script goes on after it. The errors a seed writes without ending
@@ -20922,7 +20928,11 @@ a verdict passed.</maml:para>
     </command:returnValues>
     <maml:alertSet>
       <maml:alert>
-        <maml:para>Author: Jeffrey Stuhr
+        <maml:para>A read that is refused, and without which nothing can be judged, ends the command with a terminating error and
+no result, whatever -ErrorAction says. A script goes on after it unless it sets `$ErrorActionPreference` to
+`Stop` or makes the call in a `try`.
+
+Author: Jeffrey Stuhr
 Blog: https://www.techbyjeff.net
 LinkedIn: https://www.linkedin.com/in/jeffrey-stuhr-034214aa/</maml:para>
       </maml:alert>
@@ -20947,10 +20957,12 @@ after a seed, use -Wait as in the next example.</maml:para>
         <maml:title>--------- Example 2: Gates a pipeline on the estate matching the data ---------</maml:title>
         <maml:introduction>
           <maml:para>```powershell
+$ErrorActionPreference = 'Stop'
 if (-not (Test-TestEnvironment -Wait -Quiet).Passed) { throw 'The seed does not match the data.' }
 ```</maml:para>
           <maml:para>&#x80;</maml:para>
-          <maml:para>Output: Nothing on the console; the result object alone.</maml:para>
+          <maml:para>Output: Nothing on the console; the result object alone. The first line makes the script end as well when
+the directory refuses a read, because there is then an error and no verdict.</maml:para>
           <maml:para>&#x80;</maml:para>
           <maml:para>Use case: A pipeline that seeds and then runs a test suite should stop when the seed is incomplete,
 rather than let the suite fail on a missing user. -Wait keeps it from stopping because Entra does not

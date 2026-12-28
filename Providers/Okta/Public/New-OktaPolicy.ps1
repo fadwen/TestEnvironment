@@ -42,16 +42,25 @@
         $oktaNameByKey[$groupRow.Name] = '{0}-{1}' -f $connection.Prefix, $groupRow.DisplayName
     }
 
-    $groupIdByKey = @{}
-    $seededGroups = @(Get-OktaSeededGroup -Prefix $connection.Prefix -SeedMarker $connection.SeedMarker)
-    foreach ($group in $seededGroups) {
-        $key = @($oktaNameByKey.Keys | Where-Object { $oktaNameByKey[$_] -eq $group.profile.name })
-        if ($key.Count -eq 1) { $groupIdByKey[$key[0]] = $group.id }
-    }
+    try {
+        $groupIdByKey = @{}
+        $groupArgs = @{
+            Prefix = $connection.Prefix
+            SeedMarker = $connection.SeedMarker
+            ErrorAction = 'Stop'
+        }
+        $seededGroups = @(Get-OktaSeededGroup @groupArgs)
+        foreach ($group in $seededGroups) {
+            $key = @($oktaNameByKey.Keys | Where-Object { $oktaNameByKey[$_] -eq $group.profile.name })
+            if ($key.Count -eq 1) { $groupIdByKey[$key[0]] = $group.id }
+        }
 
-    $zoneIdByKey = @{}
-    foreach ($zone in (Get-OktaSeededObject -Type NetworkZones -Connection $connection)) {
-        $zoneIdByKey[$zone.name.Substring($connection.Prefix.Length + 1)] = $zone.id
+        $zoneIdByKey = @{}
+        foreach ($zone in (Get-OktaSeededObject -Type NetworkZones -Connection $connection -ErrorAction Stop)) {
+            $zoneIdByKey[$zone.name.Substring($connection.Prefix.Length + 1)] = $zone.id
+        }
+    } catch {
+        $PSCmdlet.ThrowTerminatingError($_)
     }
 
     $policies = [System.Collections.Generic.List[object]]::new()

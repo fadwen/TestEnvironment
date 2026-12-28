@@ -55,8 +55,15 @@ function New-FreeIPACaAcl {
             })
     }
 
-    $existing = @{}
-    foreach ($entry in (Get-FreeIPASeededObject -Type CaAcls -Connection $connection)) { $existing[[string](@($entry.cn)[0])] = $entry }
+    $listArgs = @{ Connection = $connection; ErrorAction = 'Stop' }
+    try {
+        $existing = @{}
+        foreach ($entry in (Get-FreeIPASeededObject -Type CaAcls @listArgs)) {
+            $existing[[string](@($entry.cn)[0])] = $entry
+        }
+    } catch {
+        $PSCmdlet.ThrowTerminatingError($_)
+    }
 
     $acls = [System.Collections.Generic.List[object]]::new()
     foreach ($row in $rows) {

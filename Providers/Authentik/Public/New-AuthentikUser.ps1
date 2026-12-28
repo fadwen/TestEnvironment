@@ -51,18 +51,23 @@ function New-AuthentikUser {
         Errors = [System.Collections.Generic.List[string]]::new()
     }
 
-    $groupPkByKey = @{}
-    if (-not $SkipGroups) {
-        foreach ($group in (Get-AuthentikSeededObject -Type Groups -Connection $connection)) {
-            if ($group.attributes.PSObject.Properties['labKey']) {
-                $groupPkByKey[[string]$group.attributes.labKey] = [string]$group.pk
+    $listArgs = @{ Connection = $connection; ErrorAction = 'Stop' }
+    try {
+        $groupPkByKey = @{}
+        if (-not $SkipGroups) {
+            foreach ($group in (Get-AuthentikSeededObject -Type Groups @listArgs)) {
+                if ($group.attributes.PSObject.Properties['labKey']) {
+                    $groupPkByKey[[string]$group.attributes.labKey] = [string]$group.pk
+                }
             }
         }
-    }
 
-    $existingByUsername = @{}
-    foreach ($existing in (Get-AuthentikSeededObject -Type Users -Connection $connection)) {
-        $existingByUsername[[string]$existing.username] = $existing
+        $existingByUsername = @{}
+        foreach ($existing in (Get-AuthentikSeededObject -Type Users @listArgs)) {
+            $existingByUsername[[string]$existing.username] = $existing
+        }
+    } catch {
+        $PSCmdlet.ThrowTerminatingError($_)
     }
 
     $plainPassword = $null

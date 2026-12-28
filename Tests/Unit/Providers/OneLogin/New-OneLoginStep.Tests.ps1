@@ -340,6 +340,43 @@ Describe 'The OneLogin seed steps' -Tag 'Unit', 'Public', 'Safety' {
                     @($result.Errors | Where-Object { $_ -like '1 person(s) the data approves were made Unlicensed*zz-test-jnino*' }) | Should-BeCollection -Count 1
                 }
             }
+
+            It 'says that it could not read back who got a licence, and still gives its result' {
+                InModuleScope TestEnvironment {
+                    Mock Get-OneLoginSeededObject -ParameterFilter { $Type -eq 'Users' } {
+                        if ($script:Sent.Count -gt 0) { throw 'OneLogin refused the read.' }
+                    }
+
+                    $result = New-OneLoginUser -Username jnino -PassThru -Confirm:$false
+
+                    $result.CreatedUsers | Should-Be 1
+                    @($result.Errors) | Should-BeCollection @(
+                        'Could not read back who got a user licence: OneLogin refused the read.')
+                }
+            }
+
+            It 'takes a refused look at the role grants for one that came too early' {
+                InModuleScope TestEnvironment {
+                    $script:Reads = 0
+                    Mock Invoke-OneLoginRequest -ParameterFilter { $Method -eq 'GET' -and $Path -eq 'roles' } {
+                        $script:Reads++
+                        if ($script:Reads -lt 3) { throw 'OneLogin refused the read.' }
+                        foreach ($roleId in 31, 32, 33, 34) {
+                            $grants = @($script:Sent | Where-Object { $_.Path -eq "roles/$roleId/users" })
+                            $ids = foreach ($grant in $grants) {
+                                $parsed = $grant.Body | ConvertFrom-Json
+                                @($parsed)
+                            }
+                            [PSCustomObject]@{ id = $roleId; users = @($ids) }
+                        }
+                    }
+
+                    $result = New-OneLoginUser -Tier Core -PassThru -Confirm:$false
+
+                    $result.GrantsNotYetShown | Should-Be 0
+                    Should-Invoke Start-Sleep -Times 2 -Exactly
+                }
+            }
         }
     }
 
@@ -519,6 +556,66 @@ Describe 'The OneLogin seed steps' -Tag 'Unit', 'Public', 'Safety' {
                     $script:Sent | Should-BeCollection -Count 0
                 }
             }
+
+            It 'puts back no setting of a policy that it could not read, and still attaches it' {
+                InModuleScope TestEnvironment {
+                    $policy = [PSCustomObject]@{ id = 5; name = 'ZZ-TEST-Strict Office'; is_default = $false }
+                    Mock Get-OneLoginSeededObject -ParameterFilter { $Type -eq 'Groups' } {
+                        [PSCustomObject]@{ id = 610; name = 'ZZ-TEST-Seattle HQ'; policy_id = $null }
+                    }
+                    Mock Get-OneLoginSeededObject -ParameterFilter { $Type -eq 'Policies' } { $policy }
+                    Mock Invoke-OneLoginRequest -ParameterFilter { $Method -eq 'GET' -and $Path -eq 'policies' } {
+                        $policy
+                    }
+                    Mock Invoke-OneLoginRequest -ParameterFilter {
+                        $Method -eq 'GET' -and $Path -eq 'policies/5'
+                    } { throw 'OneLogin refused the read.' }
+
+                    $result = New-OneLoginPolicy -Key strict-office -PassThru -Confirm:$false
+
+                    $named = 'Could not read the settings of policy ZZ-TEST-Strict Office*refused the read.'
+                    @($result.Errors | Where-Object { $_ -like $named }) | Should-BeCollection -Count 1
+                    @($script:Sent | ForEach-Object { $_.Path }) | Should-BeCollection @('groups/610')
+                }
+            }
+
+            It 'creates no app rule on an app whose rules it could not read' {
+                InModuleScope TestEnvironment {
+                    # The first listing is of the enabled rules, the second of the others.
+                    Mock Invoke-OneLoginRequest -ParameterFilter { $Method -eq 'GET' -and -not $Query } { }
+                    Mock Invoke-OneLoginRequest -ParameterFilter { $Method -eq 'GET' -and $Query } {
+                        throw 'OneLogin refused the read.'
+                    }
+
+                    $result = New-OneLoginAppRule -PassThru -Confirm:$false
+
+                    $result.CreatedAppRules | Should-Be 0
+                    @($result.Errors) | Should-BeCollection -Count 2
+                    $result.Errors | Should-All { $_ -like 'Could not read the rules of *refused the read.' }
+                    $script:Sent | Should-BeCollection -Count 0
+                }
+            }
+
+            It 'enrols nobody whose <What> it could not read' -ForEach @(
+                @{ What = 'factors' }
+                @{ What = 'devices' }
+            ) {
+                InModuleScope TestEnvironment -Parameters @{ What = $What } {
+                    param($What)
+                    Mock Invoke-OneLoginRequest -ParameterFilter { $Path -like 'mfa/users/*/devices' } { }
+                    Mock Invoke-OneLoginRequest -ParameterFilter { $Path -like 'mfa/users/*/factors' } {
+                        [PSCustomObject]@{ factor_id = 77; name = 'Email'; auth_factor_name = 'OneLogin Email' }
+                    }
+                    $filter = [scriptblock]::Create("`$Path -like 'mfa/users/*/$What'")
+                    Mock Invoke-OneLoginRequest -ParameterFilter $filter { throw 'OneLogin refused the read.' }
+
+                    $result = New-OneLoginMfaFactor -Username awhitfield -PassThru -Confirm:$false
+
+                    @($result.Errors) | Should-BeCollection @(('Could not read the factors of ' +
+                            'zz-test-awhitfield, so none was enrolled: OneLogin refused the read.'))
+                    $script:Sent | Should-BeCollection -Count 0
+                }
+            }
         }
     }
 
@@ -609,6 +706,34 @@ Describe 'The OneLogin seed steps' -Tag 'Unit', 'Public', 'Safety' {
                     $result.Errors[0] | Should-MatchString "'ZZ-TEST-All Staff' already exists and holds"
                     $script:Sent | Should-NotContainCollection 'ZZ-TEST-All Staff'
                     $script:Sent.Count | Should-Be 3
+                }
+            }
+
+            It 'grants no app to a role whose apps it could not read, because a grant replaces them all' {
+                InModuleScope TestEnvironment {
+                    Mock Get-OneLoginSeededObject -ParameterFilter { $Type -eq 'Roles' } {
+                        [PSCustomObject]@{ id = 31; name = 'ZZ-TEST-All Staff' }
+                        [PSCustomObject]@{ id = 33; name = 'ZZ-TEST-Finance' }
+                    }
+                    Mock Invoke-OneLoginRequest -ParameterFilter { $Method -eq 'GET' -and $Path -eq 'apps' } { }
+                    Mock Invoke-OneLoginRequest -ParameterFilter { $Path -eq 'roles/33/apps' } { }
+                    Mock Invoke-OneLoginRequest -ParameterFilter {
+                        $Method -eq 'GET' -and $Path -eq 'roles/31/apps'
+                    } { throw 'OneLogin refused the read.' }
+                    Mock Invoke-OneLoginRequest -ParameterFilter { $Method -eq 'POST' -and $Path -eq 'apps' } {
+                        [PSCustomObject]@{ id = 801 }
+                    }
+
+                    $result = New-OneLoginApp -PassThru -Confirm:$false
+
+                    $named = 'Could not read the apps of role ZZ-TEST-All Staff*refused the read.'
+                    @($result.Errors | Where-Object { $_ -like $named }) | Should-BeCollection -Count 1
+                    Should-Invoke Invoke-OneLoginRequest -Times 1 -Exactly -ParameterFilter {
+                        $Method -eq 'PUT' -and $Path -eq 'roles/33/apps'
+                    }
+                    Should-NotInvoke Invoke-OneLoginRequest -ParameterFilter {
+                        $Method -eq 'PUT' -and $Path -eq 'roles/31/apps'
+                    }
                 }
             }
 

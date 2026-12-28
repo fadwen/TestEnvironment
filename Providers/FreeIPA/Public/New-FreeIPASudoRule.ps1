@@ -47,12 +47,23 @@ function New-FreeIPASudoRule {
     $describe = { param($text) ('{0} {1}' -f $text, $marker.Marker).Trim() }
     $record = { param($problem) $result.Errors.Add($problem); Write-Error $problem }
 
-    $existingCommands = @{}
-    foreach ($entry in (Get-FreeIPASeededObject -Type SudoCommands -Connection $connection)) { $existingCommands[[string](@($entry.sudocmd)[0])] = $entry }
-    $existingGroups = @{}
-    foreach ($entry in (Get-FreeIPASeededObject -Type SudoCommandGroups -Connection $connection)) { $existingGroups[[string](@($entry.cn)[0])] = $entry }
-    $existingRules = @{}
-    foreach ($entry in (Get-FreeIPASeededObject -Type SudoRules -Connection $connection)) { $existingRules[[string](@($entry.cn)[0])] = $entry }
+    $listArgs = @{ Connection = $connection; ErrorAction = 'Stop' }
+    try {
+        $existingCommands = @{}
+        foreach ($entry in (Get-FreeIPASeededObject -Type SudoCommands @listArgs)) {
+            $existingCommands[[string](@($entry.sudocmd)[0])] = $entry
+        }
+        $existingGroups = @{}
+        foreach ($entry in (Get-FreeIPASeededObject -Type SudoCommandGroups @listArgs)) {
+            $existingGroups[[string](@($entry.cn)[0])] = $entry
+        }
+        $existingRules = @{}
+        foreach ($entry in (Get-FreeIPASeededObject -Type SudoRules @listArgs)) {
+            $existingRules[[string](@($entry.cn)[0])] = $entry
+        }
+    } catch {
+        $PSCmdlet.ThrowTerminatingError($_)
+    }
 
     # --- Commands -------------------------------------------------------------------------------
     # A command that exists without the marker belongs to the realm: reused, never modified.

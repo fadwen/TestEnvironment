@@ -596,9 +596,19 @@ The `try` is as much a part of it as the `Stop`, and it needs a `catch`: one wit
 not help. The request functions raise their failure with `throw`, and with `-ErrorAction SilentlyContinue`
 from any caller and no such `try` up the stack PowerShell steps over it, so an unguarded listing reads as
 empty. The Entra seed steps then made every group, location and policy a second time, because Entra lets
-two objects have one name. A contract test holds each `Get-EntraSeededObject` of those steps to both, and
-`RefusedListing.Tests.ps1` runs each step in a runspace of its own, because Pester runs a test inside a
-`try`. The other providers and the commands that only read are #480.
+two objects have one name. In a seed step, a refused listing of what exists ends the step before it writes
+anything. A refused read about one object, such as the scopes of one resource, leaves that object out and
+goes into the `Errors` of the result. Two contract tests hold every seed step of the providers that use
+requests: each listing has both the `try` and the `Stop`, and each request is in a `try`. AD has no such
+test. `Providers\RefusedRead.Tests.ps1` runs each step with every read it makes refused in turn, and
+`Entra\RefusedListing.Tests.ps1` does the same for a listing of each type, both in a runspace, because
+Pester runs a test inside a `try`.
+
+A provider's verifier and report read without a `try` of their own where nothing can be said without the
+answer. The `try` that ends them is in the dispatcher: `Test-TestEnvironment`,
+`Get-TestEnvironmentReport`, the first read of `Repair-TestEnvironment`, and `Compare-TestEnvironment`. It
+looks like one that does nothing, because its `catch` only passes the error on. The teardowns of OneLogin
+and PingOne still list without one (#495).
 
 A vault is looked up by name only through `Get-TestSecretVault`. Five lookups that silenced the
 error themselves read a failed one as no vault, and then registered a second vault or told a

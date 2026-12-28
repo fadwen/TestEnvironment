@@ -88,6 +88,8 @@ cannot sign in, and no warning says so. The options work only on the repair that
 later one leaves the password of an account that exists alone, so a password that was not kept or not
 given has to be reset.
 
+When the first verification cannot read the directory, the command ends with that error and runs no step.
+
 A seed that fails does not cost the repair its result. The second verification runs and the result is
 written. An error that ended the seed or the verification follows the result, as a non-terminating
 error, so without -ErrorAction Stop a script goes on after it. The errors a seed writes without ending

@@ -39,8 +39,15 @@ function New-FreeIPASelinuxUserMap {
     $split = { param($value) @([string]$value -split ';' | Where-Object { $_ }) }
     $resolve = { param($keys, $kind) @(& $split $keys | ForEach-Object { Resolve-FreeIPASeedName -Key $_ -Kind $kind -Marker $marker -Connection $connection }) }
 
-    $existing = @{}
-    foreach ($entry in (Get-FreeIPASeededObject -Type SelinuxUserMaps -Connection $connection)) { $existing[[string](@($entry.cn)[0])] = $entry }
+    $listArgs = @{ Connection = $connection; ErrorAction = 'Stop' }
+    try {
+        $existing = @{}
+        foreach ($entry in (Get-FreeIPASeededObject -Type SelinuxUserMaps @listArgs)) {
+            $existing[[string](@($entry.cn)[0])] = $entry
+        }
+    } catch {
+        $PSCmdlet.ThrowTerminatingError($_)
+    }
 
     $maps = [System.Collections.Generic.List[object]]::new()
     foreach ($row in $rows) {

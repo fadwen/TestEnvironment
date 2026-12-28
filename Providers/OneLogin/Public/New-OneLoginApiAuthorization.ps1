@@ -28,16 +28,27 @@ function New-OneLoginApiAuthorization {
     foreach ($appRow in (Import-Csv -LiteralPath (Join-Path -Path $dataPath -ChildPath 'OneLoginApps.csv') -Encoding UTF8)) {
         $appNameByKey[$appRow.Key] = Resolve-OneLoginSeedName -Key $appRow.Name -Kind DisplayName -Connection $connection
     }
-    $appByName = @{}
-    foreach ($app in @(Get-OneLoginSeededObject -Type Apps -Connection $connection)) { $appByName[[string]$app.name] = $app }
+    $listArgs = @{ Connection = $connection; ErrorAction = 'Stop' }
+    try {
+        $appByName = @{}
+        foreach ($app in @(Get-OneLoginSeededObject -Type Apps @listArgs)) {
+            $appByName[[string]$app.name] = $app
+        }
 
-    $existing = @{}
-    foreach ($server in @(Invoke-OneLoginRequest -Method GET -Path 'api_authorizations' -Paginate -Connection $connection)) {
-        if ($null -ne $server -and $server.name) { $existing[[string]$server.name] = $server }
+        $existing = @{}
+        foreach ($server in @(Invoke-OneLoginRequest -Method GET -Path 'api_authorizations' -Paginate @listArgs)) {
+            if ($null -ne $server -and $server.name) { $existing[[string]$server.name] = $server }
+        }
+    } catch {
+        $PSCmdlet.ThrowTerminatingError($_)
     }
 
     $split = { param($value) @(([string]$value -split '\|') | Where-Object { $_ }) }
-    $list = { param([string]$Path) @(Invoke-OneLoginRequest -Method GET -Path $Path -Connection $connection | ForEach-Object { $_ } | Where-Object { $null -ne $_ }) }
+    $list = {
+        param([string]$Path)
+        @(Invoke-OneLoginRequest -Method GET -Path $Path @listArgs | ForEach-Object { $_ } |
+                Where-Object { $null -ne $_ })
+    }
 
     $created = [System.Collections.Generic.List[object]]::new()
     $reused = [System.Collections.Generic.List[object]]::new()
@@ -81,8 +92,18 @@ function New-OneLoginApiAuthorization {
         }
 
         # Scopes, by value.
+        # Read before anything is added. What could not be read is not known to be absent.
+        try {
+            $scopesThere = @(& $list "api_authorizations/$($server.id)/scopes")
+            $claimsThere = @(& $list "api_authorizations/$($server.id)/claims")
+            $clientsThere = @(& $list "api_authorizations/$($server.id)/clients")
+        } catch {
+            $errors.Add("Could not read what API authorization ${name} holds, so nothing was added to it: " +
+                $_.Exception.Message)
+            continue
+        }
         $scopeByValue = @{}
-        foreach ($scope in (& $list "api_authorizations/$($server.id)/scopes")) { $scopeByValue[[string]$scope.value] = $scope }
+        foreach ($scope in $scopesThere) { $scopeByValue[[string]$scope.value] = $scope }
         foreach ($entry in (& $split $row.Scopes)) {
             $value, $description = $entry -split '=', 2
             if ($scopeByValue.ContainsKey($value)) { continue }
@@ -95,7 +116,7 @@ function New-OneLoginApiAuthorization {
         }
 
         # Claims, by name.
-        $claimNames = @((& $list "api_authorizations/$($server.id)/claims") | ForEach-Object { [string]$_.name })
+        $claimNames = @($claimsThere | ForEach-Object { [string]$_.name })
         foreach ($entry in (& $split $row.Claims)) {
             $claim, $source = $entry -split '=', 2
             if ($claimNames -contains $claim) { continue }
@@ -108,7 +129,9 @@ function New-OneLoginApiAuthorization {
 
         # Clients: seeded apps, each with the scopes the data grants it.
         $linked = @{}
-        foreach ($client in (& $list "api_authorizations/$($server.id)/clients")) { $linked[[string]$client.app_id] = @($client.scopes | ForEach-Object { [string]$_.value }) }
+        foreach ($client in $clientsThere) {
+            $linked[[string]$client.app_id] = @($client.scopes | ForEach-Object { [string]$_.value })
+        }
         foreach ($entry in (& $split $row.Clients)) {
             $appKey, $scopeList = $entry -split '=', 2
             $appName = $appNameByKey[$appKey]

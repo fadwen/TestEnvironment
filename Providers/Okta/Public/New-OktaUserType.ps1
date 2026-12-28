@@ -34,7 +34,11 @@
         Errors = [System.Collections.Generic.List[string]]::new()
     }
 
-    $existingTypes = @(Invoke-OktaRequest -Method GET -Path '/api/v1/meta/types/user')
+    try {
+        $existingTypes = @(Invoke-OktaRequest -Method GET -Path '/api/v1/meta/types/user' -ErrorAction Stop)
+    } catch {
+        $PSCmdlet.ThrowTerminatingError($_)
+    }
     $types = [System.Collections.Generic.List[object]]::new()
 
     foreach ($row in $rows) {

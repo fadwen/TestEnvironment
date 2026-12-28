@@ -43,10 +43,19 @@ function New-FreeIPAIdentityProvider {
     $substitute = { param($text) ([string]$text).Replace('{prefix}', $marker.NamePrefix).Replace('{zone}', $zone.Forward) }
     $secret = { [System.Net.NetworkCredential]::new('', (New-TestPassword -Length 32)).Password }
 
-    $existingProxies = @{}
-    foreach ($entry in (Get-FreeIPASeededObject -Type RadiusProxies -Connection $connection)) { $existingProxies[[string](@($entry.cn)[0])] = $entry }
-    $existingIdps = @{}
-    foreach ($entry in (Get-FreeIPASeededObject -Type IdentityProviders -Connection $connection)) { $existingIdps[[string](@($entry.cn)[0])] = $entry }
+    $listArgs = @{ Connection = $connection; ErrorAction = 'Stop' }
+    try {
+        $existingProxies = @{}
+        foreach ($entry in (Get-FreeIPASeededObject -Type RadiusProxies @listArgs)) {
+            $existingProxies[[string](@($entry.cn)[0])] = $entry
+        }
+        $existingIdps = @{}
+        foreach ($entry in (Get-FreeIPASeededObject -Type IdentityProviders @listArgs)) {
+            $existingIdps[[string](@($entry.cn)[0])] = $entry
+        }
+    } catch {
+        $PSCmdlet.ThrowTerminatingError($_)
+    }
 
     $providers = [System.Collections.Generic.List[object]]::new()
     foreach ($row in $rows) {

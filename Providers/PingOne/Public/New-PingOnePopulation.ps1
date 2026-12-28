@@ -17,16 +17,20 @@ function New-PingOnePopulation {
 
     $connection = Get-PingOneConnection
     # Every listing below is a paged GET on this connection.
-    $listing = @{ Method = 'GET'; Paginate = $true; Connection = $connection }
+    $listing = @{ Method = 'GET'; Paginate = $true; Connection = $connection; ErrorAction = 'Stop' }
     $marker = Get-PingOneSeedMarker -Prefix $connection.Prefix
 
     $dataFile = Join-Path -Path (Get-PingOneDataPath) -ChildPath 'PingOnePopulations.csv'
     $rows = @(Import-Csv -LiteralPath $dataFile -Encoding UTF8)
     if ($Key) { $rows = @($rows | Where-Object { $Key -contains $_.Key }) }
 
-    $existing = @{}
-    foreach ($population in (Invoke-PingOneRequest @listing -Path 'populations')) {
-        $existing[[string]$population.name] = $population
+    try {
+        $existing = @{}
+        foreach ($population in (Invoke-PingOneRequest @listing -Path 'populations')) {
+            $existing[[string]$population.name] = $population
+        }
+    } catch {
+        $PSCmdlet.ThrowTerminatingError($_)
     }
 
     $created = [System.Collections.Generic.List[object]]::new()

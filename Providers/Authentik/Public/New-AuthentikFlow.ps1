@@ -91,19 +91,24 @@ function New-AuthentikFlow {
         Errors = [System.Collections.Generic.List[string]]::new()
     }
 
-    $existingStageByName = @{}
-    foreach ($existing in (Get-AuthentikSeededObject -Type Stages -Connection $connection)) {
-        $existingStageByName[[string]$existing.name] = $existing
-    }
-    $existingFlowBySlug = @{}
-    foreach ($existing in (Get-AuthentikSeededObject -Type Flows -Connection $connection)) {
-        $existingFlowBySlug[[string]$existing.slug] = $existing
-    }
-    $applicationBySlug = @{}
-    if (-not $SkipProvider) {
-        foreach ($application in (Get-AuthentikSeededObject -Type Applications -Connection $connection)) {
-            $applicationBySlug[[string]$application.slug] = $application
+    $listArgs = @{ Connection = $connection; ErrorAction = 'Stop' }
+    try {
+        $existingStageByName = @{}
+        foreach ($existing in (Get-AuthentikSeededObject -Type Stages @listArgs)) {
+            $existingStageByName[[string]$existing.name] = $existing
         }
+        $existingFlowBySlug = @{}
+        foreach ($existing in (Get-AuthentikSeededObject -Type Flows @listArgs)) {
+            $existingFlowBySlug[[string]$existing.slug] = $existing
+        }
+        $applicationBySlug = @{}
+        if (-not $SkipProvider) {
+            foreach ($application in (Get-AuthentikSeededObject -Type Applications @listArgs)) {
+                $applicationBySlug[[string]$application.slug] = $application
+            }
+        }
+    } catch {
+        $PSCmdlet.ThrowTerminatingError($_)
     }
 
     # --- Stages ------------------------------------------------------------------------------

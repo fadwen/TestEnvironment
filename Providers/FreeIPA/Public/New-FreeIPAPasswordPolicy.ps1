@@ -35,8 +35,15 @@ function New-FreeIPAPasswordPolicy {
         Errors = [System.Collections.Generic.List[string]]::new()
     }
 
-    $existing = @{}
-    foreach ($entry in (Get-FreeIPASeededObject -Type PasswordPolicies -Connection $connection)) { $existing[[string](@($entry.cn)[0])] = $entry }
+    $listArgs = @{ Connection = $connection; ErrorAction = 'Stop' }
+    try {
+        $existing = @{}
+        foreach ($entry in (Get-FreeIPASeededObject -Type PasswordPolicies @listArgs)) {
+            $existing[[string](@($entry.cn)[0])] = $entry
+        }
+    } catch {
+        $PSCmdlet.ThrowTerminatingError($_)
+    }
 
     # The CSV columns, in the API's own attribute names.
     $attributeOf = [ordered]@{

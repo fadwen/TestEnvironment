@@ -415,6 +415,21 @@ All notable changes to this module are recorded here. Format follows
 
 ### Fixed
 
+- **A seed step no longer takes a refused listing for an empty service on Authentik, FreeIPA, Okta, OneLogin
+  and PingOne.** For a caller that passed `-ErrorAction SilentlyContinue`, a listing of what exists that the
+  service refused read as one with nothing in it, and the step went on to create every object again. The step
+  now ends there, before it writes anything, as the Entra steps already did. A refused read about one object,
+  such as the scopes of one resource or the devices of one user, leaves that object out and is named in the
+  `Errors` of the result, where it ended the step after a part of the work. `New-OktaUser` took every failed
+  lookup of a user for one who does not exist, whatever `-ErrorAction` was, and now does so for a 404 only.
+  (#480)
+
+- **`Test-TestEnvironment`, `Get-TestEnvironmentReport` and `Repair-TestEnvironment` give no answer when they
+  could not read.** For a caller that passed `-ErrorAction SilentlyContinue`, a refused read was passed over:
+  the verification and the report then said that nothing was there, and the repair ran seed steps for it.
+  They now end with the error. It is a terminating error that ends the command alone, so a script that does
+  not set `$ErrorActionPreference` to `Stop` goes on after it, where the script used to end. (#480)
+
 - **`Verify/Invoke-LiveCycle.ps1` removes the seed also when a step of it failed.** Where the error preference
   is `Stop`, as in a workflow step, the first error of the seed ended the script: nothing was verified or
   removed, and the seeded objects stayed in the directory without a summary. An error of the seed, of its

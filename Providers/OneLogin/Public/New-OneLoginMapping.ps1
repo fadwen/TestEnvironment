@@ -33,16 +33,24 @@ function New-OneLoginMapping {
     foreach ($roleRow in (Import-Csv -LiteralPath (Join-Path -Path $dataPath -ChildPath 'OneLoginRoles.csv') -Encoding UTF8)) {
         $roleNameByKey[$roleRow.Key] = Resolve-OneLoginSeedName -Key $roleRow.Name -Kind DisplayName -Connection $connection
     }
-    $roleByName = @{}
-    foreach ($role in @(Get-OneLoginSeededObject -Type Roles -AllowEmpty -Connection $connection)) { $roleByName[[string]$role.name] = $role }
+    $listArgs = @{ Connection = $connection; ErrorAction = 'Stop' }
+    try {
+        $roleByName = @{}
+        foreach ($role in @(Get-OneLoginSeededObject -Type Roles -AllowEmpty @listArgs)) {
+            $roleByName[[string]$role.name] = $role
+        }
 
-    # Every mapping, enabled or not: the endpoint lists only the enabled ones unless asked.
-    $existing = @{}
-    foreach ($mapping in @(
-            Invoke-OneLoginRequest -Method GET -Path 'mappings' -Connection $connection | ForEach-Object { $_ }
-            Invoke-OneLoginRequest -Method GET -Path 'mappings' -Query @{ enabled = 'false' } -Connection $connection | ForEach-Object { $_ }
-        )) {
-        if ($null -ne $mapping -and $mapping.name) { $existing[[string]$mapping.name] = $mapping }
+        # Every mapping, enabled or not: the endpoint lists only the enabled ones unless asked.
+        $existing = @{}
+        foreach ($mapping in @(
+                Invoke-OneLoginRequest -Method GET -Path 'mappings' @listArgs | ForEach-Object { $_ }
+                Invoke-OneLoginRequest -Method GET -Path 'mappings' -Query @{ enabled = 'false' } @listArgs |
+                    ForEach-Object { $_ }
+            )) {
+            if ($null -ne $mapping -and $mapping.name) { $existing[[string]$mapping.name] = $mapping }
+        }
+    } catch {
+        $PSCmdlet.ThrowTerminatingError($_)
     }
 
     # The gate. Written on every mapping whatever the data says, with match 'all', so the mapping
