@@ -7,7 +7,8 @@ function Get-FreeIPACredentialRecordAccount {
         A credential record is kept for each host, so it can belong to another account than the one
         the caller is working with: one made under another prefix. The account in the record decides.
         The bootstrap asks before it writes over the record and the teardown before it deletes it, and
-        both ask through this one function, so the two cannot come to read a record differently.
+        both ask through this one function, as Get-FreeIPAServiceApp does for its status, so they
+        cannot come to read a record differently.
 
         The user name is returned when the account still exists, and nothing when the realm answers
         NotFound or the account is one of -SkipUsername. A record that names no account, and a lookup

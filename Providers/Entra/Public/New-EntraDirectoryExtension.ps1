@@ -38,11 +38,14 @@
     # caller whose error preference is Stop gets the same work done and the same result.
     $passOn = [System.Collections.Generic.List[System.Management.Automation.ErrorRecord]]::new()
     $keepError = {
-        param([string]$Message, [string]$ErrorId, [object]$Target, [System.Exception]$Cause)
+        param(
+            [string]$Message, [string]$ErrorId, [object]$Target, [System.Exception]$Cause,
+            [string]$Category = 'WriteError'
+        )
         $errorArgs = @{
             Message = $Message
             ErrorId = $ErrorId
-            Category = [System.Management.Automation.ErrorCategory]::WriteError
+            Category = $Category
             TargetObject = $Target
             InnerException = $Cause
         }
@@ -141,7 +144,7 @@
         $message = ("Could not look for the schema application's service principal, so none was created: " +
             "$(Get-TestErrorMessage -ErrorRecord $_). " +
             'Extension attributes cannot be written to until one exists.')
-        & $keepError $message 'EntraExtensionPrincipalLookupFailed' $schemaAppName $_.Exception
+        & $keepError $message 'EntraExtensionPrincipalLookupFailed' $schemaAppName $_.Exception 'ReadError'
     }
 
     if ($needsPrincipal) {
