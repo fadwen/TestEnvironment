@@ -574,6 +574,48 @@ Describe 'Repair-TestEnvironment' -Tag 'Unit', 'Public' {
 
                     $result.Repaired | Should-BeTrue
                     @($result.StepsRun) | Should-BeCollection -Count 0
+                    Should-Invoke Write-TestMessage -Times 1 -Exactly -ParameterFilter {
+                        $Message -eq ('Nothing to repair: every check that could be read passed. ' +
+                            'Not read: Groups.')
+                    }
+                }
+            }
+
+            It 'is repaired beside a check that was never read, and names that one' {
+                InModuleScope TestEnvironment {
+                    foreach ($found in @(), 'u') {
+                        $script:Verdicts.Add(@(
+                                New-TestEnvironmentCheck -Name 'Users' -Expected 'u' -Found $found
+                                New-TestEnvironmentCheck -Name 'NamedLocations' -Unread
+                            ))
+                    }
+
+                    $result = Repair-TestEnvironment
+
+                    $result.Repaired | Should-BeTrue
+                    Should-Invoke Write-TestMessage -Times 1 -Exactly -ParameterFilter {
+                        $Message -eq ('Repaired: every check that could be read passes. ' +
+                            'Not read: NamedLocations.')
+                    }
+                }
+            }
+
+            It 'names what still fails and what could not be read again in one line' {
+                InModuleScope TestEnvironment {
+                    $lost = New-TestEnvironmentCheck -Name 'Users' -Expected 'u' -Found @()
+                    $script:Verdicts.Add(@(
+                            $lost
+                            New-TestEnvironmentCheck -Name 'Groups' -Expected 'a' -Found @()
+                        ))
+                    $script:Verdicts.Add(@($lost, (New-TestEnvironmentCheck -Name 'Groups' -Unread)))
+
+                    $result = Repair-TestEnvironment
+
+                    $result.Repaired | Should-BeFalse
+                    Should-Invoke Write-TestMessage -Times 1 -Exactly -ParameterFilter {
+                        $Message -eq ('Not repaired: 1 check(s) still fail (Users). ' +
+                            'Groups could not be read again.')
+                    }
                 }
             }
 

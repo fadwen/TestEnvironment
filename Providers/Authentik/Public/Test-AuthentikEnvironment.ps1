@@ -17,7 +17,8 @@ function Test-AuthentikEnvironment {
         Every other seeded type - providers, entitlements, scope mappings, roles, outposts,
         certificates, flows, stages, policies, notification rules and transports, tokens and
         invitations - is counted and reported without a verdict, because its rows do not map one
-        to one onto objects.
+        to one onto objects. A type that could not be read has a check of the kind Unread, with a
+        warning that gives the reason, and takes no part in the verdict.
     .PARAMETER SkipMembership
         Do not compare group memberships
     .PARAMETER Quiet
