@@ -2,7 +2,8 @@
 
 <#
     The status of the module's own service account. It never carries the token, proves the stored
-    credential only when asked, and says where the record would be when there is none.
+    credential only when asked, and says where the record would be when there is none. It calls the account
+    gone and the token refused only when the instance has said so, because a reader acts on both.
 #>
 
 BeforeAll {
@@ -21,7 +22,7 @@ AfterAll {
     # so that the file the shuffle runs next does not meet them.
     InModuleScope TestEnvironment {
         Remove-Variable -Scope Script -ErrorAction SilentlyContinue -Name @(
-            'TestRecord', 'TestUrl', 'TestStatus'
+            'TestRecord', 'TestUrl', 'TestStatus', 'TestAnswer'
         )
     }
 }
@@ -162,6 +163,45 @@ Describe 'Get-AuthentikServiceApp' -Tag 'Unit', 'Public', 'Safety' {
             }
         }
 
+        It 'says that a token works under another name, because the account was renamed' {
+            InModuleScope TestEnvironment {
+                Mock Invoke-AuthentikRequest {
+                    $account = [PSCustomObject]@{ pk = 42; username = 'renamed-automation' }
+                    if ($Path -eq '/core/users/me/') { [PSCustomObject]@{ user = $account } } else { $account }
+                }
+
+                $output = @(Get-AuthentikServiceApp -TestCredential 3>&1)
+
+                $output | Should-BeCollection -Count 3
+                "$($output[0])" | Should-BeLikeString '*whether it exists is not known*'
+                "$($output[1])" |
+                    Should-BeLikeString "*signs in as 'renamed-automation'*'zz-test-automation'*renamed.*"
+                $output[2].CredentialWorks | Should-BeTrue
+                $output[2].AccountExists | Should-BeNull
+            }
+        }
+
+        It 'does not know whether a token works when the answer names no user: <Case>' -ForEach @(
+            @{ Case = 'an empty answer'; Json = '' }
+            @{ Case = 'no user'; Json = '{ "detail": "hello" }' }
+            @{ Case = 'a user without a name'; Json = '{ "user": { "pk": 42 } }' }
+        ) {
+            InModuleScope TestEnvironment -Parameters @{ Json = $Json } {
+                param($Json)
+                $script:TestAnswer = if ($Json) { $Json | ConvertFrom-Json }
+                Mock Invoke-AuthentikRequest {
+                    if ($Path -eq '/core/users/me/') { return $script:TestAnswer }
+                    [PSCustomObject]@{ pk = 42; username = 'zz-test-automation' }
+                }
+
+                $output = @(Get-AuthentikServiceApp -TestCredential 3>&1)
+
+                $output | Should-BeCollection -Count 2
+                "$($output[0])" | Should-BeLikeString '*whether it works is not known*names no user*'
+                $output[1].CredentialWorks | Should-BeNull
+            }
+        }
+
         It 'answers <Expected> for a token that the instance meets with HTTP <Status>' -ForEach @(
             @{ Status = 401; Expected = 'false'; Warnings = 0 }
             @{ Status = 403; Expected = 'false'; Warnings = 0 }
@@ -175,9 +215,10 @@ Describe 'Get-AuthentikServiceApp' -Tag 'Unit', 'Public', 'Safety' {
                     if ($Path -ne '/core/users/me/') {
                         return [PSCustomObject]@{ pk = 42; username = 'zz-test-automation' }
                     }
-                    if ($IgnoreStatus -notcontains $script:TestStatus) {
-                        throw "failed with HTTP $script:TestStatus"
-                    }
+                    # As the real function raises it: the reply is on the inner exception.
+                    $reply = New-TestWebRequestError -Method GET -Uri $Path -StatusCode $script:TestStatus
+                    $message = "Authentik GET $Path failed with HTTP $script:TestStatus"
+                    throw [System.Exception]::new($message, $reply.Exception)
                 }
 
                 $output = @(Get-AuthentikServiceApp -TestCredential 3>&1)

@@ -117,14 +117,37 @@ function Get-AuthentikServiceApp {
                 Method = 'GET'
                 Path = '/core/users/me/'
                 Connection = $probe
-                # A refused token gives no answer. Anything else that fails says nothing about it.
-                IgnoreStatus = 401, 403
                 ErrorAction = 'Stop'
             }
             $me = Invoke-AuthentikRequest @requestArgs
-            $credentialWorks = [bool]($me -and $me.user -and $me.user.username -eq $credential.Username)
+            $user = if ($null -ne $me -and $me.PSObject.Properties['user']) { $me.user }
+            $tokenName = if ($null -ne $user -and $user.PSObject.Properties['username']) { [string]$user.username }
+            if ($tokenName) {
+                # Any user will do, as it does for the connect: the question is whether the token signs in.
+                $credentialWorks = $true
+                if (-not [string]::Equals($tokenName, [string]$credential.Username,
+                        [System.StringComparison]::OrdinalIgnoreCase)) {
+                    Write-Warning ("The token works and signs in as '$tokenName', and the record names " +
+                        "'$($credential.Username)': the account was renamed.")
+                }
+            } else {
+                Write-Warning ('Could not test the token, so whether it works is not known: the answer ' +
+                    'names no user.')
+            }
         } catch {
-            Write-Warning "Could not test the token, so whether it works is not known: $($_.Exception.Message)"
+            # Only a 401 and a 403 refuse the token. Anything else that fails says nothing about it.
+            $status = 0
+            $cause = $_.Exception.InnerException
+            if ($cause -and $cause.PSObject.Properties['Response'] -and $cause.Response) {
+                $status = [int]$cause.Response.StatusCode
+            }
+            if ($status -in 401, 403) {
+                $credentialWorks = $false
+                Write-Verbose "The token was refused: $($_.Exception.Message)"
+            } else {
+                Write-Warning ('Could not test the token, so whether it works is not known: ' +
+                    "$($_.Exception.Message)")
+            }
         }
     }
 
