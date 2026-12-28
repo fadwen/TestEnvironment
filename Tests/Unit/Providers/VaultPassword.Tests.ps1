@@ -470,13 +470,19 @@ Describe 'The vault password' -Tag 'Unit', 'Private', 'Security' {
                     $linkArgs['Path'] = $script:LinkRecordPath
                 }
 
+                $linkArgs['WarningAction'] = 'SilentlyContinue'
+                $linkArgs['WarningVariable'] = 'linkWarnings'
+                $linkWarnings = @()
                 try {
                     $null = & $Command @linkArgs
                 } catch {
-                    # Most commands end here, and Get-EntraServiceApp reports a key it cannot read
+                    # Most commands end here, and Get-EntraServiceApp warns of a key it cannot read
                     # instead. What counts is what the next command was given.
                     Write-Debug "$Command ended: $($_.Exception.Message)"
                 }
+                $expected = @(if ($Command -eq 'Get-EntraServiceApp') { '*private key*The link was reached.' })
+                @($linkWarnings).Count | Should-Be $expected.Count
+                if ($expected) { "$($linkWarnings[0])" | Should-BeLikeString $expected[0] }
 
                 Should-Invoke $Next -Times $Calls -Exactly
                 Should-Invoke $Next -Times $Calls -Exactly -ParameterFilter {

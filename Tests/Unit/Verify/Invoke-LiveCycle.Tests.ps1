@@ -67,13 +67,13 @@ function Test-TestEnvironment {
 
     # Each text of Found is one read after the teardown: the users, groups and named locations in it, a
     # dash for locations that could not be counted, or 'error' for a read that fails. The last one answers
-    # every read after it. Seed is what the verification of the seed has found, in the same form.
+    # every read after it. Seeded is what the verification of the seed has found, in the same form.
     $script:FoundPath = Join-Path -Path $root -ChildPath 'found.txt'
     $script:SeedPath = Join-Path -Path $root -ChildPath 'seed.txt'
     $script:InvokeCycle = {
-        param([string]$Provider, [string[]]$Found, [string]$Seed = '2 1 3')
+        param([string]$Provider, [string[]]$Found, [string]$Seeded = '2 1 3')
         Set-Content -LiteralPath $script:FoundPath -Value $Found -Encoding ascii
-        Set-Content -LiteralPath $script:SeedPath -Value $Seed -Encoding ascii
+        Set-Content -LiteralPath $script:SeedPath -Value $Seeded -Encoding ascii
         $shell = [powershell]::Create()
         try {
             $null = $shell.AddScript({
@@ -132,15 +132,18 @@ Describe 'Invoke-LiveCycle' -Tag 'Unit', 'Verify' {
         }
 
         It 'passes after <Case>, once a later read finds nothing' -ForEach @(
-            @{ Case = 'a read that failed'; Found = @('9 0 0', 'error', '0 0 0') }
-            @{ Case = 'a first read that failed'; Found = @('error', 'error', '0 0 0') }
-            @{ Case = 'a type that the first read could not count'; Found = @('0 0 -', '0 0 -', '0 0 0') }
+            @{ Case = 'a read that failed'; Seeded = '2 1 3'; Found = @('9 0 0', 'error', '0 0 0') }
+            @{ Case = 'a first read that failed'; Seeded = '2 1 3'; Found = @('error', 'error', '0 0 0') }
+            @{
+                Case = 'a type that the first read could not count'; Seeded = '2 1 3'
+                Found = @('0 0 -', '0 0 -', '0 0 0')
+            }
             @{
                 Case = 'a first read that failed, with nothing counted after the seed'
-                Found = @('error', 'error', '0 0 0'); Seed = '2 1 -'
+                Seeded = '2 1 -'; Found = @('error', 'error', '0 0 0')
             }
         ) {
-            $result = & $script:InvokeCycle 'Entra' $Found $(if ($Seed) { $Seed } else { '2 1 3' })
+            $result = & $script:InvokeCycle 'Entra' $Found $Seeded
 
             $result.ExitCode | Should-Be 0
             @($result.Failures) | Should-BeCollection -Count 0
