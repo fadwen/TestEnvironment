@@ -1688,10 +1688,16 @@ switches keep working through it with tab completion and validation intact, and 
 provider does not have fails at binding rather than being quietly dropped.
 
 ApplicationExists on Entra and AccountExists on Authentik and FreeIPA are $true or $false only when the
-service has said so. They are $null when it has not: the session is not connected to the tenant, instance
-or realm of the record, or the read was refused, which a warning names with its reason. Do not bootstrap
-again because of a $null. On Entra the same holds for GrantedNow, which is an empty list when nothing is
-consented and $null when that could not be read.</maml:para>
+service has said so. They are $null when it has not: the session is connected to another tenant, instance
+or realm than the one of the record, or the read was refused. A warning gives the reason. Do not
+bootstrap again because of a $null. On Entra the same holds for GrantedNow, which is an empty list when
+nothing is consented and $null when that could not be read.
+
+With -TestCredential, CredentialWorks is $false only for a credential that cannot sign in: the service
+refused it, or the certificate store of this computer has no usable key for it. It is $null, with a
+warning, when the service did not decide, for example because it answered with a server error, or when the
+vault of the Entra key could not be read. CertificatePresent is $null in that last case too. Rotate a
+credential for a $false and not for a $null.</maml:para>
     </maml:description>
     <command:syntax>
       <command:syntaxItem>
@@ -9281,8 +9287,10 @@ The work is done in four phases, and the ordering of the last three is forced:
 Create the users that do not exist yet. A seeded user from an earlier run, found the way
    teardown finds it, is reused, so the phases below still reach a user that a run which stopped
    part way left untagged or outside its unit. A UPN held by a user that Entra does not list is
-   reported as an error and that user is not seeded. It is most likely one that an interrupted or
-   parallel run has just created, or one deleted a moment ago, so wait a few minutes and run again.
+   reported as an error and that user is not seeded. It is most likely one deleted a moment ago, or
+   one just created: by an interrupted or parallel run, or by this one, when Entra answered the create
+   with a server error after it had done it. Wait a few minutes and run again. A user that was created
+   that way has no seed tag, manager or unit until then.
 2.
 Write the seed tag.
 This cannot go in the create call - Graph rejects
@@ -20249,8 +20257,9 @@ seconds until it passes, so the command can take two minutes longer, and the tim
 verifications. A check that has passed stays passed, unless a later read has more to judge, as with the
 values of an object that was not there before. It does not wait for an object that the data does not
 describe, or for a check that looks for something a step reported as not written, such as a guest whose
-invitation was refused, or the manager and the memberships of a user who could not be created. On the
-other providers nothing is read again.
+invitation was refused, or the manager and the memberships of a user who could not be created. A user
+whose UPN is held by one that Entra does not list yet is the exception: that one can be the seed's own and
+appear in the meantime, so the command waits for it. On the other providers nothing is read again.
 
 What is there that the data does not describe is reported and left alone. Removing an object the
 module owns is teardown's job, with its confirmation, not repair's.
@@ -20995,7 +21004,14 @@ already knows the answer.
 
 The provider's own parameters are mirrored onto this function at binding time, so provider-specific
 switches keep working through it with tab completion and validation intact, and a parameter the
-provider does not have fails at binding rather than being quietly dropped.</maml:para>
+provider does not have fails at binding rather than being quietly dropped.
+
+On Entra, a type whose objects or whose administrative unit cannot be read, or whose placement ends in
+an error, is named in an error and has no row in the summary of -PassThru, and the other types are
+still placed. Every error is written once that work and the summary are done, so under -ErrorAction
+Stop the first error ends the command: a pipeline or -OutVariable has the summary by then, while a
+variable assigned from the call is not assigned. A refused listing of the administrative units ends the
+command before anything is placed.</maml:para>
     </maml:description>
     <command:syntax>
       <command:syntaxItem>
@@ -21052,7 +21068,7 @@ provider does not have fails at binding rather than being quietly dropped.</maml
           <maml:name>EntraContainmentResult</maml:name>
         </dev:type>
         <maml:description>
-          <maml:para>The Entra containment result, when -PassThru is supplied: per object type, how many seeded objects were already in their administrative unit and how many were added.</maml:para>
+          <maml:para>The Entra containment result, when -PassThru is supplied: per object type, how many seeded objects were already in their administrative unit and how many were added. A type that has no seeded object, or that could not be read or placed, has none.</maml:para>
         </maml:description>
       </command:returnValue>
     </command:returnValues>

@@ -4031,7 +4031,7 @@ Contoso.Files\Get-Content -Path $eleven
         $offending | Should-BeCollection @()
     }
 
-    It 'accepts a listing in a try under Stop and refuses every other: <Source>' -ForEach @(
+    It 'accepts a listing under Stop in a try with a catch and refuses every other: <Source>' -ForEach @(
         @{ Source = 'try { Get-Listing -Type A -ErrorAction Stop } catch { }'; Refused = $false }
         @{ Source = 'try { foreach ($i in @(Get-Listing -ErrorAction:Stop)) { $i } } catch { }'; Refused = $false }
         @{ Source = '$a = @{ ErrorAction = "Stop" }; try { Get-Listing @a } catch { }'; Refused = $false }
@@ -4041,6 +4041,12 @@ Contoso.Files\Get-Content -Path $eleven
         @{ Source = 'try { } catch { Get-Listing -ErrorAction Stop }'; Refused = $true }
         @{ Source = '$a = @{ Type = "A" }; try { Get-Listing @a } catch { }'; Refused = $true }
         @{ Source = 'try { Get-Listing @unknown } catch { }'; Refused = $true }
+        @{ Source = 'try { Get-Listing -ErrorAction Stop } finally { }'; Refused = $true }
+        @{ Source = 'try { try { Get-Listing -ErrorAction Stop } finally { } } catch { }'; Refused = $false }
+        @{ Source = 'try { $b = { Get-Listing -ErrorAction Stop } } catch { }; & $b'; Refused = $true }
+        @{ Source = 'try { function Get-A { Get-Listing -ErrorAction Stop } } catch { }'; Refused = $true }
+        @{ Source = 'try { & { Get-Listing -ErrorAction Stop } } catch { }'; Refused = $false }
+        @{ Source = 'try { 1 | ForEach-Object { Get-Listing -ErrorAction Stop } } catch { }'; Refused = $false }
         @{
             Source = '$a = @{ T = 1 }; if ($b) { $a = @{ ErrorAction = "Stop" } }
                 try { Get-Listing @a } catch { }'

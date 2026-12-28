@@ -59,8 +59,9 @@ seconds until it passes, so the command can take two minutes longer, and the tim
 verifications. A check that has passed stays passed, unless a later read has more to judge, as with the
 values of an object that was not there before. It does not wait for an object that the data does not
 describe, or for a check that looks for something a step reported as not written, such as a guest whose
-invitation was refused, or the manager and the memberships of a user who could not be created. On the
-other providers nothing is read again.
+invitation was refused, or the manager and the memberships of a user who could not be created. A user
+whose UPN is held by one that Entra does not list yet is the exception: that one can be the seed's own and
+appear in the meantime, so the command waits for it. On the other providers nothing is read again.
 
 What is there that the data does not describe is reported and left alone. Removing an object the
 module owns is teardown's job, with its confirmation, not repair's.

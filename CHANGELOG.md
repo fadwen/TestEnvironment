@@ -447,15 +447,21 @@ All notable changes to this module are recorded here. Format follows
 
 - **An Entra repair names its steps in the order in which they run.** `StepsRun`, the line "Re-running ..." and
   `-WhatIf` named the guests before the groups, while the groups run first, so that a guest can join a
-  group that the same repair puts back. The completion of `-Skip` on `New-TestEnvironment` has the new
-  order as well. What runs is unchanged. (#479)
+  group that the same repair puts back. What runs is unchanged. (#479)
 
 - **`Get-TestServiceApp` no longer says that an account is gone when it could not be read.**
   `ApplicationExists` on Entra and `AccountExists` on Authentik and FreeIPA were `$false` for every failure,
   a refused read of the consents and a connection to another tenant included, and a reader who believes that
   bootstraps a second account. They are `$false` only when the service says that the account does not exist,
   and `$null`, with a warning that gives the reason, when it did not say. `GrantedNow` is `$null` when it is
-  not known. (#478)
+  not known. `CredentialWorks` was `$false` as well for a service that answered with a server error, and
+  is now only for a credential that was refused or has no usable key in the certificate store. For an Entra
+  key in a vault that could not be read, it and `CertificatePresent` are `$null`. (#478)
+
+- **On Authentik, another account with the number in a credential record is no longer taken for the
+  account of the record.** An instance that was rebuilt at the same address gives the numbers out again. The
+  bootstrap, the teardown and `Get-TestServiceApp` now say that the number belongs to another name, and the
+  record is kept. (#478)
 
 - **An Entra seed step ends when Graph refuses the listing of what exists.** Called on its own with
   `-ErrorAction SilentlyContinue`, a step took the refusal for an empty tenant and created every group,
@@ -596,8 +602,8 @@ All notable changes to this module are recorded here. Format follows
   tagged, given their manager and placed in their unit. A manager outside `-UserKey` or `-Tier` that
   exists is now set as well. With `-PassThru` the step returns the users it found as well as those it
   created, so its `Count` in the seed's result no longer drops to 0 on a re-run. A UPN held by a user
-  that Entra does not list, such as one that another run has just created, is now an error that names it
-  and says to wait and run again, instead of a verbose line. A repair waits for such a user as for any
+  that Entra does not list, such as one that this run or another has just created, is now an error that
+  names it and says to wait and run again, instead of a verbose line. A repair waits for such a user as for any
   other that Entra does not show yet. The step's errors are written after its result, so under
   `-ErrorAction Stop` the other users are still tagged, managed and contained. (#385, #475)
 

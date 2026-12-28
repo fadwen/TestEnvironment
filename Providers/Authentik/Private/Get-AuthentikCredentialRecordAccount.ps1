@@ -7,11 +7,17 @@ function Get-AuthentikCredentialRecordAccount {
         A credential record is kept for each host, so it can belong to another account than the one
         the caller is working with: one made under another prefix. The account in the record decides.
         The bootstrap asks before it writes over the record and the teardown before it deletes it, and
-        both ask through this one function, so the two cannot come to read a record differently.
+        both ask through this one function, as Get-AuthentikServiceApp does for its status, so they
+        cannot come to read a record differently.
 
         The user name is returned when the account still exists, and nothing when Authentik answers
         404 or the account is skipped. A record that names no account, and a lookup that fails, end
         the function with an error, because neither says whether the credential still works.
+
+        The account is asked for by its number, and an instance that was rebuilt at the same address
+        gives the same numbers to other accounts. A user of that number with another name is therefore
+        an error too, and not an account that is gone: it can also be the same account after a rename,
+        whose only credential the record then still holds.
 
     .PARAMETER Record
         The record, as the object its JSON holds.
@@ -84,9 +90,10 @@ function Get-AuthentikCredentialRecordAccount {
     }
     if ($SkipUsername -contains $username -or $SkipPk -contains $userPk) { return }
 
+    $foundName = $null
     try {
         if ($CountSessionAccount -and (Test-AuthentikOwnAccount -Connection $Connection -Username $username)) {
-            $found = $true
+            $foundName = $username
         } else {
             $requestArgs = @{
                 Method = 'GET'
@@ -95,11 +102,23 @@ function Get-AuthentikCredentialRecordAccount {
                 IgnoreStatus = 404
                 ErrorAction = 'Stop'
             }
-            $found = $null -ne (Invoke-AuthentikRequest @requestArgs)
+            $account = Invoke-AuthentikRequest @requestArgs
+            if ($null -ne $account) { $foundName = [string]$account.username }
         }
     } catch {
         $PSCmdlet.ThrowTerminatingError($_)
     }
 
-    if ($found) { $username }
+    if ($null -eq $foundName) { return }
+    if (-not [string]::Equals($foundName, $username, [System.StringComparison]::OrdinalIgnoreCase)) {
+        $errorArgs = @{
+            Message = ("The record names '$username' with the number $userPk, and that number belongs to " +
+                "'$foundName' now. Either the account was renamed or the instance was rebuilt.")
+            ErrorId = 'AuthentikCredentialRecordOtherName'
+            Category = [System.Management.Automation.ErrorCategory]::InvalidResult
+            TargetObject = $username
+        }
+        $PSCmdlet.ThrowTerminatingError((New-TestErrorRecord @errorArgs))
+    }
+    $username
 }
