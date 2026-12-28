@@ -50,8 +50,9 @@ type that no read has found empty. A read that ends in an error is made again af
 pauses are the `LateReadDelay` of the provider's repair map, and the other providers have none: they are
 read once.
 
-For every provider, a type that could not be counted after the teardown fails the cycle, and so does a
-last read that ended in an error. Neither says that nothing is left.
+For every provider, a type that was counted after the seed and in no read after the teardown fails the
+cycle, and so does a last read that ended in an error. Neither says that nothing is left. A type that could
+never be counted is only named in the warning of the verifier.
 
 ## What a pass means, and what it does not
 

@@ -50,7 +50,7 @@ function Test-TestEnvironment {
         New-TestEnvironmentCheck -Name 'Groups' -Expected 'g1' -Found @(1..9 | Select-Object -First $groups)
         # A provider leaves out a type that it could not count.
         if ($locations -ne '-') { New-TestEnvironmentCheck -Name 'NamedLocations' -FoundCount $locations }
-        New-TestEnvironmentCheck -Name 'User display names' -Compared 9
+        New-TestEnvironmentCheck -Name 'User display names' -Compared $users
         if (-not $SkipMembership) { New-TestEnvironmentCheck -Name 'Group memberships' -Expected 'm' -Found 'm' }
     )
     if ($Wait) { foreach ($check in $checks) { if ($null -ne $check.Passed) { $check.Passed = $true } } }
@@ -91,6 +91,7 @@ function Test-TestEnvironment {
                                 }) -join ' '
                         }
                         Slept = @(Get-Slept)
+                        Kinds = if ($null -ne $output.Removed) { @($output.Removed.Checks.Kind) }
                     }
                 }).AddArgument($script:CyclePath).AddArgument($Provider)
             $answer = $shell.Invoke()
@@ -112,6 +113,8 @@ Describe 'Invoke-LiveCycle' -Tag 'Unit', 'Verify' {
 
             $result.ExitCode | Should-Be 0
             $result.Removed | Should-Be '0 0 0'
+            # The display names compared in the first read would stand beside users that are gone.
+            @($result.Kinds) | Should-BeCollection @('Identity', 'Identity', 'Count')
             @($result.Failures) | Should-BeCollection -Count 0
             @($result.Slept) | Should-BeCollection @(10, 20)
         }
