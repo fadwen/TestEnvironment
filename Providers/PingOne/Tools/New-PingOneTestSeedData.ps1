@@ -23,7 +23,7 @@
           Verify service and is NOT_INITIATED on every user created through the management API.
           An account lock is a separate operation with its own vendor content type, not a field
           on the user. Both were checked against a live environment before being left out.
-        - A generated BULK: 311 people read from the module's shared people file,
+        - A generated BULK: 300 people read from the module's shared people file,
           Providers/AD/Data/ADUsers.csv, given a population, titles, departments and group
           memberships here. This is what makes pagination real and makes a report that works on
           nineteen users prove something about three hundred.
@@ -33,7 +33,7 @@
         produces identical files and a diff shows real changes rather than churn.
 
     .PARAMETER AdDataPath
-        The folder holding ADUsers.csv, the people file the 311 bulk users are generated from.
+        The folder holding ADUsers.csv, the people file the 300 bulk users are generated from.
         Defaults to the copy in this repository.
 
     .PARAMETER OutputPath
