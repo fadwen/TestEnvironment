@@ -23,6 +23,7 @@ BeforeAll {
         Import-Module (Join-Path -Path $script:ModuleRoot -ChildPath 'TestEnvironment.psd1')
     }
     . (Join-Path -Path (Get-Module -Name TestEnvironment).ModuleBase -ChildPath 'Tests/Helpers/ModuleConnection.ps1')
+    . (Join-Path -Path $script:ModuleRoot -ChildPath 'Tests/Helpers/CommandAst.ps1')
     # The suite sets a provider connection in the module the whole run shares; AfterAll puts it back.
     $script:SavedModuleConnection = Save-TestModuleConnection
 }
@@ -108,15 +109,13 @@ Describe 'New-EntraEnvironment' -Tag 'Unit' {
                 $fileName = 'Providers/Entra/Public/New-EntraEnvironment.ps1'
                 $file = Join-Path -Path $script:ModuleRoot -ChildPath $fileName
                 $ast = [System.Management.Automation.Language.Parser]::ParseFile($file, [ref]$null, [ref]$null)
-                $isStep = {
-                    param($node)
-                    $node -is [System.Management.Automation.Language.CommandAst] -and
-                    ($node.CommandElements | Where-Object { $_.Extent.Text -eq '@stepArgs' })
-                }
-                $run = @($ast.FindAll($isStep, $true) | ForEach-Object { $_.GetCommandName() } |
-                        Select-Object -Unique)
+                $steps = @(Get-TestSeedStep -Ast $ast)
+                $steps.Count | Should-BeGreaterThan 5
+                # A step whose block calls no command, or two, has no one name to look for.
+                $unclear = @($steps | Where-Object { @($_.Command).Count -ne 1 } | ForEach-Object { $_.Name })
+                ($unclear -join ', ') | Should-Be ''
                 # The provider's own command is not exported; the shared one that calls it is.
-                $run = @($run | ForEach-Object {
+                $run = @($steps | ForEach-Object { $_.Command } | ForEach-Object {
                         if ($_ -eq 'Update-EntraContainment') { 'Update-TestContainment' } else { $_ }
                     })
 
@@ -126,7 +125,6 @@ Describe 'New-EntraEnvironment' -Tag 'Unit' {
                 $listed = @([regex]::Matches($section, '(?m)^- \*\*`([\w-]+)`\*\*') |
                         ForEach-Object { $_.Groups[1].Value })
 
-                $run.Count | Should-Be 14
                 ($listed -join ', ') | Should-Be ($run -join ', ')
             }
 

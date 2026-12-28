@@ -55,7 +55,7 @@
         Update-EntraContainment -PassThru | Format-Table
 
         DESCRIPTION: Reports how many of each type were already contained and how many were added
-        OUTPUT: One row per object type
+        OUTPUT: One row for each type that has seeded objects and could be read and placed
         USE CASE: Confirming teardown will be able to use the strong ownership route
 
     .NOTES
