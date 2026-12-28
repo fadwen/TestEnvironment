@@ -84,9 +84,19 @@ function Test-EntraEnvironment {
     $extensionPrefix = ''
     if ($schemaApp) {
         $extensionPrefix = 'extension_{0}_' -f ([string]$schemaApp.appId).Replace('-', '')
+        $properties = @()
+        try {
+            $propertyArgs = @{ ApplicationId = $schemaApp.id; Connection = $connection; ErrorAction = 'Stop' }
+            $properties = @(Get-EntraExtensionProperty @propertyArgs)
+        } catch {
+            # Entra goes on listing a deleted application for a while, and one just created can be in the
+            # listing and not yet in the copy that is asked here. It has no extensions then. After any
+            # other error nobody knows what it has.
+            if (-not (Test-EntraNotFoundError -ErrorRecord $_)) { $PSCmdlet.ThrowTerminatingError($_) }
+            Write-Verbose "The schema application '$schemaName' is listed and could not be found"
+        }
         $foundExtensions = @(
-            Get-EntraExtensionProperty -ApplicationId $schemaApp.id -Connection $connection |
-                ForEach-Object { [string]$_.name } |
+            $properties | ForEach-Object { [string]$_.name } |
                 Where-Object { $_.StartsWith($extensionPrefix, [StringComparison]::OrdinalIgnoreCase) } |
                 ForEach-Object { $_.Substring($extensionPrefix.Length) })
     }

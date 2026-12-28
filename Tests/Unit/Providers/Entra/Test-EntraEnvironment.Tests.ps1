@@ -288,6 +288,38 @@ Describe 'Test-EntraEnvironment' -Tag 'Unit', 'Public' {
             }
         }
 
+        It 'finds no extension when the schema application is listed and already deleted' {
+            InModuleScope TestEnvironment {
+                Mock Get-EntraExtensionProperty {
+                    $failure = [System.Exception]::new('Graph GET failed with HTTP 404: not found')
+                    $failure.Data['EntraStatusCode'] = 404
+                    throw $failure
+                }
+
+                $result = Test-EntraEnvironment -SkipMembership -Quiet -ErrorAction Stop
+
+                $extensions = $result.Checks | Where-Object { $_.Name -eq 'Directory extensions' }
+                $extensions.Passed | Should-BeFalse
+                @($extensions.Missing) | Should-BeCollection -Count 10
+                ($result.Checks | Where-Object { $_.Name -eq 'Directory extension values' }).Expected | Should-Be 0
+                # The listing is still what says whether the application is there.
+                ($result.Checks | Where-Object { $_.Name -eq 'Applications' }).Passed | Should-BeTrue
+            }
+        }
+
+        It 'ends when the extensions could not be read, and takes no refusal for an empty answer' {
+            InModuleScope TestEnvironment {
+                Mock Get-EntraExtensionProperty {
+                    $failure = [System.Exception]::new('Graph GET failed with HTTP 403: denied')
+                    $failure.Data['EntraStatusCode'] = 403
+                    throw $failure
+                }
+
+                { Test-EntraEnvironment -SkipMembership -Quiet -ErrorAction Continue } |
+                    Should-Throw -ExceptionMessage '*HTTP 403*'
+            }
+        }
+
         It 'names a user, a guest and a group without a value, and a user that is gone' {
             InModuleScope TestEnvironment {
                 $empty = $script:Fixture.Users | Where-Object { $_.id -eq 'u-jnino' }
