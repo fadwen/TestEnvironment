@@ -33,7 +33,11 @@
         $definitions = @($definitions | Where-Object { $UnitKey -contains $_.Key })
     }
 
-    $existing = @(Get-EntraSeededObject -Type AdministrativeUnits -Connection $connection)
+    try {
+        $existing = @(Get-EntraSeededObject -Type AdministrativeUnits -Connection $connection -ErrorAction Stop)
+    } catch {
+        $PSCmdlet.ThrowTerminatingError($_)
+    }
     $index = 0
 
     foreach ($definition in $definitions) {

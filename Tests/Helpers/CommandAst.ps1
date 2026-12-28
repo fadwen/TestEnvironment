@@ -1655,3 +1655,96 @@ function Get-TestUnsafeVaultLookup {
         }
     }
 }
+
+
+function Get-TestUnguardedCall {
+    <#
+    .SYNOPSIS
+    Gets the calls of a command whose failure the code around them could miss.
+
+    .DESCRIPTION
+    A call is accepted when it runs in the body of a try that has a catch and is given -ErrorAction Stop,
+    on the call or by every table that a splatted variable can hold there. Without such a try, a caller
+    that passed -ErrorAction SilentlyContinue has PowerShell step over the throw of the command, and the
+    code goes on with no answer as if there were nothing. A try that has only a finally does not prevent
+    that. Measured on PowerShell 7.6 and Windows PowerShell 5.1. A function or a script block that is
+    only written inside a try can run after it has ended, so the try does not count for the code in it. A
+    splat whose table cannot be read is reported.
+
+    .PARAMETER Ast
+    The parsed source to read.
+
+    .PARAMETER Name
+    The name of the command.
+
+    .EXAMPLE
+    Get-TestUnguardedCall -Ast $source.Ast -Name 'Get-EntraSeededObject'
+
+    Emits the line of each call that is not guarded.
+
+    .INPUTS
+    None.
+
+    .OUTPUTS
+    System.Int32. The line of each call reported.
+    #>
+    [CmdletBinding()]
+    [OutputType([int])]
+    param(
+        [Parameter(Mandatory)]
+        [System.Management.Automation.Language.Ast]$Ast,
+
+        [Parameter(Mandatory)]
+        [string]$Name
+    )
+
+    $language = 'System.Management.Automation.Language'
+    $isStop = {
+        param($value)
+        $value -is "$language.StringConstantExpressionAst" -and $value.Value -eq 'Stop'
+    }
+    $calls = @($Ast.FindAll({ param($node) $node -is "$language.CommandAst" }, $true) |
+            Where-Object { $_.GetCommandName() -eq $Name })
+
+    foreach ($call in $calls) {
+        $child = $call
+        $inTry = $false
+        while ($null -ne $child.Parent -and -not $inTry) {
+            if ($child -is "$language.ScriptBlockAst") {
+                # A block runs where it is written when & calls it there, or as an inline block does.
+                $holder = $child.Parent.Parent
+                $isCalled = ($holder -is "$language.CommandAst" -and
+                    $holder.InvocationOperator -eq 'Ampersand' -and
+                    [object]::ReferenceEquals($holder.CommandElements[0], $child.Parent))
+                if (-not $isCalled -and -not (Get-TestInlineBlockKind -Block $child)) { break }
+            }
+            $inTry = ($child.Parent -is "$language.TryStatementAst" -and
+                $child.Parent.CatchClauses.Count -gt 0 -and
+                [object]::ReferenceEquals($child.Parent.Body, $child))
+            $child = $child.Parent
+        }
+
+        $stops = $false
+        $elements = @($call.CommandElements)
+        for ($i = 1; $i -lt $elements.Count; $i++) {
+            if ($elements[$i] -isnot "$language.CommandParameterAst" -or
+                $elements[$i].ParameterName -ne 'ErrorAction') { continue }
+            $value = $elements[$i].Argument
+            if ($null -eq $value -and $i + 1 -lt $elements.Count) { $value = $elements[$i + 1] }
+            $stops = & $isStop $value
+        }
+        if (-not $stops) {
+            # Each set is one way the call can be made, and every one of them has to pass the preference.
+            $unsafeSets = @(Get-TestSplatSet -Command $call -Scope $Ast | Where-Object {
+                    $given = @($_.Splats | Where-Object { $null -ne $_.Table } |
+                            ForEach-Object { $_.Table.KeyValuePairs } |
+                            Where-Object { $_.Item1.Extent.Text.Trim("'", '"') -eq 'ErrorAction' } |
+                            Where-Object { & $isStop $_.Item2.PipelineElements[0].Expression })
+                    $given.Count -eq 0
+                })
+            $stops = $unsafeSets.Count -eq 0
+        }
+
+        if (-not ($inTry -and $stops)) { $call.Extent.StartLineNumber }
+    }
+}

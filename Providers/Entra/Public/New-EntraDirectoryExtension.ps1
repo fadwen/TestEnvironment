@@ -38,11 +38,14 @@
     # caller whose error preference is Stop gets the same work done and the same result.
     $passOn = [System.Collections.Generic.List[System.Management.Automation.ErrorRecord]]::new()
     $keepError = {
-        param([string]$Message, [string]$ErrorId, [object]$Target, [System.Exception]$Cause)
+        param(
+            [string]$Message, [string]$ErrorId, [object]$Target, [System.Exception]$Cause,
+            [string]$Category = 'WriteError'
+        )
         $errorArgs = @{
             Message = $Message
             ErrorId = $ErrorId
-            Category = [System.Management.Automation.ErrorCategory]::WriteError
+            Category = $Category
             TargetObject = $Target
             InnerException = $Cause
         }
@@ -54,8 +57,12 @@
     # it removes every attribute and every value at once, which is what makes teardown of a
     # schema change a single operation rather than ten.
     $schemaAppName = '{0}Schema' -f $marker.Prefix
-    $schemaApp = @(Get-EntraSeededObject -Type Applications -Connection $connection) |
-        Where-Object { $_.displayName -eq $schemaAppName } | Select-Object -First 1
+    try {
+        $seededApps = @(Get-EntraSeededObject -Type Applications -Connection $connection -ErrorAction Stop)
+    } catch {
+        $PSCmdlet.ThrowTerminatingError($_)
+    }
+    $schemaApp = $seededApps | Where-Object { $_.displayName -eq $schemaAppName } | Select-Object -First 1
 
     if (-not $schemaApp) {
         if (-not $PSCmdlet.ShouldProcess($schemaAppName, 'Create schema application')) { return }
@@ -121,7 +128,8 @@
     # before this requirement was understood has the application and the definitions but no
     # service principal, and therefore attributes that can never be written to. Adding one
     # afterwards fixes it in place rather than requiring a rebuild.
-    $existingPrincipals = @()
+    # A look that failed does not say that there is none, so nothing is created after it.
+    $needsPrincipal = $false
     try {
         $requestArgs = @{
             Method = 'GET'
@@ -131,12 +139,15 @@
             ConsistencyLevel = $true
             Query = @{ '$filter' = "appId eq '$($schemaApp.appId)'"; '$select' = 'id' }
         }
-        $existingPrincipals = @(Invoke-EntraRequest @requestArgs)
+        $needsPrincipal = @(Invoke-EntraRequest @requestArgs).Count -eq 0
     } catch {
-        Write-Verbose "Could not check for the schema application's service principal: $($_.Exception.Message)"
+        $message = ("Could not look for the schema application's service principal, so none was created: " +
+            "$(Get-TestErrorMessage -ErrorRecord $_). " +
+            'Extension attributes cannot be written to until one exists.')
+        & $keepError $message 'EntraExtensionPrincipalLookupFailed' $schemaAppName $_.Exception 'ReadError'
     }
 
-    if ($existingPrincipals.Count -eq 0) {
+    if ($needsPrincipal) {
         if ($PSCmdlet.ShouldProcess($schemaAppName, 'Create the service principal its extensions require')) {
             try {
                 $requestArgs = @{

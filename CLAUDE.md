@@ -565,9 +565,9 @@ writes the error before it returns its failure record, so under `Stop` its calle
 not the record, and `New-ADTestOUStructure`, which ends at the first unit that fails.
 Of the Entra steps, the six that place objects follow it: users, groups, devices, applications, guests and
 directory extensions. So do the three others that look their principals up: Conditional Access policies,
-role eligibilities and licences. The rest write an error where the object fails, so under `Stop` they end
-there and the objects after it are not made: the administrative units, named locations, directory roles and
-authentication strengths.
+role eligibilities and licences, and the containment step. The rest write an error where the object
+fails, so under `Stop` they end there and the objects after it are not made: the administrative units,
+named locations, directory roles and authentication strengths.
 The PingOne and OneLogin orchestrators run each step through `Invoke-TestSeedStep` in `Core/`, which
 keeps a step's failures as error records for the orchestrator to write after its result.
 The Authentik, FreeIPA and Okta orchestrators report per step, so under `Stop` they end at the first
@@ -591,6 +591,14 @@ partition that did not answer as no seeded zone; and a SecretStore vault that co
 up as no vault, which left the stored passwords behind under a result with no errors.
 `SilentlyContinue` is still right for a probe whose only question is whether a command or module
 exists.
+
+The `try` is as much a part of it as the `Stop`, and it needs a `catch`: one with only a `finally` does
+not help. The request functions raise their failure with `throw`, and with `-ErrorAction SilentlyContinue`
+from any caller and no such `try` up the stack PowerShell steps over it, so an unguarded listing reads as
+empty. The Entra seed steps then made every group, location and policy a second time, because Entra lets
+two objects have one name. A contract test holds each `Get-EntraSeededObject` of those steps to both, and
+`RefusedListing.Tests.ps1` runs each step in a runspace of its own, because Pester runs a test inside a
+`try`. The other providers and the commands that only read are #480.
 
 A vault is looked up by name only through `Get-TestSecretVault`. Five lookups that silenced the
 error themselves read a failed one as no vault, and then registered a second vault or told a

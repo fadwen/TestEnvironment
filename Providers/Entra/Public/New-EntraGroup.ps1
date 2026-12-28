@@ -46,8 +46,12 @@
     # duplicates. Users collide on their userPrincipalName, and are looked up as well so that a
     # re-run still tags and contains them.
     $existingByName = @{}
-    foreach ($group in (Get-EntraSeededObject -Type Groups -Connection $connection)) {
-        $existingByName[$group.displayName] = $group
+    try {
+        foreach ($group in @(Get-EntraSeededObject -Type Groups -Connection $connection -ErrorAction Stop)) {
+            $existingByName[$group.displayName] = $group
+        }
+    } catch {
+        $PSCmdlet.ThrowTerminatingError($_)
     }
     if ($existingByName.Count -gt 0) {
         Write-Verbose "$($existingByName.Count) seeded group(s) already exist and will be reused"

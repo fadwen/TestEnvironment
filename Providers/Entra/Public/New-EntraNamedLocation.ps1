@@ -34,8 +34,13 @@
     # Entra places no uniqueness constraint on a named location's displayName, so without this
     # a re-run creates a second copy of every one of them.
     $existingByName = @{}
-    foreach ($location in (Get-EntraSeededObject -Type NamedLocations -Connection $connection)) {
-        $existingByName[$location.displayName] = $location
+    try {
+        $listArgs = @{ Type = 'NamedLocations'; Connection = $connection; ErrorAction = 'Stop' }
+        foreach ($location in @(Get-EntraSeededObject @listArgs)) {
+            $existingByName[$location.displayName] = $location
+        }
+    } catch {
+        $PSCmdlet.ThrowTerminatingError($_)
     }
 
     $index = 0

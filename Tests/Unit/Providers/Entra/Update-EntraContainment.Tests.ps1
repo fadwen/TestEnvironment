@@ -134,5 +134,47 @@ Describe 'Update-EntraContainment' -Tag 'Unit', 'Public' {
                 Should-Invoke -CommandName Add-EntraUnitMember -Times 0 -Exactly
             }
         }
+
+        It 'goes on past <Case>, and writes its error after the summary, under <Preference>' -ForEach @(
+            foreach ($preference in 'Continue', 'Stop') {
+                @{ Case = 'a type whose listing was refused'; Fault = 'Listing'; Preference = $preference }
+                @{ Case = 'a unit whose members could not be read'; Fault = 'Members'; Preference = $preference }
+                @{ Case = 'a placement that ended in an error'; Fault = 'Placement'; Preference = $preference }
+            }
+        ) {
+            InModuleScope TestEnvironment -Parameters @{ Fault = $Fault; Preference = $Preference } {
+                param($Fault, $Preference)
+                $script:TestUnits = @(
+                    [PSCustomObject]@{ id = 'au-users'; displayName = 'ZZ-TEST-Users' }
+                    [PSCustomObject]@{ id = 'au-groups'; displayName = 'ZZ-TEST-Groups' }
+                )
+                Mock Get-EntraSeededObject { [PSCustomObject]@{ id = 'group-outside' } } -ParameterFilter {
+                    $Type -eq 'Groups'
+                }
+                if ($Fault -eq 'Listing') {
+                    Mock Get-EntraSeededObject { throw 'HTTP 503' } -ParameterFilter { $Type -eq 'Users' }
+                } elseif ($Fault -eq 'Members') {
+                    Mock Invoke-EntraRequest { throw 'HTTP 503' } -ParameterFilter { $Path -like '*/au-users/*' }
+                } else {
+                    Mock Add-EntraUnitMember { throw 'HTTP 503' } -ParameterFilter { $UnitId -eq 'au-users' }
+                }
+
+                $output = [System.Collections.Generic.List[object]]::new()
+                try {
+                    Update-EntraContainment -ObjectType Users, Groups -PassThru -ErrorAction $Preference 2>&1 |
+                        ForEach-Object { $output.Add($_) }
+                } catch {
+                    $output.Add($_)
+                }
+
+                $output | Should-BeCollection -Count 2
+                $output[0].ObjectType | Should-Be 'Groups'
+                $output[0].Placed | Should-Be 1
+                $output[1] | Should-HaveType ([System.Management.Automation.ErrorRecord])
+                "$($output[1])" | Should-BeLikeString '*HTTP 503'
+                $expected = if ($Fault -eq 'Placement') { 'WriteError' } else { 'ReadError' }
+                "$($output[1].CategoryInfo.Category)" | Should-Be $expected
+            }
+        }
     }
 }
