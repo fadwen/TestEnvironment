@@ -69,7 +69,9 @@ appear in the meantime, so the command waits for it. On the other providers noth
 
 A check that could not be read, of the kind Unread, is not repaired, because nobody knows what is missing.
 One that failed before and could not be read after leaves the result as not known to be repaired: Repaired
-is $false then, also when After.Passed is $true. The last line of the output names what was not read.
+is $false then, also when After.Passed is $true. When nothing had to be repaired or the repair succeeded,
+the last line of the output names every check that was not read. Otherwise it names those that failed
+before and could not be read again.
 
 What is there that the data does not describe is reported and left alone. Removing an object the
 module owns is teardown's job, with its confirmation, not repair's.
