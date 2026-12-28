@@ -2,7 +2,9 @@
 
 <#
     What the status of the service app says about the tenant. A reader who is told that the application
-    does not exist bootstraps another one, so that is said only when Graph says it.
+    does not exist bootstraps another one, so that is said only when Graph says it. The same holds for a
+    credential, which is called refused only when Entra refused it, and for a key in a vault that could not
+    be read, which is not called missing.
 #>
 
 BeforeAll {
