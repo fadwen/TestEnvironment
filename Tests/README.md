@@ -21,8 +21,8 @@ through branches, loops, `try` and jumps, and finds each table it can hold there
 gives the sets of tables one call can get, so that each is judged on its own; the contract suite and
 `Providers\AD\SeedLookupScope.Tests.ps1` dot-source it, and a suite that needs to read a splatted
 table uses it rather than writing its own. `Get-TestUnguardedCall` finds the calls of a command that do
-not run under `-ErrorAction Stop` in a `try` with a `catch`. `CsvField.ps1` finds the rows of a CSV file whose field
-count differs from the header's, which `Import-Csv` passes without a word:
+not run under `-ErrorAction Stop` in a `try` with a `catch`. `CsvField.ps1` finds the rows of a CSV file
+whose field count differs from the header's, which `Import-Csv` passes without a word:
 `Get-TestCsvFieldCountMismatch` emits each one, and `Get-TestCsvFieldCountReport` joins them into
 the one line a test asserts is empty. Every provider's seed data suite and
 `Core\SeedPeople.Tests.ps1` dot-source it. `RepositoryFile.ps1` gives the files of the repository
