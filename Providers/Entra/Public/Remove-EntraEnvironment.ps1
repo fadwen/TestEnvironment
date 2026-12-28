@@ -95,7 +95,8 @@
 
         DESCRIPTION: Removes everything and empties the recycle bin of it
         OUTPUT: None
-        USE CASE: Tearing down before an immediate re-seed, where a reserved group name would collide
+        USE CASE: Tearing down before a re-seed, where a reserved group name would collide. Wait a few
+        minutes before that re-seed
 
     .EXAMPLE
         Remove-EntraEnvironment -Keep Users, Groups -Force
