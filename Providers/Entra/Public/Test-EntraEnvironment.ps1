@@ -339,6 +339,7 @@ function Test-EntraEnvironment {
             $checks.Add((New-TestEnvironmentCheck -Name $type -FoundCount $count))
         } catch {
             Write-Warning "Could not count the seeded $type`: $($_.Exception.Message)"
+            $checks.Add((New-TestEnvironmentCheck -Name $type -Unread))
         }
     }
 

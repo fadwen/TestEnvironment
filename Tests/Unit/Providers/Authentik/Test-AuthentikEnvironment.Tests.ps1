@@ -174,6 +174,23 @@ Describe 'Test-AuthentikEnvironment' -Tag 'Unit', 'Public' {
             }
         }
 
+        It 'has a check for a type that was refused, which is not one of which there is none' {
+            InModuleScope TestEnvironment {
+                Mock Get-AuthentikSeededObject { throw 'HTTP 403' } -ParameterFilter { $Type -eq 'Tokens' }
+
+                $verifyArgs = @{ WarningVariable = 'warnings'; WarningAction = 'SilentlyContinue' }
+                $result = Test-AuthentikEnvironment -SkipMembership -Quiet @verifyArgs
+
+                $check = @($result.Checks | Where-Object { $_.Name -eq 'Tokens' })
+                $check | Should-BeCollection -Count 1
+                $check[0].Kind | Should-Be 'Unread'
+                $check[0].Found | Should-BeNull
+                $result.Passed | Should-BeTrue
+                @($warnings) | Should-BeCollection -Count 1
+                "$($warnings[0])" | Should-Be 'Could not count the seeded Tokens: HTTP 403'
+            }
+        }
+
         It 'compares no memberships under -SkipMembership and prints nothing under -Quiet' {
             InModuleScope TestEnvironment {
                 $result = Test-AuthentikEnvironment -SkipMembership -Quiet

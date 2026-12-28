@@ -6,9 +6,9 @@ function New-TestEnvironmentVerification {
         The object every Test-<Provider>Environment returns, so a script can read .Passed from
         whichever provider is connected and a person can read the same console lines. A check
         that passed prints as a success, one that failed prints as a warning with the first few
-        missing and unexpected names, and an observational count prints as information. The
-        verdict is the conjunction of every check that has one: a check whose Passed is $null
-        takes no part in it.
+        missing and unexpected names, and an observational count prints as information. One
+        that could not be read prints as a warning that says so. The verdict is the conjunction
+        of every check that has one: a check whose Passed is $null takes no part in it.
     .PARAMETER Provider
         The provider the checks came from, as Get-TestEnvironmentProvider names it
     .PARAMETER Target
@@ -59,6 +59,11 @@ function New-TestEnvironmentVerification {
         Write-TestMessage -Message "Verifying the $Provider seed$where" -Type Header
 
         foreach ($item in $checks) {
+            if ($item.Kind -eq 'Unread') {
+                $line = '{0}: could not be read, so nobody knows what is there' -f $item.Name
+                Write-TestMessage -Message $line -Type Warning
+                continue
+            }
             if ($null -eq $item.Passed) {
                 Write-TestMessage -Message ('{0}: {1} found' -f $item.Name, $item.Found) -Type Info
                 continue
@@ -95,7 +100,7 @@ function New-TestEnvironmentVerification {
         }
 
         if ($judged.Count -eq 0) {
-            Write-TestMessage -Message 'Nothing was judged: every check was observational.' -Type Warning
+            Write-TestMessage -Message 'Nothing was judged: no check has a verdict.' -Type Warning
         } elseif ($failed.Count -eq 0) {
             Write-TestMessage -Message ('Verified: all {0} checks passed.' -f $judged.Count) -Type Success
         } else {

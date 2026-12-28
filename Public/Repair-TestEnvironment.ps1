@@ -247,7 +247,12 @@ function Repair-TestEnvironment {
             if ($null -ne $lateResult.Failure) { $passOn.Add($lateResult.Failure) }
         }
         $result.After = $after
-        $result.Repaired = $null -ne $after -and [bool]$after.Passed
+        # What failed before and could not be read now has no verdict, and is not known to be back.
+        $unknown = @(if ($null -ne $after) {
+                $after.Checks | Where-Object { $_.Kind -eq 'Unread' -and @($failed.Name) -contains $_.Name } |
+                    ForEach-Object { $_.Name }
+            })
+        $result.Repaired = $null -ne $after -and [bool]$after.Passed -and $unknown.Count -eq 0
 
         if ($null -eq $after) {
             # With the reason: under Stop the first kept error ends the command, and when the seed
@@ -257,6 +262,9 @@ function Repair-TestEnvironment {
                 $reason = Get-TestErrorMessage -ErrorRecord $verifyCall.Failure
             }
             $line = "Not known to be repaired: the verification failed: $reason."
+            Write-TestMessage -Message $line -Type Warning
+        } elseif ($after.Passed -and $unknown.Count -gt 0) {
+            $line = 'Not known to be repaired: {0} could not be read again.' -f ($unknown -join ', ')
             Write-TestMessage -Message $line -Type Warning
         } elseif ($after.Passed) {
             Write-TestMessage -Message 'Repaired: every check passes.' -Type Success

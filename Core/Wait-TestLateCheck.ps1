@@ -12,7 +12,8 @@ function Wait-TestLateCheck {
         A later answer can come from a copy that is further behind. So one that judged less than an earlier
         one is not used, and a check that has passed stays passed. The exception is an answer that judged
         more: some checks look at the objects that exist, and one that passed before a late object was there
-        says nothing about that object. A check that still fails is reported as the last answer found it.
+        says nothing about that object. A check that still fails is reported as the last answer found it. One
+        that could not be read never takes the place of an answer, and any answer takes the place of it.
 
         A verification that fails to run ends the waiting. Its error is in Failure, and what was known until
         then is the answer.
@@ -76,7 +77,9 @@ function Wait-TestLateCheck {
         $checks = @(foreach ($check in $checks) {
                 $again = $verifyCall.Result.Checks | Where-Object { $_.Name -eq $check.Name } |
                     Select-Object -First 1
-                $isUsed = $null -ne $again -and ($again.Expected -gt $check.Expected -or
+                # One that could not be read expects $null, which is neither more nor the same.
+                $isUsed = $null -ne $again -and
+                ($check.Kind -eq 'Unread' -or $again.Expected -gt $check.Expected -or
                     ($again.Expected -eq $check.Expected -and $waiting -contains $check.Name))
                 if ($isUsed) { $again } else { $check }
             })

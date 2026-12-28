@@ -75,6 +75,39 @@ Describe 'Wait-TestLateCheck' -Tag 'Unit', 'Private' {
             }
         }
 
+        It 'takes an answer in place of what was not read, and never what was not read in place of one' {
+            InModuleScope TestEnvironment {
+                Mock Test-EntraEnvironment {
+                    $checks = $script:LateAnswers.Dequeue()
+                    New-TestEnvironmentVerification -Provider 'Entra' -Target 't' -Check $checks -Quiet
+                }
+                $lacking = New-TestEnvironmentCheck -Name 'Groups' -Expected 'g1' -Found @()
+                $script:LateAnswers.Enqueue(@(
+                        $lacking
+                        New-TestEnvironmentCheck -Name 'Zones' -Unread
+                        New-TestEnvironmentCheck -Name 'Roles' -Unread
+                        New-TestEnvironmentCheck -Name 'Policies' -FoundCount 2
+                    ))
+                $first = Test-EntraEnvironment
+                $script:LateAnswers.Enqueue(@(
+                        New-TestEnvironmentCheck -Name 'Groups' -Unread
+                        New-TestEnvironmentCheck -Name 'Zones' -Expected 'z1' -Found @()
+                        New-TestEnvironmentCheck -Name 'Roles' -FoundCount 3
+                        New-TestEnvironmentCheck -Name 'Policies' -Unread
+                    ))
+
+                $result = Wait-TestLateCheck -Verification $first -Delay 10 -Call { Test-EntraEnvironment }
+
+                $checks = @($result.Verification.Checks)
+                @($checks.Kind) | Should-BeCollection @('Identity', 'Identity', 'Count', 'Count')
+                @($checks[0].Missing) | Should-BeCollection @('g1')
+                @($checks[1].Missing) | Should-BeCollection @('z1')
+                $checks[2].Found | Should-Be 3
+                $checks[3].Found | Should-Be 2
+                $result.Verification.Passed | Should-BeFalse
+            }
+        }
+
         Context 'A check that looks at the objects that exist' {
 
             BeforeEach {

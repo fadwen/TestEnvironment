@@ -9,7 +9,7 @@ function New-TestEnvironmentCheck {
         it passed. Shaping the result in one place is what lets Test-TestEnvironment return the
         same object for every provider, and lets one renderer print all of them.
 
-        Three kinds of check:
+        Four kinds of check:
 
         - Identity. -Expected and -Found are identifiers - logins, names, distinguished names,
           "group <- member" pairs. Missing is what was expected and not found; Unexpected is what
@@ -27,6 +27,10 @@ function New-TestEnvironmentCheck {
         - Count. -FoundCount, with or without -ExpectedCount. Without an expectation the check is
           observational: it records what is there and takes no part in the verdict, which is how
           object types whose expected number depends on the tenant's licence are reported.
+
+        - Unread. -Unread, for something that could not be read. Found is $null and not zero, so
+          that a caller who reads the result can tell it from a type of which there is none. It
+          takes no part in the verdict, because a licence or a permission can be the reason.
     .PARAMETER Name
         What is being checked, as the console line and the result object name it
     .PARAMETER Expected
@@ -45,12 +49,15 @@ function New-TestEnvironmentCheck {
         How many objects the directory holds, for a count check
     .PARAMETER ExpectedCount
         How many objects the seed data says there should be; omit to record the count without judging it
+    .PARAMETER Unread
+        What the check is about could not be read, so nothing is known of it
     .INPUTS
         None.
 
     .OUTPUTS
         TestEnvironmentCheck with Name, Kind, Expected, Found, Missing,
-        Unexpected and Passed. Passed is $null for an observational count.
+        Unexpected and Passed. Passed is $null for an observational count and for a check that
+        was not read, and Found is $null for the second alone.
     .EXAMPLE
         New-TestEnvironmentCheck -Name 'Users' -Expected $upns -Found $directory.userPrincipalName -IgnoreCase
 
@@ -59,6 +66,10 @@ function New-TestEnvironmentCheck {
         New-TestEnvironmentCheck -Name 'Conditional Access policies' -FoundCount $policies.Count
 
         Records how many policies are there without judging it.
+    .EXAMPLE
+        New-TestEnvironmentCheck -Name 'Conditional Access policies' -Unread
+
+        Records that nobody knows how many policies are there, because the read was refused.
     #>
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '',
         Justification = 'Builds a result object in memory and changes nothing outside it.')]
@@ -99,7 +110,10 @@ function New-TestEnvironmentCheck {
 
         [Parameter(ParameterSetName = 'Count')]
         [ValidateRange(0, [int]::MaxValue)]
-        [int]$ExpectedCount
+        [int]$ExpectedCount,
+
+        [Parameter(Mandatory = $true, ParameterSetName = 'Unread')]
+        [switch]$Unread
     )
 
     $result = [ordered]@{
@@ -160,6 +174,10 @@ function New-TestEnvironmentCheck {
             } else {
                 $result.Expected = $null
             }
+        }
+        'Unread' {
+            $result.Expected = $null
+            $result.Found = $null
         }
     }
 

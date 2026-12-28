@@ -28,6 +28,7 @@ Describe 'Test-TestLateCheck' -Tag 'Unit', 'Private' {
                 Check = @{ FoundCount = 5; ExpectedCount = 4 }; Expected = $false
             }
             @{ Case = 'a count without a verdict'; Check = @{ FoundCount = 5 }; Expected = $false }
+            @{ Case = 'what could not be read'; Check = @{ Unread = $true }; Expected = $false }
         ) {
             InModuleScope TestEnvironment -Parameters @{ CheckArgs = $Check; Expected = $Expected } {
                 param($CheckArgs, $Expected)

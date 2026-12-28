@@ -110,6 +110,18 @@ Describe 'New-TestEnvironmentCheck' -Tag 'Unit', 'Private' {
                 $observed.Found | Should-Be 3
             }
         }
+
+        It 'records what was not read with no count and no verdict, so it cannot pass for none' {
+            InModuleScope TestEnvironment {
+                $check = New-TestEnvironmentCheck -Name 'Role eligibilities' -Unread
+
+                $check.Kind | Should-Be 'Unread'
+                $check.Found | Should-BeNull
+                $check.Expected | Should-BeNull
+                $check.Passed | Should-BeNull
+                (New-TestEnvironmentCheck -Name 'Role eligibilities' -FoundCount 0).Found | Should-Be 0
+            }
+        }
     }
 }
 
@@ -142,6 +154,21 @@ Describe 'New-TestEnvironmentVerification' -Tag 'Unit', 'Private' {
                 $passing = New-TestEnvironmentVerification -Provider 'Okta' -Check @($script:Checks[0], $script:Checks[3]) -Quiet
                 $passing.Passed | Should-BeTrue
                 $passing.Failed | Should-Be 0
+            }
+        }
+
+        It 'says what could not be read, and leaves it out of the verdict' {
+            InModuleScope TestEnvironment {
+                $unread = New-TestEnvironmentCheck -Name 'Policies' -Unread
+                $result = New-TestEnvironmentVerification -Provider 'Entra' -Check @($script:Checks[0], $unread)
+
+                $result.Passed | Should-BeTrue
+                @($result.Checks) | Should-BeCollection -Count 2
+                $line = @($script:Lines | Where-Object { $_.Message -like 'Policies: *' })
+                $line | Should-BeCollection -Count 1
+                $line[0].Message | Should-Be 'Policies: could not be read, so nobody knows what is there'
+                $line[0].Type | Should-Be 'Warning'
+                $script:Lines[-1].Message | Should-Be 'Verified: all 1 checks passed.'
             }
         }
 

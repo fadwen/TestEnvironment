@@ -21,7 +21,7 @@ function Test-ADEnvironment {
         The DNS zones are the seed's when their directory object carries the tag. Every record the
         data describes should be in them, judged on what is missing only. A zone whose records cannot
         be read is reported in a warning and its records count as missing. Where the DnsServer module
-        is not available the seed writes no DNS either, so a warning says that and DNS is not judged.
+        is not available the seed writes no DNS either, so a warning says that and the checks of DNS are Unread.
 
         It also counts the tagged contacts under the seed OU without judging them, because the seed
         makes one only with -IncludeEdgeCase. The count is what shows a contact that a teardown
@@ -250,6 +250,8 @@ function Test-ADEnvironment {
         $dnsAvailable = $false
         Write-Warning ('The DnsServer module is not available, so the DNS zones and records are not ' +
             "checked: $($_.Exception.Message)")
+        $checks.Add((New-TestEnvironmentCheck -Name 'DNS zones' -Unread))
+        $checks.Add((New-TestEnvironmentCheck -Name 'DNS records' -Unread))
     }
     if ($dnsAvailable) {
         $zone = Get-ADTestSeedZone -Marker $marker -Domain $domain
