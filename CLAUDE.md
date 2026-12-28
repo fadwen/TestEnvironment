@@ -593,9 +593,9 @@ up as no vault, which left the stored passwords behind under a result with no er
 `SilentlyContinue` is still right for a probe whose only question is whether a command or module
 exists.
 
-The `try` is as much a part of it as the `Stop`. The request functions raise their failure with `throw`,
-and with `-ErrorAction SilentlyContinue` from any caller and no `try` up the stack PowerShell steps over
-it, so an unguarded listing reads as empty. The Entra seed steps then made every group, location and
+The `try`, with a `catch`, is as much a part of it as the `Stop`. The request functions raise their
+failure with `throw`, and with `-ErrorAction SilentlyContinue` from any caller and no `try` up the stack
+PowerShell steps over it, so an unguarded listing reads as empty. One with only a `finally` does not help. The Entra seed steps then made every group, location and
 policy a second time, because Entra lets two objects have one name. A contract test holds each
 `Get-EntraSeededObject` of those steps to both, and `RefusedListing.Tests.ps1` runs each step in a
 runspace of its own, because Pester runs a test inside a `try`. The other providers and the commands that

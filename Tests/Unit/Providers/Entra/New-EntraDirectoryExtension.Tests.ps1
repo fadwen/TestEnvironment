@@ -770,6 +770,7 @@ Describe 'New-EntraDirectoryExtension' -Tag 'Unit', 'Public', 'Safety' {
                 $errors | Should-BeCollection -Count 1
                 $errors[0].FullyQualifiedErrorId | Should-BeLikeString 'EntraExtensionPrincipalLookupFailed*'
                 "$($errors[0])" | Should-BeLikeString '*so none was created: Graph is not available: HTTP 503.*'
+                "$($errors[0].CategoryInfo.Category)" | Should-Be 'ReadError'
                 @($output | Where-Object { $_ -isnot [System.Management.Automation.ErrorRecord] }) |
                     Should-BeCollection -Count 10
                 Should-Invoke Invoke-EntraRequest -Times 0 -Exactly -ParameterFilter {

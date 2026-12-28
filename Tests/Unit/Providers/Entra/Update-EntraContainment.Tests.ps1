@@ -172,6 +172,8 @@ Describe 'Update-EntraContainment' -Tag 'Unit', 'Public' {
                 $output[0].Placed | Should-Be 1
                 $output[1] | Should-HaveType ([System.Management.Automation.ErrorRecord])
                 "$($output[1])" | Should-BeLikeString '*HTTP 503'
+                $expected = if ($Fault -eq 'Placement') { 'WriteError' } else { 'ReadError' }
+                "$($output[1].CategoryInfo.Category)" | Should-Be $expected
             }
         }
     }
