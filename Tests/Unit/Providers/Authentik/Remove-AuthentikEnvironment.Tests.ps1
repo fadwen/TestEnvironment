@@ -527,9 +527,9 @@ Describe 'Remove-AuthentikEnvironment' -Tag 'Unit', 'Public', 'Destructive', 'Sa
                         $script:CredentialFile
                     }
                     Mock Remove-TestVaultSecret { $true }
-                    Mock Invoke-AuthentikRequest { [PSCustomObject]@{ pk = 99 } } -ParameterFilter {
-                        $Method -eq 'GET' -and $Path -eq '/core/users/99/'
-                    }
+                    Mock Invoke-AuthentikRequest {
+                        [PSCustomObject]@{ pk = 99; username = 'zz-test-automation' }
+                    } -ParameterFilter { $Method -eq 'GET' -and $Path -eq '/core/users/99/' }
                     Mock Invoke-AuthentikRequest { throw 'Authentik DELETE failed with HTTP 403: no' } -ParameterFilter {
                         $Method -eq 'DELETE' -and $Path -eq '/core/users/99/'
                     }
@@ -608,6 +608,12 @@ Describe 'Remove-AuthentikEnvironment' -Tag 'Unit', 'Public', 'Destructive', 'Sa
                     Record = '{"username":"lab-automation","userPk":7}'
                     Reply = 'gone'
                     Expected = ''
+                }
+                @{
+                    Case = 'an account whose number belongs to another name now'
+                    Record = '{"username":"old-automation","userPk":7}'
+                    Reply = 'found'
+                    Expected = "*was kept*not known*'old-automation'*'lab-automation' now*"
                 }
                 @{
                     Case = 'an account that cannot be looked up'

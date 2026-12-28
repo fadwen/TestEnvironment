@@ -13,7 +13,8 @@ function Get-EntraCredentialRecordAccount {
         is returned when the application still exists, and nothing when Graph answers 404 or the
         application is one of -SkipClientId. A record that names no application, and a lookup that
         fails, end the function with an error, because neither says whether the credential in the
-        record still works.
+        record still works. Get-EntraServiceApp asks through this function as well, so that its status
+        and a bootstrap cannot come to read a record differently.
 
     .PARAMETER Record
         The record, as the object its JSON holds.

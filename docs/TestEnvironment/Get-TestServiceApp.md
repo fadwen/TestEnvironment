@@ -34,6 +34,19 @@ The provider's own parameters are mirrored onto this function at binding time, s
 switches keep working through it with tab completion and validation intact, and a parameter the
 provider does not have fails at binding rather than being quietly dropped.
 
+ApplicationExists on Entra and AccountExists on Authentik and FreeIPA are $true or $false only when the
+service has said so. They are $null when it has not: the session is connected to another tenant, instance
+or realm than the one of the record, or the read was refused. A warning gives the reason. Do not
+bootstrap again because of a $null. On Entra the same holds for GrantedNow, which is an empty list when
+nothing is consented and $null when that could not be read.
+
+With -TestCredential, CredentialWorks is $false only for a credential that cannot sign in: the service
+refused it, or the certificate store of this computer has no usable key for it. It is $null, with a
+warning, when the service did not decide, for example because it answered with a server error, or when the
+vault of the Entra key could not be read. CertificatePresent is $null in that last case too. On Authentik a
+token that signs in under another name than the record's is $true, with a warning: the account was renamed.
+Rotate a credential for a $false and not for a $null.
+
 ## EXAMPLES
 
 ### Example 1: Runs against the connected provider

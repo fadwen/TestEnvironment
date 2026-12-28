@@ -57,7 +57,9 @@ Describe 'The credential record of another account' -Tag 'Unit', 'Public', 'Safe
             }
             $script:Answer = {
                 if ($script:FirstAccount -eq 'unknown') { throw 'HTTP 503' }
-                if ($script:FirstAccount -eq 'exists') { [PSCustomObject]@{ id = 'first'; label = 'First app'; pk = 7 } }
+                if ($script:FirstAccount -eq 'exists') {
+                    [PSCustomObject]@{ id = 'first'; label = 'First app'; pk = 7; username = 'first' }
+                }
             }
             # The first change ends the command: what matters is whether it gets that far.
             $script:Change = { param($Name) $script:Changes.Add($Name); throw 'reached the change' }
@@ -135,6 +137,20 @@ Describe 'The credential record of another account' -Tag 'Unit', 'Public', 'Safe
 
                 $script:Changes | Should-BeCollection -Count 0
                 [System.IO.File]::ReadAllText($script:RecordPath) | Should-Be $Text
+            }
+        }
+
+        It 'the Authentik bootstrap changes nothing when the number in the record belongs to another name' {
+            InModuleScope TestEnvironment {
+                $text = '{"baseUrl":"https://lab.example.com","username":"renamed","userPk":7}'
+                [System.IO.File]::WriteAllText($script:RecordPath, $text)
+
+                { New-AuthentikServiceApp -Confirm:$false } |
+                    Should-Throw -FullyQualifiedErrorId 'TestCredentialAccountUnknown,*' -ExceptionMessage (
+                        "*'renamed' with the number 7*'first' now*-CredentialPath*")
+
+                $script:Changes | Should-BeCollection -Count 0
+                [System.IO.File]::ReadAllText($script:RecordPath) | Should-Be $text
             }
         }
     }

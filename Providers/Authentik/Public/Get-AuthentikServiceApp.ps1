@@ -29,13 +29,15 @@ function Get-AuthentikServiceApp {
 
     .OUTPUTS
         AuthentikServiceAppStatus, with BaseUrl, Username, UserPk, Protection, VaultName, SecretName,
-        CredentialPath, CreatedUtc, AccountExists and CredentialWorks.
+        CredentialPath, CreatedUtc, AccountExists and CredentialWorks. The last two are $false only
+        when the instance has said so. They are $null when it did not, which a warning explains, and
+        CredentialWorks also without -TestCredential.
 
     .EXAMPLE
         Get-AuthentikServiceApp -TestCredential
 
         DESCRIPTION: Reads the record and proves the token
-        OUTPUT: The account's identifiers with CredentialWorks true or false
+        OUTPUT: The account's identifiers with CredentialWorks true, or false for a refused token
         USE CASE: Diagnosing a failed Connect-TestEnvironment -ServiceAccount
 
     .NOTES
@@ -88,20 +90,19 @@ function Get-AuthentikServiceApp {
 
     $credential = Import-AuthentikCredential -Path $recordPath -VaultPassword $VaultPassword
 
+    # $null while the answer is not known: not connected to the instance of the record, or a read that it
+    # refused. Another instance would answer about its own account with that number.
     $accountExists = $null
-    if ($connection) {
+    if ($connection -and (Test-TestSameOrigin -Uri $credential.BaseUrl -Reference $connection.BaseUrl)) {
         try {
-            $requestArgs = @{
-                Method = 'GET'
-                Path = "/core/users/$($credential.UserPk)/"
-                Connection = $connection
-            }
-            $null = Invoke-AuthentikRequest @requestArgs
-            $accountExists = $true
+            $findArgs = @{ Record = $credential; Connection = $connection; ErrorAction = 'Stop' }
+            $accountExists = $null -ne (Get-AuthentikCredentialRecordAccount @findArgs)
         } catch {
-            $accountExists = $false
-            Write-Verbose "Could not read the account back: $($_.Exception.Message)"
+            Write-Warning "Could not read the account, so whether it exists is not known: $($_.Exception.Message)"
         }
+    } elseif ($connection) {
+        Write-Warning ("The record belongs to $($credential.BaseUrl) and this session is connected to " +
+            "$($connection.BaseUrl), so whether the account exists is not known.")
     }
 
     $credentialWorks = $null
@@ -112,11 +113,41 @@ function Get-AuthentikServiceApp {
                 AuthorizationHeader = "Bearer $($credential.Token)"
                 AuthType = 'ServiceAccount'
             }
-            $me = Invoke-AuthentikRequest -Method GET -Path '/core/users/me/' -Connection $probe
-            $credentialWorks = [bool]($me -and $me.user -and $me.user.username -eq $credential.Username)
+            $requestArgs = @{
+                Method = 'GET'
+                Path = '/core/users/me/'
+                Connection = $probe
+                ErrorAction = 'Stop'
+            }
+            $me = Invoke-AuthentikRequest @requestArgs
+            $user = if ($null -ne $me -and $me.PSObject.Properties['user']) { $me.user }
+            $tokenName = if ($null -ne $user -and $user.PSObject.Properties['username']) { [string]$user.username }
+            if ($tokenName) {
+                # Any user will do, as it does for the connect: the question is whether the token signs in.
+                $credentialWorks = $true
+                if (-not [string]::Equals($tokenName, [string]$credential.Username,
+                        [System.StringComparison]::OrdinalIgnoreCase)) {
+                    Write-Warning ("The token works and signs in as '$tokenName', and the record names " +
+                        "'$($credential.Username)': the account was renamed.")
+                }
+            } else {
+                Write-Warning ('Could not test the token, so whether it works is not known: the answer ' +
+                    'names no user.')
+            }
         } catch {
-            $credentialWorks = $false
-            Write-Verbose "Credential test failed: $($_.Exception.Message)"
+            # Only a 401 and a 403 refuse the token. Anything else that fails says nothing about it.
+            $status = 0
+            $cause = $_.Exception.InnerException
+            if ($cause -and $cause.PSObject.Properties['Response'] -and $cause.Response) {
+                $status = [int]$cause.Response.StatusCode
+            }
+            if ($status -in 401, 403) {
+                $credentialWorks = $false
+                Write-Verbose "The token was refused: $($_.Exception.Message)"
+            } else {
+                Write-Warning ('Could not test the token, so whether it works is not known: ' +
+                    "$($_.Exception.Message)")
+            }
         }
     }
 
