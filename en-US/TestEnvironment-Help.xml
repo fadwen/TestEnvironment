@@ -20249,8 +20249,12 @@ A deleted person also takes the links of what they owned: computers, groups and 
 of the people they managed. The repair that creates the person again puts those links back, and one
 that was lost in another way is a failed check of its own.
 
-A deleted group also takes the link of the password policy that applied to it, so a repair that puts the
-group back applies the policy to it again.
+On Active Directory a deleted group also takes the link of the password policy that applied to it, so a
+repair that puts the group back applies the policy to it again.
+
+On FreeIPA a repair that puts a group or a host group back does not repair what named it. The HBAC and sudo
+rules, netgroups, CA ACLs and the other types that Test-TestEnvironment only counts lose a deleted group in
+the realm, and no check reports that. Running New-TestEnvironment again writes them.
 
 Entra answers a read from one of several copies of the directory, and one can be behind what the repair
 has just written. There, a check that still fails after the repair is read again after 10, 20, 30 and 60
@@ -20400,7 +20404,9 @@ who can open the file can read every password in it.</maml:para>
         <maml:description>
           <maml:para>Verify without reading memberships, before and after, which is the expensive part. On Active Directory
 an account that is put back then stays without its group memberships, unless a group is missing as well.
-On Entra a group that is put back then stays without its guests, unless a guest is missing as well.</maml:para>
+On Entra a group that is put back then stays without its guests, unless a guest is missing as well.
+On FreeIPA a host group that is put back then stays without its hosts, unless a host is missing as well,
+and a group without its users, unless a check of the users fails as well.</maml:para>
         </maml:description>
         <dev:type>
           <maml:name>System.Management.Automation.SwitchParameter</maml:name>
@@ -20846,7 +20852,9 @@ fewer guests than the data, and their memberships are not judged. A user is a gu
 
 On FreeIPA, Okta and Authentik that includes the manager of each user. Okta keeps a manager by login and
 by name, and both have to be the ones the seed wrote. On FreeIPA the managers of preserved users are not
-judged, because the seed does not write to a preserved entry again.
+judged, because the seed does not write to a preserved entry again. The host groups of FreeIPA are judged
+by name like the groups, and every group and host group has to be in the parents that the data names. A
+realm that was seeded with `-Skip Hostgroups` fails those checks.
 
 Entra answers a read from one of several copies of the directory, and for some minutes one can be behind
 what a seed has just written. A verification made right after a seed can then fail for a tenant that is in

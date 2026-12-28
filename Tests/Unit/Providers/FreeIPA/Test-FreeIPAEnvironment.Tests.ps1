@@ -32,7 +32,7 @@ AfterAll {
     # so that the file the shuffle runs next does not meet them.
     InModuleScope TestEnvironment {
         Remove-Variable -Scope Script -ErrorAction SilentlyContinue -Name @(
-            'ActiveRows', 'Fixture', 'StagedRows'
+            'ActiveRows', 'Fixture', 'NestedCount', 'StagedRows'
         )
     }
 }
@@ -59,6 +59,20 @@ Describe 'Test-FreeIPAEnvironment' -Tag 'Unit', 'Public' {
             $userRows = @(Import-Csv -Path (Join-Path -Path $DataPath -ChildPath 'FreeIPAUsers.csv') -Encoding UTF8)
             $groupRows = @(Import-Csv -Path (Join-Path -Path $DataPath -ChildPath 'FreeIPAGroups.csv') -Encoding UTF8)
             $hostRows = @(Import-Csv -Path (Join-Path -Path $DataPath -ChildPath 'FreeIPAHosts.csv') -Encoding UTF8)
+            $hostgroupPath = Join-Path -Path $DataPath -ChildPath 'FreeIPAHostgroups.csv'
+            $hostgroupRows = @(Import-Csv -LiteralPath $hostgroupPath -Encoding UTF8)
+            # A group without a parent does not have the attribute at all, as in the realm.
+            $group = {
+                param($row, $attribute)
+                $entry = [ordered]@{
+                    cn = @('zz-test-{0}' -f $row.Name.ToLowerInvariant())
+                    description = @('x [ZZ-TEST-seed]')
+                }
+                $parents = @($row.Parent -split ';' | Where-Object { $_ } |
+                        ForEach-Object { 'zz-test-{0}' -f $_.ToLowerInvariant() })
+                if ($parents.Count -gt 0) { $entry[$attribute] = $parents }
+                [PSCustomObject]$entry
+            }
             $user = {
                 param($row)
                 [PSCustomObject]@{
@@ -75,7 +89,10 @@ Describe 'Test-FreeIPAEnvironment' -Tag 'Unit', 'Public' {
                 StagedUsers = @($userRows | Where-Object { $_.Lifecycle -eq 'Staged' } | ForEach-Object { & $user $_ })
                 PreservedUsers = @($userRows | Where-Object { $_.Lifecycle -eq 'Preserved' } | ForEach-Object { & $user $_ })
                 Groups = [System.Collections.Generic.List[object]]@($groupRows | ForEach-Object {
-                        [PSCustomObject]@{ cn = @('zz-test-{0}' -f $_.Name.ToLowerInvariant()); description = @('x [ZZ-TEST-seed]') }
+                        & $group $_ 'memberof_group'
+                    })
+                Hostgroups = [System.Collections.Generic.List[object]]@($hostgroupRows | ForEach-Object {
+                        & $group $_ 'memberof_hostgroup'
                     })
                 Hosts = @($hostRows | ForEach-Object {
                         [PSCustomObject]@{
@@ -87,6 +104,12 @@ Describe 'Test-FreeIPAEnvironment' -Tag 'Unit', 'Public' {
             }
             $script:ActiveRows = @($userRows | Where-Object { $_.Lifecycle -notin 'Staged', 'Preserved' })
             $script:StagedRows = @($userRows | Where-Object { $_.Lifecycle -eq 'Staged' })
+            $script:NestedCount = @{}
+            foreach ($name in 'Group', 'Hostgroup') {
+                $rows = if ($name -eq 'Group') { $groupRows } else { $hostgroupRows }
+                $script:NestedCount[$name] = @($rows | ForEach-Object { $_.Parent -split ';' } |
+                        Where-Object { $_ }).Count
+            }
 
             Mock Get-FreeIPASeededObject {
                 if ($script:Fixture.ContainsKey($Type)) { return @($script:Fixture[$Type]) }
@@ -120,10 +143,71 @@ Describe 'Test-FreeIPAEnvironment' -Tag 'Unit', 'Public' {
                 # The detail read is what carries display names and memberships.
                 Should-Invoke Get-FreeIPASeededObject -Times 1 -Exactly -ParameterFilter { $Type -eq 'Users' -and $Detail }
                 Should-Invoke Get-FreeIPASeededObject -Times 1 -Exactly -ParameterFilter { $Type -eq 'Hosts' -and $Detail }
+                foreach ($name in 'Group', 'Hostgroup') {
+                    $nesting = $result.Checks | Where-Object { $_.Name -eq "$name nesting" }
+                    $nesting.Expected | Should-Be $script:NestedCount[$name]
+                    $nesting.Expected | Should-BeGreaterThan 0
+                }
+
                 # And managers, which a plain listing of the staged users leaves out.
                 Should-Invoke Get-FreeIPASeededObject -Times 1 -Exactly -ParameterFilter {
                     $Type -eq 'StagedUsers' -and $Detail
                 }
+                # And the parents of a group and of a host group.
+                Should-Invoke Get-FreeIPASeededObject -Times 1 -Exactly -ParameterFilter {
+                    $Type -eq 'Groups' -and $Detail
+                }
+                Should-Invoke Get-FreeIPASeededObject -Times 1 -Exactly -ParameterFilter {
+                    $Type -eq 'Hostgroups' -and $Detail
+                }
+            }
+        }
+
+        It 'names a host group that is gone, with its hosts and its nesting, and one the data never describes' {
+            InModuleScope TestEnvironment {
+                $gone = $script:Fixture.Hostgroups | Where-Object { $_.cn[0] -eq 'zz-test-web-servers' }
+                $null = $script:Fixture.Hostgroups.Remove($gone)
+                $lostHosts = @(foreach ($entry in $script:Fixture.Hosts) {
+                        if (@($entry.memberof_hostgroup) -notcontains 'zz-test-web-servers') { continue }
+                        $entry.memberof_hostgroup = @($entry.memberof_hostgroup |
+                                Where-Object { $_ -ne 'zz-test-web-servers' })
+                        'zz-test-web-servers <- {0}' -f $entry.fqdn[0]
+                    })
+                $lostHosts.Count | Should-BeGreaterThan 0
+                $script:Fixture.Hostgroups.Add([PSCustomObject]@{ cn = @('zz-test-stray') })
+
+                $result = Test-FreeIPAEnvironment -Quiet
+
+                $failed = @($result.Checks | Where-Object { $_.Passed -eq $false })
+                $failed.Name | Should-BeCollection @('Hostgroups', 'Hostgroup memberships', 'Hostgroup nesting')
+                @($failed[0].Missing) | Should-BeCollection @('zz-test-web-servers')
+                @($failed[0].Unexpected) | Should-BeCollection @('zz-test-stray')
+                @($failed[1].Missing) | Should-BeCollection $lostHosts -IgnoreOrder
+                @($failed[2].Missing) | Should-BeCollection @('zz-test-all-servers <- zz-test-web-servers')
+            }
+        }
+
+        It 'names a <Name> that lost one of its parents, and forgives another parent' -ForEach @(
+            @{ Name = 'Group'; Key = 'Groups'; Attribute = 'memberof_group'; Child = 'testprintoperators'
+                Lost = 'testserveroperators'
+            }
+            @{ Name = 'Hostgroup'; Key = 'Hostgroups'; Attribute = 'memberof_hostgroup'; Child = 'db-servers'
+                Lost = 'all-servers'
+            }
+        ) {
+            $parameters = @{ Name = $Name; Key = $Key; Attribute = $Attribute; Child = $Child; Lost = $Lost }
+            InModuleScope TestEnvironment -Parameters $parameters {
+                param($Name, $Key, $Attribute, $Child, $Lost)
+                $entry = $script:Fixture[$Key] | Where-Object { $_.cn[0] -eq "zz-test-$Child" }
+                $kept = @($entry.$Attribute | Where-Object { $_ -ne "zz-test-$Lost" })
+                $entry.$Attribute = $kept + 'somebody-elses'
+
+                $result = Test-FreeIPAEnvironment -Quiet
+
+                $failed = @($result.Checks | Where-Object { $_.Passed -eq $false })
+                $failed.Name | Should-BeCollection @("$Name nesting")
+                @($failed[0].Missing) | Should-BeCollection @("zz-test-$Lost <- zz-test-$Child")
+                @($failed[0].Unexpected) | Should-BeCollection -Count 0
             }
         }
 
@@ -204,10 +288,20 @@ Describe 'Test-FreeIPAEnvironment' -Tag 'Unit', 'Public' {
             }
         }
 
-        It 'compares no memberships under -SkipMembership and prints nothing under -Quiet' {
+        It 'compares no memberships and no nesting under -SkipMembership and prints nothing under -Quiet' {
             InModuleScope TestEnvironment {
                 $result = Test-FreeIPAEnvironment -SkipMembership -Quiet
-                @($result.Checks | Where-Object { $_.Name -like '*memberships' }) | Should-BeCollection -Count 0
+                @($result.Checks | Where-Object { $_.Name -match 'memberships|nesting' }) |
+                    Should-BeCollection -Count 0
+                # Nor are they read: each kind is listed once, without the attributes that hold them.
+                foreach ($name in 'Groups', 'Hostgroups', 'Hosts') {
+                    Should-Invoke Get-FreeIPASeededObject -Times 1 -Exactly -ParameterFilter {
+                        $Type -eq $name -and -not $Detail
+                    }
+                    Should-Invoke Get-FreeIPASeededObject -Times 0 -Exactly -ParameterFilter {
+                        $Type -eq $name -and $Detail
+                    }
+                }
                 Should-NotInvoke Write-TestMessage
             }
         }

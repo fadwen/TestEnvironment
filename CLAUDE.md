@@ -677,7 +677,9 @@ and left for teardown. A verifier that works out its expected memberships from w
 does with its group rules, passes the ones that hang on a missing object, so such a map also has
 `Membership`: the step that writes memberships and the steps it has to follow. `Devices` is one of
 them although no computer is in a group: `Mobile Device Users` takes its members from the owners of
-the mobile devices. The AD owner checks read who should own an object from the data, not from what
+the mobile devices. FreeIPA needs none: its expected memberships come from the data, so a host group that
+is gone fails `Hostgroup memberships` as well, and the hosts step runs after the one that makes the group.
+The AD owner checks read who should own an object from the data, not from what
 exists, because the directory clears `managedBy` and `manager` with the person: the first verification
 then names them beside the missing person, and one repair puts both back. `Update-ADTestOwner` writes
 them, for the devices, groups and service accounts steps alike, and only on an object with the tag.

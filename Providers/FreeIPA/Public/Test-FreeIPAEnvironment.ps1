@@ -3,12 +3,13 @@ function Test-FreeIPAEnvironment {
     .SYNOPSIS
         Verifies that the seeded FreeIPA realm matches the seed data
     .DESCRIPTION
-        Reads the users, groups and hosts the module owns in the connected realm, the same way
-        teardown finds them, and compares them with the seed files: every seeded user, staged user,
-        preserved user, group and host should be present, nothing the module owns should be there
-        that the data does not describe, every user's display name should match the data by
-        codepoint, every user should have the manager the data names, and every group a user row
-        lists and every hostgroup a host row lists should hold its member.
+        Reads the users, groups, host groups and hosts the module owns in the connected realm, the
+        same way teardown finds them, and compares them with the seed files: every seeded user,
+        staged user, preserved user, group, host group and host should be present, nothing the
+        module owns should be there that the data does not describe, every user's display name
+        should match the data by codepoint, every user should have the manager the data names, every
+        group a user row lists and every host group a host row lists should hold its member, and
+        every group and host group should be nested in the parents its row names.
 
         The managers of active, disabled and staged users are judged. Those of preserved users are
         not: a preserved entry is an audit trail that the seed never writes to again.
@@ -24,7 +25,7 @@ function Test-FreeIPAEnvironment {
         Every other seeded type is counted and reported without a verdict, because its rows do not
         map one to one onto objects.
     .PARAMETER SkipMembership
-        Do not compare group and hostgroup memberships
+        Do not compare group and hostgroup memberships, nor the nesting of either
     .PARAMETER Quiet
         Return the result without writing to the console
     .INPUTS
@@ -126,15 +127,24 @@ function Test-FreeIPAEnvironment {
     }
     $checks.Add((New-TestEnvironmentCheck -Name 'User managers' @pairs))
 
-    # --- Groups and hosts ------------------------------------------------------------------
+    # --- Groups, host groups and hosts -----------------------------------------------------
+    # The realm leaves the parents of a group and the host groups of a host out of a listing unless every
+    # attribute is asked for. Only the checks of the memberships and the nesting read those.
+    $linkArgs = @{ Detail = -not $SkipMembership; Connection = $connection }
     $groupRows = & $read 'FreeIPAGroups.csv'
-    $groups = @(Get-FreeIPASeededObject -Type Groups -Connection $connection)
+    $groups = @(Get-FreeIPASeededObject -Type Groups @linkArgs)
     $expected = @($groupRows | ForEach-Object { & $nameOf $_.Name })
     $found = @($groups | ForEach-Object { & $first $_.cn })
     $checks.Add((New-TestEnvironmentCheck -Name 'Groups' -Expected $expected -Found $found -IgnoreCase))
 
+    $hostgroupRows = & $read 'FreeIPAHostgroups.csv'
+    $hostgroups = @(Get-FreeIPASeededObject -Type Hostgroups @linkArgs)
+    $expected = @($hostgroupRows | ForEach-Object { & $nameOf $_.Name })
+    $found = @($hostgroups | ForEach-Object { & $first $_.cn })
+    $checks.Add((New-TestEnvironmentCheck -Name 'Hostgroups' -Expected $expected -Found $found -IgnoreCase))
+
     $hostRows = & $read 'FreeIPAHosts.csv'
-    $hosts = @(Get-FreeIPASeededObject -Type Hosts -Detail -Connection $connection)
+    $hosts = @(Get-FreeIPASeededObject -Type Hosts @linkArgs)
     $expected = @($hostRows | ForEach-Object { & $hostOf $_.Name })
     $found = @($hosts | ForEach-Object { & $first $_.fqdn })
     $checks.Add((New-TestEnvironmentCheck -Name 'Hosts' -Expected $expected -Found $found -IgnoreCase))
@@ -172,10 +182,43 @@ function Test-FreeIPAEnvironment {
             }
         }
         $checks.Add((New-TestEnvironmentCheck -Name 'Hostgroup memberships' -Expected $expectedHostPairs -Found $foundHostPairs -IgnoreCase -MissingOnly))
+
+        # Nesting. The realm names the direct parents of a group apart from the ones it reaches through them.
+        $expectedNesting = {
+            param($rows)
+            foreach ($row in $rows) {
+                foreach ($key in @($row.Parent -split ';' | Where-Object { $_ })) {
+                    '{0} <- {1}' -f (& $nameOf $key), (& $nameOf $row.Name)
+                }
+            }
+        }
+        $foundNesting = {
+            param($entries, $attribute)
+            foreach ($entry in $entries) {
+                $property = $entry.PSObject.Properties[$attribute]
+                foreach ($parent in @(if ($null -ne $property) { $property.Value })) {
+                    if ($parent) { '{0} <- {1}' -f [string]$parent, (& $first $entry.cn) }
+                }
+            }
+        }
+        $nesting = @{
+            Expected = @(& $expectedNesting $groupRows)
+            Found = @(& $foundNesting $groups 'memberof_group')
+            IgnoreCase = $true
+            MissingOnly = $true
+        }
+        $checks.Add((New-TestEnvironmentCheck -Name 'Group nesting' @nesting))
+        $nesting = @{
+            Expected = @(& $expectedNesting $hostgroupRows)
+            Found = @(& $foundNesting $hostgroups 'memberof_hostgroup')
+            IgnoreCase = $true
+            MissingOnly = $true
+        }
+        $checks.Add((New-TestEnvironmentCheck -Name 'Hostgroup nesting' @nesting))
     }
 
     # --- Everything else, counted ----------------------------------------------------------
-    foreach ($type in 'Hostgroups', 'Netgroups', 'HbacServices', 'HbacServiceGroups', 'HbacRules', 'SudoCommands',
+    foreach ($type in 'Netgroups', 'HbacServices', 'HbacServiceGroups', 'HbacRules', 'SudoCommands',
         'SudoCommandGroups', 'SudoRules', 'Permissions', 'Privileges', 'Roles', 'PasswordPolicies', 'Services',
         'ServiceDelegationRules', 'ServiceDelegationTargets', 'IdViews', 'OtpTokens', 'AutomemberRules',
         'AutomountLocations', 'SelinuxUserMaps', 'CertMapRules', 'CaAcls', 'Certificates', 'DnsZones', 'DnsRecords',
