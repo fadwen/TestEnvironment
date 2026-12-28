@@ -428,7 +428,8 @@ All notable changes to this module are recorded here. Format follows
   deleted objects for a while. When the application that owns the directory extensions was one of them, the
   read of its extensions was answered with a 404, and the command ended with that error, or printed it, and
   not with the answer that the application is still listed. It now counts as an application without
-  extensions. A read that is refused still ends the command. (#488)
+  extensions. Any other failure of that read, such as a refusal, now always ends the command. Without a
+  `try` it was printed before, and the verification named every extension as missing. (#488)
 
 - **An Entra seed no longer leaves an application without its service principal when Graph says that the
   caller is not its owner.** For a moment after an application was created, Graph can refuse its service

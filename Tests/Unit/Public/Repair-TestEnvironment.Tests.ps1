@@ -1162,27 +1162,12 @@ Describe 'The repair map' -Tag 'Unit', 'Contract' {
     }
 
     It 'the <Name> provider''s seed lists -Skip in the order in which its steps run' -ForEach $script:Provider {
-        # Repair-TestEnvironment takes the order that it reports from that list. The table of the steps is
-        # read from the source: a step is a table that holds a name and a block to run.
+        # Repair-TestEnvironment takes the order that it reports from that list.
         $fileName = 'Providers/{0}/Public/New-{0}Environment.ps1' -f $Name
         $file = Join-Path -Path $script:ModuleRoot -ChildPath $fileName
         $ast = [System.Management.Automation.Language.Parser]::ParseFile($file, [ref]$null, [ref]$null)
-        $language = 'System.Management.Automation.Language'
-        $tables = $ast.FindAll({ param($node) $node -is "$language.HashtableAst" }, $true)
-        $inTable = @(foreach ($table in $tables) {
-                $hasBlock = $false
-                $stepName = $null
-                foreach ($pair in $table.KeyValuePairs) {
-                    if ($pair.Item2 -isnot "$language.PipelineAst") { continue }
-                    $value = $pair.Item2.PipelineElements[0].Expression
-                    if ($value -is "$language.ScriptBlockExpressionAst") { $hasBlock = $true }
-                    if ($pair.Item1.Value -in 'Key', 'Name' -and
-                        $value -is "$language.StringConstantExpressionAst") { $stepName = $value.Value }
-                }
-                if ($hasBlock -and $stepName) { $stepName }
-            })
-        # The one step that is asked for with a switch of its own and not left out with -Skip.
-        $inTable = @($inTable | Where-Object { $_ -ne 'EdgeCases' })
+        # EdgeCases is the one step that is asked for with a switch of its own and not left out with -Skip.
+        $inTable = @(Get-TestSeedStep -Ast $ast | ForEach-Object { $_.Name } | Where-Object { $_ -ne 'EdgeCases' })
         $inTable.Count | Should-BeGreaterThan 5
 
         $listed = InModuleScope TestEnvironment -Parameters @{ Provider = $Name } {

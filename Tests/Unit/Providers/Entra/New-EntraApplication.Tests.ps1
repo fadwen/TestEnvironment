@@ -6,8 +6,8 @@
     nobody seeded is a gap in the data the step warns about and goes on from.
 
     The service principal is asked for moments after its application is created, and Graph
-    answers that race in two wordings. The retry matches the message, so a change to either
-    wording here turns the retry off with nothing else failing; the first test pins both.
+    answers that race in three wordings. The retry matches the message, so a change to any of
+    them here turns the retry off with nothing else failing; the first test pins all three.
 #>
 
 BeforeAll {
