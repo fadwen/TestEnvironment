@@ -338,9 +338,11 @@ ObjectType   AdministrativeUnit    Seeded AlreadyContained Missing Placed
 ----------   ------------------    ------ ---------------- ------- ------
 Users        ENTRALAB-Users           333              333       0      0
 Groups       ENTRALAB-Groups          104              104       0      0
-Devices      ENTRALAB-Devices           0                0       0      0
 Applications ENTRALAB-Applications      8                8       0      0
 ```
+
+A type without seeded objects has no row. Graph lets this module create no device, so on a new tenant there
+is none for the devices.
 
 It reconciles in one direction only. An object in a unit that this module cannot otherwise
 account for is reported and left alone, never removed.
@@ -420,12 +422,20 @@ works, because each depends on the last.
   - `UserKey[]`, `Tier`, `SkipManagers`, `ShowProgress`, `PassThru`
 - **`New-EntraGroup`** — the groups, their membership and the nesting
   - `GroupKey[]`, `Tier`, `SkipMembership`, `ShowProgress`, `PassThru`
+- **`New-EntraGuestUser`** — the invited external identities. After the groups, because a guest joins its groups and is not listed by them
+  - `GuestKey[]`, `SkipGroups`, `ShowProgress`, `PassThru`
 - **`Set-EntraLicense`** — group-based and direct licence assignment
 - **`New-EntraDevice`** — the registered owners and containment of seeded devices that exist; Graph lets no caller but Microsoft's own applications create a device, so it creates none
   - `DeviceKey[]`, `Tier`, `SkipOwners`, `ShowProgress`, `PassThru`
 - **`New-EntraApplication`** — applications, service principals and app role assignments
+- **`New-EntraDirectoryExtension`** — the custom attributes, the application that owns them, and their values on users, groups and devices
+  - `ExtensionKey[]`, `SkipValues`, `ShowProgress`, `PassThru`
+- **`New-EntraDirectoryRole`** — the custom role definitions
+- **`New-EntraRoleEligibility`** — who may activate those roles, eligible and never active. After the roles, groups and units it names; it needs Entra ID P2
 - **`New-EntraNamedLocation`** — the IP and country locations policies condition on
+- **`New-EntraAuthenticationStrength`** — the custom strengths. Before the policies, which fall back to a built-in one when theirs is not there
 - **`New-EntraConditionalAccessPolicy`** — the report-only policies
+- **`Update-TestContainment`** — places what a replication race left outside its unit. Last, once everything exists
 
 ### `-Tier`, for a fast rebuild
 

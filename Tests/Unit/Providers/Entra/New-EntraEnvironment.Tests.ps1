@@ -103,6 +103,33 @@ Describe 'New-EntraEnvironment' -Tag 'Unit' {
                 }
             }
 
+            It 'is described by the README, step by step and in the same order' {
+                # The list says that it is the whole order, and people run the steps one at a time from it.
+                $fileName = 'Providers/Entra/Public/New-EntraEnvironment.ps1'
+                $file = Join-Path -Path $script:ModuleRoot -ChildPath $fileName
+                $ast = [System.Management.Automation.Language.Parser]::ParseFile($file, [ref]$null, [ref]$null)
+                $isStep = {
+                    param($node)
+                    $node -is [System.Management.Automation.Language.CommandAst] -and
+                    ($node.CommandElements | Where-Object { $_.Extent.Text -eq '@stepArgs' })
+                }
+                $run = @($ast.FindAll($isStep, $true) | ForEach-Object { $_.GetCommandName() } |
+                        Select-Object -Unique)
+                # The provider's own command is not exported; the shared one that calls it is.
+                $run = @($run | ForEach-Object {
+                        if ($_ -eq 'Update-EntraContainment') { 'Update-TestContainment' } else { $_ }
+                    })
+
+                $readmePath = Join-Path -Path $script:ModuleRoot -ChildPath 'Providers/Entra/README.md'
+                $readme = [System.IO.File]::ReadAllText($readmePath)
+                $section = [regex]::Match($readme, '(?s)\n### Components\r?\n(.*?)\n### ').Groups[1].Value
+                $listed = @([regex]::Matches($section, '(?m)^- \*\*`([\w-]+)`\*\*') |
+                        ForEach-Object { $_.Groups[1].Value })
+
+                $run.Count | Should-Be 14
+                ($listed -join ', ') | Should-Be ($run -join ', ')
+            }
+
             It 'creates the containers before anything that goes in them' {
                 InModuleScope TestEnvironment {
                     New-EntraEnvironment | Out-Null
