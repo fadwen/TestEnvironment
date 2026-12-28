@@ -908,6 +908,62 @@ function Get-TestSplatSet {
 }
 
 
+function Get-TestSeedStep {
+    <#
+    .SYNOPSIS
+    Reads the steps of a provider's seed from the source of its orchestrator.
+
+    .DESCRIPTION
+    A step is a table that holds a name, under Name or Key, and a script block to run. Each one is
+    emitted in the order in which it is written, which is the order in which the seed runs it, with
+    the names of the commands that its block calls. How a block hands its arguments over does not
+    matter, so a step that is written differently from the others is found as well.
+
+    .PARAMETER Ast
+    The parsed source of the orchestrator.
+
+    .EXAMPLE
+    Get-TestSeedStep -Ast $fileAst
+
+    Emits one object for each step, such as Users with the command New-EntraUser.
+
+    .INPUTS
+    None.
+
+    .OUTPUTS
+    TestEnvironment.Tests.SeedStep. Name is the name of the step, and Command holds the name of each
+    command in its block once.
+    #>
+    [CmdletBinding()]
+    [OutputType('TestEnvironment.Tests.SeedStep')]
+    param(
+        [Parameter(Mandatory)]
+        [System.Management.Automation.Language.Ast]$Ast
+    )
+
+    $language = 'System.Management.Automation.Language'
+    foreach ($table in $Ast.FindAll({ param($node) $node -is "$language.HashtableAst" }, $true)) {
+        $block = $null
+        $stepName = $null
+        foreach ($pair in $table.KeyValuePairs) {
+            if ($pair.Item2 -isnot "$language.PipelineAst") { continue }
+            $value = $pair.Item2.PipelineElements[0].Expression
+            if ($value -is "$language.ScriptBlockExpressionAst") { $block = $value }
+            if ($pair.Item1.Value -in 'Key', 'Name' -and
+                $value -is "$language.StringConstantExpressionAst") { $stepName = $value.Value }
+        }
+        if ($null -eq $block -or -not $stepName) { continue }
+
+        $calls = $block.FindAll({ param($node) $node -is "$language.CommandAst" }, $true)
+        [PSCustomObject]@{
+            PSTypeName = 'TestEnvironment.Tests.SeedStep'
+            Name = $stepName
+            Command = @($calls | ForEach-Object { $_.GetCommandName() } | Select-Object -Unique)
+        }
+    }
+}
+
+
 function Get-TestCommandScriptBlock {
     <#
     .SYNOPSIS

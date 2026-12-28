@@ -72,7 +72,7 @@ seed MFA state onto a seeded user through the API.
 ### Two tiers, and `-Tier` for a fast rebuild
 
 The users and groups have two halves, and `-Tier` selects between them. `Core` is the
-hand-designed rows, chosen to be awkward in ways that break scripts. `Bulk` is the volume: 311
+hand-designed rows, chosen to be awkward in ways that break scripts. `Bulk` is the volume: 300
 more people with titles, departments, offices and manager chains, and 89 more groups with real
 nesting, so a report that works on nineteen users is proved on three hundred.
 
