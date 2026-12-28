@@ -30,7 +30,8 @@ AfterAll {
     # so that the file the shuffle runs next does not meet them.
     InModuleScope TestEnvironment {
         Remove-Variable -Scope Script -ErrorAction SilentlyContinue -Name @(
-            'CallCount', 'CapturedUri', 'TestCalls', 'TestConnection', 'TestErrorId', 'TestStatus'
+            'CallCount', 'CapturedUri', 'TestCalls', 'TestConnection', 'TestDetail', 'TestErrorId',
+            'TestStatus'
         )
     }
 }
@@ -472,6 +473,7 @@ Describe 'Invoke-EntraRequest' -Tag 'Unit' {
                     # The pattern is the one the three service principal callers pass. Only the
                     # message is Graph's wording, as far as it is on record; the code is a
                     # placeholder, since the match is made on the message.
+                    $script:TestDetail = '{"error":{"code":"Forbidden","message":"' + $Message + '"}}'
                     $script:CallCount = 0
                     Mock Invoke-WebRequest {
                         $script:CallCount++
@@ -481,7 +483,7 @@ Describe 'Invoke-EntraRequest' -Tag 'Unit' {
                             $exception | Add-Member -NotePropertyName Response -NotePropertyValue $response -Force
                             $record = [System.Management.Automation.ErrorRecord]::new($exception, 'E', 'NotSpecified', $null)
                             $record.ErrorDetails = [System.Management.Automation.ErrorDetails]::new(
-                                ('{"error":{"code":"Forbidden","message":"' + $Message + '"}}'))
+                                $script:TestDetail)
                             throw $record
                         }
                         [PSCustomObject]@{ RawContentStream = $null; Content = '{"id":"sp1"}'; Headers = @{} }
