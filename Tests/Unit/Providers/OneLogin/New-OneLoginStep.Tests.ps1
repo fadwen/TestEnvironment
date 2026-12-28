@@ -345,6 +345,8 @@ Describe 'The OneLogin seed steps' -Tag 'Unit', 'Public', 'Safety' {
                 InModuleScope TestEnvironment {
                     Mock Get-OneLoginSeededObject -ParameterFilter { $Type -eq 'Users' } {
                         if ($script:Sent.Count -gt 0) { throw 'OneLogin refused the read.' }
+                        # The manager of the person who is created.
+                        & $script:NewAda 1
                     }
 
                     $result = New-OneLoginUser -Username jnino -PassThru -Confirm:$false
