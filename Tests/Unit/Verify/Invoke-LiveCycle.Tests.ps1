@@ -22,7 +22,9 @@ BeforeAll {
     $script:CyclePath = Join-Path -Path $verifyFolder -ChildPath 'Invoke-LiveCycle.ps1'
 
     # The real pauses, so that a provider that gets some is tested with them.
-    $initializePath = 'Providers/Entra/Initialize.ps1', 'Providers/Okta/Initialize.ps1' |
+    # The verification object is the module's own as well.
+    $initializePath = 'Providers/Entra/Initialize.ps1', 'Providers/Okta/Initialize.ps1',
+    'Core/New-TestEnvironmentVerification.ps1', 'Core/New-TestEnvironmentCheck.ps1' |
         ForEach-Object { Join-Path -Path $moduleRoot -ChildPath $_ }
     $standIn = @'
 foreach ($path in INITIALIZE) { . $path }
@@ -36,19 +38,24 @@ function Start-Sleep { param([int]$Seconds) $script:Slept.Add($Seconds) }
 function Get-Slept { $script:Slept }
 function Test-TestEnvironment {
     param([switch]$Wait, [switch]$SkipMembership, [switch]$Quiet)
-    if ($Wait) { return [PSCustomObject]@{ Passed = $true; Checks = @() } }
-    $line = $script:Found[[Math]::Min($script:Reads, $script:Found.Count - 1)]
-    $users, $groups, $locations = [int[]]($line -split ' ')
-    $script:Reads++
-    [PSCustomObject]@{
-        Passed = $false
-        Checks = @(
-            [PSCustomObject]@{ Name = 'Users'; Kind = 'Identity'; Found = $users }
-            [PSCustomObject]@{ Name = 'Groups'; Kind = 'Identity'; Found = $groups }
-            [PSCustomObject]@{ Name = 'NamedLocations'; Kind = 'Count'; Found = $locations }
-            [PSCustomObject]@{ Name = 'User display names'; Kind = 'Value'; Found = 9 }
-        )
+    $line = Get-Content -LiteralPath (Join-Path -Path $PSScriptRoot -ChildPath 'seed.txt')
+    if (-not $Wait) {
+        $line = $script:Found[[Math]::Min($script:Reads, $script:Found.Count - 1)]
+        $script:Reads++
     }
+    if ($line -eq 'error') { throw 'Graph answered 503' }
+    $users, $groups, $locations = $line -split ' '
+    $checks = @(
+        New-TestEnvironmentCheck -Name 'Users' -Expected 'u1', 'u2' -Found @(1..9 | Select-Object -First $users)
+        New-TestEnvironmentCheck -Name 'Groups' -Expected 'g1' -Found @(1..9 | Select-Object -First $groups)
+        # A provider leaves out a type that it could not count.
+        if ($locations -ne '-') { New-TestEnvironmentCheck -Name 'NamedLocations' -FoundCount $locations }
+        New-TestEnvironmentCheck -Name 'User display names' -Compared 9
+        if (-not $SkipMembership) { New-TestEnvironmentCheck -Name 'Group memberships' -Expected 'm' -Found 'm' }
+    )
+    if ($Wait) { foreach ($check in $checks) { if ($null -ne $check.Passed) { $check.Passed = $true } } }
+    $resultArgs = @{ Provider = 'Stand-in'; Target = 'lab'; Check = $checks; Quiet = $true }
+    New-TestEnvironmentVerification @resultArgs
 }
 '@
     $quoted = @($initializePath | ForEach-Object { "'{0}'" -f $_.Replace("'", "''") }) -join ', '
@@ -58,12 +65,15 @@ function Test-TestEnvironment {
     $manifestPath = Join-Path -Path $root -ChildPath 'TestEnvironment.psd1'
     Set-Content -LiteralPath $manifestPath -Value $manifest -Encoding utf8
 
-    # Each text of Found is one read after the teardown: the users, groups and named locations in it.
-    # The last one answers every read after it.
+    # Each text of Found is one read after the teardown: the users, groups and named locations in it, a
+    # dash for locations that could not be counted, or 'error' for a read that fails. The last one answers
+    # every read after it. Seed is what the verification of the seed has found, in the same form.
     $script:FoundPath = Join-Path -Path $root -ChildPath 'found.txt'
+    $script:SeedPath = Join-Path -Path $root -ChildPath 'seed.txt'
     $script:InvokeCycle = {
-        param([string]$Provider, [string[]]$Found)
+        param([string]$Provider, [string[]]$Found, [string]$Seed = '2 1 3')
         Set-Content -LiteralPath $script:FoundPath -Value $Found -Encoding ascii
+        Set-Content -LiteralPath $script:SeedPath -Value $Seed -Encoding ascii
         $shell = [powershell]::Create()
         try {
             $null = $shell.AddScript({
@@ -73,6 +83,13 @@ function Test-TestEnvironment {
                     [PSCustomObject]@{
                         ExitCode = $LASTEXITCODE
                         Failures = @($output.Failures)
+                        # What the returned object says is left, as in the texts of Found.
+                        Removed = if ($null -eq $output.Removed) { 'none' } else {
+                            @(foreach ($name in 'Users', 'Groups', 'NamedLocations') {
+                                    $check = $output.Removed.Checks | Where-Object { $_.Name -eq $name }
+                                    if ($null -eq $check) { '-' } else { $check.Found }
+                                }) -join ' '
+                        }
                         Slept = @(Get-Slept)
                     }
                 }).AddArgument($script:CyclePath).AddArgument($Provider)
@@ -91,9 +108,10 @@ Describe 'Invoke-LiveCycle' -Tag 'Unit', 'Verify' {
     Context 'Core Functionality' {
 
         It 'reads an Entra tenant again until the deleted objects are no longer listed, and passes' {
-            $result = & $script:InvokeCycle 'Entra' @('45 3 1', '12 0 1', '0 0 0')
+            $result = & $script:InvokeCycle 'Entra' @('9 3 1', '5 0 1', '0 0 0')
 
             $result.ExitCode | Should-Be 0
+            $result.Removed | Should-Be '0 0 0'
             @($result.Failures) | Should-BeCollection -Count 0
             @($result.Slept) | Should-BeCollection @(10, 20)
         }
@@ -105,24 +123,86 @@ Describe 'Invoke-LiveCycle' -Tag 'Unit', 'Verify' {
             @($result.Slept) | Should-BeCollection -Count 0
         }
 
-        It 'does not count a type again that an earlier read has found empty' {
-            $result = & $script:InvokeCycle 'Entra' @('0 3 0', '45 1 0', '45 0 0')
+        It 'does not count a type again that an earlier read has found empty, and returns it as empty' {
+            $result = & $script:InvokeCycle 'Entra' @('0 3 0', '9 1 0', '9 0 0')
 
             $result.ExitCode | Should-Be 0
+            $result.Removed | Should-Be '0 0 0'
+            @($result.Slept) | Should-BeCollection @(10, 20)
+        }
+
+        It 'passes after <Case>, once a later read finds nothing' -ForEach @(
+            @{ Case = 'a read that failed'; Found = @('9 0 0', 'error', '0 0 0') }
+            @{ Case = 'a first read that failed'; Found = @('error', 'error', '0 0 0') }
+            @{ Case = 'a type that the first read could not count'; Found = @('0 0 -', '0 0 -', '0 0 0') }
+            @{
+                Case = 'a first read that failed, with nothing counted after the seed'
+                Found = @('error', 'error', '0 0 0'); Seed = '2 1 -'
+            }
+        ) {
+            $result = & $script:InvokeCycle 'Entra' $Found $(if ($Seed) { $Seed } else { '2 1 3' })
+
+            $result.ExitCode | Should-Be 0
+            @($result.Failures) | Should-BeCollection -Count 0
+            $result.Removed | Should-Be '0 0 0'
             @($result.Slept) | Should-BeCollection @(10, 20)
         }
     }
 
     Context 'Error Handling' {
 
+        It 'fails for a type that a later read could not count and the reads around it have found' {
+            $result = & $script:InvokeCycle 'Entra' @('0 0 1', '0 0 -', '0 0 2')
+
+            $result.ExitCode | Should-Be 1
+            @($result.Failures) | Should-BeCollection @('after teardown, NamedLocations: 2 still found')
+            @($result.Slept) | Should-BeCollection @(10, 20, 30, 60)
+        }
+
+        It 'fails for a type that was found once and could not be counted again' {
+            $result = & $script:InvokeCycle 'Entra' @('0 0 1', '0 0 -')
+
+            $result.ExitCode | Should-Be 1
+            @($result.Failures) | Should-BeCollection @('after teardown, NamedLocations: 1 still found')
+            $result.Removed | Should-Be '0 0 1'
+        }
+
+        It 'fails on <Provider> for a type that no read could count' -ForEach @(
+            @{ Provider = 'Entra' }
+            @{ Provider = 'Okta' }
+        ) {
+            $result = & $script:InvokeCycle $Provider @('0 0 -')
+
+            $result.ExitCode | Should-Be 1
+            @($result.Failures) | Should-BeCollection @('after teardown, NamedLocations: could not be counted')
+            $result.Removed | Should-Be '0 0 -'
+        }
+
+        It 'returns what it knows when the reads fail to the end: <Case>' -ForEach @(
+            @{
+                Case = 'after one that found something'; Provider = 'Entra'; Found = @('9 0 0', 'error')
+                Removed = '9 0 0'; Finding = @('after teardown, Users: 9 still found')
+            }
+            @{ Case = 'all on Entra'; Provider = 'Entra'; Found = @('error'); Removed = 'none'; Finding = @() }
+            @{ Case = 'the one on Okta'; Provider = 'Okta'; Found = @('error'); Removed = 'none'; Finding = @() }
+        ) {
+            $result = & $script:InvokeCycle $Provider $Found
+
+            $result.ExitCode | Should-Be 1
+            $last = 'after teardown, the last verification failed: Graph answered 503'
+            @($result.Failures) | Should-BeCollection @($Finding + $last)
+            $result.Removed | Should-Be $Removed
+        }
+
         It 'fails for what every read of an Entra tenant has found, after two minutes at most' {
-            $result = & $script:InvokeCycle 'Entra' @('45 3 1', '0 2 1')
+            $result = & $script:InvokeCycle 'Entra' @('9 3 1', '0 2 1')
 
             $result.ExitCode | Should-Be 1
             @($result.Failures) | Should-BeCollection @(
                 'after teardown, Groups: 2 still found'
                 'after teardown, NamedLocations: 1 still found'
             )
+            $result.Removed | Should-Be '0 2 1'
             @($result.Slept) | Should-BeCollection @(10, 20, 30, 60)
         }
 

@@ -62,14 +62,19 @@
         role eligibilities, named locations, authentication strengths and Conditional Access
         policies are looked for first, and the ones that exist are returned rather than
         created again. A user that exists is given the seed tag, the manager and the place in
-        its administrative unit again. A userPrincipalName held by something the seed cannot
-        prove is its own is an error, and that user is not seeded. Memberships, owners,
-        assignments and a group licence that already exist are recognised and skipped quietly.
+        its administrative unit again. A userPrincipalName held by a user that Entra does not
+        list is an error, and that user is not seeded: it was most likely created or deleted a
+        moment ago, so wait a few minutes and run again. Memberships, owners, assignments and a
+        group licence that already exist are recognised and skipped quietly.
         To rebuild cleanly, tear down first with -PurgeRecycleBin, because a soft-deleted group
-        keeps its name reserved for thirty days and the re-seed will collide with it.
+        keeps its name reserved for thirty days and the re-seed will collide with it. Then wait a
+        few minutes, because Entra can still list what the teardown has deleted.
 
     .PARAMETER Skip
-        Steps to leave out. Takes the same names as Remove-EntraEnvironment's -Keep.
+        Steps to leave out, by the names of the steps in the order in which they run.
+        Remove-EntraEnvironment's -Keep takes the same names, apart from GuestUsers,
+        DirectoryExtensions and Containment, which its teardown has no layer for.
+
     .PARAMETER IncludeUnlicensed
         Attempt the Conditional Access and role eligibility steps even when the licences the
         connect read say the tenant cannot hold them

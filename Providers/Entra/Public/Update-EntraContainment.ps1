@@ -22,6 +22,11 @@
         container this module created, but membership of it is not proof that this module
         should be managing what somebody else put in it.
 
+        A type whose objects or whose unit cannot be read, or whose placement ends in an error, is
+        named in an error and has no row in the summary, and the other types are still placed. Every
+        error is written once that work and the summary are done, also under -ErrorAction Stop. A
+        refused listing of the administrative units ends the command before anything is placed.
+
     .PARAMETER ObjectType
         Which classes to reconcile. Defaults to all four that can belong to a unit.
 
@@ -29,7 +34,9 @@
         Draws a progress bar
 
     .PARAMETER PassThru
-        Returns a per-type summary
+        Returns a summary for each type that has seeded objects and could be read and placed. Under
+        -ErrorAction Stop, a pipeline or -OutVariable has it before the first error ends the command,
+        while a variable assigned from the call is not assigned
 
     .INPUTS
         None.
@@ -92,11 +99,11 @@
     # reconciled and gets the summary.
     $passOn = [System.Collections.Generic.List[System.Management.Automation.ErrorRecord]]::new()
     $keepError = {
-        param([string]$Message, [string]$ErrorId, [object]$Target, [System.Exception]$Cause)
+        param([string]$Message, [string]$ErrorId, [object]$Target, [System.Exception]$Cause, [string]$Category)
         $errorArgs = @{
             Message = $Message
             ErrorId = $ErrorId
-            Category = [System.Management.Automation.ErrorCategory]::NotSpecified
+            Category = $Category
             TargetObject = $Target
             InnerException = $Cause
         }
@@ -128,7 +135,7 @@
             $seeded = @(Get-EntraSeededObject -Type $type -Connection $connection -ErrorAction Stop)
         } catch {
             $message = "Could not read the seeded ${type}, so none was placed: $($_.Exception.Message)"
-            & $keepError $message 'EntraContainmentReadFailed' $type $_.Exception
+            & $keepError $message 'EntraContainmentReadFailed' $type $_.Exception 'ReadError'
             continue
         }
         if ($seeded.Count -eq 0) { continue }
@@ -147,7 +154,7 @@
             }
         } catch {
             $message = "Could not read the members of '$unitName': $($_.Exception.Message)"
-            & $keepError $message 'EntraContainmentReadFailed' $unitName $_.Exception
+            & $keepError $message 'EntraContainmentReadFailed' $unitName $_.Exception 'ReadError'
             continue
         }
 
@@ -170,7 +177,7 @@
                     $added = Add-EntraUnitMember @memberArgs
                 } catch {
                     $message = "Could not place $type in '$unitName': $($_.Exception.Message)"
-                    & $keepError $message 'EntraContainmentPlacementFailed' $unitName $_.Exception
+                    & $keepError $message 'EntraContainmentPlacementFailed' $unitName $_.Exception 'WriteError'
                     continue
                 }
 
@@ -199,7 +206,7 @@
         $message = ('Some objects could not be placed in their administrative unit. They remain identifiable ' +
             'by the name prefix, so teardown will still find them, but by the weaker route. Run this again once ' +
             'the directory has settled.')
-        & $keepError $message 'EntraContainmentIncomplete' $unplacedTypes.ToArray() $null
+        & $keepError $message 'EntraContainmentIncomplete' $unplacedTypes.ToArray() $null 'WriteError'
     }
 
     if ($PassThru) { $results.ToArray() }

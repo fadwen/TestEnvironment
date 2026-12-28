@@ -2,7 +2,7 @@
 
 <#
     A user Graph refuses is an error the seed counts as a failed step. A seeded user that already
-    exists is a re-run over a seeded tenant, and is not; a UPN held by anything else is.
+    exists is a re-run over a seeded tenant, and is not; a UPN held by a user that Entra does not list is.
 #>
 
 BeforeAll {
@@ -65,7 +65,7 @@ Describe 'New-EntraUser' -Tag 'Unit', 'Public' {
 
     Context 'Core Functionality' {
 
-        It 'reports a UPN held by an object it cannot prove is its own, and seeds the rest, under Continue' {
+        It 'reports a UPN held by a user that Entra does not list, and seeds the rest, under Continue' {
             InModuleScope TestEnvironment {
                 $output = @(New-EntraUser -PassThru -Confirm:$false -ErrorAction Continue 2>&1)
 
@@ -86,7 +86,7 @@ Describe 'New-EntraUser' -Tag 'Unit', 'Public' {
             }
         }
 
-        It 'reports a UPN held by an object it cannot prove is its own after seeding the rest, under Stop' {
+        It 'reports a UPN held by a user that Entra does not list after seeding the rest, under Stop' {
             InModuleScope TestEnvironment {
                 { New-EntraUser -Confirm:$false -ErrorAction Stop } |
                     Should-Throw -FullyQualifiedErrorId 'EntraUserUpnTaken,*'
@@ -362,6 +362,62 @@ Describe 'New-EntraUser' -Tag 'Unit', 'Public' {
                 # Created, tagged, managers set, and both in their unit.
                 Should-Invoke Invoke-EntraBatch -Times 3 -Exactly
                 Should-Invoke Add-EntraUnitMember -Times 1 -Exactly -ParameterFilter { @($ObjectId).Count -eq 2 }
+            }
+        }
+    }
+}
+
+
+Describe 'New-EntraUser over the real batch function' -Tag 'Unit', 'Public' {
+
+    BeforeEach {
+        InModuleScope TestEnvironment {
+            Mock Get-EntraConnection { @{ TenantId = 'tenant-1'; GraphBaseUri = 'https://graph.microsoft.com' } }
+            Mock Get-EntraSeedMarker {
+                [PSCustomObject]@{ Prefix = 'ZZ-TEST-'; Tag = 'ZZ-TEST-seed'; UpnSuffix = 'lab.example.com' }
+            }
+            Mock Write-TestProgress { }
+            Mock Start-Sleep { }
+            Mock Get-EntraSeedData {
+                [PSCustomObject]@{
+                    Key = 'zmueller'; DisplayName = 'zmueller'; GivenName = ''; Surname = ''; Department = ''
+                    JobTitle = ''; EmployeeId = ''; EmployeeType = ''; UsageLocation = 'US'
+                    AccountEnabled = 'TRUE'; Manager = ''; Tier = 'Core'
+                }
+            }
+            Mock Get-EntraSeededObject { }
+            $script:Sent = [System.Collections.Generic.List[string]]::new()
+            # The create did its work and lost its answer to a server error, so the repeat meets its user.
+            Mock Invoke-EntraRequest {
+                $script:Sent.Add(@($Body.requests)[0].url)
+                $answer = if ($script:Sent.Count -eq 1) {
+                    @{ id = '0'; status = 503; body = @{ error = @{ code = 'Unavailable'; message = 'busy' } } }
+                } else {
+                    @{ id = '0'; status = 400; body = @{ error = @{
+                                code = 'Request_BadRequest'
+                                message = 'Another object with the same value for property userPrincipalName ' +
+                                    'already exists.'
+                            }
+                        }
+                    }
+                }
+                @{ responses = @($answer) } | ConvertTo-Json -Depth 6 | ConvertFrom-Json
+            }
+        }
+    }
+
+    Context 'Error Handling' {
+
+        It 'names its own create as a holder of the UPN when a server error made it send the create again' {
+            InModuleScope TestEnvironment {
+                $runArgs = @{ PassThru = $true; Confirm = $false; WarningAction = 'SilentlyContinue' }
+
+                $output = @(New-EntraUser @runArgs -ErrorAction Continue 2>&1)
+
+                ($script:Sent -join ' ') | Should-Be '/users /users'
+                $output | Should-BeCollection -Count 1
+                $output[0].FullyQualifiedErrorId | Should-BeLikeString 'EntraUserUpnTaken,*'
+                "$($output[0])" | Should-BeLikeString '*does not list*this run or another has just created*'
             }
         }
     }

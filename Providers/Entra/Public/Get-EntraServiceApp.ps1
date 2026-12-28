@@ -10,11 +10,15 @@
         Both halves are checked independently, because they fail apart. The record on disk says
         which application and which certificate; the tenant says whether the application still
         exists and what it is consented for; the certificate store says whether the private key
-        is still here. ApplicationExists and GrantedNow are $null when the tenant did not say: no
-        connection to it, or a read that Graph refused, which a warning names. Any one of the three
-        can be missing while the others look fine - a certificate deleted from the store leaves a
-        perfectly valid application nobody can authenticate as, and an application deleted in the
-        portal leaves a record and a certificate that point at nothing.
+        is still here. Any one of the three can be missing while the others look fine - a certificate
+        deleted from the store leaves a perfectly valid application nobody can authenticate as, and an
+        application deleted in the portal leaves a record and a certificate that point at nothing.
+
+        A property is $null, and a warning says why, when the answer is not known. ApplicationExists
+        and GrantedNow are when the session is connected to another tenant or Graph refused the read,
+        CertificatePresent when the vault of the key could not be read, and CredentialWorks when the
+        token endpoint did not decide or there was no key to ask it with. $false is an answer: the
+        application is gone, no usable key is in the certificate store, or the credential was refused.
 
         The certificate is never exported and its private key is never returned. There is
         nothing here that would be dangerous in a transcript.
@@ -23,12 +27,13 @@
         Which tenant's record to read. Defaults to the connected tenant.
 
     .PARAMETER TestCredential
-        Attempts a token request with the stored certificate and reports whether it worked
+        Attempts a token request with the stored certificate and reports whether it worked.
+        CredentialWorks is $null without it
 
     .PARAMETER VaultPassword
         The password of the vault that holds the key, when the record keeps it in a SecretStore
-        vault whose password is not a default. Without it the certificate and a -TestCredential
-        check are reported as failing on such a vault.
+        vault whose password is not a default. Without it the key on such a vault cannot be read, so
+        neither the certificate nor a -TestCredential check has an answer.
 
     .INPUTS
         None.
@@ -89,20 +94,27 @@
     # The private key, checked separately from the record that names it, and looked for where
     # the record says it is rather than always in the store.
     $certificate = $null
+    $certificatePresent = $false
     try {
         if ($protection -eq 'SecretStore') {
-            # -VaultPassword is threaded through rather than left to the default. Without it
-            # this reported CertificatePresent and CredentialWorks as false on a store whose
-            # password is not the module's own - contradicting a connection that had just
-            # succeeded, which is worse than not reporting at all.
+            # -VaultPassword is threaded through rather than left to the default, because the
+            # store can have a password that is not the module's own.
             $storedArgs = @{ TenantId = $tenantIdInUse; VaultPassword = $VaultPassword; ErrorAction = 'Stop' }
             $stored = Get-EntraStoredCredential @storedArgs
             $certificate = $stored.Certificate
         } else {
             $certificate = Get-TestCertificate -Thumbprint $record.certificateThumbprint -ErrorAction Stop
         }
+        $certificatePresent = [bool]$certificate
     } catch {
-        Write-Verbose "The private key is not usable: $($_.Exception.Message)"
+        if ($protection -eq 'SecretStore') {
+            # The store can be locked or its vault not registered, which does not say that the key is gone.
+            $certificatePresent = $null
+            Write-Warning ('Could not read the private key from its vault, so whether it is there is not ' +
+                "known: $($_.Exception.Message)")
+        } else {
+            Write-Verbose "The private key is not usable: $($_.Exception.Message)"
+        }
     }
 
     # The application, checked separately again. Only attempted when connected to the tenant of the
@@ -115,23 +127,17 @@
         [string]$record.tenantId, [System.StringComparison]::OrdinalIgnoreCase)
     if ($isRecordTenant) {
         try {
-            $requestArgs = @{
-                Method = 'GET'
-                Path = "/applications/$($record.applicationObjectId)"
-                Query = @{ '$select' = 'id' }
-                ErrorAction = 'Stop'
-            }
-            $null = Invoke-EntraRequest @requestArgs
-            $applicationExists = $true
+            $findArgs = @{ Record = $record; Connection = $script:EntraConnection; ErrorAction = 'Stop' }
+            $applicationExists = $null -ne (Get-EntraCredentialRecordAccount @findArgs)
+            if (-not $applicationExists) { $grantedNow = @() }
         } catch {
-            if (Test-EntraNotFoundError -ErrorRecord $_) {
-                $applicationExists = $false
-                $grantedNow = @()
-            } else {
-                Write-Warning ('Could not read the application, so whether it exists is not known: ' +
-                    "$($_.Exception.Message)")
-            }
+            Write-Warning ('Could not read the application, so whether it exists is not known: ' +
+                "$($_.Exception.Message)")
         }
+    } elseif ($script:EntraConnection) {
+        Write-Warning ("The record belongs to tenant $($record.tenantId) and this session is connected to " +
+            "tenant $($script:EntraConnection.TenantId), so whether the application exists and what it is " +
+            'consented for is not known.')
     }
     if ($applicationExists) {
         try {
@@ -163,7 +169,8 @@
     $credentialWorks = $null
     if ($TestCredential) {
         if (-not $certificate) {
-            $credentialWorks = $false
+            # Without a key nothing can sign in. A key that could not be read says nothing.
+            $credentialWorks = $certificatePresent
         } else {
             try {
                 $probe = @{
@@ -179,8 +186,20 @@
                 $null = Get-EntraAccessToken -Connection $probe
                 $credentialWorks = $true
             } catch {
-                $credentialWorks = $false
-                Write-Verbose "Credential test failed: $($_.Exception.Message)"
+                # Only the token endpoint can refuse the credential, and it does with a 4xx. A throttle, a
+                # server error and a connection that dropped say nothing about it.
+                $status = 0
+                $cause = $_.Exception.InnerException
+                if ($cause -and $cause.PSObject.Properties['Response'] -and $cause.Response) {
+                    $status = [int]$cause.Response.StatusCode
+                }
+                if ($status -ge 400 -and $status -lt 500 -and $status -notin 408, 429) {
+                    $credentialWorks = $false
+                    Write-Verbose "The credential was refused: $($_.Exception.Message)"
+                } else {
+                    Write-Warning ('Could not test the credential, so whether it works is not known: ' +
+                        "$($_.Exception.Message)")
+                }
             }
         }
     }
@@ -195,7 +214,7 @@
         CertificateExpires = $record.certificateExpires
         KeyProtection = $protection
         VaultName = $(if ($record.PSObject.Properties['vaultName']) { $record.vaultName } else { $null })
-        CertificatePresent = [bool]$certificate
+        CertificatePresent = $certificatePresent
         ApplicationExists = $applicationExists
         GrantedAtBootstrap = @($record.grantedPermissions)
         GrantedNow = $grantedNow

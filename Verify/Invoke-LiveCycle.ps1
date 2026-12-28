@@ -9,8 +9,9 @@
 
     Entra can go on listing an object for some minutes after it was deleted. For a provider whose repair
     map has a LateReadDelay, which is Entra alone, what is still found after the teardown is therefore
-    looked for again after each of those pauses, until nothing is left, and only what is found in every
-    read is a failure. The other providers are read once.
+    looked for again after each of those pauses, until nothing is left, and only what no read has found
+    empty is a failure. The other providers are read once. A type that no read could count is a failure as
+    well, and so is a last read that ended in an error, because neither says that nothing is left.
 
     This is a development tool, not part of the module: nothing under Verify/ ships. It exists so
     the claim "verified live" in the changelog is one command anybody with a lab can repeat, and
@@ -43,7 +44,9 @@
     None.
 
 .OUTPUTS
-    None, or with -PassThru a PSCustomObject with Provider, Seeded, Removed and Failures.
+    None, or with -PassThru a PSCustomObject with Provider, Seeded, Removed and Failures. Removed holds
+    for each type the answer that decided, which can come from different reads after the teardown. It is
+    $null when every one of them ended in an error.
 #>
 [CmdletBinding(SupportsShouldProcess = $true)]
 param(
@@ -100,10 +103,18 @@ if (-not $SkipTeardown) {
         Remove-TestEnvironment -Force | Out-Null
 
         & $step 'Verifying the teardown'
-        $removed = Test-TestEnvironment -SkipMembership -Quiet
-        # After teardown every identity check must find nothing. The observational counts must be
-        # zero too: a leftover named location or role eligibility is a leftover.
-        $left = @($removed.Checks | Where-Object { $_.Kind -ne 'Value' -and $_.Found -gt 0 })
+        # The answer that counts for each check, by its name. After teardown every identity check must find
+        # nothing. The observational counts must be zero too: a leftover named location or role eligibility
+        # is a leftover. A provider leaves out a type that it could not count, so one that was counted after
+        # the seed and has no answer here is open as well.
+        $answers = [ordered]@{}
+        $counted = @($seeded.Checks | Where-Object { $_.Kind -eq 'Count' } | ForEach-Object { $_.Name })
+        $getOpen = {
+            foreach ($check in $answers.Values) {
+                if ($check.Kind -ne 'Value' -and $check.Found -gt 0) { $check.Name }
+            }
+            foreach ($name in $counted) { if (-not $answers.Contains($name)) { $name } }
+        }
 
         # A listing can come from a copy of the directory that does not have the deletions yet, and a
         # later one from a copy that is further behind. So a type that was once found empty stays so.
@@ -112,19 +123,59 @@ if (-not $SkipTeardown) {
                 $map = Get-Variable -Name "${name}RepairStep" -Scope Script -ValueOnly
                 if ($map.ContainsKey('LateReadDelay')) { $map.LateReadDelay }
             } $Provider)
-        foreach ($seconds in $pauses) {
-            if ($left.Count -eq 0) { break }
-            $names = @($left | ForEach-Object { '{0} {1}' -f $_.Found, $_.Name }) -join ', '
-            & $step "Still listed: $names. Reading again in $seconds seconds"
-            Start-Sleep -Seconds $seconds
-            $removed = Test-TestEnvironment -SkipMembership -Quiet
-            $leftName = @($left | ForEach-Object { $_.Name })
-            $left = @($removed.Checks | Where-Object {
-                    $_.Kind -ne 'Value' -and $_.Found -gt 0 -and $leftName -contains $_.Name
-                })
+        $latest = $null
+        $readError = $null
+        foreach ($seconds in @(0) + $pauses) {
+            $open = @(& $getOpen)
+            if ($seconds -gt 0) {
+                if ($open.Count -eq 0 -and $null -eq $readError) { break }
+                $reasons = @(
+                    if ($null -ne $readError) { "the last read failed ($readError)" }
+                    foreach ($name in $open) {
+                        if ($answers.Contains($name)) {
+                            '{0} {1} still listed' -f $answers[$name].Found, $name
+                        } elseif ($null -ne $latest) {
+                            "$name not counted"
+                        }
+                    }
+                )
+                & $step "Reading again in $seconds seconds: $($reasons -join ', ')"
+                Start-Sleep -Seconds $seconds
+            }
+
+            # A read that fails says nothing about what is left. The lag can be its cause, so the next one
+            # is made all the same, and what the earlier ones have found stands.
+            try {
+                $latest = Test-TestEnvironment -SkipMembership -Quiet -ErrorAction Stop
+                $readError = $null
+            } catch {
+                $readError = $_.Exception.Message
+                continue
+            }
+            foreach ($check in $latest.Checks) {
+                if (-not $answers.Contains($check.Name) -or $open -contains $check.Name) {
+                    $answers[$check.Name] = $check
+                }
+            }
         }
-        foreach ($check in $left) {
-            $failures.Add(('after teardown, {0}: {1} still found' -f $check.Name, $check.Found))
+
+        foreach ($name in @(& $getOpen)) {
+            if ($answers.Contains($name)) {
+                $failures.Add(('after teardown, {0}: {1} still found' -f $name, $answers[$name].Found))
+            } elseif ($null -ne $latest) {
+                $failures.Add("after teardown, ${name}: could not be counted")
+            }
+        }
+        if ($null -ne $readError) {
+            $failures.Add("after teardown, the last verification failed: $readError")
+        }
+        if ($null -ne $latest) {
+            # The verdict above and the object returned come from the same answers.
+            $removed = & $module {
+                param($verification, $check)
+                $resultArgs = @{ Provider = $verification.Provider; Target = $verification.Target }
+                New-TestEnvironmentVerification @resultArgs -Check $check -Quiet
+            } $latest @($answers.Values)
         }
     }
 }

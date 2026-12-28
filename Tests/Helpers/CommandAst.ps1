@@ -1663,10 +1663,13 @@ function Get-TestUnguardedCall {
     Gets the calls of a command whose failure the code around them could miss.
 
     .DESCRIPTION
-    A call is accepted when it is in the body of a try and is given -ErrorAction Stop, on the call or by
-    every table that a splatted variable can hold there. Without the try, a caller that passed
-    -ErrorAction SilentlyContinue has PowerShell step over the throw of the command, and the code goes on
-    with no answer as if there were nothing. A splat whose table cannot be read is reported.
+    A call is accepted when it runs in the body of a try that has a catch and is given -ErrorAction Stop,
+    on the call or by every table that a splatted variable can hold there. Without such a try, a caller
+    that passed -ErrorAction SilentlyContinue has PowerShell step over the throw of the command, and the
+    code goes on with no answer as if there were nothing. A try that has only a finally does not prevent
+    that. Measured on PowerShell 7.6 and Windows PowerShell 5.1. A function or a script block that is
+    only written inside a try can run after it has ended, so the try does not count for the code in it. A
+    splat whose table cannot be read is reported.
 
     .PARAMETER Ast
     The parsed source to read.
@@ -1707,7 +1710,16 @@ function Get-TestUnguardedCall {
         $child = $call
         $inTry = $false
         while ($null -ne $child.Parent -and -not $inTry) {
+            if ($child -is "$language.ScriptBlockAst") {
+                # A block runs where it is written when & calls it there, or as an inline block does.
+                $holder = $child.Parent.Parent
+                $isCalled = ($holder -is "$language.CommandAst" -and
+                    $holder.InvocationOperator -eq 'Ampersand' -and
+                    [object]::ReferenceEquals($holder.CommandElements[0], $child.Parent))
+                if (-not $isCalled -and -not (Get-TestInlineBlockKind -Block $child)) { break }
+            }
             $inTry = ($child.Parent -is "$language.TryStatementAst" -and
+                $child.Parent.CatchClauses.Count -gt 0 -and
                 [object]::ReferenceEquals($child.Parent.Body, $child))
             $child = $child.Parent
         }

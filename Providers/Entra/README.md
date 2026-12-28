@@ -133,8 +133,9 @@ Get-TestServiceApp -TestCredential   # what am I meant to connect as, and does i
 
 That checks the three things independently, because they fail apart: the record on disk, the
 application in the tenant, and the private key in the store. Any one can be missing while the
-others look fine. An empty `ApplicationExists` or `GrantedNow` means that the tenant did not say, and a
-warning gives the reason. Only `False` means that the application is gone.
+others look fine. An empty answer means that it is not known, and a warning gives the reason. Only
+`False` means that the application is gone, that no usable key is in the certificate store, or that the
+credential was refused. `CredentialWorks` is empty as well when it was not tested.
 
 ### Running interactively, without a service app
 
@@ -394,9 +395,12 @@ tenant-wide.
 ## 💡 Entra commands
 
 `New-TestEnvironment`, `Remove-TestEnvironment` and `Get-TestEnvironmentReport` mirror the Entra
-provider's own parameters once it is connected. `-Skip` and `-Keep` take the same names:
-`AdministrativeUnits`, `Users`, `Groups`, `Licenses`, `Devices`, `Applications`, `NamedLocations`,
-`ConditionalAccessPolicies`, `Containment`.
+provider's own parameters once it is connected. `-Skip` takes the names of the steps, in the order in
+which they run: `AdministrativeUnits`, `Users`, `Groups`, `GuestUsers`, `Licenses`, `Devices`,
+`Applications`, `DirectoryExtensions`, `DirectoryRoles`, `RoleEligibilities`, `NamedLocations`,
+`AuthenticationStrengths`, `ConditionalAccessPolicies`, `Containment`. `-Keep` takes the same names apart
+from `GuestUsers`, `DirectoryExtensions` and `Containment`, which are no layer of their own in the teardown:
+guests go with `Users`, directory extensions with `Applications`.
 
 ```powershell
 # Directory only - no policy objects at all
@@ -906,13 +910,15 @@ Users, groups and applications go to the directory recycle bin for thirty days, 
 differently there**:
 
 - A deleted **user** has its UPN rewritten to `<id-without-dashes><original-upn>`, freeing the
-  original for reuse. For some seconds after the deletion the user can still be listed, or a create
-  with its UPN is refused; measured on a tenant, the UPN was free 10 and 19 seconds later.
+  original for reuse. Entra needs a while to catch up. A create with the UPN is refused at first;
+  measured on a tenant, it was free 10 and 19 seconds after the deletion. The deleted user can also still
+  be listed, sometimes for minutes, and a seed that finds it there takes it for one to reuse.
 - A deleted **group keeps** its `displayName` and `mailNickname` reserved for the full thirty days.
 
-So a tear-down-then-immediately-re-seed collides on groups and not on users. `-PurgeRecycleBin`
-removes them permanently, which is irreversible and is why it is not the default. Devices, named
-locations, Conditional Access policies and administrative units are not soft-deleted at all.
+So a re-seed collides on groups for thirty days, and on users only until Entra has caught up. Wait a few
+minutes after a teardown before seeding again. `-PurgeRecycleBin` removes the deleted objects permanently,
+which is irreversible and is why it is not the default. Devices, named locations, Conditional Access
+policies and administrative units are not soft-deleted at all.
 
 The purge only ever touches objects matching the prefix.
 
