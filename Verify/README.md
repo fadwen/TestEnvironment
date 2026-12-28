@@ -38,15 +38,20 @@ the working tree beside it, so what runs is the branch being verified.
 
 `-SkipSeed` verifies and removes what is already there. `-SkipTeardown` seeds and verifies and
 leaves the estate in place. `-WhatIf` runs the seed and its verification and stops before the
-teardown. `-PassThru` returns both verification results for inspection.
+teardown. `-PassThru` returns both verification results for inspection. The one after the teardown holds
+for each type the answer that decided the verdict.
 
 An Entra cycle can take up to four minutes longer than its seed and teardown, plus the time of eight
 more verifications. Graph answers a read from any copy of the directory, and one can be behind: an
 object that was just created is missing, and one that was just deleted is still listed. So a check that
 fails after the seed, and a type that is still found after the teardown, are read again after 10, 20,
 30 and 60 seconds, each only for as long as it is needed. After the teardown the script fails for a
-type that every read has found. Those pauses are the `LateReadDelay` of the provider's repair map, and
-the other providers have none: they are read once.
+type that no read has found empty. A read that ends in an error is made again after the next pause. Those
+pauses are the `LateReadDelay` of the provider's repair map, and the other providers have none: they are
+read once.
+
+For every provider, a type that could not be counted after the teardown fails the cycle, and so does a
+last read that ended in an error. Neither says that nothing is left.
 
 ## What a pass means, and what it does not
 

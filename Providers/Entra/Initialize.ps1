@@ -29,7 +29,9 @@ $script:EntraRepairStep = @{
     Always = @('AdministrativeUnits', 'Containment')
     # Seconds before each further look at a check that fails right after a repair or a seed. Graph answers a read
     # from any copy of the directory. Measured on a tenant: one missed a value that had just been
-    # written, and 30 seconds later it was there.
+    # written, and 30 seconds later it was there. Verify/Invoke-LiveCycle.ps1 uses the same pauses after a
+    # teardown, for objects that are gone and still listed. Measured on a tenant: 75 deleted users were
+    # listed right after it, and 10 seconds later none.
     LateReadDelay = @(10, 20, 30, 60)
     # The checks that -SkipMembership leaves out. They are the costly ones, so a further look reads them
     # only when one of them still fails, or the check that MembershipOf names for it.
