@@ -67,6 +67,10 @@ invitation was refused, or the manager and the memberships of a user who could n
 whose UPN is held by one that Entra does not list yet is the exception: that one can be the seed's own and
 appear in the meantime, so the command waits for it. On the other providers nothing is read again.
 
+A check that could not be read, of the kind Unread, is not repaired, because nobody knows what is missing.
+One that failed before and could not be read after leaves the result as not known to be repaired: Repaired
+is $false then, also when After.Passed is $true. The last line of the output names what was not read.
+
 What is there that the data does not describe is reported and left alone. Removing an object the
 module owns is teardown's job, with its confirmation, not repair's.
 
@@ -363,7 +367,8 @@ This command does not accept pipeline input.
 Provider, Before (the first verification), StepsRun, SeedResult (the orchestrator's result, or $null
 when no step ran, when the seed ended before it had one, and on Authentik, FreeIPA and Okta when a
 step failed under -ErrorAction Stop), After (the second verification, or $null when no step ran and
-when it failed to run) and Repaired, which is $true when every check passed at the end.
+when it failed to run) and Repaired, which is $true when every check that has a verdict passed at the
+end and none that failed before is Unread in After.
 
 ## NOTES
 

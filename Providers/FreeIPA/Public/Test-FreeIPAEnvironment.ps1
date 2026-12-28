@@ -23,7 +23,8 @@ function Test-FreeIPAEnvironment {
         never lists, and that is not a fault.
 
         Every other seeded type is counted and reported without a verdict, because its rows do not
-        map one to one onto objects.
+        map one to one onto objects. A type that could not be read has a check of the kind Unread,
+        with a warning that gives the reason, and takes no part in the verdict.
     .PARAMETER SkipMembership
         Do not compare group and hostgroup memberships, nor the nesting of either
     .PARAMETER Quiet
