@@ -1696,8 +1696,9 @@ nothing is consented and $null when that could not be read.
 With -TestCredential, CredentialWorks is $false only for a credential that cannot sign in: the service
 refused it, or the certificate store of this computer has no usable key for it. It is $null, with a
 warning, when the service did not decide, for example because it answered with a server error, or when the
-vault of the Entra key could not be read. CertificatePresent is $null in that last case too. Rotate a
-credential for a $false and not for a $null.</maml:para>
+vault of the Entra key could not be read. CertificatePresent is $null in that last case too. On Authentik a
+token that signs in under another name than the record's is $true, with a warning: the account was renamed.
+Rotate a credential for a $false and not for a $null.</maml:para>
     </maml:description>
     <command:syntax>
       <command:syntaxItem>
