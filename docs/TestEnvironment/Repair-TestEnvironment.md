@@ -57,10 +57,6 @@ On FreeIPA a repair that puts a group or a host group back does not repair what 
 rules, netgroups, CA ACLs and the other types that Test-TestEnvironment only counts lose a deleted group in
 the realm, and no check reports that. Running New-TestEnvironment again writes them.
 
-With -SkipMembership no membership check fails, so the step that adds members runs only for another
-reason. On FreeIPA a host group that is put back that way has no hosts unless a host is missing too, and a
-group has no users unless a check of the users fails too. A repair without the switch adds them.
-
 Entra answers a read from one of several copies of the directory, and one can be behind what the repair
 has just written. There, a check that still fails after the repair is read again after 10, 20, 30 and 60
 seconds until it passes, so the command can take two minutes longer, and the time of up to four more
@@ -215,6 +211,8 @@ HelpMessage: ''
 Verify without reading memberships, before and after, which is the expensive part. On Active Directory
 an account that is put back then stays without its group memberships, unless a group is missing as well.
 On Entra a group that is put back then stays without its guests, unless a guest is missing as well.
+On FreeIPA a host group that is put back then stays without its hosts, unless a host is missing as well,
+and a group without its users, unless a check of the users fails as well.
 
 ```yaml
 Type: System.Management.Automation.SwitchParameter
