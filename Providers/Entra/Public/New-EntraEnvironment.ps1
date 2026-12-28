@@ -69,7 +69,10 @@
         keeps its name reserved for thirty days and the re-seed will collide with it.
 
     .PARAMETER Skip
-        Steps to leave out. Takes the same names as Remove-EntraEnvironment's -Keep.
+        Steps to leave out, by the names of the steps in the order in which they run.
+        Remove-EntraEnvironment's -Keep takes the same names, apart from GuestUsers,
+        DirectoryExtensions and Containment, which its teardown has no layer for.
+
     .PARAMETER IncludeUnlicensed
         Attempt the Conditional Access and role eligibility steps even when the licences the
         connect read say the tenant cannot hold them

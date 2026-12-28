@@ -395,9 +395,12 @@ tenant-wide.
 ## 💡 Entra commands
 
 `New-TestEnvironment`, `Remove-TestEnvironment` and `Get-TestEnvironmentReport` mirror the Entra
-provider's own parameters once it is connected. `-Skip` and `-Keep` take the same names:
-`AdministrativeUnits`, `Users`, `Groups`, `Licenses`, `Devices`, `Applications`, `NamedLocations`,
-`ConditionalAccessPolicies`, `Containment`.
+provider's own parameters once it is connected. `-Skip` takes the names of the steps, in the order in
+which they run: `AdministrativeUnits`, `Users`, `Groups`, `GuestUsers`, `Licenses`, `Devices`,
+`Applications`, `DirectoryExtensions`, `DirectoryRoles`, `RoleEligibilities`, `NamedLocations`,
+`AuthenticationStrengths`, `ConditionalAccessPolicies`, `Containment`. `-Keep` takes the same names apart
+from `GuestUsers`, `DirectoryExtensions` and `Containment`, which are no layer of their own in the teardown:
+guests go with `Users`, directory extensions with `Applications`.
 
 ```powershell
 # Directory only - no policy objects at all

@@ -442,8 +442,7 @@ All notable changes to this module are recorded here. Format follows
 
 - **An Entra repair names its steps in the order in which they run.** `StepsRun`, the line "Re-running ..." and
   `-WhatIf` named the guests before the groups, while the groups run first, so that a guest can join a
-  group that the same repair puts back. The completion of `-Skip` on `New-TestEnvironment` has the new
-  order as well. What runs is unchanged. (#479)
+  group that the same repair puts back. What runs is unchanged. (#479)
 
 - **`Get-TestServiceApp` no longer says that an account is gone when it could not be read.**
   `ApplicationExists` on Entra and `AccountExists` on Authentik and FreeIPA were `$false` for every failure,
