@@ -291,6 +291,11 @@ Describe 'Invoke-LiveCycle' -Tag 'Unit', 'Verify' {
                     Finding = @('verifying the seed: late')
                 }
                 @{
+                    Preference = $preference; Case = 'an error in the middle of the verification of the seed'
+                    Failing = @('first partly read'); Ran = 'seed', 'teardown'; HasSeeded = $true
+                    Finding = @('verifying the seed: partly read')
+                }
+                @{
                     Preference = $preference; Case = 'a seed that could not be verified'
                     Failing = @('!first refused'); Ran = 'seed', 'teardown'; HasSeeded = $false
                     Finding = @('verifying the seed: refused')
