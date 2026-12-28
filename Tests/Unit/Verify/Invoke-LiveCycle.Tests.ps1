@@ -118,7 +118,7 @@ function Test-TestEnvironment {
                         Unread = @($output.Unread)
                         HasSeeded = $null -ne $output.Seeded
                         Ran = @(Get-Ran)
-                        Warnings = @($parts | Where-Object $isWarning | ForEach-Object { $_.Message })
+                        Warnings = @($parts | Where-Object -FilterScript $isWarning | ForEach-Object { $_.Message })
                         # What the returned object says is left, as in the texts of Found.
                         Removed = if ($null -eq $output.Removed) { 'none' } else {
                             @(foreach ($name in 'Users', 'Groups', 'NamedLocations') {
