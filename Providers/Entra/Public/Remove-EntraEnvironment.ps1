@@ -33,8 +33,9 @@
         Deletion is soft. Users, groups and applications go to the directory recycle bin for
         thirty days, and they behave differently there: a deleted user has its UPN rewritten
         to free the original for reuse, while a deleted group keeps its displayName and
-        mailNickname reserved. So a tear-down-then-immediately-re-seed collides on groups and
-        not on users unless -PurgeRecycleBin is used. Devices, named locations, Conditional
+        mailNickname reserved. So a re-seed collides on groups for those thirty days unless
+        -PurgeRecycleBin is used, and on users only until Entra has caught up. Wait a few
+        minutes after a teardown before seeding again. Devices, named locations, Conditional
         Access policies, authentication strengths and custom role definitions are not
         soft-deleted at all, and role eligibilities are withdrawn rather than deleted.
 
@@ -94,7 +95,8 @@
 
         DESCRIPTION: Removes everything and empties the recycle bin of it
         OUTPUT: None
-        USE CASE: Tearing down before an immediate re-seed, where a reserved group name would collide
+        USE CASE: Tearing down before a re-seed, where a reserved group name would collide. Wait a few
+        minutes before that re-seed
 
     .EXAMPLE
         Remove-EntraEnvironment -Keep Users, Groups -Force

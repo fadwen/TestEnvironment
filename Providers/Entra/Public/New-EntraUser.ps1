@@ -143,13 +143,17 @@
             $idByKey[$result.Reference] = $result.Body.id
             $createdCount++
         } elseif ([string]$result.Error -match 'same value for property userPrincipalName already exists') {
-            # The UPN is taken by something the lookup above did not prove to be the seed's: most
-            # often a seeded user deleted in the portal, which keeps its UPN while it is in the
-            # recycle bin, or one made since. It is not adopted, so this user is not seeded.
+            # The lookup above claims every listed user with a UPN of the seed, so the holder was not
+            # listed. Graph lists a user some seconds after it was created, so this is one that was made
+            # just now, by an interrupted or parallel run or by this one: Invoke-EntraBatch sends a create
+            # again after a server error, and the first can have done its work. Or it was deleted a moment
+            # ago, and its UPN is free again within seconds: a user in the recycle bin has another UPN. It
+            # is not adopted, and the next run finds it.
             $upn = '{0}{1}@{2}' -f $marker.Prefix, $result.Reference, $marker.UpnSuffix
             $errorArgs = @{
-                Message = ("User '$upn' was not created: the UPN is held by an object the seed cannot prove is " +
-                    'its own, such as a deleted user still in the recycle bin. Restore or purge it and run again.')
+                Message = ("User '$upn' was not created: the UPN is held by a user that Entra does not list, " +
+                    'most likely one that this run or another has just created, or one deleted a moment ago. ' +
+                    'Wait a few minutes and run again.')
                 ErrorId = 'EntraUserUpnTaken'
                 Category = [System.Management.Automation.ErrorCategory]::ResourceExists
                 TargetObject = $upn
