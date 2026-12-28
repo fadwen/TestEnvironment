@@ -30,14 +30,15 @@ function Get-FreeIPAServiceApp {
 
     .OUTPUTS
         FreeIPAServiceAppStatus, with BaseUrl, Username, Protection, VaultName, SecretName, PinnedCa,
-        CredentialPath, CreatedUtc, AccountExists and CredentialWorks. AccountExists is $null when
-        the realm did not say.
+        CredentialPath, CreatedUtc, AccountExists and CredentialWorks. The last two are $false only
+        when the realm has said so. They are $null when it did not, which a warning explains, and
+        CredentialWorks also without -TestCredential.
 
     .EXAMPLE
         Get-FreeIPAServiceApp -TestCredential
 
         DESCRIPTION: Reads the record and proves the password
-        OUTPUT: The account's identifiers with CredentialWorks true or false
+        OUTPUT: The account's identifiers with CredentialWorks true, or false for a refused password
         USE CASE: Diagnosing a failed Connect-TestEnvironment -ServiceAccount
 
     .NOTES
@@ -94,17 +95,14 @@ function Get-FreeIPAServiceApp {
     $accountExists = $null
     if ($connection -and (Test-TestSameOrigin -Uri $credential.BaseUrl -Reference $connection.BaseUrl)) {
         try {
-            $requestArgs = @{
-                Method = 'user_show'
-                Arguments = $credential.Username
-                IgnoreError = 'NotFound'
-                Connection = $connection
-                ErrorAction = 'Stop'
-            }
-            $accountExists = $null -ne (Invoke-FreeIPARequest @requestArgs)
+            $findArgs = @{ Record = $credential; Connection = $connection; ErrorAction = 'Stop' }
+            $accountExists = $null -ne (Get-FreeIPACredentialRecordAccount @findArgs)
         } catch {
             Write-Warning "Could not read the account, so whether it exists is not known: $($_.Exception.Message)"
         }
+    } elseif ($connection) {
+        Write-Warning ("The record belongs to $($credential.BaseUrl) and this session is connected to " +
+            "$($connection.BaseUrl), so whether the account exists is not known.")
     }
 
     $credentialWorks = $null
@@ -116,12 +114,12 @@ function Get-FreeIPAServiceApp {
                 BaseUrl = $credential.BaseUrl; Username = $credential.Username; Password = $credential.Password; AuthType = 'ServiceAccount'
                 Client = $probeHttp.Client; Cookies = $probeHttp.Cookies
             }
+            # A rejected password is an answer. Anything else ends in an error, which says nothing of it.
             $login = Connect-FreeIPASession -Connection $probe
             $credentialWorks = [bool]$login.Success
             if (-not $login.Success) { Write-Verbose "Credential test failed: $($login.Reason)" }
         } catch {
-            $credentialWorks = $false
-            Write-Verbose "Credential test failed: $($_.Exception.Message)"
+            Write-Warning "Could not test the password, so whether it works is not known: $($_.Exception.Message)"
         } finally {
             if ($probeHttp) { $probeHttp.Client.Dispose() }
         }

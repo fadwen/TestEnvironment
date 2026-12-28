@@ -133,8 +133,9 @@ Get-TestServiceApp -TestCredential   # what am I meant to connect as, and does i
 
 That checks the three things independently, because they fail apart: the record on disk, the
 application in the tenant, and the private key in the store. Any one can be missing while the
-others look fine. An empty `ApplicationExists` or `GrantedNow` means that the tenant did not say, and a
-warning gives the reason. Only `False` means that the application is gone.
+others look fine. An empty answer means that it is not known, and a warning gives the reason. Only
+`False` means that the application is gone, that no usable key is in the certificate store, or that the
+credential was refused. `CredentialWorks` is empty as well when it was not tested.
 
 ### Running interactively, without a service app
 
@@ -394,9 +395,12 @@ tenant-wide.
 ## 💡 Entra commands
 
 `New-TestEnvironment`, `Remove-TestEnvironment` and `Get-TestEnvironmentReport` mirror the Entra
-provider's own parameters once it is connected. `-Skip` and `-Keep` take the same names:
-`AdministrativeUnits`, `Users`, `Groups`, `Licenses`, `Devices`, `Applications`, `NamedLocations`,
-`ConditionalAccessPolicies`, `Containment`.
+provider's own parameters once it is connected. `-Skip` takes the names of the steps, in the order in
+which they run: `AdministrativeUnits`, `Users`, `Groups`, `GuestUsers`, `Licenses`, `Devices`,
+`Applications`, `DirectoryExtensions`, `DirectoryRoles`, `RoleEligibilities`, `NamedLocations`,
+`AuthenticationStrengths`, `ConditionalAccessPolicies`, `Containment`. `-Keep` takes the same names apart
+from `GuestUsers`, `DirectoryExtensions` and `Containment`, which are no layer of their own in the teardown:
+guests go with `Users`, directory extensions with `Applications`.
 
 ```powershell
 # Directory only - no policy objects at all

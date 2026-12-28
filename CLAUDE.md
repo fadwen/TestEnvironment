@@ -593,9 +593,9 @@ up as no vault, which left the stored passwords behind under a result with no er
 `SilentlyContinue` is still right for a probe whose only question is whether a command or module
 exists.
 
-The `try` is as much a part of it as the `Stop`. The request functions raise their failure with `throw`,
-and with `-ErrorAction SilentlyContinue` from any caller and no `try` up the stack PowerShell steps over
-it, so an unguarded listing reads as empty. The Entra seed steps then made every group, location and
+The `try`, with a `catch`, is as much a part of it as the `Stop`. The request functions raise their
+failure with `throw`, and with `-ErrorAction SilentlyContinue` from any caller and no `try` up the stack
+PowerShell steps over it, so an unguarded listing reads as empty. One with only a `finally` does not help. The Entra seed steps then made every group, location and
 policy a second time, because Entra lets two objects have one name. A contract test holds each
 `Get-EntraSeededObject` of those steps to both, and `RefusedListing.Tests.ps1` runs each step in a
 runspace of its own, because Pester runs a test inside a `try`. The other providers and the commands that
@@ -746,7 +746,9 @@ failed lookup or a record that names no account keeps it as well.
 record of another account that still exists is never written over. Both are given the provider's
 `Get-<Provider>CredentialRecordAccount` as the block, with its connection and the accounts to skip in
 `-FindAccountParameter`, so the bootstrap and the teardown read a record alike and the block reads
-nothing from the scope around it. The caller gives the
+nothing from the scope around it. `Get-<Provider>ServiceApp` asks through the same function. An Authentik
+number that belongs to another name is an error there, because an instance rebuilt at the same address
+gives the numbers out again and a renamed account keeps its own. The caller gives the
 path, and `-VaultPassword` for a store with a password of its own, never the pointer. It reads that from the record's text and not through a provider's import, which
 fetches the secret, so a locked store once read as a record with no pointer, and the Okta teardown
 deleted the file. `Unlock-TestSecretStore` holds the one list of default passwords that reading,

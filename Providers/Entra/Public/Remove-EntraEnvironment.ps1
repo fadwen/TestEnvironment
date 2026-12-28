@@ -41,7 +41,9 @@
         -WhatIf beats -Force. If both are passed, nothing is deleted.
 
     .PARAMETER Keep
-        Layers to leave in place. Takes the same names as New-EntraEnvironment's -Skip.
+        Layers to leave in place. New-EntraEnvironment's -Skip takes the same names, and three more
+        that are no layer here: guests go with Users, directory extensions with Applications, and
+        Containment with AdministrativeUnits.
 
     .PARAMETER PurgeRecycleBin
         Permanently removes the soft-deleted objects afterwards, so a re-seed does not collide

@@ -21,7 +21,7 @@ AfterAll {
     # so that the file the shuffle runs next does not meet them.
     InModuleScope TestEnvironment {
         Remove-Variable -Scope Script -ErrorAction SilentlyContinue -Name @(
-            'TestRecord'
+            'TestRecord', 'TestUrl', 'TestStatus'
         )
     }
 }
@@ -40,7 +40,7 @@ Describe 'Get-AuthentikServiceApp' -Tag 'Unit', 'Public', 'Safety' {
             Mock Get-AuthentikConnection { @{ BaseUrl = 'https://auth.example.com'; AuthorizationHeader = 'Bearer SESSION-TOKEN'; AuthType = 'ApiToken'; Identity = 'akadmin'; CredentialPath = $null } }
             Mock Invoke-AuthentikRequest {
                 if ($Path -eq '/core/users/me/') { return [PSCustomObject]@{ user = [PSCustomObject]@{ username = 'zz-test-automation' } } }
-                [PSCustomObject]@{ pk = 42 }
+                [PSCustomObject]@{ pk = 42; username = 'zz-test-automation' }
             }
         }
     }
@@ -78,7 +78,9 @@ Describe 'Get-AuthentikServiceApp' -Tag 'Unit', 'Public', 'Safety' {
                 $s.CredentialWorks | Should-BeNull
                 $s.PSObject.Properties.Name | Should-NotContainCollection @('Token')
                 ($s | ConvertTo-Json -Depth 3) | Should-NotMatchString 'RECORD-TOKEN'
-                Should-NotInvoke Invoke-AuthentikRequest -ParameterFilter { $Path -eq '/core/users/me/' }
+                Should-Invoke Invoke-AuthentikRequest -Times 1 -Exactly -ExclusiveFilter {
+                    $Path -eq '/core/users/42/' -and $Connection.AuthorizationHeader -eq 'Bearer SESSION-TOKEN'
+                }
             }
         }
 
@@ -129,23 +131,62 @@ Describe 'Get-AuthentikServiceApp' -Tag 'Unit', 'Public', 'Safety' {
             }
         }
 
-        It 'does not ask another instance than the one of the record' {
-            InModuleScope TestEnvironment {
-                Mock Get-AuthentikConnection { @{ BaseUrl = 'https://other.example.com'; CredentialPath = $null } }
+        It 'does not ask another instance than the one of the record, and says so: <Url>' -ForEach @(
+            @{ Url = 'https://other.example.com' }
+            @{ Url = 'https://auth.example.com:9443' }
+        ) {
+            InModuleScope TestEnvironment -Parameters @{ Url = $Url } {
+                param($Url)
+                $script:TestUrl = $Url
+                Mock Get-AuthentikConnection { @{ BaseUrl = $script:TestUrl; CredentialPath = $null } }
 
-                (Get-AuthentikServiceApp).AccountExists | Should-BeNull
+                $output = @(Get-AuthentikServiceApp 3>&1)
 
+                $output | Should-BeCollection -Count 2
+                $output[0] | Should-HaveType ([System.Management.Automation.WarningRecord])
+                "$($output[0])" | Should-BeLikeString "*https://auth.example.com and*connected to $Url,*not known*"
+                $output[1].AccountExists | Should-BeNull
                 Should-NotInvoke Invoke-AuthentikRequest
             }
         }
 
-        It 'reports a credential that no longer authenticates as not working, without throwing' {
+        It 'does not take another account with the number of the record for the account' {
             InModuleScope TestEnvironment {
+                Mock Invoke-AuthentikRequest { [PSCustomObject]@{ pk = 42; username = 'someone-else' } }
+
+                $output = @(Get-AuthentikServiceApp 3>&1)
+
+                $output | Should-BeCollection -Count 2
+                "$($output[0])" | Should-BeLikeString "*not known*'zz-test-automation'*42*'someone-else' now*"
+                $output[1].AccountExists | Should-BeNull
+            }
+        }
+
+        It 'answers <Expected> for a token that the instance meets with HTTP <Status>' -ForEach @(
+            @{ Status = 401; Expected = 'false'; Warnings = 0 }
+            @{ Status = 403; Expected = 'false'; Warnings = 0 }
+            @{ Status = 503; Expected = 'unknown'; Warnings = 1 }
+        ) {
+            $case = @{ Status = $Status; Expected = $Expected; Warnings = $Warnings }
+            InModuleScope TestEnvironment -Parameters $case {
+                param($Status, $Expected, $Warnings)
+                $script:TestStatus = $Status
                 Mock Invoke-AuthentikRequest {
-                    if ($Path -eq '/core/users/me/') { throw 'Authentik GET /core/users/me/ failed with HTTP 403: Token invalid/expired' }
-                    [PSCustomObject]@{ pk = 42 }
+                    if ($Path -ne '/core/users/me/') {
+                        return [PSCustomObject]@{ pk = 42; username = 'zz-test-automation' }
+                    }
+                    if ($IgnoreStatus -notcontains $script:TestStatus) {
+                        throw "failed with HTTP $script:TestStatus"
+                    }
                 }
-                (Get-AuthentikServiceApp -TestCredential).CredentialWorks | Should-BeFalse
+
+                $output = @(Get-AuthentikServiceApp -TestCredential 3>&1)
+
+                $output | Should-BeCollection -Count (1 + $Warnings)
+                $answer = $output[-1].CredentialWorks
+                $(if ($null -eq $answer) { 'unknown' } else { "$answer".ToLowerInvariant() }) | Should-Be $Expected
+                if ($Warnings) { "$($output[0])" | Should-BeLikeString '*whether it works is not known*HTTP 503' }
+                $output[-1].AccountExists | Should-BeTrue
             }
         }
     }

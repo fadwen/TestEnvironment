@@ -34,6 +34,13 @@ The provider's own parameters are mirrored onto this function at binding time, s
 switches keep working through it with tab completion and validation intact, and a parameter the
 provider does not have fails at binding rather than being quietly dropped.
 
+On Entra, a type whose objects or whose administrative unit cannot be read, or whose placement ends in
+an error, is named in an error and has no row in the summary of -PassThru, and the other types are
+still placed. Every error is written once that work and the summary are done, so under -ErrorAction
+Stop the first error ends the command: a pipeline or -OutVariable has the summary by then, while a
+variable assigned from the call is not assigned. A refused listing of the administrative units ends the
+command before anything is placed.
+
 ## EXAMPLES
 
 ### Example 1: Runs against the connected provider
@@ -130,7 +137,7 @@ This command does not accept pipeline input.
 
 ### EntraContainmentResult
 
-The Entra containment result, when -PassThru is supplied: per object type, how many seeded objects were already in their administrative unit and how many were added.
+The Entra containment result, when -PassThru is supplied: per object type, how many seeded objects were already in their administrative unit and how many were added. A type that has no seeded object, or that could not be read or placed, has none.
 
 ## NOTES
 
