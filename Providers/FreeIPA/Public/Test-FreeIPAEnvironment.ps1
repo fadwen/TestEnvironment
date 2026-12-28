@@ -128,21 +128,23 @@ function Test-FreeIPAEnvironment {
     $checks.Add((New-TestEnvironmentCheck -Name 'User managers' @pairs))
 
     # --- Groups, host groups and hosts -----------------------------------------------------
-    # The realm leaves the parents of a group out of a listing unless every attribute is asked for.
+    # The realm leaves the parents of a group and the host groups of a host out of a listing unless every
+    # attribute is asked for. Only the checks of the memberships and the nesting read those.
+    $linkArgs = @{ Detail = -not $SkipMembership; Connection = $connection }
     $groupRows = & $read 'FreeIPAGroups.csv'
-    $groups = @(Get-FreeIPASeededObject -Type Groups -Detail -Connection $connection)
+    $groups = @(Get-FreeIPASeededObject -Type Groups @linkArgs)
     $expected = @($groupRows | ForEach-Object { & $nameOf $_.Name })
     $found = @($groups | ForEach-Object { & $first $_.cn })
     $checks.Add((New-TestEnvironmentCheck -Name 'Groups' -Expected $expected -Found $found -IgnoreCase))
 
     $hostgroupRows = & $read 'FreeIPAHostgroups.csv'
-    $hostgroups = @(Get-FreeIPASeededObject -Type Hostgroups -Detail -Connection $connection)
+    $hostgroups = @(Get-FreeIPASeededObject -Type Hostgroups @linkArgs)
     $expected = @($hostgroupRows | ForEach-Object { & $nameOf $_.Name })
     $found = @($hostgroups | ForEach-Object { & $first $_.cn })
     $checks.Add((New-TestEnvironmentCheck -Name 'Hostgroups' -Expected $expected -Found $found -IgnoreCase))
 
     $hostRows = & $read 'FreeIPAHosts.csv'
-    $hosts = @(Get-FreeIPASeededObject -Type Hosts -Detail -Connection $connection)
+    $hosts = @(Get-FreeIPASeededObject -Type Hosts @linkArgs)
     $expected = @($hostRows | ForEach-Object { & $hostOf $_.Name })
     $found = @($hosts | ForEach-Object { & $first $_.fqdn })
     $checks.Add((New-TestEnvironmentCheck -Name 'Hosts' -Expected $expected -Found $found -IgnoreCase))

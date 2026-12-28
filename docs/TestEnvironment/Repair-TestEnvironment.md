@@ -50,8 +50,16 @@ A deleted person also takes the links of what they owned: computers, groups and 
 of the people they managed. The repair that creates the person again puts those links back, and one
 that was lost in another way is a failed check of its own.
 
-A deleted group also takes the link of the password policy that applied to it, so a repair that puts the
-group back applies the policy to it again.
+On Active Directory a deleted group also takes the link of the password policy that applied to it, so a
+repair that puts the group back applies the policy to it again.
+
+On FreeIPA a repair that puts a group or a host group back does not repair what named it. The HBAC and sudo
+rules, netgroups, CA ACLs and the other types that Test-TestEnvironment only counts lose a deleted group in
+the realm, and no check reports that. Running New-TestEnvironment again writes them.
+
+With -SkipMembership no membership check fails, so the step that adds members runs only for another
+reason. On FreeIPA a host group that is put back that way has no hosts unless a host is missing too, and a
+group has no users unless a check of the users fails too. A repair without the switch adds them.
 
 Entra answers a read from one of several copies of the directory, and one can be behind what the repair
 has just written. There, a check that still fails after the repair is read again after 10, 20, 30 and 60

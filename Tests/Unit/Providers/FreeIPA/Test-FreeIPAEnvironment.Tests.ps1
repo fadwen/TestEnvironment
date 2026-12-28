@@ -293,6 +293,15 @@ Describe 'Test-FreeIPAEnvironment' -Tag 'Unit', 'Public' {
                 $result = Test-FreeIPAEnvironment -SkipMembership -Quiet
                 @($result.Checks | Where-Object { $_.Name -match 'memberships|nesting' }) |
                     Should-BeCollection -Count 0
+                # Nor are they read: each kind is listed once, without the attributes that hold them.
+                foreach ($name in 'Groups', 'Hostgroups', 'Hosts') {
+                    Should-Invoke Get-FreeIPASeededObject -Times 1 -Exactly -ParameterFilter {
+                        $Type -eq $name -and -not $Detail
+                    }
+                    Should-Invoke Get-FreeIPASeededObject -Times 0 -Exactly -ParameterFilter {
+                        $Type -eq $name -and $Detail
+                    }
+                }
                 Should-NotInvoke Write-TestMessage
             }
         }
