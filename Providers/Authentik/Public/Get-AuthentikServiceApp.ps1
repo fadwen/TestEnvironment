@@ -29,14 +29,15 @@ function Get-AuthentikServiceApp {
 
     .OUTPUTS
         AuthentikServiceAppStatus, with BaseUrl, Username, UserPk, Protection, VaultName, SecretName,
-        CredentialPath, CreatedUtc, AccountExists and CredentialWorks. AccountExists is $null when
-        the instance did not say.
+        CredentialPath, CreatedUtc, AccountExists and CredentialWorks. The last two are $false only
+        when the instance has said so. They are $null when it did not, which a warning explains, and
+        CredentialWorks also without -TestCredential.
 
     .EXAMPLE
         Get-AuthentikServiceApp -TestCredential
 
         DESCRIPTION: Reads the record and proves the token
-        OUTPUT: The account's identifiers with CredentialWorks true or false
+        OUTPUT: The account's identifiers with CredentialWorks true, or false for a refused token
         USE CASE: Diagnosing a failed Connect-TestEnvironment -ServiceAccount
 
     .NOTES
@@ -94,17 +95,14 @@ function Get-AuthentikServiceApp {
     $accountExists = $null
     if ($connection -and (Test-TestSameOrigin -Uri $credential.BaseUrl -Reference $connection.BaseUrl)) {
         try {
-            $requestArgs = @{
-                Method = 'GET'
-                Path = "/core/users/$($credential.UserPk)/"
-                Connection = $connection
-                IgnoreStatus = 404
-                ErrorAction = 'Stop'
-            }
-            $accountExists = $null -ne (Invoke-AuthentikRequest @requestArgs)
+            $findArgs = @{ Record = $credential; Connection = $connection; ErrorAction = 'Stop' }
+            $accountExists = $null -ne (Get-AuthentikCredentialRecordAccount @findArgs)
         } catch {
             Write-Warning "Could not read the account, so whether it exists is not known: $($_.Exception.Message)"
         }
+    } elseif ($connection) {
+        Write-Warning ("The record belongs to $($credential.BaseUrl) and this session is connected to " +
+            "$($connection.BaseUrl), so whether the account exists is not known.")
     }
 
     $credentialWorks = $null
@@ -115,11 +113,18 @@ function Get-AuthentikServiceApp {
                 AuthorizationHeader = "Bearer $($credential.Token)"
                 AuthType = 'ServiceAccount'
             }
-            $me = Invoke-AuthentikRequest -Method GET -Path '/core/users/me/' -Connection $probe
+            $requestArgs = @{
+                Method = 'GET'
+                Path = '/core/users/me/'
+                Connection = $probe
+                # A refused token gives no answer. Anything else that fails says nothing about it.
+                IgnoreStatus = 401, 403
+                ErrorAction = 'Stop'
+            }
+            $me = Invoke-AuthentikRequest @requestArgs
             $credentialWorks = [bool]($me -and $me.user -and $me.user.username -eq $credential.Username)
         } catch {
-            $credentialWorks = $false
-            Write-Verbose "Credential test failed: $($_.Exception.Message)"
+            Write-Warning "Could not test the token, so whether it works is not known: $($_.Exception.Message)"
         }
     }
 

@@ -445,7 +445,14 @@ All notable changes to this module are recorded here. Format follows
   a refused read of the consents and a connection to another tenant included, and a reader who believes that
   bootstraps a second account. They are `$false` only when the service says that the account does not exist,
   and `$null`, with a warning that gives the reason, when it did not say. `GrantedNow` is `$null` when it is
-  not known. (#478)
+  not known. `CredentialWorks` was `$false` as well for a service that answered with a server error, and
+  is now only for a credential that was refused or has no usable key in the certificate store. For an Entra
+  key in a vault that could not be read, it and `CertificatePresent` are `$null`. (#478)
+
+- **On Authentik, another account with the number in a credential record is no longer taken for the
+  account of the record.** An instance that was rebuilt at the same address gives the numbers out again. The
+  bootstrap, the teardown and `Get-TestServiceApp` now say that the number belongs to another name, and the
+  record is kept. (#478)
 
 - **An Entra seed step ends when Graph refuses the listing of what exists.** Called on its own with
   `-ErrorAction SilentlyContinue`, a step took the refusal for an empty tenant and created every group,

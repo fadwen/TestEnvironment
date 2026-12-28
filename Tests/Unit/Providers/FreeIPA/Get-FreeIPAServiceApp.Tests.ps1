@@ -93,6 +93,10 @@ Describe 'Get-FreeIPAServiceApp' -Tag 'Unit', 'Public', 'Safety' {
                 $s.PSObject.Properties.Name | Should-NotContainCollection @('Password')
                 ($s | ConvertTo-Json -Depth 3) | Should-NotMatchString 'RECORD-PASSWORD'
                 Should-NotInvoke Connect-FreeIPASession
+                Should-Invoke Invoke-FreeIPARequest -Times 1 -Exactly -ExclusiveFilter {
+                    $Method -eq 'user_show' -and "$Arguments" -eq 'zz-test-automation' -and
+                    $Connection.Username -eq 'admin'
+                }
             }
         }
 
@@ -144,12 +148,17 @@ Describe 'Get-FreeIPAServiceApp' -Tag 'Unit', 'Public', 'Safety' {
             }
         }
 
-        It 'does not ask another realm than the one of the record' {
+        It 'does not ask another realm than the one of the record, and says so' {
             InModuleScope TestEnvironment {
                 $script:FreeIPAConnection.BaseUrl = 'https://other.example.com'
 
-                (Get-FreeIPAServiceApp).AccountExists | Should-BeNull
+                $output = @(Get-FreeIPAServiceApp 3>&1)
 
+                $output | Should-BeCollection -Count 2
+                $output[0] | Should-HaveType ([System.Management.Automation.WarningRecord])
+                $text = '*https://ipa.example.com and*connected to https://other.example.com,*not known*'
+                "$($output[0])" | Should-BeLikeString $text
+                $output[1].AccountExists | Should-BeNull
                 Should-NotInvoke Invoke-FreeIPARequest
             }
         }
@@ -157,7 +166,24 @@ Describe 'Get-FreeIPAServiceApp' -Tag 'Unit', 'Public', 'Safety' {
         It 'reports a password that no longer authenticates as not working, without throwing' {
             InModuleScope TestEnvironment {
                 Mock Connect-FreeIPASession { [PSCustomObject]@{ Success = $false; Reason = 'invalid-password' } }
-                (Get-FreeIPAServiceApp -TestCredential).CredentialWorks | Should-BeFalse
+                $output = @(Get-FreeIPAServiceApp -TestCredential 3>&1)
+
+                $output | Should-BeCollection -Count 1
+                $output[0].CredentialWorks | Should-BeFalse
+            }
+        }
+
+        It 'leaves CredentialWorks unknown, with a warning that says why, when the realm did not decide' {
+            InModuleScope TestEnvironment {
+                Mock Connect-FreeIPASession { throw 'FreeIPA login answered HTTP 503' }
+
+                $output = @(Get-FreeIPAServiceApp -TestCredential 3>&1)
+
+                $output | Should-BeCollection -Count 2
+                $output[0] | Should-HaveType ([System.Management.Automation.WarningRecord])
+                "$($output[0])" | Should-BeLikeString '*whether it works is not known*HTTP 503'
+                $output[1].AccountExists | Should-BeTrue
+                $output[1].CredentialWorks | Should-BeNull
             }
         }
     }

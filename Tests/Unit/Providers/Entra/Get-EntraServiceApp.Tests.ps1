@@ -17,7 +17,9 @@ BeforeAll {
 
 AfterAll {
     InModuleScope TestEnvironment {
-        Remove-Variable -Scope Script -ErrorAction SilentlyContinue -Name 'TestRecord', 'TestAnswer'
+        Remove-Variable -Scope Script -ErrorAction SilentlyContinue -Name @(
+            'TestRecord', 'TestAnswer', 'TestStatus', 'TestKey'
+        )
     }
     Restore-TestModuleConnection -Saved $script:SavedModuleConnection
 }
@@ -46,7 +48,7 @@ Describe 'Get-EntraServiceApp' -Tag 'Unit', 'Public', 'Safety' {
             # One answer for the application and one for its consents: Found, or the status of a failure.
             $script:TestAnswer = @{ Application = 'Found'; Assignments = 'Found' }
             Mock Invoke-EntraRequest {
-                $isApplication = $Path -eq '/applications/app-1'
+                $isApplication = $Path -eq "/applications(appId='client-1')"
                 $answer = $script:TestAnswer[$(if ($isApplication) { 'Application' } else { 'Assignments' })]
                 if ($answer -ne 'Found') {
                     $exception = [System.InvalidOperationException]::new("Graph failed with HTTP $answer")
@@ -73,16 +75,31 @@ Describe 'Get-EntraServiceApp' -Tag 'Unit', 'Public', 'Safety' {
             }
         }
 
+        It 'asks the tenant of the record, whatever the case of its id' {
+            InModuleScope TestEnvironment {
+                $script:EntraConnection.TenantId = 'TENANT-1'
+
+                (Get-EntraServiceApp).ApplicationExists | Should-Be $true
+            }
+        }
+
         It 'does not know about the application <Case>, and asks nothing' -ForEach @(
             @{ Case = 'without a connection'; Tenant = $null }
-            @{ Case = 'when connected to another tenant'; Tenant = 'tenant-2' }
+            @{ Case = 'when connected to another tenant, and says so'; Tenant = 'tenant-2' }
         ) {
             InModuleScope TestEnvironment -Parameters @{ Tenant = $Tenant } {
                 param($Tenant)
                 $script:EntraConnection = if ($Tenant) { @{ TenantId = $Tenant } } else { $null }
 
-                $status = Get-EntraServiceApp -TenantId 'tenant-1'
+                $output = @(Get-EntraServiceApp -TenantId 'tenant-1' 3>&1)
 
+                if ($Tenant) {
+                    $output | Should-BeCollection -Count 2
+                    "$($output[0])" | Should-BeLikeString '*tenant tenant-1 and*to tenant tenant-2,*not known*'
+                } else {
+                    $output | Should-BeCollection -Count 1
+                }
+                $status = $output[-1]
                 $status.ClientId | Should-Be 'client-1'
                 $status.ApplicationExists | Should-BeNull
                 $null -eq $status.GrantedNow | Should-BeTrue
@@ -146,6 +163,68 @@ Describe 'Get-EntraServiceApp' -Tag 'Unit', 'Public', 'Safety' {
                 $output[0].ApplicationExists | Should-Be $true
                 $null -ne $output[0].GrantedNow | Should-BeTrue
                 @($output[0].GrantedNow).Count | Should-Be 0
+            }
+        }
+
+        It 'answers <Expected> for a credential that the token endpoint meets with <Case>' -ForEach @(
+            @{ Case = 'HTTP 200'; Status = 200; Expected = 'true' }
+            @{ Case = 'HTTP 400'; Status = 400; Expected = 'false' }
+            @{ Case = 'HTTP 401'; Status = 401; Expected = 'false' }
+            @{ Case = 'HTTP 408'; Status = 408; Expected = 'unknown' }
+            @{ Case = 'HTTP 429'; Status = 429; Expected = 'unknown' }
+            @{ Case = 'HTTP 503'; Status = 503; Expected = 'unknown' }
+            @{ Case = 'no answer'; Status = 0; Expected = 'unknown' }
+        ) {
+            InModuleScope TestEnvironment -Parameters @{ Status = $Status; Expected = $Expected } {
+                param($Status, $Expected)
+                $script:TestStatus = $Status
+                Mock Get-TestCertificate { 'the key' }
+                Mock New-EntraClientAssertion { 'signed' } -RemoveParameterType 'Certificate'
+                Mock Get-EntraTokenRole { 'User.ReadWrite.All' }
+                Mock Invoke-TestWebRequest {
+                    if ($script:TestStatus -eq 200) {
+                        return [PSCustomObject]@{ Content = '{"access_token":"t","expires_in":3600}' }
+                    }
+                    if ($script:TestStatus -eq 0) { throw 'the connection was closed' }
+                    throw (New-TestWebRequestError -Method POST -Uri $Uri -StatusCode $script:TestStatus)
+                }
+
+                $output = @(Get-EntraServiceApp -TestCredential 3>&1)
+
+                $output | Should-BeCollection -Count $(if ($Expected -eq 'unknown') { 2 } else { 1 })
+                $answer = $output[-1].CredentialWorks
+                $(if ($null -eq $answer) { 'unknown' } else { "$answer".ToLowerInvariant() }) | Should-Be $Expected
+                if ($Expected -eq 'unknown') {
+                    "$($output[0])" | Should-BeLikeString '*whether it works is not known*Token request failed*'
+                }
+                $output[-1].CertificatePresent | Should-Be $true
+                Should-Invoke Invoke-TestWebRequest -Times 1 -Exactly
+            }
+        }
+
+        It 'answers <Expected> for a key that is <Case>' -ForEach @(
+            @{ Case = 'not in the certificate store'; Protection = 'CertificateStore'; Expected = 'false' }
+            @{ Case = 'in a vault that could not be read'; Protection = 'SecretStore'; Expected = 'unknown' }
+        ) {
+            InModuleScope TestEnvironment -Parameters @{ Protection = $Protection; Expected = $Expected } {
+                param($Protection, $Expected)
+                $script:TestKey = $Protection
+                Mock Get-EntraKeyProtection { $script:TestKey }
+                Mock Get-TestCertificate { throw 'No certificate with that thumbprint' }
+                Mock Get-EntraStoredCredential { throw 'The SecretStore could not be opened' }
+                Mock Get-EntraAccessToken { }
+
+                $output = @(Get-EntraServiceApp -TestCredential 3>&1)
+
+                $output | Should-BeCollection -Count $(if ($Expected -eq 'unknown') { 2 } else { 1 })
+                foreach ($answer in $output[-1].CertificatePresent, $output[-1].CredentialWorks) {
+                    $(if ($null -eq $answer) { 'unknown' } else { "$answer".ToLowerInvariant() }) |
+                        Should-Be $Expected
+                }
+                if ($Expected -eq 'unknown') {
+                    "$($output[0])" | Should-BeLikeString '*whether it is there is not known*could not be opened'
+                }
+                Should-NotInvoke Get-EntraAccessToken
             }
         }
     }
