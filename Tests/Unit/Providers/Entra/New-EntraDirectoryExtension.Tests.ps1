@@ -176,7 +176,7 @@ Describe 'New-EntraDirectoryExtension' -Tag 'Unit', 'Public', 'Safety' {
             }
         }
 
-        It 'asks for the service principal with the retry that covers both wordings of the replication race' {
+        It 'asks for the service principal with the retry that covers every wording of the replication race' {
             InModuleScope TestEnvironment {
                 Mock Invoke-EntraRequest { } -ParameterFilter { $Method -eq 'GET' -and $Path -eq '/servicePrincipals' }
                 $script:TestPrincipalPattern = $null
@@ -192,6 +192,9 @@ Describe 'New-EntraDirectoryExtension' -Tag 'Unit', 'Public', 'Safety' {
                 $forbidden = 'backing application of the service principal being created must in the local tenant'
                 $badRequest | Should-MatchString $script:TestPrincipalPattern
                 $forbidden | Should-MatchString $script:TestPrincipalPattern
+                $notOwner = ('Authorization_RequestDenied: Insufficient privileges to complete the operation. ' +
+                    'Request principal is not the owner.')
+                $notOwner | Should-MatchString $script:TestPrincipalPattern
                 'Authorization_RequestDenied: Insufficient privileges' | Should-NotMatchString $script:TestPrincipalPattern
             }
         }

@@ -458,8 +458,16 @@ Describe 'Invoke-EntraRequest' -Tag 'Unit' {
                 }
             }
 
-            It 'retries a 403 whose message matches, the other way a lagging service principal fails' {
-                InModuleScope TestEnvironment {
+            It 'retries a 403 that says <Message>' -ForEach @(
+                @{ Message = ('backing application of the service principal being created must ' +
+                        'in the local tenant')
+                }
+                @{ Message = ('Insufficient privileges to complete the operation. ' +
+                        'Request principal is not the owner.')
+                }
+            ) {
+                InModuleScope TestEnvironment -Parameters @{ Message = $Message } {
+                    param($Message)
                     # Graph also answers the replication race with a 403 that reads as a refusal.
                     # The pattern is the one the three service principal callers pass. Only the
                     # message is Graph's wording, as far as it is on record; the code is a
@@ -473,8 +481,7 @@ Describe 'Invoke-EntraRequest' -Tag 'Unit' {
                             $exception | Add-Member -NotePropertyName Response -NotePropertyValue $response -Force
                             $record = [System.Management.Automation.ErrorRecord]::new($exception, 'E', 'NotSpecified', $null)
                             $record.ErrorDetails = [System.Management.Automation.ErrorDetails]::new(
-                                ('{"error":{"code":"Forbidden","message":"backing application of the service ' +
-                                    'principal being created must in the local tenant"}}'))
+                                ('{"error":{"code":"Forbidden","message":"' + $Message + '"}}'))
                             throw $record
                         }
                         [PSCustomObject]@{ RawContentStream = $null; Content = '{"id":"sp1"}'; Headers = @{} }

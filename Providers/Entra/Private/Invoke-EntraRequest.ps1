@@ -65,9 +65,10 @@
         reports some replication failures as 400 or 403 rather than 404 - creating a service
         principal for an application created moments earlier returns "does not reference a
         valid application object" with HTTP 400, or "backing application of the service
-        principal being created must in the local tenant" with HTTP 403 - and those cannot be
-        told from a malformed request or a real refusal by status code alone. Matching on the
-        message is narrow enough to be safe and is the only signal available.
+        principal being created must in the local tenant" or "Request principal is not the
+        owner" with HTTP 403 - and those cannot be told from a malformed request or a real
+        refusal by status code alone. Matching on the message is narrow enough to be safe and
+        is the only signal available.
 
     .PARAMETER Connection
         Connection to use instead of the module's active one

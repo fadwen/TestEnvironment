@@ -159,7 +159,8 @@
                 # appId "does not reference a valid application object" about an application
                 # it created moments earlier. Status code alone cannot distinguish that from
                 # a genuinely bad request, so the retry matches the message. The same race also
-                # arrives as a 403 saying the backing application must be in the local tenant.
+                # arrives as a 403 saying the backing application must be in the local tenant, or
+                # that the caller is not the owner of the application it has just created.
                 $requestArgs = @{
                     Method = 'POST'
                     Path = '/servicePrincipals'

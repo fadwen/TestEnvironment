@@ -83,7 +83,7 @@ Describe 'New-EntraApplication' -Tag 'Unit', 'Public' {
 
     Context 'Core Functionality' {
 
-        It 'retries the service principal on both wordings Graph gives the replication race' {
+        It 'retries the service principal on every wording Graph gives the replication race' {
             InModuleScope TestEnvironment {
                 $null = New-EntraApplication -PassThru -ErrorAction Continue
 
@@ -96,6 +96,9 @@ Describe 'New-EntraApplication' -Tag 'Unit', 'Public' {
                 $forbidden = 'backing application of the service principal being created must in the local tenant'
                 $badRequest | Should-MatchString $pattern
                 $forbidden | Should-MatchString $pattern
+                $notOwner = ('Authorization_RequestDenied: Insufficient privileges to complete the operation. ' +
+                    'Request principal is not the owner.')
+                $notOwner | Should-MatchString $pattern
 
                 # A refusal that is not the race is not retried.
                 $denied = 'Authorization_RequestDenied: Insufficient privileges to complete the operation.'

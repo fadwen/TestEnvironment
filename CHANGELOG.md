@@ -415,6 +415,12 @@ All notable changes to this module are recorded here. Format follows
 
 ### Fixed
 
+- **An Entra seed no longer leaves an application without its service principal when Graph says that the
+  caller is not its owner.** For a moment after an application was created, Graph can refuse its service
+  principal with a 403 that ends in "Request principal is not the owner". The seed and `New-EntraServiceApp`
+  took that for a real refusal and went on without one, so nothing was assigned to the application. They now
+  send the request again, as they do for the two other answers Graph gives in that moment. (#481)
+
 - **`Repair-TestEnvironment` puts a deleted FreeIPA host group back.** The host groups were only counted, so
   a missing one failed the check of its hosts, and the repair ran the step that adds hosts to host groups
   and never makes one. Every later repair did the same. `Test-TestEnvironment` now compares the host groups

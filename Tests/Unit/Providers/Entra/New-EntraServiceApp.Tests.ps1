@@ -206,7 +206,7 @@ Describe 'New-EntraServiceApp' -Tag 'Unit', 'Safety' {
 
         Context 'Replication' {
 
-            It 'retries the service principal on both wordings Graph gives the replication race' {
+            It 'retries the service principal on every wording Graph gives the replication race' {
                 InModuleScope TestEnvironment {
                     New-EntraServiceApp -Confirm:$false 6>$null | Out-Null
 
@@ -222,6 +222,9 @@ Describe 'New-EntraServiceApp' -Tag 'Unit', 'Safety' {
                     $forbidden = 'backing application of the service principal being created must in the local tenant'
                     $badRequest | Should-MatchString $pattern
                     $forbidden | Should-MatchString $pattern
+                    $notOwner = ('Authorization_RequestDenied: Insufficient privileges to complete ' +
+                        'the operation. Request principal is not the owner.')
+                    $notOwner | Should-MatchString $pattern
 
                     # A refusal that is not the race is not retried: the bootstrap has no other
                     # app to fall back on, so a real denial has to be reported at once.
