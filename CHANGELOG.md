@@ -597,8 +597,8 @@ All notable changes to this module are recorded here. Format follows
   tagged, given their manager and placed in their unit. A manager outside `-UserKey` or `-Tier` that
   exists is now set as well. With `-PassThru` the step returns the users it found as well as those it
   created, so its `Count` in the seed's result no longer drops to 0 on a re-run. A UPN held by a user
-  that Entra does not list, such as one that another run has just created, is now an error that names it
-  and says to wait and run again, instead of a verbose line. A repair waits for such a user as for any
+  that Entra does not list, such as one that this run or another has just created, is now an error that
+  names it and says to wait and run again, instead of a verbose line. A repair waits for such a user as for any
   other that Entra does not show yet. The step's errors are written after its result, so under
   `-ErrorAction Stop` the other users are still tagged, managed and contained. (#385, #475)
 

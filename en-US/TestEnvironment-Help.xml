@@ -9287,8 +9287,10 @@ The work is done in four phases, and the ordering of the last three is forced:
 Create the users that do not exist yet. A seeded user from an earlier run, found the way
    teardown finds it, is reused, so the phases below still reach a user that a run which stopped
    part way left untagged or outside its unit. A UPN held by a user that Entra does not list is
-   reported as an error and that user is not seeded. It is most likely one that an interrupted or
-   parallel run has just created, or one deleted a moment ago, so wait a few minutes and run again.
+   reported as an error and that user is not seeded. It is most likely one deleted a moment ago, or
+   one just created: by an interrupted or parallel run, or by this one, when Entra answered the create
+   with a server error after it had done it. Wait a few minutes and run again. A user that was created
+   that way has no seed tag, manager or unit until then.
 2.
 Write the seed tag.
 This cannot go in the create call - Graph rejects
@@ -20255,8 +20257,9 @@ seconds until it passes, so the command can take two minutes longer, and the tim
 verifications. A check that has passed stays passed, unless a later read has more to judge, as with the
 values of an object that was not there before. It does not wait for an object that the data does not
 describe, or for a check that looks for something a step reported as not written, such as a guest whose
-invitation was refused, or the manager and the memberships of a user who could not be created. On the
-other providers nothing is read again.
+invitation was refused, or the manager and the memberships of a user who could not be created. A user
+whose UPN is held by one that Entra does not list yet is the exception: that one can be the seed's own and
+appear in the meantime, so the command waits for it. On the other providers nothing is read again.
 
 What is there that the data does not describe is reported and left alone. Removing an object the
 module owns is teardown's job, with its confirmation, not repair's.
