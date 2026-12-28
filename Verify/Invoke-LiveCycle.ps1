@@ -31,7 +31,9 @@
 .PARAMETER ConnectParameter
     Everything Connect-TestEnvironment needs beyond -Provider, as a hashtable to splat
 .PARAMETER SeedParameter
-    Anything to pass to New-TestEnvironment, such as a step to skip
+    Anything to pass to New-TestEnvironment, such as a step to skip. The verification compares with the
+    whole of the data, so a cycle that skips a step fails when what the step makes is judged, as it is for
+    the guests of Entra. ErrorAction is not passed on, because the errors of the seed are findings.
 .PARAMETER SkipSeed
     Verify and tear down what is already there rather than seeding first
 .PARAMETER SkipTeardown
@@ -110,14 +112,21 @@ $run = {
 
 if (-not $SkipSeed) {
     & $step 'Seeding'
-    $seedArguments = $SeedParameter.Clone()
-    if (-not $seedArguments.ContainsKey('ErrorAction')) { $seedArguments['ErrorAction'] = 'Continue' }
+    # PowerShell takes the alias and the start of the name for ErrorAction as well.
+    $seedArguments = @{ ErrorAction = 'Continue' }
+    foreach ($name in $SeedParameter.Keys) {
+        if ($name -notmatch '^(ea|ErrorA(c(t(i(on?)?)?)?)?)$') { $seedArguments[$name] = $SeedParameter[$name] }
+    }
     $null = & $run 'seeding' { New-TestEnvironment @seedArguments }
 }
 
 & $step 'Verifying the seed'
 # Entra can take minutes to show what the seed has just written.
+$countBefore = $failures.Count
 $seeded = & $run 'verifying the seed' { Test-TestEnvironment -Wait -ErrorAction Continue }
+if ($null -eq $seeded -and $failures.Count -eq $countBefore) {
+    $failures.Add('verifying the seed: it gave no result')
+}
 if ($null -ne $seeded -and -not $seeded.Passed) {
     foreach ($check in @($seeded.Checks | Where-Object { $_.Passed -eq $false })) {
         $failures.Add(('after seeding, {0}: {1} missing, {2} unexpected' -f $check.Name, @($check.Missing).Count, @($check.Unexpected).Count))
@@ -181,7 +190,9 @@ if (-not $SkipTeardown) {
             # A read that fails says nothing about what is left. The lag can be its cause, so the next one
             # is made all the same, and what the earlier ones have found stands.
             try {
-                $latest = Test-TestEnvironment -SkipMembership -Quiet -ErrorAction Stop
+                $answer = Test-TestEnvironment -SkipMembership -Quiet -ErrorAction Stop
+                if ($null -eq $answer) { throw 'it gave no result' }
+                $latest = $answer
                 $readError = $null
             } catch {
                 $readError = $_.Exception.Message

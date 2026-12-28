@@ -42,7 +42,12 @@ function Write-Failure {
         if ($where -eq "!$Step") { throw $message }
     }
 }
-function New-TestEnvironment { [CmdletBinding()] param() Write-Failure 'seed'; $script:Ran.Add('seed') }
+function New-TestEnvironment {
+    [CmdletBinding()]
+    param([string[]]$Skip)
+    Write-Failure 'seed'
+    $script:Ran.Add("seed $Skip".Trim())
+}
 function Remove-TestEnvironment {
     [CmdletBinding()]
     param([switch]$Force)
@@ -63,6 +68,7 @@ function Test-TestEnvironment {
         $script:Reads++
     }
     if ($line -eq 'error') { throw 'Graph answered 503' }
+    if ($line -eq 'nothing') { return }
     $users, $groups, $locations = $line -split ' '
     $checks = @(
         New-TestEnvironmentCheck -Name 'Users' -Expected 'u1', 'u2' -Found @(1..9 | Select-Object -First $users)
@@ -90,15 +96,16 @@ function Test-TestEnvironment {
     Set-Content -LiteralPath $manifestPath -Value $manifest -Encoding utf8
 
     # Each text of Found is one read after the teardown: the users, groups and named locations in it, a
-    # dash for locations that could not be read, or 'error' for a read that fails. The last one answers
-    # every read after it. Seeded is what the verification of the seed has found, in the same form.
+    # dash for locations that could not be read, 'error' for a read that fails, or 'nothing' for one that
+    # gives neither a result nor an error. The last one answers every read after it. Seeded is what the
+    # verification of the seed has found, in the same form.
     $script:FoundPath = Join-Path -Path $root -ChildPath 'found.txt'
     $script:SeedPath = Join-Path -Path $root -ChildPath 'seed.txt'
     $script:ErrorPath = Join-Path -Path $root -ChildPath 'errors.txt'
     $script:InvokeCycle = {
         param(
             [string]$Provider, [string[]]$Found, [string]$Seeded = '2 1 3', [string[]]$Failing = @(),
-            [string]$Preference = 'Continue'
+            [string]$Preference = 'Continue', [hashtable]$SeedParameter = @{}
         )
         Set-Content -LiteralPath $script:ErrorPath -Value $Failing -Encoding ascii
         Set-Content -LiteralPath $script:FoundPath -Value $Found -Encoding ascii
@@ -106,10 +113,11 @@ function Test-TestEnvironment {
         $shell = [powershell]::Create()
         try {
             $null = $shell.AddScript({
-                    param($Path, $Provider, $Preference)
+                    param($Path, $Provider, $Preference, $SeedParameter)
                     $global:LASTEXITCODE = 0
                     $global:ErrorActionPreference = $Preference
-                    $parts = @(& $Path -Provider $Provider -PassThru -Confirm:$false 3>&1 6>$null)
+                    $cycleArgs = @{ Provider = $Provider; SeedParameter = $SeedParameter; PassThru = $true }
+                    $parts = @(& $Path @cycleArgs -Confirm:$false 3>&1 6>$null)
                     $isWarning = { $_ -is [System.Management.Automation.WarningRecord] }
                     $output = $parts | Where-Object { -not (& $isWarning) }
                     [PSCustomObject]@{
@@ -130,6 +138,7 @@ function Test-TestEnvironment {
                         Kinds = if ($null -ne $output.Removed) { @($output.Removed.Checks.Kind) }
                     }
                 }).AddArgument($script:CyclePath).AddArgument($Provider).AddArgument($Preference)
+            $null = $shell.AddArgument($SeedParameter)
             $answer = $shell.Invoke()
             # Not HadErrors, which is also true for a script that ends with another exit code than 0.
             if ($shell.Streams.Error.Count -gt 0) { throw "$($shell.Streams.Error[0])" }
@@ -205,6 +214,15 @@ Describe 'Invoke-LiveCycle' -Tag 'Unit', 'Verify' {
             @($result.Warnings) | Should-BeCollection -Count 1
             $result.Warnings[0] | Should-BeLikeString '*neither after the seed nor after*: NamedLocations.'
             @($result.Slept) | Should-BeCollection -Count 0
+        }
+
+        It 'gives the seed what -SeedParameter holds' {
+            $seedParameter = @{ Skip = 'Users', 'Groups' }
+            $result = & $script:InvokeCycle 'Okta' @('0 0 0') -SeedParameter $seedParameter
+
+            $result.ExitCode | Should-Be 0
+            @($result.Ran) | Should-BeCollection @('seed Users Groups', 'teardown')
+            $seedParameter.Count | Should-Be 1
         }
 
         It 'fails for a type that only the read after the teardown gave, and that is still there' {
@@ -316,6 +334,37 @@ Describe 'Invoke-LiveCycle' -Tag 'Unit', 'Verify' {
             # What is left was still looked for, and the summary still written.
             $result.Removed | Should-Be '0 0 0'
             $result.Warnings[-1] | Should-Be "Okta cycle NOT verified: $(@($Finding).Count) finding(s)."
+        }
+
+        It 'makes a finding of an error of the seed when -SeedParameter has <Name> <Value>' -ForEach @(
+            @{ Name = 'ErrorAction'; Value = 'SilentlyContinue' }
+            @{ Name = 'erroraction'; Value = 'Stop' }
+            @{ Name = 'EA'; Value = 'Ignore' }
+            @{ Name = 'ErrorA'; Value = 'SilentlyContinue' }
+        ) {
+            $cycleArgs = @{ Failing = @('seed no guests'); SeedParameter = @{ $Name = $Value; Skip = 'Users' } }
+            $result = & $script:InvokeCycle 'Okta' @('0 0 0') @cycleArgs
+
+            $result.ExitCode | Should-Be 1
+            @($result.Failures) | Should-BeCollection @('seeding: no guests')
+            @($result.Ran) | Should-BeCollection @('seed Users', 'teardown')
+        }
+
+        It 'does not take no answer for a yes, from the verification of <Case>' -ForEach @(
+            @{
+                Case = 'the seed'; Seeded = 'nothing'; Found = '0 0 0'
+                Finding = 'verifying the seed: it gave no result'
+            }
+            @{
+                Case = 'the teardown'; Seeded = '2 1 3'; Found = 'nothing'
+                Finding = 'after teardown, the last verification failed: it gave no result'
+            }
+        ) {
+            $result = & $script:InvokeCycle 'Okta' @($Found) $Seeded
+
+            $result.ExitCode | Should-Be 1
+            @($result.Failures) | Should-BeCollection @($Finding)
+            @($result.Ran) | Should-BeCollection @('seed', 'teardown')
         }
 
         It 'reads another provider once, and fails for what it finds' {
