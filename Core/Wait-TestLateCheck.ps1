@@ -77,10 +77,12 @@ function Wait-TestLateCheck {
         $checks = @(foreach ($check in $checks) {
                 $again = $verifyCall.Result.Checks | Where-Object { $_.Name -eq $check.Name } |
                     Select-Object -First 1
-                # One that could not be read expects $null, which is neither more nor the same.
-                $isUsed = ($null -ne $again -and
-                    ($check.Kind -eq 'Unread' -or $again.Expected -gt $check.Expected -or
-                        ($again.Expected -eq $check.Expected -and $waiting -contains $check.Name)))
+                $isUsed = $false
+                if ($null -ne $again) {
+                    $isWaitedFor = $again.Expected -eq $check.Expected -and $waiting -contains $check.Name
+                    # One that could not be read expects $null, which is neither more nor the same.
+                    $isUsed = $isWaitedFor -or $check.Kind -eq 'Unread' -or $again.Expected -gt $check.Expected
+                }
                 if ($isUsed) { $again } else { $check }
             })
     }
