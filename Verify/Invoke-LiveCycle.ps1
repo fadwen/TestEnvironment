@@ -10,8 +10,10 @@
     Entra can go on listing an object for some minutes after it was deleted. For a provider whose repair
     map has a LateReadDelay, which is Entra alone, what is still found after the teardown is therefore
     looked for again after each of those pauses, until nothing is left, and only what no read has found
-    empty is a failure. The other providers are read once. A type that no read could count is a failure as
-    well, and so is a last read that ended in an error, because neither says that nothing is left.
+    empty is a failure. The other providers are read once. A type that was counted after the seed and in no
+    read after the teardown is a failure as well, and so is a last read that ended in an error, because
+    neither says that nothing is left. A type that could never be counted is only named in the warning of
+    the verifier.
 
     This is a development tool, not part of the module: nothing under Verify/ ships. It exists so
     the claim "verified live" in the changelog is one command anybody with a lab can repeat, and
@@ -106,12 +108,13 @@ if (-not $SkipTeardown) {
         # The answer that counts for each check, by its name. After teardown every identity check must find
         # nothing. The observational counts must be zero too: a leftover named location or role eligibility
         # is a leftover. A provider leaves out a type that it could not count, so one that was counted after
-        # the seed and has no answer here is open as well.
+        # the seed and has no answer here is open as well. The checks of values say nothing about what is
+        # left, so they are not kept.
         $answers = [ordered]@{}
         $counted = @($seeded.Checks | Where-Object { $_.Kind -eq 'Count' } | ForEach-Object { $_.Name })
         $getOpen = {
             foreach ($check in $answers.Values) {
-                if ($check.Kind -ne 'Value' -and $check.Found -gt 0) { $check.Name }
+                if ($check.Found -gt 0) { $check.Name }
             }
             foreach ($name in $counted) { if (-not $answers.Contains($name)) { $name } }
         }
@@ -153,6 +156,7 @@ if (-not $SkipTeardown) {
                 continue
             }
             foreach ($check in $latest.Checks) {
+                if ($check.Kind -eq 'Value') { continue }
                 if (-not $answers.Contains($check.Name) -or $open -contains $check.Name) {
                     $answers[$check.Name] = $check
                 }
