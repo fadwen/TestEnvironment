@@ -9,8 +9,7 @@
     can ask two questions with one name. Two answers are right. A listing of what exists ends the step before
     it writes anything. A read about one object leaves that object out and is named in the errors of the
     result, and a caller without -PassThru, who gets no result, is told by a warning or an error. A step
-    that gives a result
-    without a word took the refused read for nothing there.
+    that gives a result without a word took the refused read for nothing there.
 
     The caller passes -ErrorAction SilentlyContinue and has no try, where PowerShell steps over a throw and
     goes on with the next statement. Pester runs every test inside a try, where that cannot show, so the
