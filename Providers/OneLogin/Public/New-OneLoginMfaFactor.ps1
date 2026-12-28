@@ -63,7 +63,9 @@ function New-OneLoginMfaFactor {
             $devices = @(Invoke-OneLoginRequest -Method GET -Path "$mfaPath/devices" @listArgs |
                     ForEach-Object { $_ } | Where-Object { $null -ne $_ })
         } catch {
-            $errors.Add("Could not read the factors of $login, so none was enrolled: $($_.Exception.Message)")
+            $message = "Could not read the factors of $login, so none was enrolled: $($_.Exception.Message)"
+            $errors.Add($message)
+            Write-Warning $message
             continue
         }
         $factor = @($available | Where-Object { ([string]$_.name -like "*$($row.Mfa)*") -or ([string]$_.auth_factor_name -like "*$($row.Mfa)*") }) | Select-Object -First 1

@@ -205,8 +205,10 @@ function New-OneLoginApp {
                         Where-Object { $null -ne $_ } | ForEach-Object { [string]$_.id })
             } catch {
                 # The grant below replaces the apps of the role, so without them it would take some away.
-                $errors.Add("Could not read the apps of role $($grant.Name), so none was granted: " +
+                $message = ("Could not read the apps of role $($grant.Name), so none was granted: " +
                     $_.Exception.Message)
+                $errors.Add($message)
+                Write-Warning $message
                 continue
             }
         }

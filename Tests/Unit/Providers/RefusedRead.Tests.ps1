@@ -5,10 +5,12 @@
     Entra has a suite of its own beside its steps, because it refuses a listing by its type.
 
     Each step runs once against an empty service that answers every read, which gives the reads that the step
-    makes. Then it runs once for each of them with that one refused. Two answers are right. A listing of what
-    exists ends the step before it writes anything. A read about one object leaves that object out and is
-    named in the errors of the result. A step that gives a result without a word took the refused read for
-    nothing there.
+    makes. Then it runs once for each of them with that one refused, chosen by its position, because a step
+    can ask two questions with one name. Two answers are right. A listing of what exists ends the step before
+    it writes anything. A read about one object leaves that object out and is named in the errors of the
+    result, and a caller without -PassThru, who gets no result, is told by a warning or an error. A step
+    that gives a result
+    without a word took the refused read for nothing there.
 
     The caller passes -ErrorAction SilentlyContinue and has no try, where PowerShell steps over a throw and
     goes on with the next statement. Pester runs every test inside a try, where that cannot show, so the
@@ -63,16 +65,15 @@ Describe 'A read that <Provider> refused' -Tag 'Unit', 'Safety' -ForEach $script
 
                     function script:Start-Sleep { }
                     # A read is named by what it asks for, with the ids in its path left out, and refused
-                    # the first time, as the request functions raise a failure of their own.
+                    # by its position, as the request functions raise a failure of their own.
                     function script:Get-RequestAnswer {
                         param($Name, $IsRead)
                         if (-not $IsRead) {
                             $script:Written++
                             return
                         }
-                        if ($script:Reads.Contains($Name)) { return }
                         $script:Reads.Add($Name)
-                        if ($Name -eq $script:Refused) {
+                        if ($script:Reads.Count -eq $script:Refused) {
                             throw 'The service refused the read: HTTP 503'
                             return
                         }
@@ -108,32 +109,38 @@ Describe 'A read that <Provider> refused' -Tag 'Unit', 'Safety' -ForEach $script
         $null = $script:Runner.Invoke()
         if ($script:Runner.Streams.Error.Count -gt 0) { throw $script:Runner.Streams.Error[0] }
 
-        # Runs a step with one read refused, or with none, and gives back what it did.
+        # Runs a step with one read refused, by its position, or with none for 0, and gives back what it did.
+        # Direct is a person at a prompt: no -PassThru and no preference. What such a run says is read from
+        # the streams, because -ErrorVariable also holds an error that the step has dealt with.
         function Invoke-StepWithRefusedRead {
-            param($Step, $Refused)
+            param($Step, [int]$Refused = 0, [switch]$Direct)
             $script:Runner.Commands.Clear()
             $script:Runner.Streams.ClearStreams()
             $null = $script:Runner.AddScript({
-                    param($Step, $Refused)
+                    param($Step, $Refused, $IsDirect)
                     & (Get-Module -Name TestEnvironment) {
-                        param($Step, $Refused)
+                        param($Step, $Refused, $IsDirect)
                         $script:Refused = $Refused
                         $script:Written = 0
                         $script:Reads.Clear()
                         $result = $null
-                        $quiet = @{ ErrorAction = 'SilentlyContinue'; WarningAction = 'SilentlyContinue' }
-                        $result = & $Step -PassThru -Confirm:$false @quiet
+                        $how = @{ PassThru = $true }
+                        $how['ErrorAction'] = $how['WarningAction'] = 'SilentlyContinue'
+                        if ($IsDirect) { $how = @{} }
+                        $result = & $Step -Confirm:$false @how
                         [PSCustomObject]@{
                             Reads = $script:Reads.ToArray()
                             Written = $script:Written
                             HasResult = $null -ne $result
                             Named = @($result.Errors) -join ' ' -like '*refused the read: HTTP 503*'
                         }
-                    } $Step $Refused
-                }).AddArgument($Step).AddArgument($Refused)
+                    } $Step $Refused $IsDirect
+                }).AddArgument($Step).AddArgument($Refused).AddArgument([bool]$Direct)
             $outcome = @($script:Runner.Invoke())[-1]
             $raised = @($script:Runner.Streams.Error | ForEach-Object { "$_" })
-            $outcome | Add-Member -NotePropertyName Raised -NotePropertyValue $raised -PassThru
+            $warned = @($script:Runner.Streams.Warning | ForEach-Object { "$_" })
+            $said = ($raised + $warned) -join ' ' -like '*refused the read: HTTP 503*'
+            $outcome | Add-Member -NotePropertyMembers @{ Raised = $raised; Said = $said } -PassThru
         }
     }
 
@@ -146,12 +153,17 @@ Describe 'A read that <Provider> refused' -Tag 'Unit', 'Safety' -ForEach $script
         $whole.Raised | Should-BeCollection @()
         $whole.HasResult | Should-BeTrue
 
-        $wrong = foreach ($read in $whole.Reads) {
-            $outcome = Invoke-StepWithRefusedRead -Step $Step -Refused $read
+        $wrong = for ($position = 1; $position -le $whole.Reads.Count; $position++) {
+            $outcome = Invoke-StepWithRefusedRead -Step $Step -Refused $position
             $hasEnded = (-not $outcome.HasResult -and $outcome.Written -eq 0 -and
                 ($outcome.Raised -join '|') -eq 'The service refused the read: HTTP 503')
             $hasNamed = $outcome.HasResult -and $outcome.Named
-            if (-not $hasEnded -and -not $hasNamed) { "$read, with $($outcome.Written) writes" }
+            if ($hasNamed) {
+                $hasNamed = (Invoke-StepWithRefusedRead -Step $Step -Refused $position -Direct).Said
+            }
+            if (-not $hasEnded -and -not $hasNamed) {
+                "$position $($whole.Reads[$position - 1]), with $($outcome.Written) writes"
+            }
         }
 
         @($wrong) | Should-BeCollection @()

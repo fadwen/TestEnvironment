@@ -93,9 +93,11 @@ later one leaves the password of an account that exists alone, so a password tha
 given has to be reset.
 
 When the first verification cannot read the directory, the command ends with that error and runs no step.
+The error is a terminating one whatever -ErrorAction says, and a script goes on after it unless it sets
+`$ErrorActionPreference` to `Stop` or makes the call in a `try`.
 
 A seed that fails does not cost the repair its result. The second verification runs and the result is
-written. An error that ended the seed or the verification follows the result, as a non-terminating
+written. An error that ended the seed or the second verification follows the result, as a non-terminating
 error, so without -ErrorAction Stop a script goes on after it. The errors a seed writes without ending
 arrive as they are written, before the result.
 
@@ -132,11 +134,13 @@ Use case: Deciding whether to repair or to tear down and re-seed.
 ### Example 3: Repairs without the membership reads
 
 ```powershell
+$ErrorActionPreference = 'Stop'
 $repair = Repair-TestEnvironment -SkipMembership
 $repair.After.Checks | Where-Object { $_.Passed -eq $false }
 ```
 
-Output: The repair result, and whatever still fails after it.
+Output: The repair result, and whatever still fails after it. The first line makes a script end when the
+directory refuses the first read, because $repair would then keep the value it had before.
 
 Use case: Membership reads are the expensive part of verification on a large seed; this skips them
 on both sides and lists what a second look should be about.

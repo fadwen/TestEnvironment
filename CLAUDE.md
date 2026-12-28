@@ -598,7 +598,8 @@ from any caller and no such `try` up the stack PowerShell steps over it, so an u
 empty. The Entra seed steps then made every group, location and policy a second time, because Entra lets
 two objects have one name. In a seed step, a refused listing of what exists ends the step before it writes
 anything. A refused read about one object, such as the scopes of one resource, leaves that object out and
-goes into the `Errors` of the result. Two contract tests hold every seed step of the providers that use
+goes into the `Errors` of the result and into a warning or an error, because `Errors` leaves a step only with
+`-PassThru`. Two contract tests hold every seed step of the providers that use
 requests: each listing has both the `try` and the `Stop`, and each request is in a `try`. AD has no such
 test. `Providers\RefusedRead.Tests.ps1` runs each step with every read it makes refused in turn, and
 `Entra\RefusedListing.Tests.ps1` does the same for a listing of each type, both in a runspace, because

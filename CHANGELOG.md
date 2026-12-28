@@ -422,7 +422,9 @@ All notable changes to this module are recorded here. Format follows
   such as the scopes of one resource or the devices of one user, leaves that object out and is named in the
   `Errors` of the result, where it ended the step after a part of the work. `New-OktaUser` took every failed
   lookup of a user for one who does not exist, whatever `-ErrorAction` was, and now does so for a 404 only.
-  (#480)
+  The error that ends a step is a terminating one that ends the step alone. A script that calls the steps one
+  after another and does not set `$ErrorActionPreference` to `Stop`, or make the call in a `try`, goes on to
+  the next step after it, where the script used to end. (#480)
 
 - **`Test-TestEnvironment`, `Get-TestEnvironmentReport` and `Repair-TestEnvironment` give no answer when they
   could not read.** For a caller that passed `-ErrorAction SilentlyContinue`, a refused read was passed over:

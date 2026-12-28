@@ -113,8 +113,10 @@ function New-OneLoginPolicy {
                 }
             } catch {
                 # What it holds is not known, so nothing of it is changed. Its groups are still judged.
-                $errors.Add("Could not read the settings of policy ${name}, so they were not put back: " +
+                $message = ("Could not read the settings of policy ${name}, so they were not put back: " +
                     $_.Exception.Message)
+                $errors.Add($message)
+                Write-Warning $message
             }
             if ($change.Count -gt 0 -and $PSCmdlet.ShouldProcess($name, ('Update OneLogin policy ({0})' -f (@($change.Keys) -join ', ')))) {
                 try {

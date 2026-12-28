@@ -152,8 +152,10 @@ function New-PingOneApplication {
         try {
             $existingGrants = @(Invoke-PingOneRequest @listing -Path "applications/$($application.id)/grants")
         } catch {
-            $errors.Add("Could not read the grants of application ${name}, so none was added: " +
+            $message = ("Could not read the grants of application ${name}, so none was added: " +
                 $_.Exception.Message)
+            $errors.Add($message)
+            Write-Warning $message
             continue
         }
 
@@ -177,8 +179,10 @@ function New-PingOneApplication {
                 try {
                     $scopeObjects = @(Invoke-PingOneRequest @listing -Path "resources/$($resource.id)/scopes")
                 } catch {
-                    $errors.Add("Could not read the scopes of $resourceName, so application $name was not " +
+                    $message = ("Could not read the scopes of $resourceName, so application $name was not " +
                         "granted any: $($_.Exception.Message)")
+                    $errors.Add($message)
+                    Write-Warning $message
                     continue
                 }
             }

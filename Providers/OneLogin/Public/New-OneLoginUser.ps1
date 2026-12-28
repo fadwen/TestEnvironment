@@ -294,15 +294,18 @@ function New-OneLoginUser {
     # it holds, so an unapplied grant leaves an empty role that teardown, rightly, refuses to claim.
     # So the step waits until every grant it sent is visible, sending the missing ones again every
     # thirty seconds - adding somebody already in a role changes nothing - for up to four minutes.
+    # A listing that is refused says nothing about the grants, so none is sent again after it, and one
+    # that is refused six times in a row, which is half a minute, ends the wait.
     $pendingGrants = 0
     if ($grantedTo.Count -gt 0 -and -not $WhatIfPreference) {
         # Counted in attempts rather than against the clock, so it is the same time live and a
         # deterministic loop under a test that mocks the sleep. Four minutes, because a live seed
         # once waited more than two.
         $attempt = 0
+        $refusedInRow = 0
+        $refusal = $null
         while ($true) {
             $attempt++
-            # A listing that is refused shows no grant, so this attempt counts as one that came too early.
             $visible = @{}
             try {
                 foreach ($role in @(Invoke-OneLoginRequest -Method GET -Path 'roles' -Paginate @listArgs)) {
@@ -310,9 +313,19 @@ function New-OneLoginUser {
                         $visible[[string]$role.id] = @($role.users | ForEach-Object { [string]$_ })
                     }
                 }
+                $refusedInRow = 0
+                $refusal = $null
             } catch {
-                Write-Verbose "Could not read the role grants: $($_.Exception.Message)"
+                $refusedInRow++
+                $refusal = $_.Exception.Message
+                Write-Verbose "Could not read the role grants: $refusal"
             }
+            if ($null -ne $refusal) {
+                if ($refusedInRow -ge 6 -or $attempt -ge 48) { break }
+                Start-Sleep -Seconds 5
+                continue
+            }
+
             $pendingGrants = 0
             $missingByRole = @{}
             foreach ($roleId in $grantedTo.Keys) {
@@ -334,7 +347,14 @@ function New-OneLoginUser {
             }
             Start-Sleep -Seconds 5
         }
-        if ($pendingGrants -gt 0) {
+        if ($null -ne $refusal) {
+            # The number of an earlier look can be out of date, so none is given.
+            $pendingGrants = $null
+            $message = ("Could not read the role grants, so it is not known which of them OneLogin has " +
+                "applied: $refusal")
+            $errors.Add($message)
+            Write-Warning $message
+        } elseif ($pendingGrants -gt 0) {
             # Formatted as one string first: -f binds tighter than +.
             $template = 'OneLogin has not yet shown {0} of the role grants it accepted. They usually appear within seconds; until they do, ' +
             'verification reports them missing and teardown cannot prove the roles they are in.'
@@ -357,7 +377,9 @@ function New-OneLoginUser {
                     $wanted.ContainsKey(([string]$_.username).ToLowerInvariant()) -and [int]$_.state -eq $state
                 } | ForEach-Object { [string]$_.username } | Sort-Object)
         } catch {
-            $errors.Add("Could not read back who got a user licence: $($_.Exception.Message)")
+            $message = "Could not read back who got a user licence: $($_.Exception.Message)"
+            $errors.Add($message)
+            Write-Warning $message
         }
         if ($unlicensed.Count -gt 0) {
             $shown = @($unlicensed | Select-Object -First 5) -join ', '

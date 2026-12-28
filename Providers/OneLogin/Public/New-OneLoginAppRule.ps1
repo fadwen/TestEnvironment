@@ -93,8 +93,10 @@ function New-OneLoginAppRule {
                     }
                 }
             } catch {
-                $errors.Add("Could not read the rules of $($app.name), so app rule $name was not created: " +
+                $message = ("Could not read the rules of $($app.name), so app rule $name was not created: " +
                     $_.Exception.Message)
+                $errors.Add($message)
+                Write-Warning $message
                 continue
             }
             $rulesByApp[[string]$app.id] = $rules

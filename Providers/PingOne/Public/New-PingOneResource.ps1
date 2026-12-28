@@ -86,8 +86,10 @@ function New-PingOneResource {
                 $existingScopes[[string]$scope.name] = $scope
             }
         } catch {
-            $errors.Add("Could not read the scopes of resource ${name}, so none was added: " +
+            $message = ("Could not read the scopes of resource ${name}, so none was added: " +
                 $_.Exception.Message)
+            $errors.Add($message)
+            Write-Warning $message
             continue
         }
 

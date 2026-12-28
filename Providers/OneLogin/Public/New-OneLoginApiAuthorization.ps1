@@ -98,8 +98,10 @@ function New-OneLoginApiAuthorization {
             $claimsThere = @(& $list "api_authorizations/$($server.id)/claims")
             $clientsThere = @(& $list "api_authorizations/$($server.id)/clients")
         } catch {
-            $errors.Add("Could not read what API authorization ${name} holds, so nothing was added to it: " +
+            $message = ("Could not read what API authorization ${name} holds, so nothing was added to it: " +
                 $_.Exception.Message)
+            $errors.Add($message)
+            Write-Warning $message
             continue
         }
         $scopeByValue = @{}
