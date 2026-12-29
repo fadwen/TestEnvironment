@@ -50,7 +50,7 @@ AfterAll {
     InModuleScope TestEnvironment {
         Remove-Variable -Scope Script -ErrorAction SilentlyContinue -Name @(
             'ADDataPath', 'Asked', 'Computers', 'ExpectedPairs', 'GroupRows', 'Groups', 'MembersByDn', 'Policies',
-            'RuleMembers', 'RuleRows', 'ServerRecords', 'ServiceAccounts', 'UserRows', 'Users',
+            'RefusedDn', 'RuleMembers', 'RuleRows', 'ServerRecords', 'ServiceAccounts', 'UserRows', 'Users',
             'ZoneTag'
         )
     }
