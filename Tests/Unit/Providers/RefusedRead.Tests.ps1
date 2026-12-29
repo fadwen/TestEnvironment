@@ -66,7 +66,11 @@ Describe 'A read that <Provider> refused' -Tag 'Unit', 'Safety' -ForEach $script
 
                     function script:Start-Sleep { }
                     # The teardown of OneLogin reads these from the folder of the person who runs the suite.
-                    function script:Get-OneLoginAppSecretRecord { }
+                    # One saved secret, or it would not list the apps that the secrets are compared with.
+                    function script:Get-OneLoginAppSecretRecord {
+                        [PSCustomObject]@{ AppId = '70'; Path = 'the record of app 70' }
+                    }
+                    function script:Remove-OneLoginAppSecret { $true }
                     # A read is named by what it asks for, with the ids in its path left out, and refused
                     # by its position, as the request functions raise a failure of their own.
                     function script:Get-RequestAnswer {

@@ -46,7 +46,7 @@ Describe 'Add-TestStepFailure' -Tag 'Unit', 'Core' {
             }
         }
 
-        It 'leaves a failure to the seed that runs the step, which reports it once' {
+        It 'warns as the failure happens in a seed too, and gives the seed the entry once' {
             InModuleScope TestEnvironment {
                 $run = {
                     $list = [System.Collections.Generic.List[string]]::new()
@@ -56,9 +56,11 @@ Describe 'Add-TestStepFailure' -Tag 'Unit', 'Core' {
 
                 $output = @(Invoke-TestSeedStep -Name 'Users' -Run $run -StepType 'LabStep' 3>&1)
 
-                $output | Should-BeCollection -Count 1
-                $output[0].Step.Errors | Should-BeCollection @('refused')
-                $output[0].ErrorRecord | Should-BeCollection -Count 1
+                $output | Should-BeCollection -Count 2
+                $output[0] | Should-HaveType ([System.Management.Automation.WarningRecord])
+                "$($output[0])" | Should-Be 'refused'
+                $output[1].Step.Errors | Should-BeCollection @('refused')
+                $output[1].ErrorRecord | Should-BeCollection -Count 1
             }
         }
     }

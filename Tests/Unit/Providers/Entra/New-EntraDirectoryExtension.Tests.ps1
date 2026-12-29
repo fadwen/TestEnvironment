@@ -220,6 +220,34 @@ Describe 'New-EntraDirectoryExtension' -Tag 'Unit', 'Public', 'Safety' {
             }
         }
 
+        It 'waits for the owner once, and again only after an extension was accepted' {
+            InModuleScope TestEnvironment {
+                Set-TestLossyDirectory -KeepPerRound 10
+                $script:TestPropertyPatterns = [System.Collections.Generic.List[string]]::new()
+                Mock Invoke-EntraRequest {
+                    $script:TestPropertyPatterns.Add([string]$RetryOnErrorMatch)
+                    # Refused, refused, a fault that says nothing about the owner, accepted, refused.
+                    $status = @{ 1 = 403; 2 = 403; 3 = 503; 5 = 403; 6 = 403 }[$script:TestPropertyPatterns.Count]
+                    if ($status) {
+                        $why = if ($status -eq 403) { 'Request principal is not the owner.' } else { 'Busy.' }
+                        $exception = [System.InvalidOperationException]::new("HTTP ${status}: $why")
+                        $exception.Data['EntraStatusCode'] = $status
+                        throw $exception
+                    }
+                    $fullName = 'extension_11111111222233334444555555555555_{0}' -f $Body.name
+                    $script:TestPending.Add($fullName)
+                    [PSCustomObject]@{ id = "first-$fullName"; name = $fullName }
+                } -ParameterFilter { $Method -eq 'POST' -and $Path -like '*/extensionProperties' }
+
+                $output = @(New-EntraDirectoryExtension -SkipValues -Confirm:$false -ErrorAction Continue 2>&1)
+
+                @($output | Where-Object { $_ -is [System.Management.Automation.ErrorRecord] }) |
+                    Should-BeCollection -Count 5
+                $hasPattern = @($script:TestPropertyPatterns | ForEach-Object { [bool]$_ })
+                $hasPattern -join ' ' | Should-Be 'True False False False True False False True True True'
+            }
+        }
+
         It 'creates again what the directory did not keep, until every extension exists' {
             InModuleScope TestEnvironment {
                 Set-TestLossyDirectory -KeepPerRound 4
