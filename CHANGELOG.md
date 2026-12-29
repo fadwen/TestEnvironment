@@ -415,6 +415,11 @@ All notable changes to this module are recorded here. Format follows
 
 ### Fixed
 
+- **`Test-TestEnvironment` checks who manages the groups and host groups on FreeIPA.** A member manager that
+  was lost was not reported, and when a user who manages a host group was deleted, `Repair-TestEnvironment`
+  put the user back and the host group stayed without its manager. The repair now runs the step that writes
+  each of them. (#490)
+
 - **`Test-TestEnvironment` checks the nesting of the groups on Authentik and PingOne.** A group that lost its
   parent went unnoticed there, while Active Directory, Entra and FreeIPA were checked already.
   `Repair-TestEnvironment` runs the group step for it, which nests the group again. (#489)

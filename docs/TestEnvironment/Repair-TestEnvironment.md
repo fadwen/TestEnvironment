@@ -53,9 +53,12 @@ that was lost in another way is a failed check of its own.
 On Active Directory a deleted group also takes the link of the password policy that applied to it, so a
 repair that puts the group back applies the policy to it again.
 
-On FreeIPA a repair that puts a group or a host group back does not repair what named it. The HBAC and sudo
-rules, netgroups, CA ACLs and the other types that Test-TestEnvironment only counts lose a deleted group in
-the realm, and no check reports that. Running New-TestEnvironment again writes them.
+On FreeIPA a deleted user or group is also gone from the member managers of the groups and host groups it
+managed. The repair that puts it back runs the steps that write those, so it manages them again.
+
+Otherwise a repair on FreeIPA that puts a group or a host group back does not repair what named it. The
+HBAC and sudo rules, netgroups, CA ACLs and the other types that Test-TestEnvironment only counts lose a
+deleted group in the realm, and no check reports that. Running New-TestEnvironment again writes them.
 
 Entra answers a read from one of several copies of the directory, and one can be behind what the repair
 has just written. There, a check that still fails after the repair is read again after 10, 20, 30 and 60

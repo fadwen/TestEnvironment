@@ -62,12 +62,13 @@ fewer guests than the data, and their memberships are not judged. A user is a gu
 On FreeIPA, Okta and Authentik that includes the manager of each user. Okta keeps a manager by login and
 by name, and both have to be the ones the seed wrote. On FreeIPA the managers of preserved users are not
 judged, because the seed does not write to a preserved entry again. The host groups of FreeIPA are judged
-by name like the groups, and every group and host group has to be in the parents that the data names. A
-realm that was seeded with `-Skip Hostgroups` fails those checks.
+by name like the groups, and every group and host group has to be in the parents that the data names, and to
+have the member managers, the users and groups who may change its members, that the data gives it. A realm
+that was seeded with `-Skip Hostgroups` fails those checks.
 
 On Authentik and PingOne every group has to be in the parents that the data names as well. PingOne is asked
 for them one nested group at a time, and when one of those reads fails the nesting is not judged and its
-check is Unread. -SkipMembership leaves the nesting out on all three.
+check is Unread. -SkipMembership leaves the nesting out on all three, and the member managers of FreeIPA.
 
 Entra answers a read from one of several copies of the directory, and for some minutes one can be behind
 what a seed has just written. A verification made right after a seed can then fail for a tenant that is in

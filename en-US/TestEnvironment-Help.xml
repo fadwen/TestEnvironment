@@ -20261,9 +20261,12 @@ that was lost in another way is a failed check of its own.
 On Active Directory a deleted group also takes the link of the password policy that applied to it, so a
 repair that puts the group back applies the policy to it again.
 
-On FreeIPA a repair that puts a group or a host group back does not repair what named it. The HBAC and sudo
-rules, netgroups, CA ACLs and the other types that Test-TestEnvironment only counts lose a deleted group in
-the realm, and no check reports that. Running New-TestEnvironment again writes them.
+On FreeIPA a deleted user or group is also gone from the member managers of the groups and host groups it
+managed. The repair that puts it back runs the steps that write those, so it manages them again.
+
+Otherwise a repair on FreeIPA that puts a group or a host group back does not repair what named it. The
+HBAC and sudo rules, netgroups, CA ACLs and the other types that Test-TestEnvironment only counts lose a
+deleted group in the realm, and no check reports that. Running New-TestEnvironment again writes them.
 
 Entra answers a read from one of several copies of the directory, and one can be behind what the repair
 has just written. There, a check that still fails after the repair is read again after 10, 20, 30 and 60
@@ -20877,12 +20880,13 @@ fewer guests than the data, and their memberships are not judged. A user is a gu
 On FreeIPA, Okta and Authentik that includes the manager of each user. Okta keeps a manager by login and
 by name, and both have to be the ones the seed wrote. On FreeIPA the managers of preserved users are not
 judged, because the seed does not write to a preserved entry again. The host groups of FreeIPA are judged
-by name like the groups, and every group and host group has to be in the parents that the data names. A
-realm that was seeded with `-Skip Hostgroups` fails those checks.
+by name like the groups, and every group and host group has to be in the parents that the data names, and to
+have the member managers, the users and groups who may change its members, that the data gives it. A realm
+that was seeded with `-Skip Hostgroups` fails those checks.
 
 On Authentik and PingOne every group has to be in the parents that the data names as well. PingOne is asked
 for them one nested group at a time, and when one of those reads fails the nesting is not judged and its
-check is Unread. -SkipMembership leaves the nesting out on all three.
+check is Unread. -SkipMembership leaves the nesting out on all three, and the member managers of FreeIPA.
 
 Entra answers a read from one of several copies of the directory, and for some minutes one can be behind
 what a seed has just written. A verification made right after a seed can then fail for a tenant that is in
