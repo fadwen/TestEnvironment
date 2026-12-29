@@ -4049,10 +4049,9 @@ Contoso.Files\Get-Content -Path $eleven
         $offending | Should-BeCollection @()
     }
 
-    It 'reuses no deleted user, group, device or application in a seed step of Entra' {
+    It 'reuses no deleted object in a seed step of Entra' {
         # Entra goes on listing an object after it was deleted. A step that reused one ended without an error
-        # for an object that is gone. The other types left the listing at once.
-        $lingering = 'Users', 'Groups', 'Devices', 'Applications'
+        # for an object that is gone.
         $language = 'System.Management.Automation.Language'
         $calls = @(foreach ($source in $script:ModuleSource) {
                 if ($source.Path -notmatch '^Providers.Entra.(Public.(New|Set|Update)|Private.Add)-') { continue }
@@ -4060,30 +4059,23 @@ Contoso.Files\Get-Content -Path $eleven
                     Where-Object { $_.GetCommandName() -eq 'Get-EntraSeededObject' }
                 foreach ($call in $found) {
                     foreach ($set in @(Get-TestSplatSet -Command $call -Scope $source.Ast)) {
-                        $given = @{}
-                        foreach ($pair in @($set.Splats | Where-Object { $null -ne $_.Table } |
-                                    ForEach-Object { $_.Table.KeyValuePairs })) {
-                            $given[$pair.Item1.Extent.Text] = $pair.Item2.Extent.Text
-                        }
-                        $elements = @($call.CommandElements)
-                        for ($i = 1; $i -lt $elements.Count; $i++) {
-                            if ($elements[$i] -isnot "$language.CommandParameterAst") { continue }
-                            $next = if ($i + 1 -lt $elements.Count) { $elements[$i + 1].Extent.Text }
-                            $given[$elements[$i].ParameterName] = $next
-                        }
+                        $given = @(
+                            $call.CommandElements | Where-Object { $_ -is "$language.CommandParameterAst" } |
+                                ForEach-Object { $_.ParameterName }
+                            $set.Splats | Where-Object { $null -ne $_.Table } |
+                                ForEach-Object { $_.Table.KeyValuePairs } |
+                                ForEach-Object { $_.Item1.Extent.Text }
+                        )
                         [PSCustomObject]@{
                             Place = '{0}:{1}' -f $source.Path, $call.Extent.StartLineNumber
-                            Type = "$($given['Type'])".Trim("'")
-                            Skips = $given.ContainsKey('SkipDeleted')
+                            Skips = $given -contains 'SkipDeleted'
                         }
                     }
                 }
             })
 
-        # A type that is not written out can be any of them.
-        $reused = @($calls | Where-Object { $_.Type -in $lingering -or $_.Type -notmatch '^[A-Z]' })
-        $reused | Should-BeCollection -Count 10
-        @($reused | Where-Object { -not $_.Skips } | ForEach-Object { $_.Place }) | Should-BeCollection @()
+        $calls | Should-BeCollection -Count 20
+        @($calls | Where-Object { -not $_.Skips } | ForEach-Object { $_.Place }) | Should-BeCollection @()
     }
 
     It 'sends every request of a seed step and the teardown of <Provider> in a try with a catch' -ForEach @(

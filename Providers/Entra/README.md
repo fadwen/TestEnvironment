@@ -929,12 +929,16 @@ differently there**:
 
 So a re-seed collides on groups for thirty days, and on users only until Entra has caught up.
 
-A deleted user, group, device or application can still be listed for a while, sometimes for minutes. A seed
-does not reuse one: it asks the recycle bin what was deleted in the last hour, and asks for the other objects
-by id. For about 10 seconds after a deletion those answers can be behind as well, and for some 20 the login of
-a deleted user is refused, so wait half a minute after a teardown before seeding again. `-PurgeRecycleBin` removes the deleted objects permanently,
-which is irreversible and is why it is not the default. Devices, named locations, Conditional Access
-policies and administrative units are not soft-deleted at all.
+A deleted object can still be listed for a while: for up to 10 seconds as a rule, and a user sometimes for
+minutes. A seed does not reuse one. What a teardown of the same session deleted, it knows. For what another
+session deleted, it asks the recycle bin and then for the other objects by id, which covers users, groups,
+devices, applications and administrative units. For about 10 seconds after a deletion those answers can be
+behind as well, and for some 20 the login of a deleted user is refused, so wait half a minute after a teardown
+before seeding again.
+
+`-PurgeRecycleBin` removes the deleted users, groups and applications permanently, which is irreversible and is
+why it is not the default. Administrative units go to the recycle bin as well, but keep no name reserved.
+Devices, named locations and Conditional Access policies are not soft-deleted at all.
 
 The purge only ever touches objects matching the prefix.
 

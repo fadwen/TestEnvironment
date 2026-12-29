@@ -6,9 +6,16 @@ function Select-EntraLiveObject {
     .DESCRIPTION
         Entra goes on listing an object for a while after it was deleted, for some seconds as a rule and
         sometimes for minutes. A seed step that reuses such an object ends without an error, and the object
-        is gone. This asks Graph about each listed object in another way, and passes on those that exist.
+        is gone. This passes on the listed objects that exist.
 
-        Three answers decide, the cheap ones first, because a seed lists a few hundred users several times:
+        What a teardown of this session deleted in the last 10 minutes is left out without asking, because for
+        some 10 seconds after a deletion every read can answer as if nothing had happened. After that time an
+        object with the id is one that somebody restored.
+
+        What another session deleted has to be asked for. Named locations, Conditional Access policies, roles,
+        role eligibilities and authentication strengths are not: a teardown deletes them early, and they leave
+        the listing within some 10 seconds. For the others three answers decide, the cheap ones first, because
+        a seed lists a few hundred users several times:
 
         1. The recycle bin, for what was deleted in the last hour. What is in it is deleted, whatever
            another copy of the directory still says. Devices have no recycle bin.
@@ -19,8 +26,6 @@ function Select-EntraLiveObject {
 
         A read that is refused, or that fails in another way, does not show that an object is gone. The
         object is passed on as it was listed, and a warning says why it could not be checked.
-
-        For some 10 seconds after a deletion all three can still answer as if nothing had happened.
 
     .PARAMETER InputObject
         The listed objects, each with an id
@@ -50,19 +55,40 @@ function Select-EntraLiveObject {
         [object[]]$InputObject,
 
         [Parameter(Mandatory)]
-        [ValidateSet('Users', 'Groups', 'Devices', 'Applications')]
+        [ValidateSet('AdministrativeUnits', 'Users', 'Groups', 'Devices', 'Applications', 'ServicePrincipals',
+            'ConditionalAccessPolicies', 'NamedLocations', 'DirectoryRoles', 'RoleEligibilities',
+            'AuthenticationStrengths')]
         [string]$Type,
 
         [Parameter()]
         [hashtable]$Connection
     )
 
-    if ($InputObject.Count -eq 0) { return }
+    $oldest = [datetime]::UtcNow.AddMinutes(-10)
+    $listed = @(foreach ($object in $InputObject) {
+            $deletedAt = [datetime]::MinValue
+            $isKnown = $script:EntraDeletedObject.TryGetValue([string]$object.id, [ref]$deletedAt)
+            if (-not ($isKnown -and $deletedAt -ge $oldest)) { $object }
+        })
+    if ($listed.Count -lt $InputObject.Count) {
+        Write-Verbose ("$($InputObject.Count - $listed.Count) of the $($InputObject.Count) listed objects of " +
+            "type $Type were deleted by this session")
+    }
+
+    $graphType = @{
+        AdministrativeUnits = 'administrativeUnit'
+        Users = 'user'
+        Groups = 'group'
+        Devices = 'device'
+        Applications = 'application'
+    }[$Type]
+    if ($listed.Count -eq 0 -or -not $graphType) { return $listed }
+
     $activeConnection = $Connection
     if (-not $activeConnection) { $activeConnection = Get-EntraConnection }
-
-    $graphType = @{ Users = 'user'; Groups = 'group'; Devices = 'device'; Applications = 'application' }[$Type]
-    $label = $Type.ToLowerInvariant()
+    $isUnit = $Type -eq 'AdministrativeUnits'
+    $label = if ($isUnit) { 'administrative units' } else { $Type.ToLowerInvariant() }
+    $urlPrefix = if ($isUnit) { '/directory/administrativeUnits' } else { "/$label" }
     $ordinal = [System.StringComparer]::OrdinalIgnoreCase
     $deleted = [System.Collections.Generic.HashSet[string]]::new($ordinal)
 
@@ -87,7 +113,7 @@ function Select-EntraLiveObject {
     }
 
     $alive = [System.Collections.Generic.HashSet[string]]::new($ordinal)
-    $unsettled = @($InputObject | ForEach-Object { [string]$_.id } | Where-Object { -not $deleted.Contains($_) })
+    $unsettled = @($listed | ForEach-Object { [string]$_.id } | Where-Object { -not $deleted.Contains($_) })
     for ($start = 0; $start -lt $unsettled.Count; $start += 1000) {
         $chunk = @($unsettled[$start..([Math]::Min($start + 999, $unsettled.Count - 1))])
         $idArgs = @{
@@ -113,7 +139,8 @@ function Select-EntraLiveObject {
         if ($seconds -gt 0) { Start-Sleep -Seconds $seconds }
 
         $requests = @(foreach ($id in $unsettled) {
-                [PSCustomObject]@{ Reference = $id; Method = 'GET'; Url = "/$label/${id}?`$select=id"; Body = $null }
+                $url = "$urlPrefix/${id}?`$select=id"
+                [PSCustomObject]@{ Reference = $id; Method = 'GET'; Url = $url; Body = $null }
             })
         $refused = [System.Collections.Generic.List[string]]::new()
         foreach ($answer in @(Invoke-EntraBatch -Request $requests -Connection $activeConnection)) {
@@ -130,9 +157,9 @@ function Select-EntraLiveObject {
         }
     }
 
-    $live = @($InputObject | Where-Object { $alive.Contains([string]$_.id) })
-    if ($live.Count -lt $InputObject.Count) {
-        Write-Verbose "$($InputObject.Count - $live.Count) of the $($InputObject.Count) listed $label were deleted"
+    $live = @($listed | Where-Object { $alive.Contains([string]$_.id) })
+    if ($live.Count -lt $listed.Count) {
+        Write-Verbose "$($listed.Count - $live.Count) of the $($listed.Count) listed $label were deleted"
     }
     $live
 }

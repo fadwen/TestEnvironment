@@ -32,8 +32,8 @@
     }
 
     try {
-        $listArgs = @{ Type = 'AuthenticationStrengths'; Connection = $connection; ErrorAction = 'Stop' }
-        $existing = @(Get-EntraSeededObject @listArgs)
+        $listArgs = @{ Type = 'AuthenticationStrengths'; SkipDeleted = $true; Connection = $connection }
+        $existing = @(Get-EntraSeededObject @listArgs -ErrorAction Stop)
     } catch {
         $PSCmdlet.ThrowTerminatingError($_)
     }

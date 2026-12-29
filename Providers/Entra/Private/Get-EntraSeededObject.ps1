@@ -46,11 +46,10 @@
         teardown after the units themselves have been removed.
 
     .PARAMETER SkipDeleted
-        Leaves out the users, groups, devices and applications that Entra still lists although they were
-        deleted, through Select-EntraLiveObject. A seed step passes it, because it reuses what it finds.
-        Teardown, the report and the verifier do not: for them a deleted object does no harm, and an object
-        that is wrongly left out does. It has no effect on the other types, which left the listing at once
-        when it was measured.
+        Leaves out the objects that Entra still lists although they were deleted, through
+        Select-EntraLiveObject. A seed step passes it, because it reuses what it finds. Teardown, the report
+        and the verifier do not: for them a deleted object does no harm, and an object that is wrongly left
+        out does.
 
     .PARAMETER Connection
         Connection to use instead of the module's active one
@@ -157,6 +156,9 @@
             & $claim $candidate 'name+description'
         }
         $result = @($claimed.Values)
+        if ($SkipDeleted) {
+            $result = @(Select-EntraLiveObject -InputObject $result -Type $Type -Connection $activeConnection)
+        }
         Write-Verbose "Found $($result.Count) seeded administrative unit(s)"
         return $result
     }
@@ -473,7 +475,7 @@
     }
 
     $result = @($claimed.Values)
-    if ($SkipDeleted -and $Type -in 'Users', 'Groups', 'Devices', 'Applications') {
+    if ($SkipDeleted) {
         $result = @(Select-EntraLiveObject -InputObject $result -Type $Type -Connection $activeConnection)
     }
     Write-Verbose "Found $($result.Count) seeded object(s) of type $Type"

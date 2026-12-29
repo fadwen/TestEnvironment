@@ -17,6 +17,7 @@ AfterAll {
         Remove-Variable -Scope Script -ErrorAction SilentlyContinue -Name @(
             'TestBin', 'TestById', 'TestAnswer', 'TestListed', 'TestWaited'
         )
+        $script:EntraDeletedObject.Clear()
     }
 }
 
@@ -26,6 +27,7 @@ Describe 'Select-EntraLiveObject' -Tag 'Unit', 'Private', 'Safety' {
     BeforeEach {
         InModuleScope TestEnvironment {
             Mock Get-EntraConnection { @{ TenantId = 'tenant-1' } }
+            $script:EntraDeletedObject.Clear()
             $script:TestListed = @('a', 'b', 'c' | ForEach-Object { [PSCustomObject]@{ id = $_; displayName = "Name $_" } })
             # What each of the three questions is answered with. The last holds one status for each pass.
             $script:TestBin = @()
@@ -82,6 +84,61 @@ Describe 'Select-EntraLiveObject' -Tag 'Unit', 'Private', 'Safety' {
                 Should-Invoke Invoke-EntraRequest -Times 1 -Exactly -ParameterFilter {
                     $Path -eq '/directoryObjects/getByIds' -and ($Body.ids -join ',') -eq 'a,c' -and
                     ($Body.types -join ',') -eq 'application'
+                }
+            }
+        }
+
+        It 'leaves out what this session deleted, although every answer still has it: <Type>' -ForEach @(
+            @{ Type = 'AdministrativeUnits' }
+            @{ Type = 'Users' }
+            @{ Type = 'NamedLocations' }
+            @{ Type = 'DirectoryRoles' }
+        ) {
+            InModuleScope TestEnvironment -Parameters @{ Type = $Type } {
+                param($Type)
+                $script:EntraDeletedObject['B'] = [datetime]::UtcNow
+                # Longer ago than an answer can be behind: it is one that somebody restored.
+                $script:EntraDeletedObject['c'] = [datetime]::UtcNow.AddMinutes(-11)
+
+                $live = @(Select-EntraLiveObject -InputObject $script:TestListed -Type $Type)
+
+                $live.id | Should-BeCollection @('a', 'c')
+            }
+        }
+
+        It 'asks nothing about <Type>, which a teardown deletes early' -ForEach @(
+            @{ Type = 'NamedLocations' }
+            @{ Type = 'ConditionalAccessPolicies' }
+            @{ Type = 'DirectoryRoles' }
+            @{ Type = 'RoleEligibilities' }
+            @{ Type = 'AuthenticationStrengths' }
+        ) {
+            InModuleScope TestEnvironment -Parameters @{ Type = $Type } {
+                param($Type)
+                $live = @(Select-EntraLiveObject -InputObject $script:TestListed -Type $Type)
+
+                $live | Should-BeCollection -Count 3
+                Should-NotInvoke Invoke-EntraRequest
+                Should-NotInvoke Invoke-EntraBatch
+            }
+        }
+
+        It 'asks for an administrative unit under its own type and address' {
+            InModuleScope TestEnvironment {
+                $script:TestById = @('a', 'c')
+                $script:TestAnswer['b'] = @(200)
+
+                $live = @(Select-EntraLiveObject -InputObject $script:TestListed -Type AdministrativeUnits)
+
+                $live | Should-BeCollection -Count 3
+                Should-Invoke Invoke-EntraRequest -Times 1 -Exactly -ParameterFilter {
+                    $Path -eq '/directory/deletedItems/microsoft.graph.administrativeUnit'
+                }
+                Should-Invoke Invoke-EntraRequest -Times 1 -Exactly -ParameterFilter {
+                    ($Body.types -join ',') -eq 'administrativeUnit'
+                }
+                Should-Invoke Invoke-EntraBatch -Times 1 -Exactly -ExclusiveFilter {
+                    $Request[0].Url -eq '/directory/administrativeUnits/b?$select=id'
                 }
             }
         }

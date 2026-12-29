@@ -35,8 +35,8 @@
     # a re-run creates a second copy of every one of them.
     $existingByName = @{}
     try {
-        $listArgs = @{ Type = 'NamedLocations'; Connection = $connection; ErrorAction = 'Stop' }
-        foreach ($location in @(Get-EntraSeededObject @listArgs)) {
+        $listArgs = @{ Type = 'NamedLocations'; SkipDeleted = $true; Connection = $connection }
+        foreach ($location in @(Get-EntraSeededObject @listArgs -ErrorAction Stop)) {
             $existingByName[$location.displayName] = $location
         }
     } catch {

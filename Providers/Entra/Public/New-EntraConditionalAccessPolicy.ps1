@@ -52,9 +52,9 @@
         $locationsByKey = @{}
         # A refused listing ends the step here and below, before anything is created. Taken for an empty one,
         # it would cost a policy its conditions or create a second copy of it.
-        $listArgs = @{ Type = 'NamedLocations'; Connection = $connection; ErrorAction = 'Stop' }
+        $listArgs = @{ Type = 'NamedLocations'; SkipDeleted = $true; Connection = $connection }
         try {
-            $seededLocations = @(Get-EntraSeededObject @listArgs)
+            $seededLocations = @(Get-EntraSeededObject @listArgs -ErrorAction Stop)
         } catch {
             $PSCmdlet.ThrowTerminatingError($_)
         }
@@ -126,7 +126,12 @@
     # creates a second copy of every policy - and a duplicated Conditional Access policy is a
     # worse thing to leave behind than a duplicated group.
     $existingByName = @{}
-    $listArgs = @{ Type = 'ConditionalAccessPolicies'; Connection = $connection; ErrorAction = 'Stop' }
+    $listArgs = @{
+        Type = 'ConditionalAccessPolicies'
+        SkipDeleted = $true
+        Connection = $connection
+        ErrorAction = 'Stop'
+    }
     try {
         foreach ($policy in @(Get-EntraSeededObject @listArgs)) {
             $existingByName[$policy.displayName] = $policy

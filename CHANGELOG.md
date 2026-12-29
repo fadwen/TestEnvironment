@@ -415,11 +415,12 @@ All notable changes to this module are recorded here. Format follows
 
 ### Fixed
 
-- **A seed of Entra no longer reuses an object that was deleted a moment ago.** Entra goes on listing a user,
-  group, device or application for some seconds after it was deleted, sometimes for minutes. A
-  `New-TestEnvironment` soon after a teardown took such an object for one to reuse and ended without an error,
-  and only a verification showed that it was missing. Each step now asks the recycle bin what was deleted in
-  the last hour, and asks for the other objects by id. (#507)
+- **A seed of Entra no longer reuses an object that was deleted a moment ago.** Entra goes on listing an object
+  for some seconds after it was deleted, and a user sometimes for minutes. A `New-TestEnvironment` soon after a
+  teardown took such an object for one to reuse and ended without an error, and only a verification showed that
+  it was missing. A deleted administrative unit left everything after it without a container. A seed now leaves
+  out what a teardown of the same session deleted. For what another session deleted it asks the recycle bin,
+  and then asks for the listed objects by id. (#507)
 
 - **`New-TestEnvironment` on Authentik, FreeIPA and Okta runs every step under `-ErrorAction Stop` and gives its
   result.** The first failed step ended the command, so the steps after it did not run and nothing said what

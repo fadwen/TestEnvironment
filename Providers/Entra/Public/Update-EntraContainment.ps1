@@ -90,7 +90,8 @@
     }
 
     try {
-        $units = @(Get-EntraSeededObject -Type AdministrativeUnits -Connection $connection -ErrorAction Stop)
+        $unitArgs = @{ Type = 'AdministrativeUnits'; SkipDeleted = $true; Connection = $connection }
+        $units = @(Get-EntraSeededObject @unitArgs -ErrorAction Stop)
     } catch {
         $PSCmdlet.ThrowTerminatingError($_)
     }

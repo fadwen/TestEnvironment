@@ -33,8 +33,9 @@
         $definitions = @($definitions | Where-Object { $UnitKey -contains $_.Key })
     }
 
+    $listArgs = @{ Type = 'AdministrativeUnits'; SkipDeleted = $true; Connection = $connection }
     try {
-        $existing = @(Get-EntraSeededObject -Type AdministrativeUnits -Connection $connection -ErrorAction Stop)
+        $existing = @(Get-EntraSeededObject @listArgs -ErrorAction Stop)
     } catch {
         $PSCmdlet.ThrowTerminatingError($_)
     }

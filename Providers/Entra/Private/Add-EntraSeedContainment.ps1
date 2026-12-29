@@ -59,7 +59,12 @@ function Add-EntraSeedContainment {
 
     $unitName = '{0}{1}' -f (Get-EntraSeedMarker -Connection $Connection).Prefix, $Type
     try {
-        $unitArgs = @{ Type = 'AdministrativeUnits'; Connection = $Connection; ErrorAction = 'Stop' }
+        $unitArgs = @{
+            Type = 'AdministrativeUnits'
+            SkipDeleted = $true
+            Connection = $Connection
+            ErrorAction = 'Stop'
+        }
         $unit = @(Get-EntraSeededObject @unitArgs) |
             Where-Object { $_.displayName -eq $unitName } | Select-Object -First 1
 

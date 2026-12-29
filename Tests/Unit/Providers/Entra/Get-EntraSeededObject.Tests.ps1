@@ -177,14 +177,18 @@ Describe 'Get-EntraSeededObject' -Tag 'Unit', 'Safety' {
             }
 
             It 'asks which <Type> were deleted only under -SkipDeleted, and gives those that exist' -ForEach @(
-                @{ Type = 'Devices'; Selects = $true }
-                @{ Type = 'ConditionalAccessPolicies'; Selects = $false }
+                @{ Type = 'Devices' }
+                @{ Type = 'ConditionalAccessPolicies' }
+                @{ Type = 'AdministrativeUnits' }
             ) {
-                InModuleScope TestEnvironment -Parameters @{ Type = $Type; Selects = $Selects } {
-                    param($Type, $Selects)
+                InModuleScope TestEnvironment -Parameters @{ Type = $Type } {
+                    param($Type)
                     $script:Fallback = @('kept', 'deleted' | ForEach-Object {
-                            [PSCustomObject]@{ id = $_; displayName = "ENTRALAB-$_" }
+                            [PSCustomObject]@{
+                                id = $_; displayName = "ENTRALAB-$_"; description = '[ENTRALAB-seed]'
+                            }
                         })
+                    if ($Type -eq 'AdministrativeUnits') { $script:Units = $script:Fallback }
                     Mock Select-EntraLiveObject { $InputObject | Where-Object { $_.id -eq 'kept' } }
 
                     $listArgs = @{ Type = $Type; Connection = $script:TestConnection }
@@ -192,8 +196,11 @@ Describe 'Get-EntraSeededObject' -Tag 'Unit', 'Safety' {
                     Should-NotInvoke Select-EntraLiveObject
 
                     $live = @(Get-EntraSeededObject @listArgs -SkipDeleted)
-                    $live | Should-BeCollection -Count (2 - [int]$Selects)
-                    Should-Invoke Select-EntraLiveObject -Times ([int]$Selects) -Exactly
+                    $live.id | Should-BeCollection @('kept')
+                    $expectedType = $Type
+                    Should-Invoke Select-EntraLiveObject -Times 1 -Exactly -ExclusiveFilter {
+                        $Type -eq $expectedType
+                    }
                 }
             }
 
