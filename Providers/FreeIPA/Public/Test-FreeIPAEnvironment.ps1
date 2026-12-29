@@ -256,10 +256,14 @@ function Test-FreeIPAEnvironment {
         }
         $checks.Add((New-TestEnvironmentCheck -Name 'Group manager groups' @managers))
         $managers = @{
-            Expected = @(& $expectedManager $hostgroupRows 'ManagerUsers') +
-                @(& $expectedManager $hostgroupRows 'ManagerGroups')
-            Found = @(& $foundManager $hostgroups 'membermanager_user') +
-                @(& $foundManager $hostgroups 'membermanager_group')
+            Expected = @(
+                & $expectedManager $hostgroupRows 'ManagerUsers'
+                & $expectedManager $hostgroupRows 'ManagerGroups'
+            )
+            Found = @(
+                & $foundManager $hostgroups 'membermanager_user'
+                & $foundManager $hostgroups 'membermanager_group'
+            )
             IgnoreCase = $true
             MissingOnly = $true
         }
