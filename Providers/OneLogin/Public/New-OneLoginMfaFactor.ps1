@@ -27,8 +27,15 @@ function New-OneLoginMfaFactor {
 
     # Proved seeded people only. A factor is enrolled on nobody else, and only ever already verified,
     # so no code is sent anywhere - and a seeded address is at the lab domain, which cannot receive.
-    $seededByLogin = @{}
-    foreach ($user in @(Get-OneLoginSeededObject -Type Users -Connection $connection)) { $seededByLogin[([string]$user.username).ToLowerInvariant()] = $user }
+    $listArgs = @{ Connection = $connection; ErrorAction = 'Stop' }
+    try {
+        $seededByLogin = @{}
+        foreach ($user in @(Get-OneLoginSeededObject -Type Users @listArgs)) {
+            $seededByLogin[([string]$user.username).ToLowerInvariant()] = $user
+        }
+    } catch {
+        $PSCmdlet.ThrowTerminatingError($_)
+    }
 
     $enrolled = [System.Collections.Generic.List[object]]::new()
     $existing = [System.Collections.Generic.List[object]]::new()
@@ -48,14 +55,25 @@ function New-OneLoginMfaFactor {
 
         # Which factors the account offers this person. The seed does not turn a factor on: that is an
         # account-wide setting, and changing it would change what every real person is offered.
-        $available = @(Invoke-OneLoginRequest -Method GET -Path "mfa/users/$($user.id)/factors" -Connection $connection | ForEach-Object { $_ } | Where-Object { $null -ne $_ })
+        # Read together with what the person has already, so that a refused read enrols nobody twice.
+        $mfaPath = "mfa/users/$($user.id)"
+        try {
+            $available = @(Invoke-OneLoginRequest -Method GET -Path "$mfaPath/factors" @listArgs |
+                    ForEach-Object { $_ } | Where-Object { $null -ne $_ })
+            $devices = @(Invoke-OneLoginRequest -Method GET -Path "$mfaPath/devices" @listArgs |
+                    ForEach-Object { $_ } | Where-Object { $null -ne $_ })
+        } catch {
+            $message = "Could not read the factors of $login, so none was enrolled: $($_.Exception.Message)"
+            $errors.Add($message)
+            Write-Warning $message
+            continue
+        }
         $factor = @($available | Where-Object { ([string]$_.name -like "*$($row.Mfa)*") -or ([string]$_.auth_factor_name -like "*$($row.Mfa)*") }) | Select-Object -First 1
         if (-not $factor) {
             $skipped.Add(("{0}: the account offers no {1} factor. Enable OneLogin {1} under Authentication Factors, and allow it in the user's policy, to seed it." -f $login, $row.Mfa))
             continue
         }
 
-        $devices = @(Invoke-OneLoginRequest -Method GET -Path "mfa/users/$($user.id)/devices" -Connection $connection | ForEach-Object { $_ } | Where-Object { $null -ne $_ })
         if (@($devices | Where-Object { ([string]$_.auth_factor_name -like "*$($row.Mfa)*") -or ([string]$_.type_display_name -like "*$($row.Mfa)*") })) {
             $existing.Add([PSCustomObject]@{ Key = $row.Key; Username = $login; Factor = $row.Mfa })
             continue

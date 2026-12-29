@@ -58,16 +58,21 @@ function New-AuthentikPolicy {
         Errors = [System.Collections.Generic.List[string]]::new()
     }
 
-    $existingByName = @{}
-    foreach ($existing in (Get-AuthentikSeededObject -Type Policies -Connection $connection)) {
-        $existingByName[[string]$existing.name] = $existing
-    }
-
-    $targetBySlug = @{}
-    if (-not $SkipBinding) {
-        foreach ($application in (Get-AuthentikSeededObject -Type Applications -Connection $connection)) {
-            $targetBySlug[[string]$application.slug] = [string]$application.pbm_uuid
+    $listArgs = @{ Connection = $connection; ErrorAction = 'Stop' }
+    try {
+        $existingByName = @{}
+        foreach ($existing in (Get-AuthentikSeededObject -Type Policies @listArgs)) {
+            $existingByName[[string]$existing.name] = $existing
         }
+
+        $targetBySlug = @{}
+        if (-not $SkipBinding) {
+            foreach ($application in (Get-AuthentikSeededObject -Type Applications @listArgs)) {
+                $targetBySlug[[string]$application.slug] = [string]$application.pbm_uuid
+            }
+        }
+    } catch {
+        $PSCmdlet.ThrowTerminatingError($_)
     }
 
     $policies = [System.Collections.Generic.List[object]]::new()

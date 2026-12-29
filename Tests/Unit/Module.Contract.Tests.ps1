@@ -4012,21 +4012,98 @@ Contoso.Files\Get-Content -Path $eleven
         $found | Should-BeCollection -Count ([int]$Refused)
     }
 
-    It 'ends an Entra seed step whose listing of what exists was refused' {
-        # Entra does not require a display name to be unique, so a step that takes a refused listing for an
-        # empty tenant creates everything again. The other providers and the reading commands are #480.
+    It 'ends a seed step of <Provider> whose listing of what exists was refused' -ForEach @(
+        @{ Provider = 'Authentik'; Listing = @('Get-AuthentikSeededObject'); Step = 13 }
+        @{ Provider = 'Entra'; Listing = @('Get-EntraSeededObject'); Step = 13 }
+        @{ Provider = 'FreeIPA'; Listing = @('Get-FreeIPASeededObject'); Step = 18 }
+        @{
+            Provider = 'Okta'
+            Listing = 'Get-OktaSeededApp', 'Get-OktaSeededGroup', 'Get-OktaSeededObject', 'Get-OktaSeededUser'
+            Step = 6
+        }
+        @{ Provider = 'OneLogin'; Listing = @('Get-OneLoginSeededObject'); Step = 11 }
+        # PingOne's steps list by a request of their own, which the test below covers.
+        @{ Provider = 'PingOne'; Listing = @('Get-PingOneSeededObject'); Step = 0 }
+    ) {
+        # A step that takes a refused listing for an empty service creates everything again where a name may
+        # be used twice, and is refused object by object, or refers to nothing, where it may not.
         $steps = @($script:ModuleSource | Where-Object {
-                $_.Path -match '^Providers.Entra.(Public.(New|Set|Update)|Private.Add)-' })
-        $listing = 'Get-EntraSeededObject'
-        @($steps | Where-Object { $_.Ast.Extent.Text.Contains($listing) }).Count | Should-BeGreaterThan 12
+                $_.Path -match "^Providers.$Provider.(Public.(New|Set|Update)|Private.Add)-" })
+        $listingSteps = @($steps | Where-Object {
+                $text = $_.Ast.Extent.Text
+                @($Listing | Where-Object { $text.Contains($_) }).Count -gt 0
+            })
+        $listingSteps.Count | Should-BeGreaterThanOrEqual $Step
 
         $offending = @(
             foreach ($source in $steps) {
-                foreach ($line in Get-TestUnguardedCall -Ast $source.Ast -Name $listing) {
-                    '{0}:{1}' -f $source.Path, $line
+                foreach ($name in $Listing) {
+                    foreach ($line in Get-TestUnguardedCall -Ast $source.Ast -Name $name) {
+                        '{0}:{1}' -f $source.Path, $line
+                    }
                 }
             }
         )
+
+        $offending | Should-BeCollection @()
+    }
+
+    It 'sends every request of a seed step of <Provider> in a try with a catch' -ForEach @(
+        # Add-FreeIPAMember, which has no try of its own, is a request to the steps that call it.
+        @{ Provider = 'Authentik'; Step = 13 }
+        @{ Provider = 'Entra'; Step = 10 }
+        @{ Provider = 'FreeIPA'; Step = 15 }
+        @{ Provider = 'Okta'; Step = 10 }
+        @{ Provider = 'OneLogin'; Step = 12 }
+        @{ Provider = 'PingOne'; Step = 6 }
+    ) {
+        # The request functions raise a failure with throw, and only a try up the stack stops a caller's
+        # SilentlyContinue from stepping over it. Then a read has no answer, and what follows takes that
+        # for nothing there.
+        $request = "Invoke-${Provider}Request"
+        $steps = @($script:ModuleSource | Where-Object {
+                $_.Path -match "^Providers.$Provider.(Public.(New|Set|Update)|Private.Add)-" -and
+                $_.Path -notmatch 'Add-FreeIPAMember' })
+        @($steps | Where-Object { $_.Ast.Extent.Text.Contains($request) }).Count |
+            Should-BeGreaterThanOrEqual $Step
+
+        $offending = @(
+            foreach ($source in $steps) {
+                foreach ($name in $request, 'Add-FreeIPAMember') {
+                    foreach ($line in Get-TestUnguardedCall -Ast $source.Ast -Name $name -AnyPreference) {
+                        '{0}:{1}' -f $source.Path, $line
+                    }
+                }
+            }
+        )
+
+        $offending | Should-BeCollection @()
+    }
+
+    It 'takes the answer of a provider command that only reads in a try with a catch: <Command>' -ForEach @(
+        @{ Command = 'Compare-TestEnvironment'; Call = 1 }
+        @{ Command = 'Get-TestEnvironmentReport'; Call = 1 }
+        @{ Command = 'Repair-TestEnvironment'; Call = 1 }
+        @{ Command = 'Test-TestEnvironment'; Call = 2 }
+    ) {
+        # The provider commands behind these read without a try of their own, so the one here is what makes
+        # a refused read end them.
+        $source = @($script:ModuleSource | Where-Object { $_.Path -match "^Public.$Command\.ps1$" })
+        $source | Should-BeCollection -Count 1
+        $language = 'System.Management.Automation.Language'
+        $calls = @($source[0].Ast.FindAll({
+                    param($node)
+                    $node -is "$language.CommandAst" -and $node.InvocationOperator -eq 'Ampersand' -and
+                    $node.CommandElements[0].Extent.Text -in '$target', '$verify', '$reader'
+                }, $true) | Where-Object {
+                # Invoke-TestResultCall has the try around the block that it is given.
+                $holder = (Get-TestEnclosingScriptBlock -Ast $_).Parent.Parent
+                $holder -isnot "$language.CommandAst" -or
+                $holder.GetCommandName() -ne 'Invoke-TestResultCall'
+            })
+        $calls | Should-BeCollection -Count $Call
+
+        $offending = @($calls | Where-Object { -not (Test-TestCaughtNode -Node $_ -Root $source[0].Ast) })
 
         $offending | Should-BeCollection @()
     }
@@ -4044,6 +4121,11 @@ Contoso.Files\Get-Content -Path $eleven
         @{ Source = 'try { Get-Listing -ErrorAction Stop } finally { }'; Refused = $true }
         @{ Source = 'try { try { Get-Listing -ErrorAction Stop } finally { } } catch { }'; Refused = $false }
         @{ Source = 'try { $b = { Get-Listing -ErrorAction Stop } } catch { }; & $b'; Refused = $true }
+        @{ Source = '$b = { Get-Listing -ErrorAction Stop }; try { & $b } catch { }'; Refused = $false }
+        @{ Source = '$b = { Get-Listing -ErrorAction Stop }; try { & $b } catch { }; & $b'; Refused = $true }
+        @{ Source = '$b = { Get-Listing -ErrorAction Stop }; try { Invoke-Other $b } catch { }'; Refused = $true }
+        @{ Source = '$b = { Get-Listing -ErrorAction Stop }'; Refused = $true }
+        @{ Source = 'Invoke-TestParallel -Process { Get-Listing -ErrorAction Stop }'; Refused = $false }
         @{ Source = 'try { function Get-A { Get-Listing -ErrorAction Stop } } catch { }'; Refused = $true }
         @{ Source = 'try { & { Get-Listing -ErrorAction Stop } } catch { }'; Refused = $false }
         @{ Source = 'try { 1 | ForEach-Object { Get-Listing -ErrorAction Stop } } catch { }'; Refused = $false }

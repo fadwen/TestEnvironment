@@ -33,20 +33,33 @@ function New-OneLoginPolicy {
 
     # Groups the seed may attach a policy to: its own, or an empty one of its names. A policy is never
     # attached to a group holding anybody else, because it would then govern how they sign in.
-    $ownedUserId = @(Get-OneLoginSeededObject -Type Users -Connection $connection | ForEach-Object { [string]$_.id })
-    $groupByName = @{}
-    foreach ($group in @(Get-OneLoginSeededObject -Type Groups -AllowEmpty -OwnedUserId $ownedUserId -Connection $connection)) {
-        $groupByName[[string]$group.name] = $group
-    }
-    $usableGroupId = @($groupByName.Values | ForEach-Object { [string]$_.id })
+    $listArgs = @{ Connection = $connection; ErrorAction = 'Stop' }
+    try {
+        $ownedUserId = @(Get-OneLoginSeededObject -Type Users @listArgs | ForEach-Object { [string]$_.id })
+        $groupByName = @{}
+        $groupArgs = @{ Type = 'Groups'; AllowEmpty = $true; OwnedUserId = $ownedUserId }
+        foreach ($group in @(Get-OneLoginSeededObject @groupArgs @listArgs)) {
+            $groupByName[[string]$group.name] = $group
+        }
+        $usableGroupId = @($groupByName.Values | ForEach-Object { [string]$_.id })
 
-    $byName = @{}
-    foreach ($policy in @(Invoke-OneLoginRequest -Method GET -Path 'policies' -Connection $connection | ForEach-Object { $_ } | Where-Object { $null -ne $_ })) {
-        $byName[[string]$policy.name] = $policy
-    }
-    $usable = @{}
-    foreach ($policy in @(Get-OneLoginSeededObject -Type Policies -AllowEmpty -OwnedUserId $ownedUserId -OwnedGroupId $usableGroupId -Connection $connection)) {
-        $usable[[string]$policy.id] = $true
+        $byName = @{}
+        foreach ($policy in @(Invoke-OneLoginRequest -Method GET -Path 'policies' @listArgs |
+                    ForEach-Object { $_ } | Where-Object { $null -ne $_ })) {
+            $byName[[string]$policy.name] = $policy
+        }
+        $usable = @{}
+        $policyArgs = @{
+            Type = 'Policies'
+            AllowEmpty = $true
+            OwnedUserId = $ownedUserId
+            OwnedGroupId = $usableGroupId
+        }
+        foreach ($policy in @(Get-OneLoginSeededObject @policyArgs @listArgs)) {
+            $usable[[string]$policy.id] = $true
+        }
+    } catch {
+        $PSCmdlet.ThrowTerminatingError($_)
     }
 
     # The settings the data can carry, by column and by OneLogin field. Nothing else about a policy
@@ -90,9 +103,21 @@ function New-OneLoginPolicy {
             $reused.Add([PSCustomObject]@{ Key = $row.Key; Name = $name; Id = $policy.id })
 
             # Put its settings back as the data describes.
-            $current = Invoke-OneLoginRequest -Method GET -Path "policies/$($policy.id)" -Connection $connection
             $change = [ordered]@{}
-            foreach ($field in $settings.Keys) { if ([string]$current.$field -ne [string]$settings[$field]) { $change[$field] = $settings[$field] } }
+            try {
+                $current = Invoke-OneLoginRequest -Method GET -Path "policies/$($policy.id)" @listArgs
+                foreach ($field in $settings.Keys) {
+                    if ([string]$current.$field -ne [string]$settings[$field]) {
+                        $change[$field] = $settings[$field]
+                    }
+                }
+            } catch {
+                # What it holds is not known, so nothing of it is changed. Its groups are still judged.
+                $message = ("Could not read the settings of policy ${name}, so they were not put back: " +
+                    $_.Exception.Message)
+                $errors.Add($message)
+                Write-Warning $message
+            }
             if ($change.Count -gt 0 -and $PSCmdlet.ShouldProcess($name, ('Update OneLogin policy ({0})' -f (@($change.Keys) -join ', ')))) {
                 try {
                     $null = Invoke-OneLoginRequest -Method PUT -Path "policies/$($policy.id)" -Body $change -Connection $connection

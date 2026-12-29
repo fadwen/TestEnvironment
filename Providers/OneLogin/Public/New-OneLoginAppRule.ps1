@@ -38,10 +38,19 @@ function New-OneLoginAppRule {
     # A rule goes on a proved seeded app and names a role the seed may use. A rule naming somebody
     # else's role would hand their holders a claim on a seeded app; one on somebody else's app would
     # change what that app gives its real users.
-    $appByName = @{}
-    foreach ($app in @(Get-OneLoginSeededObject -Type Apps -Connection $connection)) { $appByName[[string]$app.name] = $app }
-    $roleByName = @{}
-    foreach ($role in @(Get-OneLoginSeededObject -Type Roles -AllowEmpty -Connection $connection)) { $roleByName[[string]$role.name] = $role }
+    $listArgs = @{ Connection = $connection; ErrorAction = 'Stop' }
+    try {
+        $appByName = @{}
+        foreach ($app in @(Get-OneLoginSeededObject -Type Apps @listArgs)) {
+            $appByName[[string]$app.name] = $app
+        }
+        $roleByName = @{}
+        foreach ($role in @(Get-OneLoginSeededObject -Type Roles -AllowEmpty @listArgs)) {
+            $roleByName[[string]$role.name] = $role
+        }
+    } catch {
+        $PSCmdlet.ThrowTerminatingError($_)
+    }
 
     $created = [System.Collections.Generic.List[object]]::new()
     $reused = [System.Collections.Generic.List[object]]::new()
@@ -74,10 +83,21 @@ function New-OneLoginAppRule {
 
         if ($app -and -not $rulesByApp.ContainsKey([string]$app.id)) {
             $rules = @{}
-            foreach ($query in @($null, @{ enabled = 'false' })) {
-                $arguments = @{ Method = 'GET'; Path = "apps/$($app.id)/rules"; Connection = $connection }
-                if ($query) { $arguments['Query'] = $query }
-                foreach ($rule in @(Invoke-OneLoginRequest @arguments | ForEach-Object { $_ } | Where-Object { $null -ne $_ })) { $rules[[string]$rule.name] = $rule }
+            try {
+                foreach ($query in @($null, @{ enabled = 'false' })) {
+                    $arguments = @{ Method = 'GET'; Path = "apps/$($app.id)/rules" }
+                    if ($query) { $arguments['Query'] = $query }
+                    foreach ($rule in @(Invoke-OneLoginRequest @arguments @listArgs | ForEach-Object { $_ } |
+                                Where-Object { $null -ne $_ })) {
+                        $rules[[string]$rule.name] = $rule
+                    }
+                }
+            } catch {
+                $message = ("Could not read the rules of $($app.name), so app rule $name was not created: " +
+                    $_.Exception.Message)
+                $errors.Add($message)
+                Write-Warning $message
+                continue
             }
             $rulesByApp[[string]$app.id] = $rules
         }

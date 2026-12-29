@@ -34,7 +34,18 @@
         Errors = [System.Collections.Generic.List[string]]::new()
     }
 
-    $existingZones = @(Invoke-OktaRequest -Method GET -Path '/api/v1/zones' -Query @{ limit = 200 } -Paginate)
+    try {
+        $requestArgs = @{
+            Method = 'GET'
+            Path = '/api/v1/zones'
+            Query = @{ limit = 200 }
+            Paginate = $true
+            ErrorAction = 'Stop'
+        }
+        $existingZones = @(Invoke-OktaRequest @requestArgs)
+    } catch {
+        $PSCmdlet.ThrowTerminatingError($_)
+    }
     $zones = [System.Collections.Generic.List[object]]::new()
 
     foreach ($row in $rows) {

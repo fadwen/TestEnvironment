@@ -41,12 +41,21 @@
 
     # One listing up front rather than a lookup per member. Membership is expressed as logins
     # in the CSV and ids in the API, and at eight users the whole mapping costs one call.
-    $userIdByLogin = @{}
-    if (-not $SkipMemberAssignment) {
-        $seeded = @(Get-OktaSeededUser -Prefix $connection.Prefix -EmailDomain $connection.EmailDomain)
-        foreach ($user in $seeded) {
-            $userIdByLogin[$user.profile.login] = $user.id
+    try {
+        $userIdByLogin = @{}
+        if (-not $SkipMemberAssignment) {
+            $userArgs = @{
+                Prefix = $connection.Prefix
+                EmailDomain = $connection.EmailDomain
+                ErrorAction = 'Stop'
+            }
+            $seeded = @(Get-OktaSeededUser @userArgs)
+            foreach ($user in $seeded) {
+                $userIdByLogin[$user.profile.login] = $user.id
+            }
         }
+    } catch {
+        $PSCmdlet.ThrowTerminatingError($_)
     }
 
     $groups = [System.Collections.Generic.List[object]]::new()

@@ -27,12 +27,19 @@ function New-OneLoginGroup {
     $rows = @(Import-Csv -LiteralPath (Join-Path -Path (Get-OneLoginDataPath) -ChildPath 'OneLoginGroups.csv') -Encoding UTF8)
     if ($Key) { $rows = @($rows | Where-Object { $Key -contains $_.Key }) }
 
-    $byName = @{}
-    foreach ($group in @(Invoke-OneLoginRequest -Method GET -Path 'groups' -Paginate -Connection $connection)) {
-        if ($null -ne $group -and $group.name) { $byName[[string]$group.name] = $group }
+    $listArgs = @{ Connection = $connection; ErrorAction = 'Stop' }
+    try {
+        $byName = @{}
+        foreach ($group in @(Invoke-OneLoginRequest -Method GET -Path 'groups' -Paginate @listArgs)) {
+            if ($null -ne $group -and $group.name) { $byName[[string]$group.name] = $group }
+        }
+        $usable = @{}
+        foreach ($group in @(Get-OneLoginSeededObject -Type Groups -AllowEmpty @listArgs)) {
+            $usable[[string]$group.id] = $true
+        }
+    } catch {
+        $PSCmdlet.ThrowTerminatingError($_)
     }
-    $usable = @{}
-    foreach ($group in @(Get-OneLoginSeededObject -Type Groups -AllowEmpty -Connection $connection)) { $usable[[string]$group.id] = $true }
 
     $created = [System.Collections.Generic.List[object]]::new()
     $reused = [System.Collections.Generic.List[object]]::new()

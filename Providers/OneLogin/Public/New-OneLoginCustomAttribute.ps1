@@ -20,9 +20,15 @@ function New-OneLoginCustomAttribute {
     $rows = @(Import-Csv -LiteralPath (Join-Path -Path (Get-OneLoginDataPath) -ChildPath 'OneLoginCustomAttributes.csv') -Encoding UTF8)
     if ($Shortname) { $rows = @($rows | Where-Object { $Shortname -contains $_.Shortname }) }
 
-    $existing = @{}
-    foreach ($field in @(Invoke-OneLoginRequest -Method GET -Path 'users/custom_attributes' -Connection $connection | ForEach-Object { $_ })) {
-        if ($null -ne $field -and $field.shortname) { $existing[[string]$field.shortname] = $field }
+    $listArgs = @{ Connection = $connection; ErrorAction = 'Stop' }
+    try {
+        $existing = @{}
+        foreach ($field in @(Invoke-OneLoginRequest -Method GET -Path 'users/custom_attributes' @listArgs |
+                    ForEach-Object { $_ })) {
+            if ($null -ne $field -and $field.shortname) { $existing[[string]$field.shortname] = $field }
+        }
+    } catch {
+        $PSCmdlet.ThrowTerminatingError($_)
     }
 
     $created = [System.Collections.Generic.List[object]]::new()

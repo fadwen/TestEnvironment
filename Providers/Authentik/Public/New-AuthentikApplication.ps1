@@ -48,13 +48,18 @@ function New-AuthentikApplication {
         $value -replace [regex]::Escape($script:AuthentikDefaultSeedDomain), $connection.EmailDomain
     }
 
-    $existingBySlug = @{}
-    foreach ($existing in (Get-AuthentikSeededObject -Type Applications -Connection $connection)) {
-        $existingBySlug[[string]$existing.slug] = $existing
-    }
-    $existingProviderByName = @{}
-    foreach ($existing in (Get-AuthentikSeededObject -Type Providers -Connection $connection)) {
-        $existingProviderByName[[string]$existing.name] = $existing
+    $listArgs = @{ Connection = $connection; ErrorAction = 'Stop' }
+    try {
+        $existingBySlug = @{}
+        foreach ($existing in (Get-AuthentikSeededObject -Type Applications @listArgs)) {
+            $existingBySlug[[string]$existing.slug] = $existing
+        }
+        $existingProviderByName = @{}
+        foreach ($existing in (Get-AuthentikSeededObject -Type Providers @listArgs)) {
+            $existingProviderByName[[string]$existing.name] = $existing
+        }
+    } catch {
+        $PSCmdlet.ThrowTerminatingError($_)
     }
 
     $applications = [System.Collections.Generic.List[object]]::new()

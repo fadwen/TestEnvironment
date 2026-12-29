@@ -97,10 +97,12 @@ after a seed, use -Wait as in the next example.
 ### Example 2: Gates a pipeline on the estate matching the data
 
 ```powershell
+$ErrorActionPreference = 'Stop'
 if (-not (Test-TestEnvironment -Wait -Quiet).Passed) { throw 'The seed does not match the data.' }
 ```
 
-Output: Nothing on the console; the result object alone.
+Output: Nothing on the console; the result object alone. The first line makes the script end as well when
+the directory refuses a read, because there is then an error and no verdict.
 
 Use case: A pipeline that seeds and then runs a test suite should stop when the seed is incomplete,
 rather than let the suite fail on a missing user. -Wait keeps it from stopping because Entra does not
@@ -163,6 +165,10 @@ Provider, Target, VerifiedOn, Checks, Failed and Passed. Passed is $true when ev
 a verdict passed.
 
 ## NOTES
+
+A read that is refused, and without which nothing can be judged, ends the command with a terminating error and
+no result, whatever -ErrorAction says. A script goes on after it unless it sets `$ErrorActionPreference` to
+`Stop` or makes the call in a `try`.
 
 Author: Jeffrey Stuhr
 Blog: https://www.techbyjeff.net

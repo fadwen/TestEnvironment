@@ -37,16 +37,21 @@ function New-AuthentikEntitlement {
         Errors = [System.Collections.Generic.List[string]]::new()
     }
 
-    $applicationBySlug = @{}
-    foreach ($application in (Get-AuthentikSeededObject -Type Applications -Connection $connection)) {
-        $applicationBySlug[[string]$application.slug] = $application
-    }
-
-    $existingByKey = @{}
-    foreach ($existing in (Get-AuthentikSeededObject -Type Entitlements -Connection $connection)) {
-        if ($existing.attributes.PSObject.Properties['labKey']) {
-            $existingByKey[[string]$existing.attributes.labKey] = $existing
+    $listArgs = @{ Connection = $connection; ErrorAction = 'Stop' }
+    try {
+        $applicationBySlug = @{}
+        foreach ($application in (Get-AuthentikSeededObject -Type Applications @listArgs)) {
+            $applicationBySlug[[string]$application.slug] = $application
         }
+
+        $existingByKey = @{}
+        foreach ($existing in (Get-AuthentikSeededObject -Type Entitlements @listArgs)) {
+            if ($existing.attributes.PSObject.Properties['labKey']) {
+                $existingByKey[[string]$existing.attributes.labKey] = $existing
+            }
+        }
+    } catch {
+        $PSCmdlet.ThrowTerminatingError($_)
     }
 
     $entitlements = [System.Collections.Generic.List[object]]::new()

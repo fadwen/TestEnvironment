@@ -35,8 +35,15 @@ function New-FreeIPACertMapRule {
         Errors = [System.Collections.Generic.List[string]]::new()
     }
 
-    $existing = @{}
-    foreach ($entry in (Get-FreeIPASeededObject -Type CertMapRules -Connection $connection)) { $existing[[string](@($entry.cn)[0])] = $entry }
+    $listArgs = @{ Connection = $connection; ErrorAction = 'Stop' }
+    try {
+        $existing = @{}
+        foreach ($entry in (Get-FreeIPASeededObject -Type CertMapRules @listArgs)) {
+            $existing[[string](@($entry.cn)[0])] = $entry
+        }
+    } catch {
+        $PSCmdlet.ThrowTerminatingError($_)
+    }
 
     # The seed domain appears in a match rule escaped for a regular expression, so the
     # realm's domain goes in escaped the same way; {realm} is the realm's own name, for the

@@ -151,6 +151,28 @@ Describe 'New-PingOneApplication' -Tag 'Unit', 'Public', 'Safety' {
             }
         }
 
+        It 'grants an application nothing on a resource whose scopes it could not read' {
+            InModuleScope TestEnvironment {
+                Mock Invoke-PingOneRequest -ParameterFilter {
+                    $Method -eq 'GET' -and $Path -eq 'resources/r-orders/scopes'
+                } { throw 'PingOne refused the read.' }
+
+                $quiet = @{ WarningVariable = 'warned'; WarningAction = 'SilentlyContinue' }
+                $result = New-PingOneApplication -PassThru -Confirm:$false @quiet
+
+                @($warned | ForEach-Object { "$_" }) | Should-BeCollection @($result.Errors)
+                # Without the word of the read, each scope would be reported as missing.
+                $result.Errors | Should-All {
+                    $_ -like 'Could not read the scopes of ZZ-TEST-Orders API*refused the read.'
+                }
+                $script:Grants.Count | Should-BeGreaterThan 0
+                Should-NotInvoke Invoke-PingOneRequest -ParameterFilter {
+                    $Method -eq 'POST' -and $Path -like 'applications/*/grants' -and
+                    $Body.resource.id -eq 'r-orders'
+                }
+            }
+        }
+
         It 'creates nothing under -WhatIf' {
             InModuleScope TestEnvironment {
                 $null = New-PingOneApplication -WhatIf

@@ -27,13 +27,23 @@ function New-OktaLinkedObject {
         Errors = [System.Collections.Generic.List[string]]::new()
     }
 
-    $userIdByLogin = @{}
-    if (-not $SkipLinks) {
-        $seeded = @(Get-OktaSeededUser -Prefix $connection.Prefix -EmailDomain $connection.EmailDomain)
-        foreach ($user in $seeded) { $userIdByLogin[$user.profile.login] = $user.id }
-    }
+    try {
+        $userIdByLogin = @{}
+        if (-not $SkipLinks) {
+            $userArgs = @{
+                Prefix = $connection.Prefix
+                EmailDomain = $connection.EmailDomain
+                ErrorAction = 'Stop'
+            }
+            $seeded = @(Get-OktaSeededUser @userArgs)
+            foreach ($user in $seeded) { $userIdByLogin[$user.profile.login] = $user.id }
+        }
 
-    $existing = @(Invoke-OktaRequest -Method GET -Path '/api/v1/meta/schemas/user/linkedObjects')
+        $linkPath = '/api/v1/meta/schemas/user/linkedObjects'
+        $existing = @(Invoke-OktaRequest -Method GET -Path $linkPath -ErrorAction Stop)
+    } catch {
+        $PSCmdlet.ThrowTerminatingError($_)
+    }
     $definitions = [System.Collections.Generic.List[object]]::new()
 
     foreach ($row in $rows) {

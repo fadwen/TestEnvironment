@@ -75,11 +75,15 @@
 
     # Resolved once. A user's type can only be set at creation, so a row naming a type that
     # does not exist is worth failing loudly on rather than silently creating a default user.
-    $userTypeIdByKey = @{}
-    if (@($rows | Where-Object { $_.PSObject.Properties['OktaUserType'] -and $_.OktaUserType })) {
-        foreach ($type in (Get-OktaSeededObject -Type UserTypes -Connection $connection)) {
-            $userTypeIdByKey[$type.name] = $type.id
+    try {
+        $userTypeIdByKey = @{}
+        if (@($rows | Where-Object { $_.PSObject.Properties['OktaUserType'] -and $_.OktaUserType })) {
+            foreach ($type in (Get-OktaSeededObject -Type UserTypes -Connection $connection -ErrorAction Stop)) {
+                $userTypeIdByKey[$type.name] = $type.id
+            }
         }
+    } catch {
+        $PSCmdlet.ThrowTerminatingError($_)
     }
 
     $created = [System.Collections.Generic.List[object]]::new()
@@ -153,12 +157,15 @@
         if (-not $PSCmdlet.ShouldProcess($login, "Create Okta user ($lifecycle)")) { continue }
 
         try {
-            $existing = $null
-            try {
-                $existing = Invoke-OktaRequest -Method GET -Path "/api/v1/users/$([uri]::EscapeDataString($login))"
-            } catch {
-                Write-Verbose "No existing user for $login; it will be created."
+            # Only a 404 says that there is no such user. After any other failure this one is left out,
+            # because a user that is there would be sent for creation instead of being updated.
+            $existingArgs = @{
+                Method = 'GET'
+                Path = "/api/v1/users/$([uri]::EscapeDataString($login))"
+                IgnoreStatus = 404
+                ErrorAction = 'Stop'
             }
+            $existing = Invoke-OktaRequest @existingArgs
 
             if ($existing) {
                 # A partial profile update. Okta merges rather than replaces here, which is

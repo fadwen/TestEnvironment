@@ -102,7 +102,8 @@ HelpMessage: ''
 
 ### -PassThru
 
-Return a result object with TotalUsers, CreatedUsers, ReusedUsers, UpdatedUsers, ManagersSet, UsersLocked, MembershipsApplied, GrantsNotYetShown, Users and Errors.
+Return a result object with TotalUsers, CreatedUsers, ReusedUsers, UpdatedUsers, ManagersSet, UsersLocked, MembershipsApplied, GrantsNotYetShown, Users and Errors. GrantsNotYetShown is `$null` when the
+role grants could not be read back, and Errors has the reason.
 
 ```yaml
 Type: System.Management.Automation.SwitchParameter

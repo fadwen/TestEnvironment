@@ -45,8 +45,15 @@ function New-FreeIPAIdView {
     $resolve = { param($keys, $kind) @(& $split $keys | ForEach-Object { Resolve-FreeIPASeedName -Key $_ -Kind $kind -Marker $marker -Connection $connection }) }
     $record = { param($problem) $result.Errors.Add($problem); Write-Error $problem }
 
-    $existing = @{}
-    foreach ($entry in (Get-FreeIPASeededObject -Type IdViews -Connection $connection)) { $existing[[string](@($entry.cn)[0])] = $entry }
+    $listArgs = @{ Connection = $connection; ErrorAction = 'Stop' }
+    try {
+        $existing = @{}
+        foreach ($entry in (Get-FreeIPASeededObject -Type IdViews @listArgs)) {
+            $existing[[string](@($entry.cn)[0])] = $entry
+        }
+    } catch {
+        $PSCmdlet.ThrowTerminatingError($_)
+    }
 
     $views = [System.Collections.Generic.List[object]]::new()
     foreach ($row in $viewRows) {

@@ -1713,6 +1713,88 @@ function Get-TestUnsafeVaultLookup {
 }
 
 
+function Test-TestCaughtNode {
+    <#
+    .SYNOPSIS
+    Says whether an error raised at a place in the source is caught there.
+
+    .DESCRIPTION
+    An error is caught when the place is in the body of a try that has a catch. A try that has only a
+    finally does not count. A function or a script block that is only written inside a try can run after
+    it has ended, so the try does not count for the code in it. It counts for a block that & calls where
+    it is written, and for one that runs in its caller's scope.
+
+    A block that is assigned to a variable is judged by its calls: it is caught when every other use of the
+    variable in the source calls it, and each of those calls is caught. A block given to
+    Invoke-TestParallel counts as caught, because it runs in a runspace of its own, where the preference of
+    a caller does not reach it.
+
+    .PARAMETER Node
+    The node to judge.
+
+    .PARAMETER Root
+    The parsed source that holds the node, which is searched for the calls of a block.
+
+    .EXAMPLE
+    Test-TestCaughtNode -Node $call -Root $source.Ast
+
+    Says whether the call is in a try with a catch.
+
+    .INPUTS
+    None.
+
+    .OUTPUTS
+    System.Boolean.
+    #>
+    [CmdletBinding()]
+    [OutputType([bool])]
+    param(
+        [Parameter(Mandatory)]
+        [System.Management.Automation.Language.Ast]$Node,
+
+        [Parameter(Mandatory)]
+        [System.Management.Automation.Language.Ast]$Root
+    )
+
+    $language = 'System.Management.Automation.Language'
+    $child = $Node
+    while ($null -ne $child.Parent) {
+        if ($child -is "$language.ScriptBlockAst") {
+            $expression = $child.Parent
+            $holder = $expression.Parent
+            if ($holder -is "$language.CommandAst" -and
+                $holder.GetCommandName() -eq 'Invoke-TestParallel') { return $true }
+
+            # A block runs where it is written when & calls it there, or as an inline block does.
+            $isCalled = ($holder -is "$language.CommandAst" -and
+                $holder.InvocationOperator -eq 'Ampersand' -and
+                [object]::ReferenceEquals($holder.CommandElements[0], $expression))
+            if (-not $isCalled -and -not (Get-TestInlineBlockKind -Block $child)) {
+                if ($holder -isnot "$language.CommandExpressionAst" -or
+                    $holder.Parent -isnot "$language.AssignmentStatementAst" -or
+                    $holder.Parent.Left -isnot "$language.VariableExpressionAst") { return $false }
+                $target = $holder.Parent.Left
+                $uses = @($Root.FindAll({ param($other) $other -is "$language.VariableExpressionAst" }, $true) |
+                        Where-Object {
+                            $_.VariablePath.UserPath -eq $target.VariablePath.UserPath -and
+                            -not [object]::ReferenceEquals($_, $target)
+                        })
+                $uncaught = @($uses | Where-Object {
+                        $_.Parent -isnot "$language.CommandAst" -or
+                        $_.Parent.InvocationOperator -ne 'Ampersand' -or
+                        -not [object]::ReferenceEquals($_.Parent.CommandElements[0], $_) -or
+                        -not (Test-TestCaughtNode -Node $_.Parent -Root $Root)
+                    })
+                return ($uses.Count -gt 0 -and $uncaught.Count -eq 0)
+            }
+        }
+        if ($child.Parent -is "$language.TryStatementAst" -and $child.Parent.CatchClauses.Count -gt 0 -and
+            [object]::ReferenceEquals($child.Parent.Body, $child)) { return $true }
+        $child = $child.Parent
+    }
+    $false
+}
+
 function Get-TestUnguardedCall {
     <#
     .SYNOPSIS
@@ -1723,15 +1805,20 @@ function Get-TestUnguardedCall {
     on the call or by every table that a splatted variable can hold there. Without such a try, a caller
     that passed -ErrorAction SilentlyContinue has PowerShell step over the throw of the command, and the
     code goes on with no answer as if there were nothing. A try that has only a finally does not prevent
-    that. Measured on PowerShell 7.6 and Windows PowerShell 5.1. A function or a script block that is
-    only written inside a try can run after it has ended, so the try does not count for the code in it. A
-    splat whose table cannot be read is reported.
+    that. Measured on PowerShell 7.6 and Windows PowerShell 5.1. Test-TestCaughtNode decides which try
+    counts. A splat whose table cannot be read is reported.
+
+    With -AnyPreference only the try is asked for. That is enough for a command that raises every failure
+    as a terminating error.
 
     .PARAMETER Ast
     The parsed source to read.
 
     .PARAMETER Name
     The name of the command.
+
+    .PARAMETER AnyPreference
+    Accept a call in a try without -ErrorAction Stop.
 
     .EXAMPLE
     Get-TestUnguardedCall -Ast $source.Ast -Name 'Get-EntraSeededObject'
@@ -1751,7 +1838,10 @@ function Get-TestUnguardedCall {
         [System.Management.Automation.Language.Ast]$Ast,
 
         [Parameter(Mandatory)]
-        [string]$Name
+        [string]$Name,
+
+        [Parameter()]
+        [switch]$AnyPreference
     )
 
     $language = 'System.Management.Automation.Language'
@@ -1763,22 +1853,11 @@ function Get-TestUnguardedCall {
             Where-Object { $_.GetCommandName() -eq $Name })
 
     foreach ($call in $calls) {
-        $child = $call
-        $inTry = $false
-        while ($null -ne $child.Parent -and -not $inTry) {
-            if ($child -is "$language.ScriptBlockAst") {
-                # A block runs where it is written when & calls it there, or as an inline block does.
-                $holder = $child.Parent.Parent
-                $isCalled = ($holder -is "$language.CommandAst" -and
-                    $holder.InvocationOperator -eq 'Ampersand' -and
-                    [object]::ReferenceEquals($holder.CommandElements[0], $child.Parent))
-                if (-not $isCalled -and -not (Get-TestInlineBlockKind -Block $child)) { break }
-            }
-            $inTry = ($child.Parent -is "$language.TryStatementAst" -and
-                $child.Parent.CatchClauses.Count -gt 0 -and
-                [object]::ReferenceEquals($child.Parent.Body, $child))
-            $child = $child.Parent
+        if (-not (Test-TestCaughtNode -Node $call -Root $Ast)) {
+            $call.Extent.StartLineNumber
+            continue
         }
+        if ($AnyPreference) { continue }
 
         $stops = $false
         $elements = @($call.CommandElements)
@@ -1801,6 +1880,6 @@ function Get-TestUnguardedCall {
             $stops = $unsafeSets.Count -eq 0
         }
 
-        if (-not ($inTry -and $stops)) { $call.Extent.StartLineNumber }
+        if (-not $stops) { $call.Extent.StartLineNumber }
     }
 }

@@ -52,15 +52,24 @@ function New-FreeIPAService {
     }
     $qualified = { param($name) if ($connection.Realm) { '{0}@{1}' -f $name, $connection.Realm } else { $name } }
 
-    $existingServices = @{}
-    foreach ($entry in (Get-FreeIPASeededObject -Type Services -Connection $connection)) {
-        $name = [string](@($entry.krbcanonicalname)[0])
-        $existingServices[($name -split '@')[0]] = $entry
+    $listArgs = @{ Connection = $connection; ErrorAction = 'Stop' }
+    try {
+        $existingServices = @{}
+        foreach ($entry in (Get-FreeIPASeededObject -Type Services @listArgs)) {
+            $name = [string](@($entry.krbcanonicalname)[0])
+            $existingServices[($name -split '@')[0]] = $entry
+        }
+        $existingTargets = @{}
+        foreach ($entry in (Get-FreeIPASeededObject -Type ServiceDelegationTargets @listArgs)) {
+            $existingTargets[[string](@($entry.cn)[0])] = $entry
+        }
+        $existingRules = @{}
+        foreach ($entry in (Get-FreeIPASeededObject -Type ServiceDelegationRules @listArgs)) {
+            $existingRules[[string](@($entry.cn)[0])] = $entry
+        }
+    } catch {
+        $PSCmdlet.ThrowTerminatingError($_)
     }
-    $existingTargets = @{}
-    foreach ($entry in (Get-FreeIPASeededObject -Type ServiceDelegationTargets -Connection $connection)) { $existingTargets[[string](@($entry.cn)[0])] = $entry }
-    $existingRules = @{}
-    foreach ($entry in (Get-FreeIPASeededObject -Type ServiceDelegationRules -Connection $connection)) { $existingRules[[string](@($entry.cn)[0])] = $entry }
 
     # --- Services -------------------------------------------------------------------------------
     $services = [System.Collections.Generic.List[object]]::new()

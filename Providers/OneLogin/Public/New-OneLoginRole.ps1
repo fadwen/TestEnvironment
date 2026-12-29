@@ -30,12 +30,19 @@ function New-OneLoginRole {
     # Every role in the account carrying a name the seed would use, and separately the ones the
     # seed may reuse: empty, or holding only seeded people and apps. A prefixed role holding
     # anybody else is somebody else's, however it is named.
-    $byName = @{}
-    foreach ($role in @(Invoke-OneLoginRequest -Method GET -Path 'roles' -Paginate -Connection $connection)) {
-        if ($null -ne $role -and $role.name) { $byName[[string]$role.name] = $role }
+    $listArgs = @{ Connection = $connection; ErrorAction = 'Stop' }
+    try {
+        $byName = @{}
+        foreach ($role in @(Invoke-OneLoginRequest -Method GET -Path 'roles' -Paginate @listArgs)) {
+            if ($null -ne $role -and $role.name) { $byName[[string]$role.name] = $role }
+        }
+        $usable = @{}
+        foreach ($role in @(Get-OneLoginSeededObject -Type Roles -AllowEmpty @listArgs)) {
+            $usable[[string]$role.id] = $true
+        }
+    } catch {
+        $PSCmdlet.ThrowTerminatingError($_)
     }
-    $usable = @{}
-    foreach ($role in @(Get-OneLoginSeededObject -Type Roles -AllowEmpty -Connection $connection)) { $usable[[string]$role.id] = $true }
 
     $created = [System.Collections.Generic.List[object]]::new()
     $reused = [System.Collections.Generic.List[object]]::new()

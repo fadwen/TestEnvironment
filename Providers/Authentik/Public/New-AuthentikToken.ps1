@@ -36,14 +36,19 @@ function New-AuthentikToken {
         Errors = [System.Collections.Generic.List[string]]::new()
     }
 
-    $userByName = @{}
-    foreach ($user in (Get-AuthentikSeededObject -Type Users -Connection $connection)) {
-        $userByName[[string]$user.username] = $user
-    }
+    $listArgs = @{ Connection = $connection; ErrorAction = 'Stop' }
+    try {
+        $userByName = @{}
+        foreach ($user in (Get-AuthentikSeededObject -Type Users @listArgs)) {
+            $userByName[[string]$user.username] = $user
+        }
 
-    $existingByIdentifier = @{}
-    foreach ($existing in (Get-AuthentikSeededObject -Type Tokens -Connection $connection)) {
-        $existingByIdentifier[[string]$existing.identifier] = $existing
+        $existingByIdentifier = @{}
+        foreach ($existing in (Get-AuthentikSeededObject -Type Tokens @listArgs)) {
+            $existingByIdentifier[[string]$existing.identifier] = $existing
+        }
+    } catch {
+        $PSCmdlet.ThrowTerminatingError($_)
     }
 
     $tokens = [System.Collections.Generic.List[object]]::new()

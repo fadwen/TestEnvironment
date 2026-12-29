@@ -46,17 +46,27 @@
         $oktaNameByKey[$groupRow.Name] = '{0}-{1}' -f $connection.Prefix, $groupRow.DisplayName
     }
 
-    $existingGroups = @(Get-OktaSeededGroup -Prefix $connection.Prefix -SeedMarker $connection.SeedMarker)
-    $groupIdByName = @{}
-    foreach ($group in $existingGroups) { $groupIdByName[$group.profile.name] = $group.id }
+    try {
+        $groupArgs = @{
+            Prefix = $connection.Prefix
+            SeedMarker = $connection.SeedMarker
+            ErrorAction = 'Stop'
+        }
+        $existingGroups = @(Get-OktaSeededGroup @groupArgs)
+        $groupIdByName = @{}
+        foreach ($group in $existingGroups) { $groupIdByName[$group.profile.name] = $group.id }
 
-    $requestArgs = @{
-        Method = 'GET'
-        Path = '/api/v1/groups/rules'
-        Query = @{ limit = 200 }
-        Paginate = $true
+        $requestArgs = @{
+            Method = 'GET'
+            Path = '/api/v1/groups/rules'
+            Query = @{ limit = 200 }
+            Paginate = $true
+            ErrorAction = 'Stop'
+        }
+        $existingRules = @(Invoke-OktaRequest @requestArgs)
+    } catch {
+        $PSCmdlet.ThrowTerminatingError($_)
     }
-    $existingRules = @(Invoke-OktaRequest @requestArgs)
 
     $rules = [System.Collections.Generic.List[object]]::new()
 

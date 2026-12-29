@@ -75,11 +75,13 @@ to test. The same command works for every provider.
 ### Example 3: Captures the report as JSON for comparison later
 
 ```powershell
+$ErrorActionPreference = 'Stop'
 $report = Get-TestEnvironmentReport -OutputFormat JSON -OutputPath ./test-environment.json -PassThru
 $report.Counts
 ```
 
-Output: The report object, and the same content written to the file.
+Output: The report object, and the same content written to the file. The first line makes a script end when
+the directory refuses a read, because $report would then keep the report it had before.
 
 Use case: Diffing the estate before and after a change. Counts has one entry per section for every
 provider, so a script that checks it does not care which directory is connected. An entry is a
@@ -131,6 +133,10 @@ The OneLogin report, when -PassThru is supplied: Provider, Target, GeneratedOn, 
 The PingOne report, when -PassThru is supplied: Provider, Target, GeneratedOn, the provider's own facts, Counts, Sections, and one property per section. Without -PassThru the report is written to the console or to the file named, and nothing reaches the pipeline.
 
 ## NOTES
+
+A read that is refused, and without which there is no report, ends the command with a terminating error and no
+report, whatever -ErrorAction says. A script goes on after it unless it sets `$ErrorActionPreference` to
+`Stop` or makes the call in a `try`. A refused read of one section leaves that section unknown instead.
 
 Author: Jeffrey Stuhr
 Blog: https://www.techbyjeff.net

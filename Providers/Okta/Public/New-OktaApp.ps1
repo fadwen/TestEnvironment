@@ -45,20 +45,34 @@
     # it per assignment would cost dozens.
     $groupIdByKey = @{}
     $userIdByLogin = @{}
-    if (-not $SkipAssignment) {
-        $oktaNameByKey = @{}
-        foreach ($groupRow in $groupRows) {
-            $oktaNameByKey[$groupRow.Name] = '{0}-{1}' -f $connection.Prefix, $groupRow.DisplayName
-        }
+    try {
+        if (-not $SkipAssignment) {
+            $oktaNameByKey = @{}
+            foreach ($groupRow in $groupRows) {
+                $oktaNameByKey[$groupRow.Name] = '{0}-{1}' -f $connection.Prefix, $groupRow.DisplayName
+            }
 
-        $seededGroups = @(Get-OktaSeededGroup -Prefix $connection.Prefix -SeedMarker $connection.SeedMarker)
-        foreach ($group in $seededGroups) {
-            $key = @($oktaNameByKey.Keys | Where-Object { $oktaNameByKey[$_] -eq $group.profile.name })
-            if ($key.Count -eq 1) { $groupIdByKey[$key[0]] = $group.id }
-        }
+            $groupArgs = @{
+                Prefix = $connection.Prefix
+                SeedMarker = $connection.SeedMarker
+                ErrorAction = 'Stop'
+            }
+            $seededGroups = @(Get-OktaSeededGroup @groupArgs)
+            foreach ($group in $seededGroups) {
+                $key = @($oktaNameByKey.Keys | Where-Object { $oktaNameByKey[$_] -eq $group.profile.name })
+                if ($key.Count -eq 1) { $groupIdByKey[$key[0]] = $group.id }
+            }
 
-        $seeded = @(Get-OktaSeededUser -Prefix $connection.Prefix -EmailDomain $connection.EmailDomain)
-        foreach ($user in $seeded) { $userIdByLogin[$user.profile.login] = $user.id }
+            $userArgs = @{
+                Prefix = $connection.Prefix
+                EmailDomain = $connection.EmailDomain
+                ErrorAction = 'Stop'
+            }
+            $seeded = @(Get-OktaSeededUser @userArgs)
+            foreach ($user in $seeded) { $userIdByLogin[$user.profile.login] = $user.id }
+        }
+    } catch {
+        $PSCmdlet.ThrowTerminatingError($_)
     }
 
     $apps = [System.Collections.Generic.List[object]]::new()

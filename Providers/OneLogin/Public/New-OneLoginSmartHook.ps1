@@ -31,12 +31,19 @@ function New-OneLoginSmartHook {
     foreach ($roleRow in (Import-Csv -LiteralPath (Join-Path -Path $dataPath -ChildPath 'OneLoginRoles.csv') -Encoding UTF8)) {
         $roleNameByKey[$roleRow.Key] = Resolve-OneLoginSeedName -Key $roleRow.Name -Kind DisplayName -Connection $connection
     }
-    $roleByName = @{}
-    foreach ($role in @(Get-OneLoginSeededObject -Type Roles -AllowEmpty -Connection $connection)) { $roleByName[[string]$role.name] = $role }
-    $usableRoleId = @($roleByName.Values | ForEach-Object { [string]$_.id })
+    $listArgs = @{ Connection = $connection; ErrorAction = 'Stop' }
+    try {
+        $roleByName = @{}
+        foreach ($role in @(Get-OneLoginSeededObject -Type Roles -AllowEmpty @listArgs)) {
+            $roleByName[[string]$role.name] = $role
+        }
+        $usableRoleId = @($roleByName.Values | ForEach-Object { [string]$_.id })
 
-    # The seeded hooks already there, found by the marker in their code.
-    $ours = @(Get-OneLoginSeededObject -Type Hooks -OwnedRoleId $usableRoleId -Connection $connection)
+        # The seeded hooks already there, found by the marker in their code.
+        $ours = @(Get-OneLoginSeededObject -Type Hooks -OwnedRoleId $usableRoleId @listArgs)
+    } catch {
+        $PSCmdlet.ThrowTerminatingError($_)
+    }
 
     # The code. The marker line is what proves the hook ours; the handler changes nothing about a
     # sign-in - it hands back the policy the person already has.

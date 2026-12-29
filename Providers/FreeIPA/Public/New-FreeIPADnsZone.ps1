@@ -33,7 +33,12 @@ function New-FreeIPADnsZone {
         Errors = [System.Collections.Generic.List[string]]::new()
     }
 
-    $enabled = Invoke-FreeIPARequest -Method 'dns_is_enabled' -Connection $connection
+    $listArgs = @{ Connection = $connection; ErrorAction = 'Stop' }
+    try {
+        $enabled = Invoke-FreeIPARequest -Method 'dns_is_enabled' @listArgs
+    } catch {
+        $PSCmdlet.ThrowTerminatingError($_)
+    }
     if (-not ($enabled -and $enabled.result -eq $true)) {
         $result.DnsEnabled = $false
         Write-Warning 'The realm has no DNS server, so no zone is created; the hosts will be records without addresses.'

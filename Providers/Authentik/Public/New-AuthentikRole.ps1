@@ -41,18 +41,23 @@ function New-AuthentikRole {
         Errors = [System.Collections.Generic.List[string]]::new()
     }
 
-    $existingByName = @{}
-    foreach ($existing in (Get-AuthentikSeededObject -Type Roles -Connection $connection)) {
-        $existingByName[[string]$existing.name] = $existing
-    }
+    $listArgs = @{ Connection = $connection; ErrorAction = 'Stop' }
+    try {
+        $existingByName = @{}
+        foreach ($existing in (Get-AuthentikSeededObject -Type Roles @listArgs)) {
+            $existingByName[[string]$existing.name] = $existing
+        }
 
-    $groupByKey = @{}
-    if (-not $SkipGroups) {
-        foreach ($group in (Get-AuthentikSeededObject -Type Groups -Connection $connection)) {
-            if ($group.attributes.PSObject.Properties['labKey']) {
-                $groupByKey[[string]$group.attributes.labKey] = $group
+        $groupByKey = @{}
+        if (-not $SkipGroups) {
+            foreach ($group in (Get-AuthentikSeededObject -Type Groups @listArgs)) {
+                if ($group.attributes.PSObject.Properties['labKey']) {
+                    $groupByKey[[string]$group.attributes.labKey] = $group
+                }
             }
         }
+    } catch {
+        $PSCmdlet.ThrowTerminatingError($_)
     }
 
     $roles = [System.Collections.Generic.List[object]]::new()

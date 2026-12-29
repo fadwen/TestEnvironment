@@ -43,8 +43,15 @@ function New-FreeIPAAutomemberRule {
     $split = { param($value) @([string]$value -split ';' | Where-Object { $_ }) }
     $first = { param($value) if ($value -is [array]) { if ($value.Count -gt 0) { [string]$value[0] } else { '' } } else { [string]$value } }
 
-    $existing = @{}
-    foreach ($entry in (Get-FreeIPASeededObject -Type AutomemberRules -Connection $connection)) { $existing['{0}/{1}' -f $entry.automembertype, (& $first $entry.cn)] = $entry }
+    $listArgs = @{ Connection = $connection; ErrorAction = 'Stop' }
+    try {
+        $existing = @{}
+        foreach ($entry in (Get-FreeIPASeededObject -Type AutomemberRules @listArgs)) {
+            $existing['{0}/{1}' -f $entry.automembertype, (& $first $entry.cn)] = $entry
+        }
+    } catch {
+        $PSCmdlet.ThrowTerminatingError($_)
+    }
 
     $rules = [System.Collections.Generic.List[object]]::new()
     foreach ($row in $rows) {
@@ -94,14 +101,23 @@ function New-FreeIPAAutomemberRule {
     # The rebuild, scoped to the module's own entries by name and in batches. A rebuild
     # without a list would walk every user or host in the realm.
     if (-not $SkipRebuild -and $rules.Count -gt 0) {
-        $rebuilds = @()
-        if (@($rules | Where-Object -Property Type -EQ -Value 'group').Count -gt 0) {
-            $logins = @(Get-FreeIPASeededObject -Type Users -Connection $connection | ForEach-Object { & $first $_.uid })
-            $rebuilds += @{ Type = 'group'; Option = 'users'; Names = $logins }
-        }
-        if (@($rules | Where-Object -Property Type -EQ -Value 'hostgroup').Count -gt 0) {
-            $fqdns = @(Get-FreeIPASeededObject -Type Hosts -Connection $connection | ForEach-Object { & $first $_.fqdn })
-            $rebuilds += @{ Type = 'hostgroup'; Option = 'hosts'; Names = $fqdns }
+        $kinds = @(
+            @{ Type = 'group'; Option = 'users'; Seeded = 'Users'; Attribute = 'uid' }
+            @{ Type = 'hostgroup'; Option = 'hosts'; Seeded = 'Hosts'; Attribute = 'fqdn' }
+        )
+        $rebuilds = foreach ($kind in $kinds) {
+            if (@($rules | Where-Object -Property Type -EQ -Value $kind.Type).Count -eq 0) { continue }
+            try {
+                $names = @(Get-FreeIPASeededObject -Type $kind.Seeded @listArgs |
+                        ForEach-Object { & $first $_.($kind.Attribute) })
+                @{ Type = $kind.Type; Option = $kind.Option; Names = $names }
+            } catch {
+                # The rules are written by now, so the step still gives their result.
+                $message = ("Could not list the seeded $($kind.Option), so none was rebuilt: " +
+                    $_.Exception.Message)
+                $result.Errors.Add($message)
+                Write-Error $message
+            }
         }
         foreach ($rebuild in $rebuilds) {
             $names = @($rebuild.Names)

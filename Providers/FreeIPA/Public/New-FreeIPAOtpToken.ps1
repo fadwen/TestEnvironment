@@ -35,8 +35,15 @@ function New-FreeIPAOtpToken {
         Errors = [System.Collections.Generic.List[string]]::new()
     }
 
-    $existing = @{}
-    foreach ($entry in (Get-FreeIPASeededObject -Type OtpTokens -Connection $connection)) { $existing[[string](@($entry.ipatokenuniqueid)[0])] = $entry }
+    $listArgs = @{ Connection = $connection; ErrorAction = 'Stop' }
+    try {
+        $existing = @{}
+        foreach ($entry in (Get-FreeIPASeededObject -Type OtpTokens @listArgs)) {
+            $existing[[string](@($entry.ipatokenuniqueid)[0])] = $entry
+        }
+    } catch {
+        $PSCmdlet.ThrowTerminatingError($_)
+    }
 
     $tokens = [System.Collections.Generic.List[object]]::new()
     foreach ($row in $rows) {

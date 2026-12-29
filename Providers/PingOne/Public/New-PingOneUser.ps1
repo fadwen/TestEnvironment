@@ -24,7 +24,7 @@ function New-PingOneUser {
 
     $connection = Get-PingOneConnection
     # Every listing below is a paged GET on this connection.
-    $listing = @{ Method = 'GET'; Paginate = $true; Connection = $connection }
+    $listing = @{ Method = 'GET'; Paginate = $true; Connection = $connection; ErrorAction = 'Stop' }
     $marker = Get-PingOneSeedMarker -Prefix $connection.Prefix
     $attributeName = $script:PingOneSeedAttributeName
 
@@ -47,19 +47,23 @@ function New-PingOneUser {
     }
 
     # Populations and groups, looked up once by the name the seed gave them.
-    $populationId = @{}
-    foreach ($population in (Invoke-PingOneRequest @listing -Path 'populations')) {
-        $populationId[[string]$population.name] = $population.id
-    }
+    try {
+        $populationId = @{}
+        foreach ($population in (Invoke-PingOneRequest @listing -Path 'populations')) {
+            $populationId[[string]$population.name] = $population.id
+        }
 
-    $groupRows = @{}
-    $dataFile = Join-Path -Path (Get-PingOneDataPath) -ChildPath 'PingOneGroups.csv'
-    foreach ($groupRow in @(Import-Csv -LiteralPath $dataFile -Encoding UTF8)) {
-        $groupRows[$groupRow.Key] = $groupRow
-    }
-    $groupByName = @{}
-    foreach ($group in (Invoke-PingOneRequest @listing -Path 'groups')) {
-        $groupByName[[string]$group.name] = $group
+        $groupRows = @{}
+        $dataFile = Join-Path -Path (Get-PingOneDataPath) -ChildPath 'PingOneGroups.csv'
+        foreach ($groupRow in @(Import-Csv -LiteralPath $dataFile -Encoding UTF8)) {
+            $groupRows[$groupRow.Key] = $groupRow
+        }
+        $groupByName = @{}
+        foreach ($group in (Invoke-PingOneRequest @listing -Path 'groups')) {
+            $groupByName[[string]$group.name] = $group
+        }
+    } catch {
+        $PSCmdlet.ThrowTerminatingError($_)
     }
 
     $created = [System.Collections.Generic.List[object]]::new()
@@ -88,14 +92,15 @@ function New-PingOneUser {
             continue
         }
 
-        $requestArgs = @{
-            Method = 'GET'
-            Path = 'users'
-            Connection = $connection
-            Paginate = $true
-            Query = @{ filter = ('username eq "{0}"' -f $login) }
+        $filter = @{ filter = ('username eq "{0}"' -f $login) }
+        try {
+            $existing = @(Invoke-PingOneRequest @listing -Path 'users' -Query $filter)
+        } catch {
+            $message = "Could not look for user ${login}, so it was not created: $($_.Exception.Message)"
+            $errors.Add($message)
+            Write-Warning $message
+            continue
         }
-        $existing = @(Invoke-PingOneRequest @requestArgs)
 
         $user = $null
         if ($existing) {

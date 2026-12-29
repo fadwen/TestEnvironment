@@ -56,10 +56,11 @@ Describe 'New-OktaUser' -Tag 'Unit', 'Public' {
                         }
                     )
                 }
-                # A GET for a specific login is the existence probe. Throwing is "not found",
-                # which is the state a first run is in.
+                # A GET for a specific login is the existence probe. A 404 is the state a first run
+                # is in, and the request function gives nothing for one that its caller expects.
                 if ($Method -eq 'GET' -and $Path -match '^/api/v1/users/.+') {
-                    throw 'Not found'
+                    if ($IgnoreStatus -contains 404) { return $null }
+                    throw 'Okta GET failed (HTTP 404): Not found'
                 }
                 if ($Method -eq 'POST' -and $Path -eq '/api/v1/users') {
                     return [PSCustomObject]@{ id = "id-$([Guid]::NewGuid())"; status = 'ACTIVE' }
@@ -321,6 +322,38 @@ Describe 'New-OktaUser' -Tag 'Unit', 'Public' {
                 $results | Should-BeCollection -Count 1
                 $results[0].CreatedUsers | Should-Be 2
                 Should-Invoke Export-TestPasswordDocumentation -Times 1 -Exactly
+            }
+        }
+
+        It 'leaves out a user it could not look up, for a caller that <Preference>' -Tag 'Safety' -ForEach @(
+            @{ Preference = 'lets it go on'; Action = 'Continue' }
+            @{ Preference = 'asked to stop'; Action = 'Stop' }
+        ) {
+            InModuleScope TestEnvironment -Parameters @{ Action = $Action } {
+                param($Action)
+                Mock Invoke-OktaRequest -ParameterFilter {
+                    $Method -eq 'GET' -and $Path -like '/api/v1/users/awhitfield*'
+                } -MockWith { throw 'Okta GET failed (HTTP 503).' }
+
+                $received = [System.Collections.Generic.List[object]]::new()
+                $raised = $null
+                try {
+                    New-OktaUser -UserCount 3 -PassThru -Confirm:$false -ErrorAction $Action 2>&1 |
+                        ForEach-Object { $received.Add($_) }
+                } catch {
+                    $raised = $_
+                }
+
+                $isError = { $_ -is [System.Management.Automation.ErrorRecord] }
+                $errors = @(@($received | Where-Object -FilterScript $isError) + @($raised) | Where-Object { $_ })
+                $errors | Should-BeCollection -Count 1
+                "$($errors[0])" | Should-BeLikeString 'Failed to create awhitfield@*(HTTP 503).'
+                $results = @($received | Where-Object { $_ -isnot [System.Management.Automation.ErrorRecord] })
+                $results | Should-BeCollection -Count 1
+                $results[0].CreatedUsers | Should-Be 2
+                Should-NotInvoke Invoke-OktaRequest -ParameterFilter {
+                    $Method -eq 'POST' -and $Body.profile.login -like 'awhitfield@*'
+                }
             }
         }
 

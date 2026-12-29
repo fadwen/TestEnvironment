@@ -40,18 +40,23 @@ function New-AuthentikScopeMapping {
         Errors = [System.Collections.Generic.List[string]]::new()
     }
 
-    $existingByName = @{}
-    foreach ($existing in (Get-AuthentikSeededObject -Type ScopeMappings -Connection $connection)) {
-        $existingByName[[string]$existing.name] = $existing
-    }
+    $listArgs = @{ Connection = $connection; ErrorAction = 'Stop' }
+    try {
+        $existingByName = @{}
+        foreach ($existing in (Get-AuthentikSeededObject -Type ScopeMappings @listArgs)) {
+            $existingByName[[string]$existing.name] = $existing
+        }
 
-    $providerBySlug = @{}
-    if (-not $SkipProvider) {
-        foreach ($application in (Get-AuthentikSeededObject -Type Applications -Connection $connection)) {
-            if ($application.provider) {
-                $providerBySlug[[string]$application.slug] = [string]$application.provider
+        $providerBySlug = @{}
+        if (-not $SkipProvider) {
+            foreach ($application in (Get-AuthentikSeededObject -Type Applications @listArgs)) {
+                if ($application.provider) {
+                    $providerBySlug[[string]$application.slug] = [string]$application.provider
+                }
             }
         }
+    } catch {
+        $PSCmdlet.ThrowTerminatingError($_)
     }
 
     $mappings = [System.Collections.Generic.List[object]]::new()

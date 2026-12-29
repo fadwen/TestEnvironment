@@ -46,12 +46,23 @@ function New-FreeIPAHbacRule {
     $describe = { param($text) ('{0} {1}' -f $text, $marker.Marker).Trim() }
     $record = { param($problem) $result.Errors.Add($problem); Write-Error $problem }
 
-    $existingServices = @{}
-    foreach ($entry in (Get-FreeIPASeededObject -Type HbacServices -Connection $connection)) { $existingServices[[string](@($entry.cn)[0])] = $entry }
-    $existingGroups = @{}
-    foreach ($entry in (Get-FreeIPASeededObject -Type HbacServiceGroups -Connection $connection)) { $existingGroups[[string](@($entry.cn)[0])] = $entry }
-    $existingRules = @{}
-    foreach ($entry in (Get-FreeIPASeededObject -Type HbacRules -Connection $connection)) { $existingRules[[string](@($entry.cn)[0])] = $entry }
+    $listArgs = @{ Connection = $connection; ErrorAction = 'Stop' }
+    try {
+        $existingServices = @{}
+        foreach ($entry in (Get-FreeIPASeededObject -Type HbacServices @listArgs)) {
+            $existingServices[[string](@($entry.cn)[0])] = $entry
+        }
+        $existingGroups = @{}
+        foreach ($entry in (Get-FreeIPASeededObject -Type HbacServiceGroups @listArgs)) {
+            $existingGroups[[string](@($entry.cn)[0])] = $entry
+        }
+        $existingRules = @{}
+        foreach ($entry in (Get-FreeIPASeededObject -Type HbacRules @listArgs)) {
+            $existingRules[[string](@($entry.cn)[0])] = $entry
+        }
+    } catch {
+        $PSCmdlet.ThrowTerminatingError($_)
+    }
 
     # --- Services, then service groups and their members ------------------------------------
     foreach ($row in ($serviceRows | Where-Object -Property Kind -EQ -Value 'Service')) {

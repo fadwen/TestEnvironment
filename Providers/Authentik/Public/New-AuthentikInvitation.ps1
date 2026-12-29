@@ -36,23 +36,28 @@ function New-AuthentikInvitation {
         Errors = [System.Collections.Generic.List[string]]::new()
     }
 
-    $existingByName = @{}
-    foreach ($existing in (Get-AuthentikSeededObject -Type Invitations -Connection $connection)) {
-        $existingByName[[string]$existing.name] = $existing
-    }
-
-    # An invitation tied to a flow can be redeemed only through that flow. The seeded flows
-    # are resolved by the slug the flows file gives them, so the CSV never sees a UUID.
-    $flowPkByKey = @{}
-    if (@($rows | Where-Object { $_.Flow }).Count -gt 0) {
-        $flowFile = Join-Path -Path (Get-AuthentikDataPath) -ChildPath 'AuthentikFlows.csv'
-        $flowRows = @(Import-Csv -LiteralPath $flowFile -Encoding UTF8)
-        $seededFlows = @(Get-AuthentikSeededObject -Type Flows -Connection $connection)
-        foreach ($flowRow in $flowRows) {
-            $slug = '{0}-{1}' -f $marker.SlugPrefix, $flowRow.Slug
-            $match = @($seededFlows | Where-Object { $_.slug -eq $slug })
-            if ($match.Count -gt 0) { $flowPkByKey[$flowRow.Name] = [string]$match[0].pk }
+    $listArgs = @{ Connection = $connection; ErrorAction = 'Stop' }
+    try {
+        $existingByName = @{}
+        foreach ($existing in (Get-AuthentikSeededObject -Type Invitations @listArgs)) {
+            $existingByName[[string]$existing.name] = $existing
         }
+
+        # An invitation tied to a flow can be redeemed only through that flow. The seeded flows
+        # are resolved by the slug the flows file gives them, so the CSV never sees a UUID.
+        $flowPkByKey = @{}
+        if (@($rows | Where-Object { $_.Flow }).Count -gt 0) {
+            $flowFile = Join-Path -Path (Get-AuthentikDataPath) -ChildPath 'AuthentikFlows.csv'
+            $flowRows = @(Import-Csv -LiteralPath $flowFile -Encoding UTF8)
+            $seededFlows = @(Get-AuthentikSeededObject -Type Flows @listArgs)
+            foreach ($flowRow in $flowRows) {
+                $slug = '{0}-{1}' -f $marker.SlugPrefix, $flowRow.Slug
+                $match = @($seededFlows | Where-Object { $_.slug -eq $slug })
+                if ($match.Count -gt 0) { $flowPkByKey[$flowRow.Name] = [string]$match[0].pk }
+            }
+        }
+    } catch {
+        $PSCmdlet.ThrowTerminatingError($_)
     }
 
     $invitations = [System.Collections.Generic.List[object]]::new()
