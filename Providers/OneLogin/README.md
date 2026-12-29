@@ -120,7 +120,8 @@ OneLogin role, group or mapping has nothing but a name to prove anything with.
   seeded person and every app a proved seeded app. A prefixed role holding one real person is
   refused. So is an empty one.
 - **A group** needs the prefix, no administrators, at least one member, every member a proved
-  seeded person, and no policy unless it is a prefixed one that is not the default.
+  seeded person, and no policy unless it is a prefixed one that is not the default, or one that no
+  longer exists.
 - **A policy** needs the prefix, not to be the default, and to be used by proved seeded groups and
   nothing else.
 - **A mapping** needs the prefix, match **all**, the seed-tag condition, and only add-role actions
@@ -132,9 +133,9 @@ OneLogin role, group or mapping has nothing but a name to prove anything with.
   description or help text **and** the prefix on the name.
 - **A custom field** needs to be declared by this provider's data **and** to start `zztest_`.
 
-A mapping, rule or hook may also name a role that no longer exists, because teardown deletes the
-roles and a re-run must still be able to prove what was left; it may never name a role that exists
-and is somebody else's.
+A mapping, rule or hook may also name a role that no longer exists, and a group a policy that no
+longer exists, because teardown deletes the roles and the policies and a re-run must still be able to
+prove what was left; none of them may name one that exists and is somebody else's.
 
 Teardown proves everything before it deletes anything, because a role is proved by the people and
 apps in it, a policy by its groups, and a mapping, rule or hook by the roles it names. A prefixed

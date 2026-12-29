@@ -267,8 +267,9 @@ hold. `EntraP2` is true for both licences. The rule that keeps
 this safe: `Known = $false` - the app could not read `/subscribedSkus` - means every step runs, as
 it did before the probe existed. The probe may remove noise; it may never remove a step the
 tenant would have run. Teardown deliberately ignores it: without a licence Graph refuses the read of the
-eligibilities, a tenant whose licence lapsed may still hold some, and deleting the role definitions
-would orphan them. So a teardown keeps the seeded role definitions on such a tenant.
+eligibilities, and a refused read proves nothing by itself. Microsoft documents that eligible assignments
+are removed when a licence expires, which was not measured, and deleting the role definitions would orphan
+any that is left. So a teardown keeps the seeded role definitions on such a tenant, until #517 decides.
 
 ### Every HTTP provider handles text encoding the same way, and none of it is optional
 
@@ -366,8 +367,8 @@ least one member, and nothing but proved seeded people and apps in it; a group l
 policy but a prefixed non-default one; a policy by being used by proved seeded groups alone; a
 mapping by the seed-tag condition, match all, and add-role actions; an app rule by the seeded app it
 sits on; a hook by the marker line first in its code. A mapping, rule or hook may name a seeded role
-or one that no longer exists - teardown deletes roles, and a re-run must still prove what is left -
-but never one that exists and is somebody else's. An empty prefixed role is refused like one holding
+or one that no longer exists, and a group may name a policy that no longer exists - teardown deletes
+both, and a re-run must still prove what is left - but never one that exists and is somebody else's. An empty prefixed role is refused like one holding
 a real person. Group detail and hook code are read one by one, because the listings leave out
 administrators and code.
 

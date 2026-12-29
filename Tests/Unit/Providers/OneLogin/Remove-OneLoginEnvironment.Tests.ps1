@@ -59,7 +59,7 @@ Describe 'Remove-OneLoginEnvironment' -Tag 'Unit', 'Public', 'Destructive', 'Saf
                     'Apps' { [PSCustomObject]@{ id = 50; name = 'ZZ-TEST-Expenses Web' } }
                     'Roles' { [PSCustomObject]@{ id = 1; name = 'ZZ-TEST-All Staff' } }
                     'Groups' { [PSCustomObject]@{ id = 2; name = 'ZZ-TEST-Seattle HQ' } }
-                    'Policies' { [PSCustomObject]@{ id = 5; name = 'ZZ-TEST-Strict Office' } }
+                    'Policies' { [PSCustomObject]@{ id = 5; name = 'ZZ-TEST-Strict Office'; GroupIds = @('2') } }
                     'Mappings' { [PSCustomObject]@{ id = 3; name = 'ZZ-TEST-Finance' } }
                     'AppRules' { [PSCustomObject]@{ id = 6; name = 'ZZ-TEST-Directory groups'; AppId = '50' } }
                     'Hooks' { [PSCustomObject]@{ id = 'h1'; name = 'pre-authentication hook h1' } }
@@ -450,6 +450,24 @@ Describe 'Remove-OneLoginEnvironment' -Tag 'Unit', 'Public', 'Destructive', 'Saf
                     @($kept.Errors | Where-Object { $_ -like 'Could not delete user policy*HTTP 422' }) |
                         Should-BeCollection -Count 1
                     @($kept.Errors | Where-Object { $_ -like '*by hand*' }) | Should-BeCollection -Count 0
+                }
+            }
+
+            It 'gives the advice for a policy whose own groups are gone while another group stays' {
+                InModuleScope TestEnvironment {
+                    Mock Get-OneLoginSeededObject -ParameterFilter { $Type -eq 'Groups' -and -not $Unproven } {
+                        [PSCustomObject]@{ id = 2; name = 'ZZ-TEST-Seattle HQ' }
+                        [PSCustomObject]@{ id = 9; name = 'ZZ-TEST-London' }
+                    }
+                    $script:RefusedDelete['policies/5'] = @(422)
+                    $script:RefusedDelete['groups/9'] = @(503)
+
+                    $quiet = @{ WarningAction = 'SilentlyContinue' }
+                    $result = Remove-OneLoginEnvironment -Force -PassThru -ErrorAction Continue @quiet
+
+                    $policy = @($result.Errors | Where-Object { $_ -like '*Strict Office*' })
+                    $policy | Should-BeCollection -Count 1
+                    $policy[0] | Should-BeLikeString '*by hand.'
                 }
             }
         }

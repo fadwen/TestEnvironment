@@ -236,6 +236,20 @@ Describe 'Get-OneLoginSeededObject' -Tag 'Unit', 'Private', 'Safety' {
                 }
             }
 
+            It 'claims a group whose policy is no longer in the account, as a teardown leaves it' {
+                InModuleScope TestEnvironment {
+                    Mock Invoke-OneLoginRequest -ParameterFilter { $Path -eq 'policies' } {
+                        [PSCustomObject]@{ id = 900; name = 'Default policy'; kind = 'user'; is_default = $true }
+                    }
+                    $claimArgs = @{ Type = 'Groups'; OwnedUserId = '10'; Connection = $script:TestConnection }
+
+                    $claimed = @(Get-OneLoginSeededObject @claimArgs)
+
+                    # 2 and 3 name a policy that is gone, and 4 the default one, which is there.
+                    ($claimed.id | Sort-Object) | Should-BeCollection @(1, 2, 3)
+                }
+            }
+
             It 'refuses somebody else''s policy, the default policy, an administrator and a real person' {
                 InModuleScope TestEnvironment {
                     $unproven = @(Get-OneLoginSeededObject -Type Groups -Unproven -OwnedUserId '10' -Connection $script:TestConnection)
