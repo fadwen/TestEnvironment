@@ -453,6 +453,9 @@ Describe 'Repair-TestEnvironment' -Tag 'Unit', 'Public' {
             @{ Case = 'a host group lost a manager, and nothing else'; Expected = 'Hostgroups'
                 Failed = @('Hostgroup managers')
             }
+            @{ Case = 'a host lost the host that manages it, and nothing else'; Expected = 'Hosts'
+                Failed = @('Host managers')
+            }
         ) {
             InModuleScope TestEnvironment -Parameters @{ Expected = $Expected; Failed = $Failed } {
                 param($Expected, $Failed)
