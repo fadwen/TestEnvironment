@@ -109,5 +109,23 @@ Describe 'Get-EntraExtensionProperty' -Tag 'Unit', 'Private' {
                 $script:TestReads | Should-Be 1
             }
         }
+
+        It 'passes on the status of the answer, which tells its caller a deleted application from a refusal' {
+            InModuleScope TestEnvironment {
+                Mock Invoke-EntraRequest {
+                    $failure = [System.Exception]::new('HTTP 404')
+                    $failure.Data['EntraStatusCode'] = 404
+                    throw $failure
+                }
+                $caught = $null
+                try {
+                    Get-EntraExtensionProperty -ApplicationId 'app-1' -Connection @{ Id = 1 } -ErrorAction Stop
+                } catch {
+                    $caught = $_
+                }
+
+                Test-EntraNotFoundError -ErrorRecord $caught | Should-BeTrue
+            }
+        }
     }
 }
