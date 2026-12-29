@@ -261,12 +261,14 @@ step has a parameter that could loosen it.
 
 `Get-EntraCapability` runs inside `Connect-EntraEnvironment` and puts `Capabilities` on the
 connection: `Known`, `EntraP1`, `EntraP2`. `New-EntraEnvironment` skips Conditional Access
-policies without P1 and role eligibilities without P2 with one message, and the report and the
-verifier do not ask Graph for eligibilities a tenant without P2 cannot hold. The rule that keeps
+policies without P1, and role eligibilities without P2 or Entra ID Governance, with one message, and
+the report and the verifier do not ask Graph for eligibilities that a tenant without either cannot
+hold. `EntraP2` is true for both licences. The rule that keeps
 this safe: `Known = $false` - the app could not read `/subscribedSkus` - means every step runs, as
 it did before the probe existed. The probe may remove noise; it may never remove a step the
-tenant would have run. Teardown deliberately ignores it: a tenant whose P2 lapsed may still hold
-eligibilities Graph will not show, and deleting the role definitions would orphan them.
+tenant would have run. Teardown deliberately ignores it: without a licence Graph refuses the read of the
+eligibilities, a tenant whose licence lapsed may still hold some, and deleting the role definitions
+would orphan them. So a teardown keeps the seeded role definitions on such a tenant.
 
 ### Every HTTP provider handles text encoding the same way, and none of it is optional
 
