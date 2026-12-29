@@ -197,8 +197,8 @@
         [PSCustomObject]@{ Name = 'DirectoryRoles'; Action = { New-EntraDirectoryRole @stepArgs } }
         # After the roles it makes principals eligible for, and after the groups and units it
         # names as principal and scope. Eligible only, never active - see the function's help.
-        # This is the one step that needs Entra ID P2 or Entra ID Governance; without either the step
-        # warns and the rest of the environment is unaffected.
+        # This is the one step that needs Entra ID P2 or Entra ID Governance. A tenant known to have
+        # neither skips it below. One whose licences could not be read runs it, and it warns.
         [PSCustomObject]@{ Name = 'RoleEligibilities'; Action = { New-EntraRoleEligibility @stepArgs } }
         [PSCustomObject]@{ Name = 'NamedLocations'; Action = { New-EntraNamedLocation @stepArgs } }
         # Before the policies, which reference a strength by name and fall back to a built-in

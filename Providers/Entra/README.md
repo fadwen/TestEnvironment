@@ -595,8 +595,8 @@ work. The seed app asks for it separately rather than relying on `User.ReadWrite
 because the documented coverage turned out not to survive a tenant that restricts invitations.
 
 Without it the step writes one error for each invitation that was refused, naming the setting and the
-permission. `glocal` and the rest of the environment are still seeded, also where the error preference is
-`Stop`: the errors are written after the work, so a script ends there with the tenant seeded.
+permission. `glocal` and the rest of the environment are still seeded, also under `-ErrorAction Stop`: the
+errors are written after the work, so the command ends there with the tenant seeded.
 `-Skip GuestUsers` opts out of the errors, not of the check: `Test-TestEnvironment` compares with the
 whole of the data, so `Guests` fails either way.
 
