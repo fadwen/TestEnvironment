@@ -138,6 +138,8 @@ Every step is run under -ErrorAction Stop as it is under Continue, unless the do
 
 The Authentik seed result, when -PassThru is mirrored through and supplied: CorrelationId, BaseUrl, Prefix, StartTime, EndTime, Duration, Summary with the operation counts, and Operations with each step's Attempted, Success and Results. Nothing is written to the pipeline without -PassThru.
 
+Every step is run, also under -ErrorAction Stop, and an error for each failure of a step is written after the result. A step itself ends at the first object it cannot create under Stop and has no result then, so its Results in Operations is the text of the error. The same rule about -OutVariable and a pipeline applies as for EntraEnvironmentResult above.
+
 ### EntraEnvironmentResult
 
 The Entra seed result, when -PassThru is mirrored through and supplied: TenantId, TenantName, Prefix, UpnSuffix, TotalCount, and Steps, where each step has Step, Status, Count, Items, Error, Errors, ErrorId and Reason. Nothing is written to the pipeline without -PassThru.
@@ -150,9 +152,13 @@ The result is written before the errors the steps passed on. Under -ErrorAction 
 
 The FreeIPA seed result, when -PassThru is mirrored through and supplied: CorrelationId, BaseUrl, Prefix, StartTime, EndTime, Duration, Summary with the operation counts, and Operations with each step's Attempted, Success and Results. Nothing is written to the pipeline without -PassThru.
 
+Every step is run, also under -ErrorAction Stop, and an error for each failure of a step is written after the result. A step itself ends at the first object it cannot create under Stop and has no result then, so its Results in Operations is the text of the error. The same rule about -OutVariable and a pipeline applies as for EntraEnvironmentResult above.
+
 ### OktaEnvironmentResult
 
 The Okta seed result, when -PassThru is mirrored through and supplied: CorrelationId, OrgUrl, Prefix, StartTime, EndTime, Duration, Summary with the operation counts, and Operations with each step's Attempted, Success and Results. Nothing is written to the pipeline without -PassThru.
+
+Every step is run, also under -ErrorAction Stop, and an error for each failure of a step is written after the result. A step itself ends at the first object it cannot create under Stop and has no result then, so its Results in Operations is the text of the error; the step for the users goes on to the end and keeps its result, with the password it generated. The same rule about -OutVariable and a pipeline applies as for EntraEnvironmentResult above.
 
 ### OneLoginEnvironmentResult
 

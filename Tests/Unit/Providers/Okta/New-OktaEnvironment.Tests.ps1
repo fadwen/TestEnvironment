@@ -394,8 +394,7 @@ Describe 'New-OktaEnvironment' -Tag 'Unit', 'Public' {
                 )) {
                 foreach ($preference in 'Stop', 'Continue') {
                     foreach ($withResult in $true, $false) {
-                        $lost = $preference -eq 'Stop' -or -not $withResult
-                        $case + @{ Preference = $preference; PassThru = $withResult; Lost = $lost }
+                        $case + @{ Preference = $preference; PassThru = $withResult; Lost = -not $withResult }
                     }
                 }
             }
@@ -424,10 +423,44 @@ Describe 'New-OktaEnvironment' -Tag 'Unit', 'Public' {
 
                 ($null -ne $caught) | Should-Be ($Preference -eq 'Stop')
                 $results = @($received | Where-Object { $_ -isnot [System.Management.Automation.ErrorRecord] })
-                $results.Count | Should-Be ([int]($PassThru -and $Preference -eq 'Continue'))
+                # Under Stop the result has left before the error ends the command.
+                $results.Count | Should-Be ([int]$PassThru)
                 @($warnings | Where-Object { $_ -like 'The password generated for the seeded users was not kept*' }).Count |
                     Should-Be ([int]$Lost)
                 if ($results) { $results[0].Operations.Users.Results.GeneratedPassword | Should-Be 'stand-in' }
+            }
+        }
+
+        It 'runs every step under <Preference>, and writes the result before the errors' -ForEach @(
+            @{ Preference = 'Stop' }
+            @{ Preference = 'Continue' }
+        ) {
+            InModuleScope TestEnvironment -Parameters @{ Preference = $Preference } {
+                param($Preference)
+                Mock New-OktaUser { $script:StepOrder.Add('Users'); [PSCustomObject]@{ Errors = @('one was refused') } }
+                Mock New-OktaGroup { $script:StepOrder.Add('Groups'); throw 'the listing was refused' }
+                $received = [System.Collections.Generic.List[object]]::new()
+                $caught = $null
+                try {
+                    $seedArgs = @{ PassThru = $true; Confirm = $false; WarningAction = 'SilentlyContinue' }
+                    New-OktaEnvironment @seedArgs -ErrorAction $Preference 2>&1 | ForEach-Object { $received.Add($_) }
+                } catch {
+                    $caught = $_
+                }
+
+                $script:StepOrder.Count | Should-Be 12
+                $received[0].Summary.FailedOperations | Should-Be 2
+                $received[0].Operations.Groups.Results | Should-Be 'Step Groups failed: the listing was refused'
+                $first = "Step Users: one was refused"
+                $second = "Step Groups failed: the listing was refused"
+                if ($Preference -eq 'Stop') {
+                    $received | Should-BeCollection -Count 1
+                    $caught.Exception.Message | Should-Be $first
+                } else {
+                    $caught | Should-BeNull
+                    @($received | Select-Object -Skip 1 | ForEach-Object { $_.Exception.Message }) |
+                        Should-BeCollection @($first, $second)
+                }
             }
         }
 

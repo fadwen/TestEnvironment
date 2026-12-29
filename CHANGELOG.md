@@ -415,6 +415,14 @@ All notable changes to this module are recorded here. Format follows
 
 ### Fixed
 
+- **`New-TestEnvironment` on Authentik, FreeIPA and Okta runs every step under `-ErrorAction Stop` and gives its
+  result.** The first failed step ended the command, so the steps after it did not run and nothing said what
+  the ones before had made. As on the other providers, the errors are now written after the result, and
+  `Repair-TestEnvironment` has that result in `SeedResult`. A step itself still ends at the first object that
+  it cannot create under `Stop`. An error now starts with the name that `-Skip` takes, `Step Users:`, and no
+  longer with the title of the step. Under `Continue` it comes after the result and no longer after the step,
+  and a warning says at once when a step ended. (#80)
+
 - **`Test-TestEnvironment` on Active Directory, Entra and Okta no longer calls missing what it could not
   read.** One group whose members could not be read put every one of them in `Missing`, and
   `Repair-TestEnvironment` then ran a step for something that may have been in order. The same held for the

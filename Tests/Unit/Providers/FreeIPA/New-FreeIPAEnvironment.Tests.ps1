@@ -113,7 +113,40 @@ Describe 'New-FreeIPAEnvironment' -Tag 'Unit', 'Public' {
                 $r.Summary.FailedOperations | Should-Be 2
                 $r.Summary.SuccessfulOperations | Should-Be 18
                 $r.Operations.Users.Success | Should-BeFalse
-                $r.Operations.Hostgroups.Results | Should-Be 'host groups exploded'
+                $r.Operations.Hostgroups.Results | Should-Be 'Step Hostgroups failed: host groups exploded'
+            }
+        }
+
+        It 'runs every step under <Preference>, and writes the result before the errors' -ForEach @(
+            @{ Preference = 'Stop' }
+            @{ Preference = 'Continue' }
+        ) {
+            InModuleScope TestEnvironment -Parameters @{ Preference = $Preference } {
+                param($Preference)
+                Mock New-FreeIPAGroup { $script:StepOrder.Add('Groups'); [PSCustomObject]@{ Errors = @('one was refused') } }
+                Mock New-FreeIPAUser { $script:StepOrder.Add('Users'); throw 'the listing was refused' }
+                $received = [System.Collections.Generic.List[object]]::new()
+                $caught = $null
+                try {
+                    $seedArgs = @{ PassThru = $true; Confirm = $false; WarningAction = 'SilentlyContinue' }
+                    New-FreeIPAEnvironment @seedArgs -ErrorAction $Preference 2>&1 | ForEach-Object { $received.Add($_) }
+                } catch {
+                    $caught = $_
+                }
+
+                $script:StepOrder.Count | Should-Be 20
+                $received[0].Summary.FailedOperations | Should-Be 2
+                $received[0].Operations.Users.Results | Should-Be 'Step Users failed: the listing was refused'
+                $first = "Step Groups: one was refused"
+                $second = "Step Users failed: the listing was refused"
+                if ($Preference -eq 'Stop') {
+                    $received | Should-BeCollection -Count 1
+                    $caught.Exception.Message | Should-Be $first
+                } else {
+                    $caught | Should-BeNull
+                    @($received | Select-Object -Skip 1 | ForEach-Object { $_.Exception.Message }) |
+                        Should-BeCollection @($first, $second)
+                }
             }
         }
 

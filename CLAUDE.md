@@ -571,10 +571,11 @@ directory extensions. So do the three others that look their principals up: Cond
 role eligibilities and licences, and the containment step. The rest write an error where the object
 fails, so under `Stop` they end there and the objects after it are not made: the administrative units,
 named locations, directory roles and authentication strengths.
-The PingOne and OneLogin orchestrators run each step through `Invoke-TestSeedStep` in `Core/`, which
-keeps a step's failures as error records for the orchestrator to write after its result.
-The Authentik, FreeIPA and Okta orchestrators report per step, so under `Stop` they end at the first
-failed step and write no result. That work is #80; this paragraph goes when it lands.
+The Authentik, FreeIPA, Okta, OneLogin and PingOne orchestrators run each step through
+`Invoke-TestSeedStep` in `Core/`, which keeps a step's failures as error records for the orchestrator to
+write after its result. The steps of Authentik, FreeIPA and Okta still write an error where the object
+fails, apart from `New-OktaUser`, so under `Stop` such a step ends there and gives the orchestrator no
+result, and the steps after it run. That work is #80; this paragraph goes when it lands.
 
 ### A lookup that failed is not a lookup that found nothing
 

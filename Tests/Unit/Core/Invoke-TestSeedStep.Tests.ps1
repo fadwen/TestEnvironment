@@ -88,6 +88,23 @@ Describe 'Invoke-TestSeedStep' -Tag 'Unit', 'Private' {
             }
         }
 
+        It 'names a failure once when the step ends on an error that its result names' {
+            InModuleScope TestEnvironment {
+                $run = {
+                    [PSCustomObject]@{ Errors = @('a was refused', 'b was refused') }
+                    throw 'a was refused'
+                }
+                $stepArgs = @{ Name = 'Users'; Run = $run; StepType = 'LabStep' }
+
+                $call = Invoke-TestSeedStep @stepArgs -WarningVariable warned -WarningAction SilentlyContinue
+
+                $call.Step.Success | Should-BeFalse
+                $call.Step.Errors | Should-BeCollection @('a was refused', 'b was refused')
+                $call.ErrorRecord | Should-BeCollection -Count 2
+                "$warned" | Should-Be 'Step Users failed: a was refused'
+            }
+        }
+
         It 'keeps what a step kept before it ended without a result, and lets go of it afterwards' {
             InModuleScope TestEnvironment {
                 $run = {

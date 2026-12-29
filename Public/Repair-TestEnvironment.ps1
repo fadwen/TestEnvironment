@@ -183,11 +183,9 @@ function Repair-TestEnvironment {
         $seedArguments = @{ PassThru = $true } + $passwordArguments
         if ($skip.Count -gt 0) { $seedArguments['Skip'] = $skip }
 
-        # What ends either call is kept until this command's own result is written. The AD, Entra,
-        # PingOne and OneLogin seeds write their result before the errors of their steps, so it is here
-        # also when they end on one, and the passwords of the accounts and users that a repair created
-        # are nowhere else. Authentik, FreeIPA and Okta write the error of a step as it fails, and under Stop end
-        # without a result.
+        # What ends either call is kept until this command's own result is written. A seed writes its
+        # result before the errors of its steps, so it is here also when the seed ends on one, and the
+        # passwords of the accounts and users that a repair created are nowhere else.
         $passOn = [System.Collections.Generic.List[System.Management.Automation.ErrorRecord]]::new()
         $seedCall = Invoke-TestResultCall -Call { & $seed @seedArguments }
         $result.SeedResult = $seedCall.Result

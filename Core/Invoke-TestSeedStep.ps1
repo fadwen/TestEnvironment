@@ -8,7 +8,9 @@ function Invoke-TestSeedStep {
     record for each failure, for the seed to write after its own result. A step fails in two ways. It
     ends on an error, or it returns a result whose Errors names what it could not do, so not ending on
     an error does not mean that it worked. A step that wrote its result and then ended on an error
-    keeps both. What a step kept through Add-TestStepFailure is there also when it wrote no result.
+    keeps both. What a step kept through Add-TestStepFailure is there also when it wrote no result. A step
+    that writes its result and then the failures it names as errors ends on the first of them under Stop; that
+    one is in the result already and is not named again.
 
     Nothing is written as an error here: under an error preference of Stop that would end the seed
     before its later steps ran. A step that ended on an error is announced with a warning as it
@@ -84,8 +86,10 @@ function Invoke-TestSeedStep {
     if ($null -ne $stepCall.Failure) {
         $message = "Step $Name failed: $($stepCall.Failure.Exception.Message)"
         Write-Warning $message
-        $messages.Add($message)
-        & $fail $message $stepCall.Failure.Exception
+        if ([array]::IndexOf([string[]]$reported, $stepCall.Failure.Exception.Message) -lt 0) {
+            $messages.Add($message)
+            & $fail $message $stepCall.Failure.Exception
+        }
     }
 
     [PSCustomObject]@{

@@ -108,9 +108,8 @@ written. An error that ended the seed or the second verification follows the res
 error, so without -ErrorAction Stop a script goes on after it. The errors a seed writes without ending
 arrive as they are written, before the result.
 
-Under -ErrorAction Stop the first error of a step ends the seed. Active Directory, Entra, PingOne and
-OneLogin write their result first, so SeedResult has it. On Authentik, FreeIPA and Okta the steps
-after the failed one do not run and SeedResult is $null. The error then follows the repair's result
+Under -ErrorAction Stop the first error of a step ends the seed. The seed runs its other steps and writes
+its result first, so SeedResult has it. The error then follows the repair's result
 and ends the command: a command further down the pipeline has received the result by then, while a
 variable assigned from the call is not assigned. To stop and still have the result, name a variable
 with -OutVariable. When the verification failed as well, only the first error is written and the
@@ -381,8 +380,7 @@ This command does not accept pipeline input.
 ### TestEnvironmentRepair
 
 Provider, Before (the first verification), StepsRun, SeedResult (the orchestrator's result, or $null
-when no step ran, when the seed ended before it had one, and on Authentik, FreeIPA and Okta when a
-step failed under -ErrorAction Stop), After (the second verification, or $null when no step ran and
+when no step ran or when the seed ended before it had one), After (the second verification, or $null when no step ran and
 when it failed to run) and Repaired, which is $true when every check that has a verdict passed at the
 end and none that failed before is Unread in After.
 

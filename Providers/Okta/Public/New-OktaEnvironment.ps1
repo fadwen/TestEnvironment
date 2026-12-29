@@ -274,9 +274,8 @@
         # hashtable, because an assignment to a plain variable inside a script block makes a copy.
         $passwordState = @{ OnlyInResult = $false }
 
-        # Each step is the same shape: attempt, record, keep going. Declaring them as data
-        # rather than repeating the try/catch five times keeps the ordering visible, which is
-        # the part of this function that actually matters.
+        # Each step is the same shape: attempt, record, keep going. Declaring them as data keeps the
+        # ordering visible, which is the part of this function that actually matters.
         $steps = @(
             @{
                 Key = 'UserTypes'
@@ -393,8 +392,9 @@
             }
         )
 
-        # True once every step has run. An error preference of Stop ends this command at the first
-        # error a step reports, and then no result returns the password of the users.
+        $passOn = [System.Collections.Generic.List[System.Management.Automation.ErrorRecord]]::new()
+        # True once every step has run. A person who stops the seed before that gets no result, which is
+        # what returns the password of the users.
         $stepsDone = $false
         try {
             $stepNumber = 0
@@ -415,50 +415,26 @@
                 # -WhatIf list the eight users and seventeen groups by name. Gating at this level
                 # instead produced a preview that said only "would perform step 2", which tells you
                 # nothing you did not already know from reading the parameter.
-                try {
-                    # The result and the error of a step that ends on one: under Stop the user step
-                    # does, after it wrote the password it generated.
-                    $stepCall = Invoke-TestResultCall -Call $step.Run
-                    $stepResult = $stepCall.Result
-                    $results.Operations[$step.Key].Results = $stepResult
-                    if ($step.ContainsKey('Then') -and $stepResult) { & $step.Then $stepResult }
+                # A step that fails is kept and not written as an error here: under an error preference of Stop
+                # that would end this command before the later steps ran and before the result was written.
+                $stepCall = Invoke-TestSeedStep -Name $step.Key -Run $step.Run -StepType 'OktaEnvironmentStep'
+                $passOn.AddRange([System.Management.Automation.ErrorRecord[]]$stepCall.ErrorRecord)
+                $stepResult = $stepCall.Step.Result
+                $operation = $results.Operations[$step.Key]
+                $operation.Results = $stepResult
+                $operation.Success = $stepCall.Step.Success
+                if ($step.ContainsKey('Then') -and $stepResult) { & $step.Then $stepResult }
 
-                    # A step that did not throw has not necessarily worked. Every component function
-                    # collects what it could not do into an Errors property and returns normally, so
-                    # that one bad row does not abandon the other seventeen - which means "no
-                    # exception" says nothing about whether anything was created.
-                    #
-                    # Counting only thrown exceptions is how a real run reported "Operations
-                    # completed: 11/11" and "creation complete" while the custom user type, its ten
-                    # schema attributes and the two users belonging to it had all failed. The
-                    # errors were sitting in the returned object the whole time; nothing looked.
-                    $stepErrors = @()
-                    if ($stepResult -and ($stepResult.PSObject.Properties.Name -contains 'Errors')) {
-                        $stepErrors = @($stepResult.Errors)
-                    }
-                    if ($null -ne $stepCall.Failure -and $stepErrors.Count -eq 0) { throw $stepCall.Failure }
-
-                    if ($stepErrors.Count -gt 0) {
-                        $results.Operations[$step.Key].Success = $false
-                        $results.Summary.FailedOperations++
-
-                        foreach ($stepError in $stepErrors) {
-                            Write-Error "$($step.Title): $stepError"
-                        }
-                    } else {
-                        $results.Operations[$step.Key].Success = $true
-                        $results.Summary.SuccessfulOperations++
-                    }
-
-                    if ($ShowProgress -and $stepResult) {
-                        Write-Verbose (& $step.Report $stepResult)
-                    }
-                } catch {
-                    if ($null -eq $results.Operations[$step.Key].Results) {
-                        $results.Operations[$step.Key].Results = $_.Exception.Message
-                    }
+                if ($operation.Success) {
+                    $results.Summary.SuccessfulOperations++
+                } else {
                     $results.Summary.FailedOperations++
-                    Write-Error "$($step.Title) failed: $($_.Exception.Message)"
+                    # What ended a step that gave no result stands in its place.
+                    if ($null -eq $stepResult) { $operation.Results = $stepCall.Step.Errors[-1] }
+                }
+
+                if ($ShowProgress -and $stepResult) {
+                    Write-Verbose (& $step.Report $stepResult)
                 }
             }
             $stepsDone = $true
@@ -488,7 +464,12 @@
             Write-TestMessage -Message 'Test environment creation complete.' -Type Success
         }
 
-        if ($PassThru) { return $results }
+        # The result goes out before the errors: under Stop the first of them ends this command.
+        if ($PassThru) { $results }
+
+        foreach ($record in $passOn) {
+            $PSCmdlet.WriteError($record)
+        }
     }
 
     end {

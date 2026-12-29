@@ -214,6 +214,7 @@ function New-AuthentikEnvironment {
             }
         )
 
+        $passOn = [System.Collections.Generic.List[System.Management.Automation.ErrorRecord]]::new()
         foreach ($step in $steps) {
             if ($step.Key -in $Skip) {
                 Write-TestMessage -Message "$($step.Title) - skipped as requested" -Type Warning
@@ -224,33 +225,24 @@ function New-AuthentikEnvironment {
             $results.Operations[$step.Key].Attempted = $true
             $results.Summary.TotalOperations++
 
-            try {
-                $stepResult = & $step.Run
-                $results.Operations[$step.Key].Results = $stepResult
-
-                $stepErrors = @()
-                if ($stepResult -and ($stepResult.PSObject.Properties.Name -contains 'Errors')) {
-                    $stepErrors = @($stepResult.Errors)
-                }
-
-                if ($stepErrors.Count -gt 0) {
-                    $results.Operations[$step.Key].Success = $false
-                    $results.Summary.FailedOperations++
-                    foreach ($stepError in $stepErrors) {
-                        Write-Error "$($step.Title): $stepError"
-                    }
-                } else {
-                    $results.Operations[$step.Key].Success = $true
-                    $results.Summary.SuccessfulOperations++
-                }
-
-                if ($ShowProgress -and $stepResult) {
-                    Write-Verbose (& $step.Report $stepResult)
-                }
-            } catch {
-                $results.Operations[$step.Key].Results = $_.Exception.Message
+            # A step that fails is kept and not written as an error here: under an error preference of Stop
+            # that would end this command before the later steps ran and before the result was written.
+            $stepCall = Invoke-TestSeedStep -Name $step.Key -Run $step.Run -StepType 'AuthentikEnvironmentStep'
+            $passOn.AddRange([System.Management.Automation.ErrorRecord[]]$stepCall.ErrorRecord)
+            $stepResult = $stepCall.Step.Result
+            $operation = $results.Operations[$step.Key]
+            $operation.Results = $stepResult
+            $operation.Success = $stepCall.Step.Success
+            if ($operation.Success) {
+                $results.Summary.SuccessfulOperations++
+            } else {
                 $results.Summary.FailedOperations++
-                Write-Error "$($step.Title) failed: $($_.Exception.Message)"
+                # What ended a step that gave no result stands in its place.
+                if ($null -eq $stepResult) { $operation.Results = $stepCall.Step.Errors[-1] }
+            }
+
+            if ($ShowProgress -and $stepResult) {
+                Write-Verbose (& $step.Report $stepResult)
             }
         }
 
@@ -271,7 +263,12 @@ function New-AuthentikEnvironment {
             Write-TestMessage -Message 'Test environment creation complete.' -Type Success
         }
 
-        if ($PassThru) { return $results }
+        # The result goes out before the errors: under Stop the first of them ends this command.
+        if ($PassThru) { $results }
+
+        foreach ($record in $passOn) {
+            $PSCmdlet.WriteError($record)
+        }
     }
 
     end {
