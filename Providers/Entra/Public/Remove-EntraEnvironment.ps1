@@ -421,6 +421,9 @@
             $eligibilities = @(Get-EntraSeededObject -Type RoleEligibilities -Connection $connection -ErrorAction Stop)
         } catch {
             $eligibilityReadFailed = $true
+            $detail = ('Could not enumerate, so the custom role definitions are kept too: ' +
+                (Get-TestErrorMessage -ErrorRecord $_))
+            & $record 'RoleEligibilities' '(every role eligibility)' $null 'Failed' $detail
             Write-Warning ("Could not enumerate the role eligibilities: " +
                 "$(Get-TestErrorMessage -ErrorRecord $_). Keeping the custom role definitions, because " +
                 'deleting them would leave any eligibility that does exist pointing at a role that no ' +

@@ -295,10 +295,12 @@ Describe 'Remove-PingOneEnvironment' -Tag 'Unit', 'Public', 'Destructive', 'Safe
 
             It 'refuses to remove populations or attributes while keeping the users that depend on them' {
                 InModuleScope TestEnvironment {
-                    $result = Remove-PingOneEnvironment -Force -Keep Users -PassThru 6>$null
+                    $quiet = @{ WarningVariable = 'warned'; WarningAction = 'SilentlyContinue' }
+                    $result = Remove-PingOneEnvironment -Force -Keep Users -PassThru @quiet 6>$null
                     @($script:Deleted | Where-Object { $_ -like 'populations/*' }) | Should-BeCollection -Count 0
                     @($script:Deleted | Where-Object { $_ -like 'schemas/*' }) | Should-BeCollection -Count 0
-                    @($result.Errors).Count | Should-BeGreaterThan 0
+                    $result.Errors | Should-BeCollection -Count 2
+                    @($warned | ForEach-Object { "$_" }) | Should-BeCollection @($result.Errors)
                 }
             }
         }

@@ -505,6 +505,24 @@ Describe 'Saved OneLogin app secrets' -Tag 'Unit', 'Private', 'Safety' {
 
         Context 'Error Handling' {
 
+            It 'keeps the secret of an app that stays because a role could not be deleted, and removes the orphan''s' {
+                InModuleScope TestEnvironment {
+                    Mock Get-OneLoginSeededObject -ParameterFilter { $Type -eq 'Roles' -and -not $Unproven } {
+                        [PSCustomObject]@{ id = 1; name = 'ZZ-TEST-All Staff' }
+                    }
+                    Mock Invoke-OneLoginRequest -ParameterFilter { $Method -eq 'DELETE' -and $Path -eq 'roles/1' } {
+                        throw 'HTTP 503'
+                    }
+
+                    $result = Remove-OneLoginEnvironment -Force -PassThru -WarningAction SilentlyContinue
+
+                    $result.AppSecretsRemoved | Should-Be 1
+                    $kept = @('contoso.onelogin-app.50.json', 'contoso.onelogin-app.60.json',
+                        'fabrikam.onelogin-app.50.json')
+                    (& $script:TestLeft) | Should-BeCollection $kept
+                }
+            }
+
             It 'records a saved secret it cannot delete among the errors, and still deletes the orphan''s' {
                 InModuleScope TestEnvironment {
                     $script:LockedPath = Join-Path -Path $script:CredentialRoot -ChildPath (

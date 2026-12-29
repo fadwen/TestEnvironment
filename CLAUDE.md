@@ -261,12 +261,14 @@ step has a parameter that could loosen it.
 
 `Get-EntraCapability` runs inside `Connect-EntraEnvironment` and puts `Capabilities` on the
 connection: `Known`, `EntraP1`, `EntraP2`. `New-EntraEnvironment` skips Conditional Access
-policies without P1 and role eligibilities without P2 with one message, and the report and the
-verifier do not ask Graph for eligibilities a tenant without P2 cannot hold. The rule that keeps
+policies without P1, and role eligibilities without P2 or Entra ID Governance, with one message, and
+the report and the verifier do not ask Graph for eligibilities that a tenant without either cannot
+hold. `EntraP2` is true for both licences. The rule that keeps
 this safe: `Known = $false` - the app could not read `/subscribedSkus` - means every step runs, as
 it did before the probe existed. The probe may remove noise; it may never remove a step the
-tenant would have run. Teardown deliberately ignores it: a tenant whose P2 lapsed may still hold
-eligibilities Graph will not show, and deleting the role definitions would orphan them.
+tenant would have run. Teardown deliberately ignores it: without a licence Graph refuses the read of the
+eligibilities, a tenant whose licence lapsed may still hold some, and deleting the role definitions
+would orphan them. So a teardown keeps the seeded role definitions on such a tenant.
 
 ### Every HTTP provider handles text encoding the same way, and none of it is optional
 
@@ -600,13 +602,14 @@ two objects have one name. In a seed step, a refused listing of what exists ends
 anything. A refused read about one object, such as the scopes of one resource, leaves that object out and
 goes into the `Errors` of the result and into a warning or an error, because `Errors` leaves a step only with
 `-PassThru`. The steps of OneLogin and PingOne keep every failure through `Add-TestStepFailure` in `Core/`,
-which does both, and a contract test refuses an entry added to the list by itself. It warns of nothing while
-`Invoke-TestSeedStep` runs the step, because the seed prints each error of a step and writes it as an error.
+which does both, and a contract test refuses an entry added to the list by itself. The teardowns of the two
+go through it as well. While `Invoke-TestSeedStep` runs a step it gives the failure to that function too,
+because a step that ends on an error writes no result, and what it had kept until then would be lost.
 Two contract tests hold every seed step and the teardown of the providers that use requests: each listing has
-both the `try` and the `Stop`, of which a teardown needs only the `try`, and each request is in a `try`. AD
-has no such test. `Providers\RefusedRead.Tests.ps1` runs each step, and the teardown, with every read it
-makes refused in turn, and `Entra\RefusedListing.Tests.ps1` does the same for a listing of each type, both in
-a runspace, because Pester runs a test inside a `try`.
+both the `try` and the `Stop`, and each request is in a `try`. AD has no such test.
+`Providers\RefusedRead.Tests.ps1` runs each step, and the teardown, with every read it makes refused in turn,
+and `Entra\RefusedListing.Tests.ps1` runs the Entra steps that list, and the Entra teardown, with a listing of
+each type refused. Both use a runspace, because Pester runs a test inside a `try`.
 
 A provider's verifier and report read without a `try` of their own where nothing can be said without the
 answer. The `try` that ends them is in the dispatcher: `Test-TestEnvironment`,
@@ -616,7 +619,9 @@ looks like one that does nothing, because its `catch` only passes the error on.
 A teardown lists each type in a `try` of its own, goes on with the types it could read, and names the
 refusal in its result and in a warning or an error. What depends on the refused type is left too: on OneLogin
 what is proved by it, and what proves that, as with `-Keep`; on PingOne the populations and the attributes,
-when the users could not be listed.
+when the users could not be listed. On OneLogin an object that could not be deleted keeps what proves it in
+the same way, or no later teardown could claim it. A policy is proved by its groups, so it goes before them;
+one that OneLogin will not delete while a group uses it is tried again when they are gone.
 
 A vault is looked up by name only through `Get-TestSecretVault`. Five lookups that silenced the
 error themselves read a failed one as no vault, and then registered a second vault or told a

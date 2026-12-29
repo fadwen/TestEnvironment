@@ -133,6 +133,7 @@
     )
 
     $connection = Get-OktaConnection
+    $listArgs = @{ Connection = $connection; WarnUnproven = $true; ErrorAction = 'Stop' }
 
     $results = [PSCustomObject]@{
         PSTypeName = 'OktaTeardownResult'
@@ -209,7 +210,7 @@
 
         Write-TestMessage -Message "Removing $($sweep.Label)" -Type Info
         try {
-            $owned = @(Get-OktaSeededObject -Type $sweep.Key -Connection $connection -WarnUnproven)
+            $owned = @(Get-OktaSeededObject -Type $sweep.Key @listArgs)
 
             foreach ($item in $owned) {
                 $what = 'Delete Okta {0}' -f $sweep.One
@@ -245,7 +246,7 @@
         Write-TestMessage -Message 'Step 1: Removing group rules' -Type Info
         try {
             # Before the groups go, because a rule is proved by the seeded groups it assigns to.
-            $rules = @(Get-OktaSeededObject -Type GroupRules -Connection $connection -WarnUnproven)
+            $rules = @(Get-OktaSeededObject -Type GroupRules @listArgs)
 
             foreach ($rule in $rules) {
                 if (-not $PSCmdlet.ShouldProcess($rule.name, 'Delete group rule')) { continue }
@@ -277,7 +278,12 @@
     if ('Users' -notin $Keep) {
         Write-TestMessage -Message 'Step 2: Removing users' -Type Info
         try {
-            $users = @(Get-OktaSeededUser -Prefix $connection.Prefix -EmailDomain $connection.EmailDomain)
+            $userArgs = @{
+                Prefix = $connection.Prefix
+                EmailDomain = $connection.EmailDomain
+                ErrorAction = 'Stop'
+            }
+            $users = @(Get-OktaSeededUser @userArgs)
 
             foreach ($user in $users) {
                 $login = $user.profile.login
@@ -326,7 +332,12 @@
     if ('Groups' -notin $Keep) {
         Write-TestMessage -Message 'Step 3: Removing groups' -Type Info
         try {
-            $groups = @(Get-OktaSeededGroup -Prefix $connection.Prefix -SeedMarker $connection.SeedMarker)
+            $groupArgs = @{
+                Prefix = $connection.Prefix
+                SeedMarker = $connection.SeedMarker
+                ErrorAction = 'Stop'
+            }
+            $groups = @(Get-OktaSeededGroup @groupArgs)
 
             foreach ($group in $groups) {
                 $name = $group.profile.name
@@ -352,7 +363,12 @@
     if ('Apps' -notin $Keep) {
         Write-TestMessage -Message 'Step 4: Removing app integrations' -Type Info
         try {
-            $labApps = @(Get-OktaSeededApp -Prefix $connection.Prefix -EmailDomain $connection.EmailDomain)
+            $labAppArgs = @{
+                Prefix = $connection.Prefix
+                EmailDomain = $connection.EmailDomain
+                ErrorAction = 'Stop'
+            }
+            $labApps = @(Get-OktaSeededApp @labAppArgs)
 
             foreach ($app in $labApps) {
                 if (-not $PSCmdlet.ShouldProcess($app.label, 'Deactivate and delete Okta app')) { continue }
@@ -389,6 +405,7 @@
                 Prefix = $connection.Prefix
                 EmailDomain = $connection.EmailDomain
                 IncludeServiceApp = $true
+                ErrorAction = 'Stop'
             }
             $serviceApps = @(Get-OktaSeededApp @appArgs |
                     Where-Object {
@@ -529,7 +546,7 @@
     if ('UserTypes' -notin $Keep) {
         Write-TestMessage -Message 'Removing the second user type' -Type Info
         try {
-            $ownedTypes = @(Get-OktaSeededObject -Type UserTypes -Connection $connection -WarnUnproven)
+            $ownedTypes = @(Get-OktaSeededObject -Type UserTypes @listArgs)
 
             foreach ($ownedType in $ownedTypes) {
                 $typeName = $ownedType.name

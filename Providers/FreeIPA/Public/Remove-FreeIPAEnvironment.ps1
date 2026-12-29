@@ -129,6 +129,7 @@ function Remove-FreeIPAEnvironment {
     )
 
     $connection = Get-FreeIPAConnection
+    $listArgs = @{ Connection = $connection; ErrorAction = 'Stop' }
     $marker = Get-FreeIPASeedMarker -Connection $connection
 
     $results = [PSCustomObject]@{
@@ -237,7 +238,7 @@ function Remove-FreeIPAEnvironment {
     $sweepType = {
         param($key, $type, $label, $one, $method, $attribute, $extraOptions)
         try {
-            $items = @(Get-FreeIPASeededObject -Type $type -Connection $connection)
+            $items = @(Get-FreeIPASeededObject -Type $type @listArgs)
             & $sweep $key $label $one $items { param($i) & $first $i.$attribute } $method $extraOptions
         } catch {
             $results.$key.Errors.Add($_.Exception.Message)
@@ -257,7 +258,7 @@ function Remove-FreeIPAEnvironment {
     if ('Certificates' -notin $Keep) {
         Write-TestMessage -Message 'Revoking certificates' -Type Info
         try {
-            $held = @(Get-FreeIPASeededObject -Type Certificates -Connection $connection | Where-Object { (& $first $_.status) -eq 'VALID' })
+            $held = @(Get-FreeIPASeededObject -Type Certificates @listArgs | Where-Object { (& $first $_.status) -eq 'VALID' })
             foreach ($cert in $held) {
                 $serial = if ($cert.PSObject.Properties['serial_number_hex']) { & $first $cert.serial_number_hex } else { & $first $cert.serial_number }
                 $owner = & $first $cert.subject
@@ -289,7 +290,7 @@ function Remove-FreeIPAEnvironment {
     }
     if ('AutomemberRules' -notin $Keep) {
         try {
-            $automemberRules = @(Get-FreeIPASeededObject -Type AutomemberRules -Connection $connection)
+            $automemberRules = @(Get-FreeIPASeededObject -Type AutomemberRules @listArgs)
             foreach ($kind in 'group', 'hostgroup') {
                 $ofKind = @($automemberRules | Where-Object { $_.automembertype -eq $kind })
                 # automember_del takes no 'continue'; a null option is dropped before it is sent.
@@ -305,7 +306,7 @@ function Remove-FreeIPAEnvironment {
     }
     if ('IdViews' -notin $Keep) {
         try {
-            $views = @(Get-FreeIPASeededObject -Type IdViews -Connection $connection)
+            $views = @(Get-FreeIPASeededObject -Type IdViews @listArgs)
             foreach ($view in $views) {
                 $viewName = & $first $view.cn
                 $shown = Invoke-FreeIPARequest -Method 'idview_show' -Arguments $viewName -Options @{ show_hosts = $true } -Connection $connection -IgnoreError 'NotFound'
@@ -356,7 +357,7 @@ function Remove-FreeIPAEnvironment {
     # --- 3. Hosts, then host groups ---------------------------------------------------------
     if ('Hosts' -notin $Keep) {
         try {
-            $hosts = @(Get-FreeIPASeededObject -Type Hosts -Connection $connection)
+            $hosts = @(Get-FreeIPASeededObject -Type Hosts @listArgs)
             & $sweep 'Hosts' 'hosts' 'host' $hosts { param($h) & $first $h.fqdn } 'host_del' @{ updatedns = $false }
         } catch {
             $results.Hosts.Errors.Add($_.Exception.Message)
@@ -369,7 +370,7 @@ function Remove-FreeIPAEnvironment {
     # carries the seed's SOA contact is ours; the realm's own zones never match.
     if ('Dns' -notin $Keep) {
         try {
-            $zones = @(Get-FreeIPASeededObject -Type DnsZones -Connection $connection)
+            $zones = @(Get-FreeIPASeededObject -Type DnsZones @listArgs)
             & $sweep 'Dns' 'DNS zones' 'DNS zone' $zones { param($z) ConvertFrom-FreeIPADnsName -Value $z.idnsname } 'dnszone_del' $null
         } catch {
             $results.Dns.Errors.Add($_.Exception.Message)
@@ -379,7 +380,7 @@ function Remove-FreeIPAEnvironment {
 
     if ('Hostgroups' -notin $Keep) {
         try {
-            $hostgroups = @(Get-FreeIPASeededObject -Type Hostgroups -Connection $connection)
+            $hostgroups = @(Get-FreeIPASeededObject -Type Hostgroups @listArgs)
             & $sweep 'Hostgroups' 'host groups' 'host group' $hostgroups { param($g) & $first $g.cn } 'hostgroup_del' $null
         } catch {
             $results.Hostgroups.Errors.Add($_.Exception.Message)
@@ -392,11 +393,11 @@ function Remove-FreeIPAEnvironment {
     # staged one lives in its own container and has its own call.
     if ('Users' -notin $Keep) {
         try {
-            $users = @(Get-FreeIPASeededObject -Type Users -Connection $connection)
+            $users = @(Get-FreeIPASeededObject -Type Users @listArgs)
             & $sweep 'Users' 'users' 'user' $users { param($u) & $first $u.uid } 'user_del' $null
-            $preserved = @(Get-FreeIPASeededObject -Type PreservedUsers -Connection $connection)
+            $preserved = @(Get-FreeIPASeededObject -Type PreservedUsers @listArgs)
             & $sweep 'Users' 'preserved users' 'preserved user' $preserved { param($u) & $first $u.uid } 'user_del' $null
-            $staged = @(Get-FreeIPASeededObject -Type StagedUsers -Connection $connection)
+            $staged = @(Get-FreeIPASeededObject -Type StagedUsers @listArgs)
             & $sweep 'Users' 'staged users' 'staged user' $staged { param($u) & $first $u.uid } 'stageuser_del' $null
         } catch {
             $results.Users.Errors.Add($_.Exception.Message)
@@ -416,7 +417,7 @@ function Remove-FreeIPAEnvironment {
 
     if ('Groups' -notin $Keep) {
         try {
-            $groups = @(Get-FreeIPASeededObject -Type Groups -Connection $connection)
+            $groups = @(Get-FreeIPASeededObject -Type Groups @listArgs)
             $seededNames = @{}
             foreach ($group in $groups) { $seededNames[(& $first $group.cn)] = $group }
             $depthOf = {
@@ -446,7 +447,7 @@ function Remove-FreeIPAEnvironment {
     if ($RemoveServiceAccount) {
         try {
             $accountName = Get-FreeIPAServiceAccountName -Marker $marker
-            $account = @(Get-FreeIPASeededObject -Type Users -IncludeServiceAccount -Connection $connection |
+            $account = @(Get-FreeIPASeededObject -Type Users -IncludeServiceAccount @listArgs |
                     Where-Object { (& $first $_.uid) -eq $accountName })
 
             if ($connection.AuthType -eq 'ServiceAccount' -and $account.Count -gt 0) {

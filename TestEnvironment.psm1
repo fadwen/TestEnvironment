@@ -153,6 +153,9 @@ Remove-Variable -Name loaderVariable -Scope Script
 # Which provider the session is connected through. Set by Connect-TestEnvironment and read by
 # every dispatching function, so the provider is named once rather than on every call.
 $script:ActiveProvider = $null
+# The failures that the seed step now running has kept so far, for the seed that runs it. $null while no
+# seed runs a step. Set by Invoke-TestSeedStep and filled by Add-TestStepFailure.
+$script:TestSeedStepFailure = $null
 
 Export-ModuleMember -Function @(
     # Shared, provider-agnostic

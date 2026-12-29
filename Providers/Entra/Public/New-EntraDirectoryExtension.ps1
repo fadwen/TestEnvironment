@@ -193,14 +193,16 @@
     # property exists: the copy of the directory that answered can hold one the listing did not show.
     # Only the owner of the application may write it with the permission of the service app, and a copy
     # of the directory can take this run's application for somebody else's, as it does for the service
-    # principal. That refusal is asked for again.
+    # principal. That refusal is asked for again. It can also be the truth: a reused application may
+    # belong to another identity. The lag is one of the application and not of the attribute, so once an
+    # attribute was refused to the last attempt the others are sent once each, until one is accepted.
+    $owner = @{ IsRefused = $false }
     $createProperty = {
         param($Definition)
         $requestArgs = @{
             Method = 'POST'
             Connection = $connection
             RetryOnNotFound = $true
-            RetryOnErrorMatch = $script:EntraOwnerRaceMatch
             Path = "/applications/$($schemaApp.id)/extensionProperties"
             Body = @{
                 name = $Definition.Name
@@ -208,9 +210,12 @@
                 targetObjects = @($Definition.TargetObject)
             }
         }
+        if (-not $owner.IsRefused) { $requestArgs['RetryOnErrorMatch'] = $script:EntraOwnerRaceMatch }
         try {
             (Invoke-EntraRequest @requestArgs).id
+            $owner.IsRefused = $false
         } catch {
+            if ($_.Exception.Message -match $script:EntraOwnerRaceMatch) { $owner.IsRefused = $true }
             # Measured: for a name that exists Graph answers 409 with the code
             # Request_MultipleObjectsWithSameKeyValue.
             if ([int]$_.Exception.Data['EntraStatusCode'] -ne 409) { throw }

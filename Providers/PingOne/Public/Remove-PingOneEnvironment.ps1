@@ -157,8 +157,8 @@ function Remove-PingOneEnvironment {
             $null = Invoke-PingOneRequest @requestArgs
             $removed[$Type]++
         } catch {
-            $errors.Add("Could not delete $Type '${Label}': $($_.Exception.Message)")
-            Write-Warning "Could not delete $Type '${Label}': $($_.Exception.Message)"
+            $message = "Could not delete $Type '${Label}': $($_.Exception.Message)"
+            Add-TestStepFailure -ErrorList $errors -Message $message
         }
     }
 
@@ -215,8 +215,9 @@ function Remove-PingOneEnvironment {
     # therefore refused up front rather than failing object by object.
     if ($Keep -notcontains 'Populations') {
         if ($Keep -contains 'Users') {
-            $errors.Add(('Populations were not removed: -Keep Users leaves them holding people, ' +
-                    'and PingOne only deletes an empty population.'))
+            $message = ('Populations were not removed: -Keep Users leaves them holding people, ' +
+                'and PingOne only deletes an empty population.')
+            Add-TestStepFailure -ErrorList $errors -Message $message
         } elseif ($notListed -contains 'Users') {
             $message = ('Populations were not removed: the users in them could not be listed, and PingOne ' +
                 'only deletes an empty population.')
@@ -233,7 +234,8 @@ function Remove-PingOneEnvironment {
     # Last. PingOne refuses to delete a custom attribute while any user holds a value in it.
     if ($Keep -notcontains 'Attributes') {
         if ($Keep -contains 'Users') {
-            $errors.Add('Custom attributes were not removed: -Keep Users leaves people holding values in them.')
+            $message = 'Custom attributes were not removed: -Keep Users leaves people holding values in them.'
+            Add-TestStepFailure -ErrorList $errors -Message $message
         } elseif ($notListed -contains 'Users') {
             $message = ('Custom attributes were not removed: the users who hold values in them could not be ' +
                 'listed.')
