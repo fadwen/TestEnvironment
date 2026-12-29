@@ -20,32 +20,36 @@ BeforeAll {
         Import-Module (Join-Path -Path $script:ModuleRoot -ChildPath 'TestEnvironment.psd1')
     }
     . (Join-Path -Path $script:ModuleRoot -ChildPath 'Tests\Helpers\CommandAst.ps1')
-    # Read from the command, so a name is resolved the way PowerShell binds it and a parameter
-    # added later is known without a list here to keep in step.
-    $script:CheckParameter = & (Get-Module -Name TestEnvironment) {
-        (Get-Command -Name New-TestEnvironmentCheck).Parameters
+    # Read from the commands, so a name is resolved the way PowerShell binds it, and a builder or a
+    # parameter added later is known without a list here to keep in step.
+    $script:CheckBuilder = & (Get-Module -Name TestEnvironment) {
+        $builder = @{}
+        foreach ($command in Get-Command -Name 'New-TestEnvironment*Check' -CommandType Function) {
+            $builder[$command.Name] = $command.Parameters
+        }
+        $builder
     }
 
     function Get-TestVerifierCheck {
         <#
         .SYNOPSIS
-        Sorts the New-TestEnvironmentCheck calls in a verifier's source by what they build.
+        Sorts the calls in a verifier's source that build a check by what they build.
 
         .DESCRIPTION
-        Reads every New-TestEnvironmentCheck call in a parsed source, with its arguments on the
-        call and in any table it splats, and emits one object for each set of tables the call can
+        Reads every call of a command named New-TestEnvironment*Check in a parsed source, with its
+        arguments on the call and in any table it splats, and emits one object for each set of tables the call can
         be given, so a call whose table differs by branch makes one check for each branch, each
         judged on its own. Kind is Count for an observational count (-FoundCount and no
         -ExpectedCount), Unread for one that was not read (-Unread), Judged for every other
         check, with the literal -Name in Name, and
         Unreadable for a check whose arguments or name cannot be read from the source: a splat
         whose table cannot be read, an argument with no parameter name, a name that matches no
-        parameter or several, a parameter with no value, or a judged check whose -Name is not a
-        string constant. A judged check the repair map must cover is never left out without
-        saying so.
+        parameter or several, a parameter with no value, a judged check whose -Name is not a
+        string constant, or a command of that name that Builder does not hold. A judged check the
+        repair map must cover is never left out without saying so.
 
-        Every parameter name, on the call or as a splat key, is resolved against the command's
-        own parameters the way PowerShell binds it: the exact name or an alias, else the one
+        Every parameter name, on the call or as a splat key, is resolved against the parameters of
+        the command that is called, the way PowerShell binds it: the exact name or an alias, else the one
         parameter it is the start of. A parameter takes a value unless it is a switch.
 
         .PARAMETER Ast
@@ -54,13 +58,14 @@ BeforeAll {
         .PARAMETER Path
         The file the source came from, written into each object.
 
-        .PARAMETER Parameter
-        The parameters of New-TestEnvironmentCheck, as Get-Command reports them.
+        .PARAMETER Builder
+        The commands that build a check, by name, each with its parameters as Get-Command reports
+        them.
 
         .EXAMPLE
-        Get-TestVerifierCheck -Ast $ast -Path $file -Parameter $script:CheckParameter
+        Get-TestVerifierCheck -Ast $ast -Path $file -Builder $script:CheckBuilder
 
-        Emits one object for each check the New-TestEnvironmentCheck calls in the file can build.
+        Emits one object for each check the calls in the file can build.
 
         .INPUTS
         None.
@@ -78,14 +83,14 @@ BeforeAll {
             [string]$Path,
 
             [Parameter(Mandatory)]
-            [System.Collections.IDictionary]$Parameter
+            [System.Collections.IDictionary]$Builder
         )
 
-        $known = @($Parameter.Values)
         # The full parameter a written name binds to, or a reason it binds to none.
         $resolve = {
-            param([string]$Written)
+            param([string]$Written, [string]$CommandName)
             $comparison = [System.StringComparison]::OrdinalIgnoreCase
+            $known = @($Builder[$CommandName].Values)
             $exact = @($known | Where-Object {
                     [string]::Equals($_.Name, $Written, $comparison) -or
                     @($_.Aliases | Where-Object { [string]::Equals($_, $Written, $comparison) }).Count -gt 0
@@ -96,17 +101,28 @@ BeforeAll {
                     @($_.Aliases | Where-Object { $_.StartsWith($Written, $comparison) }).Count -gt 0
                 })
             if ($prefixed.Count -eq 1) { return $prefixed[0] }
-            if ($prefixed.Count -eq 0) { return "-$Written matches no parameter of New-TestEnvironmentCheck" }
+            if ($prefixed.Count -eq 0) { return "-$Written matches no parameter of $CommandName" }
             "-$Written matches several parameters: $(($prefixed.Name | Sort-Object) -join ', ')"
         }
 
         $calls = $Ast.FindAll({
                 param($node)
                 $node -is [System.Management.Automation.Language.CommandAst] -and
-                $node.GetCommandName() -eq 'New-TestEnvironmentCheck'
+                $node.GetCommandName() -like 'New-TestEnvironment*Check'
             }, $true)
         foreach ($call in $calls) {
             $location = '{0}:{1}' -f $Path, $call.Extent.StartLineNumber
+            $commandName = $call.GetCommandName()
+            if (-not $Builder.Contains($commandName)) {
+                [PSCustomObject]@{
+                    PSTypeName = 'TestEnvironment.Tests.VerifierCheck'
+                    Kind = 'Unreadable'
+                    Name = $null
+                    Location = $location
+                    Reason = "$commandName is no command of the module"
+                }
+                continue
+            }
             $arguments = @{}
             $problem = $null
 
@@ -114,7 +130,7 @@ BeforeAll {
             for ($index = 1; $index -lt $elements.Count; $index++) {
                 $element = $elements[$index]
                 if ($element -is [System.Management.Automation.Language.CommandParameterAst]) {
-                    $bound = & $resolve $element.ParameterName
+                    $bound = & $resolve $element.ParameterName $commandName
                     if ($bound -is [string]) {
                         $problem = $bound
                         continue
@@ -157,7 +173,7 @@ BeforeAll {
                         if ($isOneExpression) {
                             $value = $value.PipelineElements[0].Expression
                         }
-                        $bound = & $resolve $pair.Item1.Extent.Text.Trim('''', '"')
+                        $bound = & $resolve $pair.Item1.Extent.Text.Trim('''', '"') $commandName
                         if ($bound -is [string]) {
                             $reason = $bound
                             continue
@@ -1102,7 +1118,7 @@ Describe 'The repair map' -Tag 'Unit', 'Contract' {
         ) -join [Environment]::NewLine
         $ast = [System.Management.Automation.Language.Parser]::ParseInput($snippet, [ref]$null, [ref]$null)
 
-        $found = @(Get-TestVerifierCheck -Ast $ast -Path 'snippet' -Parameter $script:CheckParameter |
+        $found = @(Get-TestVerifierCheck -Ast $ast -Path 'snippet' -Builder $script:CheckBuilder |
                 ForEach-Object { '{0} {1} {2}' -f $_.Kind, $_.Name, $_.Location })
 
         ($found -join '; ') | Should-Be (@(
@@ -1127,10 +1143,32 @@ Describe 'The repair map' -Tag 'Unit', 'Contract' {
         ) -join [Environment]::NewLine
         $ast = [System.Management.Automation.Language.Parser]::ParseInput($snippet, [ref]$null, [ref]$null)
 
-        $found = @(Get-TestVerifierCheck -Ast $ast -Path 'snippet' -Parameter $script:CheckParameter |
+        $found = @(Get-TestVerifierCheck -Ast $ast -Path 'snippet' -Builder $script:CheckBuilder |
                 ForEach-Object { '{0} {1} {2}' -f $_.Kind, $_.Name, $_.Location })
 
         ($found -join '; ') | Should-Be 'Judged Groups snippet:6; Judged Users snippet:6'
+    }
+
+    It 'reads every command that builds a check, and names one that the module does not have' {
+        $script:CheckBuilder.ContainsKey('New-TestEnvironmentCheck') | Should-BeTrue
+        $script:CheckBuilder.ContainsKey('New-TestEnvironmentPartialCheck') | Should-BeTrue
+        $snippet = @(
+            '$pairs = @{ Expected = $a; Found = $b; Unknown = $c; IgnoreCase = $true }'
+            '$checks.Add((New-TestEnvironmentPartialCheck -Name ''Group nesting'' @pairs))'
+            '$checks.Add((New-TestEnvironmentCheck -Name ''Users'' @pairs))'
+            '$checks.Add((New-TestEnvironmentOtherCheck -Name ''Users''))'
+        ) -join [Environment]::NewLine
+        $ast = [System.Management.Automation.Language.Parser]::ParseInput($snippet, [ref]$null, [ref]$null)
+
+        $found = @(Get-TestVerifierCheck -Ast $ast -Path 'snippet' -Builder $script:CheckBuilder |
+                ForEach-Object { '{0} {1} {2} {3}' -f $_.Kind, $_.Name, $_.Location, $_.Reason })
+
+        # -Unknown belongs to the second builder alone, so a call is read with its own parameters.
+        $found | Should-BeCollection @(
+            'Judged Group nesting snippet:2 '
+            'Unreadable  snippet:3 -Unknown matches no parameter of New-TestEnvironmentCheck'
+            'Unreadable  snippet:4 New-TestEnvironmentOtherCheck is no command of the module'
+        )
     }
 
     It 'reports only the branch it cannot read: <Case>' -ForEach @(
@@ -1147,7 +1185,7 @@ Describe 'The repair map' -Tag 'Unit', 'Contract' {
         ) -join [Environment]::NewLine
         $ast = [System.Management.Automation.Language.Parser]::ParseInput($snippet, [ref]$null, [ref]$null)
 
-        $found = @(Get-TestVerifierCheck -Ast $ast -Path 'snippet' -Parameter $script:CheckParameter)
+        $found = @(Get-TestVerifierCheck -Ast $ast -Path 'snippet' -Builder $script:CheckBuilder)
 
         $found | Should-BeCollection -Count 2
         $judged = @($found | Where-Object { $_.Kind -eq 'Judged' })
@@ -1229,7 +1267,7 @@ Describe 'The repair map' -Tag 'Unit', 'Contract' {
         # out of the map without a word.
         $file = Join-Path -Path $script:ModuleRoot -ChildPath ('Providers\{0}\Public\Test-{0}Environment.ps1' -f $Name)
         $ast = [System.Management.Automation.Language.Parser]::ParseFile($file, [ref]$null, [ref]$null)
-        $checks = @(Get-TestVerifierCheck -Ast $ast -Path $file -Parameter $script:CheckParameter)
+        $checks = @(Get-TestVerifierCheck -Ast $ast -Path $file -Builder $script:CheckBuilder)
         $unreadable = @($checks | Where-Object { $_.Kind -eq 'Unreadable' } |
                 ForEach-Object { '{0}: {1}' -f $_.Location, $_.Reason })
         ($unreadable -join '; ') | Should-Be ''
