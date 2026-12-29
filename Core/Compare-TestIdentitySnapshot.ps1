@@ -37,7 +37,7 @@ function Compare-TestIdentitySnapshot {
     .EXAMPLE
         Compare-TestIdentitySnapshot -Left $entra -Right $pingOne
 
-        Matches 329 people by key, reports the one PingOne-only account, and passes when every
+        Matches 318 people by key, reports the one PingOne-only account, and passes when every
         matched pair's names agree.
     #>
     [CmdletBinding()]

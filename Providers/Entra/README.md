@@ -22,7 +22,7 @@ Test-TestEnvironment -Wait           # verify it, giving Entra time to show what
 ```
 Prefix ENTRALAB- on contoso.onmicrosoft.com
 
-  Users                      333
+  Users                      322
   GuestsByUserType             3
   GuestsByExternalUpn          3
   GuestsPendingAcceptance      3
@@ -265,7 +265,7 @@ Entra has no organisational units, but it has **administrative units**, and they
 enough to be the primary containment mechanism here. Four are created, one per object class:
 
 ```
-ENTRALAB-Users          333 members
+ENTRALAB-Users          322 members
 ENTRALAB-Groups         104 members
 ENTRALAB-Devices          0 members
 ENTRALAB-Applications     8 members
@@ -336,11 +336,13 @@ Update-TestContainment -PassThru
 ```text
 ObjectType   AdministrativeUnit    Seeded AlreadyContained Missing Placed
 ----------   ------------------    ------ ---------------- ------- ------
-Users        ENTRALAB-Users           333              333       0      0
+Users        ENTRALAB-Users           322              322       0      0
 Groups       ENTRALAB-Groups          104              104       0      0
-Devices      ENTRALAB-Devices           0                0       0      0
 Applications ENTRALAB-Applications      8                8       0      0
 ```
+
+A type without seeded objects has no row. Graph lets this module create no device, so on a new tenant there
+is none for the devices.
 
 It reconciles in one direction only. An object in a unit that this module cannot otherwise
 account for is reported and left alone, never removed.
@@ -420,12 +422,20 @@ works, because each depends on the last.
   - `UserKey[]`, `Tier`, `SkipManagers`, `ShowProgress`, `PassThru`
 - **`New-EntraGroup`** — the groups, their membership and the nesting
   - `GroupKey[]`, `Tier`, `SkipMembership`, `ShowProgress`, `PassThru`
+- **`New-EntraGuestUser`** — the invited external identities. After the groups, because a guest joins its groups and is not listed by them
+  - `GuestKey[]`, `SkipGroups`, `ShowProgress`, `PassThru`
 - **`Set-EntraLicense`** — group-based and direct licence assignment
 - **`New-EntraDevice`** — the registered owners and containment of seeded devices that exist; Graph lets no caller but Microsoft's own applications create a device, so it creates none
   - `DeviceKey[]`, `Tier`, `SkipOwners`, `ShowProgress`, `PassThru`
 - **`New-EntraApplication`** — applications, service principals and app role assignments
+- **`New-EntraDirectoryExtension`** — the custom attributes, the application that owns them, and their values on users, groups and devices
+  - `ExtensionKey[]`, `SkipValues`, `ShowProgress`, `PassThru`
+- **`New-EntraDirectoryRole`** — the custom role definitions
+- **`New-EntraRoleEligibility`** — who may activate those roles, eligible and never active. After the roles, groups and units it names; it needs Entra ID P2 or Entra ID Governance
 - **`New-EntraNamedLocation`** — the IP and country locations policies condition on
+- **`New-EntraAuthenticationStrength`** — the custom strengths. Before the policies, which fall back to a built-in one when theirs is not there
 - **`New-EntraConditionalAccessPolicy`** — the report-only policies
+- **`Update-TestContainment`** — places what a replication race left outside its unit. Last, once everything exists
 
 ### `-Tier`, for a fast rebuild
 
@@ -470,7 +480,7 @@ Source: `Data\EntraUsers.csv`. Each core row differs along an axis that breaks s
 | `jweiss` | Jürgen Weiß | Sales | Active | **Eszett**, which upper-cases into two characters |
 | `schaudhary` | सुनीता चौधरी | Engineering | Active | **Devanagari** combining vowel signs, so characters and marks differ in number |
 
-The other 311 carry departments, titles and manager chains, so a report that works on eighteen
+The other 300 carry departments, titles and manager chains, so a report that works on eighteen
 users is proved on three hundred. Nine of the eighteen exist for writing systems alone: every key
 stays plain ASCII, because the key becomes the mailNickname and the UPN, and the script lives in
 the display name, which is where a real directory keeps it.
@@ -849,7 +859,7 @@ run — Graph rewrites an `afterDuration` expiry into `afterDateTime` with a con
 and the id to keep is `targetScheduleId` off the request rather than the request's own `id`, which
 addresses a different object at a different endpoint.
 
-> **Needs Entra ID P2.** Without it the create is refused and the step warns and continues; the
+> **Needs Entra ID P2 or Entra ID Governance.** Without either the create is refused and the step warns and continues; the
 > custom roles still exist and nothing is eligible for them. Skip it with
 > `-Skip RoleEligibilities`. The permission is the same `RoleManagement.ReadWrite.Directory` the
 > role definitions already need, so no re-consent is required.

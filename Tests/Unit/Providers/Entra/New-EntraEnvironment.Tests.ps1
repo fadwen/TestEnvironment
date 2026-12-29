@@ -23,6 +23,7 @@ BeforeAll {
         Import-Module (Join-Path -Path $script:ModuleRoot -ChildPath 'TestEnvironment.psd1')
     }
     . (Join-Path -Path (Get-Module -Name TestEnvironment).ModuleBase -ChildPath 'Tests/Helpers/ModuleConnection.ps1')
+    . (Join-Path -Path $script:ModuleRoot -ChildPath 'Tests/Helpers/CommandAst.ps1')
     # The suite sets a provider connection in the module the whole run shares; AfterAll puts it back.
     $script:SavedModuleConnection = Save-TestModuleConnection
 }
@@ -101,6 +102,30 @@ Describe 'New-EntraEnvironment' -Tag 'Unit' {
                         'NamedLocations', 'AuthenticationStrengths', 'ConditionalAccessPolicies',
                         'Containment')
                 }
+            }
+
+            It 'is described by the README, step by step and in the same order' {
+                # The list says that it is the whole order, and people run the steps one at a time from it.
+                $fileName = 'Providers/Entra/Public/New-EntraEnvironment.ps1'
+                $file = Join-Path -Path $script:ModuleRoot -ChildPath $fileName
+                $ast = [System.Management.Automation.Language.Parser]::ParseFile($file, [ref]$null, [ref]$null)
+                $steps = @(Get-TestSeedStep -Ast $ast)
+                $steps.Count | Should-BeGreaterThan 5
+                # A step whose block calls no command, or two, has no one name to look for.
+                $unclear = @($steps | Where-Object { @($_.Command).Count -ne 1 } | ForEach-Object { $_.Name })
+                ($unclear -join ', ') | Should-Be ''
+                # The provider's own command is not exported; the shared one that calls it is.
+                $run = @($steps | ForEach-Object { $_.Command } | ForEach-Object {
+                        if ($_ -eq 'Update-EntraContainment') { 'Update-TestContainment' } else { $_ }
+                    })
+
+                $readmePath = Join-Path -Path $script:ModuleRoot -ChildPath 'Providers/Entra/README.md'
+                $readme = [System.IO.File]::ReadAllText($readmePath)
+                $section = [regex]::Match($readme, '(?s)\n### Components\r?\n(.*?)\n### ').Groups[1].Value
+                $listed = @([regex]::Matches($section, '(?m)^- \*\*`([\w-]+)`\*\*') |
+                        ForEach-Object { $_.Groups[1].Value })
+
+                ($listed -join ', ') | Should-Be ($run -join ', ')
             }
 
             It 'creates the containers before anything that goes in them' {
