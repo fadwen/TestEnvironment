@@ -155,7 +155,9 @@ Describe 'A listing that Graph refused' -Tag 'Unit', 'Safety' {
                             Gone = @($script:Gone | ForEach-Object { ($_ -split '/')[-1] -replace '-1$' } |
                                     Sort-Object -Unique)
                             HasResult = $null -ne $result
-                            Named = @($result.Skipped | Where-Object { "$($_.Detail)" -like '*HTTP 503*' }).Count
+                            Named = @($result.Skipped | Where-Object {
+                                    $_.Outcome -eq 'Failed' -and "$($_.Detail)" -like '*HTTP 503*'
+                                }).Count
                         }
                     } $Refused
                 }).AddArgument($manifest).AddArgument($Refused)
