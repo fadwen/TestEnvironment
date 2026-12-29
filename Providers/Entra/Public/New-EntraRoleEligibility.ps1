@@ -226,13 +226,13 @@ function New-EntraRoleEligibility {
                 continue
             }
 
-            # PIM is a P2 feature. Without the licence the create is refused, and the message
-            # names the subscription rather than the request, which reads like a bug in the
+            # PIM comes with P2 and with Governance. Without either the create is refused, and the
+            # message names the subscription rather than the request, which reads like a bug in the
             # caller unless it is said out loud.
             if ($message -match 'AadPremium|subscription|licen[cs]e|RoleAssignmentPolicy|not enabled') {
                 Write-Warning ("Could not create the eligibility '$($definition.Key)': $message. Privileged Identity " +
-                    'Management requires Entra ID P2 - without it the custom roles still exist, and nothing is ' +
-                    'eligible for them. Skip this step with -Skip RoleEligibilities.')
+                    'Management requires Entra ID P2 or Entra ID Governance - without either the custom roles ' +
+                    'still exist, and nothing is eligible for them. Skip this step with -Skip RoleEligibilities.')
             } else {
                 $errorArgs = @{
                     Message = "Could not create the eligibility '$($definition.Key)': $message"

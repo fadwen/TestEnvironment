@@ -99,7 +99,8 @@
 
     .OUTPUTS
         EntraConnection when -PassThru is supplied, carrying Capabilities: whether the tenant's
-        licences could be read, and whether it holds Entra ID P1 and P2
+        licences could be read, and whether it holds Entra ID P1 and P2. EntraP2 is $true for
+        Entra ID Governance as well, because both carry Privileged Identity Management
 
     .EXAMPLE
         Connect-EntraEnvironment -TenantId b818de68-9112-40b3-adc2-6838048cd611 `
@@ -329,7 +330,8 @@
     # not let the app read its SKUs answers "unknown", and every step is attempted as before.
     $candidate.Capabilities = Get-EntraCapability -Connection $candidate
     if ($candidate.Capabilities.Known) {
-        Write-Verbose ("Tenant licences: Entra ID P1 {0}, P2 {1}" -f $candidate.Capabilities.EntraP1, $candidate.Capabilities.EntraP2)
+        Write-Verbose ('Tenant licences: Entra ID P1 {0}, P2 or Governance {1}' -f
+            $candidate.Capabilities.EntraP1, $candidate.Capabilities.EntraP2)
     }
 
     $script:EntraConnection = $candidate

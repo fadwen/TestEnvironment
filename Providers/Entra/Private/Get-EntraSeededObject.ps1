@@ -436,8 +436,10 @@
                 # "there are none", withdraws nothing, and lets the definitions go - after
                 # which no future run can identify the eligibilities at all.
                 #
-                # Not the same thing as a tenant without P2, which genuinely has none and
-                # answers with an empty list rather than an error.
+                # A tenant without Entra ID P2 or Entra ID Governance can hold none, and it refuses
+                # this read as well: measured, HTTP 400 with AadPremiumLicenseRequired. Microsoft
+                # documents that eligible assignments are removed when a licence expires, but that was
+                # not measured, and a refused read proves nothing by itself.
                 # Rethrown as a terminating error rather than swallowed, so a caller that must
                 # tell "none" from "could not tell" can. Teardown catches this and keeps the
                 # role definitions; the report catches it and reports the count as unknown.

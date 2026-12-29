@@ -30,9 +30,9 @@
         14. Containment - places anything a replication race left outside its unit
 
         The two licence-gated steps are decided once, from the licences the connect read. A
-        tenant without P1 skips the policies, one without P2 skips the eligibilities, each with
-        one message naming the licence, rather than nine policy refusals and three eligibility
-        warnings that each say the same thing in Graph's words. A tenant whose licences could not
+        tenant without P1 skips the policies, one without P2 or Governance skips the eligibilities,
+        each with one message naming the licence, rather than nine policy refusals and three
+        eligibility warnings that each say the same thing in Graph's words. A tenant whose licences could not
         be read gets every step, and -IncludeUnlicensed attempts them regardless.
 
         This creates roughly 500 objects. Everything that can be sent
@@ -197,8 +197,8 @@
         [PSCustomObject]@{ Name = 'DirectoryRoles'; Action = { New-EntraDirectoryRole @stepArgs } }
         # After the roles it makes principals eligible for, and after the groups and units it
         # names as principal and scope. Eligible only, never active - see the function's help.
-        # This is the one step that needs Entra ID P2; without it the step warns and the rest of
-        # the environment is unaffected.
+        # This is the one step that needs Entra ID P2 or Entra ID Governance. A tenant known to have
+        # neither skips it below. One whose licences could not be read runs it, and it warns.
         [PSCustomObject]@{ Name = 'RoleEligibilities'; Action = { New-EntraRoleEligibility @stepArgs } }
         [PSCustomObject]@{ Name = 'NamedLocations'; Action = { New-EntraNamedLocation @stepArgs } }
         # Before the policies, which reference a strength by name and fall back to a built-in
