@@ -693,7 +693,10 @@ judged on what is missing only, because dynamic groups, AD group rules and FreeI
 add members the data never lists. The result shape is built only by `New-TestEnvironmentCheck` and
 `New-TestEnvironmentVerification` in `Core/`, so one renderer prints every provider. A type that could not
 be read gets a check with `-Unread` and is never left out: its `Found` is `$null`, so nobody takes it for
-none, and it has no part in the verdict, because a licence or a permission can be the reason.
+none, and it has no part in the verdict, because a licence or a permission can be the reason. A check that
+is put together from several reads goes through `New-TestEnvironmentPartialCheck`: what a refused one would
+have shown is not called missing, and the check never passes on a part of the answer. The PingOne verifier
+uses it; those of AD, Okta and Entra still count an unread member as missing (#514).
 
 `Repair-TestEnvironment` is verification's other half: it re-runs only the orchestrator steps that
 own the failed checks, by the `$script:<Provider>RepairStep` map each provider declares in its

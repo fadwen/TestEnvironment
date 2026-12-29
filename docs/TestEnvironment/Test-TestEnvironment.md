@@ -65,6 +65,11 @@ judged, because the seed does not write to a preserved entry again. The host gro
 by name like the groups, and every group and host group has to be in the parents that the data names. A
 realm that was seeded with `-Skip Hostgroups` fails those checks.
 
+On Authentik and PingOne every group has to be in the parents that the data names as well. PingOne is asked
+for the parents of each nested group and for the groups of each person by itself. When one of those reads
+fails, what the data puts there is not called missing: the check fails for what the other reads show to be
+missing, and is Unread when they show nothing. -SkipMembership leaves the nesting out on all three.
+
 Entra answers a read from one of several copies of the directory, and for some minutes one can be behind
 what a seed has just written. A verification made right after a seed can then fail for a tenant that is in
 order. With -Wait a check that fails is read again after 10, 20, 30 and 60 seconds until it passes, and

@@ -7,8 +7,8 @@ function Test-AuthentikEnvironment {
         same way teardown finds them, and compares them with the seed files: every seeded username,
         group name and application name should be present, nothing the module owns should be there
         that the data does not describe, every user's name should match the data by codepoint, every
-        user should have the manager the data names in the labManager attribute, and every group a
-        user row lists should hold that user.
+        user should have the manager the data names in the labManager attribute, every group a user
+        row lists should hold that user, and every group should have the parents that its row names.
 
         Names are compared ordinally, not with -eq, because a decomposed and a precomposed name are
         equal to -eq and different on the wire; a name that came back mangled is the fault this
@@ -20,7 +20,7 @@ function Test-AuthentikEnvironment {
         to one onto objects. A type that could not be read has a check of the kind Unread, with a
         warning that gives the reason, and takes no part in the verdict.
     .PARAMETER SkipMembership
-        Do not compare group memberships
+        Do not compare group memberships or the nesting of the groups
     .PARAMETER Quiet
         Return the result without writing to the console
     .INPUTS
@@ -130,6 +130,25 @@ function Test-AuthentikEnvironment {
         }
         $pairs = @{ Expected = $expectedPairs; Found = $foundPairs; MissingOnly = $true }
         $checks.Add((New-TestEnvironmentCheck -Name 'Group memberships' @pairs))
+
+        # Nesting. A group holds the primary keys of its direct parents, and one that has none may come
+        # without the property.
+        $pairs = @{
+            Expected = @(foreach ($row in $groupRows) {
+                    foreach ($key in @($row.Parent -split ';' | Where-Object { $_ })) {
+                        '{0} <- {1}' -f $groupNameByKey[$key], $groupNameByKey[$row.Name]
+                    }
+                })
+            Found = @(foreach ($group in $groups) {
+                    $property = $group.PSObject.Properties['parents']
+                    foreach ($pk in @(if ($null -ne $property) { $property.Value })) {
+                        $parentName = $groupNameByPk[[string]$pk]
+                        if ($parentName) { '{0} <- {1}' -f $parentName, [string]$group.name }
+                    }
+                })
+            MissingOnly = $true
+        }
+        $checks.Add((New-TestEnvironmentCheck -Name 'Group nesting' @pairs))
     }
 
     # --- Everything else, counted ----------------------------------------------------------

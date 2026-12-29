@@ -48,13 +48,15 @@ $script:PingOnePlatformApplicationType = @(
 $script:PingOnePlatformResourceType = @('PINGONE_API', 'OPENID_CONNECT')
 
 # Which seed step owns each check Test-PingOneEnvironment judges, for Repair-TestEnvironment.
-# Memberships live on the users step, which places each user in the groups its row lists.
+# Memberships live on the users step, which places each user in the groups its row lists. The nesting is
+# written by the step that creates the groups.
 $script:PingOneRepairStep = @{
     Step = @{
         'Populations' = 'Populations'
         'Users' = 'Users'
         'User names' = 'Users'
         'Groups' = 'Groups'
+        'Group nesting' = 'Groups'
         'Group memberships' = 'Users'
         'Applications' = 'Applications'
         'Resources' = 'Resources'
