@@ -498,8 +498,11 @@
             foreach ($permission in $wanted) {
                 try {
                     # Not $script:EntraServicePrincipalRaceMatch: this request assigns a role and
-                    # creates no service principal, so the 403 about one being created is not an
-                    # answer to it. The phrase is the 400's without the object it names.
+                    # creates no service principal, so neither 403 in that pattern is an answer to
+                    # it. One is about a service principal being created. The other says that the
+                    # caller does not own an application, and no owner may consent to a permission
+                    # of Graph, only an administrator. The phrase is the 400's without the object it
+                    # names.
                     $requestArgs = @{
                         Method = 'POST'
                         Connection = $connection

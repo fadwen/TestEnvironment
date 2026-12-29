@@ -11,8 +11,9 @@
     The retry cases matter because replication lag is reported with three different status codes:
     404 for an object not yet addressable, 400 for a service principal whose application "does not
     reference a valid application object", and 403 for one whose "backing application" is not in
-    the tenant yet, which reads as a refusal. Only the 404 is inferable from the status, which is
-    why the other two are matched on their message by a separate parameter.
+    the tenant yet or whose caller "is not the owner", which both read as a refusal. Only the 404 is
+    inferable from the status, which is why the 400 and the two 403s are matched on their message by a
+    separate parameter.
 #>
 
 BeforeAll {
@@ -30,7 +31,8 @@ AfterAll {
     # so that the file the shuffle runs next does not meet them.
     InModuleScope TestEnvironment {
         Remove-Variable -Scope Script -ErrorAction SilentlyContinue -Name @(
-            'CallCount', 'CapturedUri', 'TestCalls', 'TestConnection', 'TestErrorId', 'TestStatus'
+            'CallCount', 'CapturedUri', 'TestCalls', 'TestConnection', 'TestDetail', 'TestErrorId',
+            'TestStatus'
         )
     }
 }
@@ -458,12 +460,24 @@ Describe 'Invoke-EntraRequest' -Tag 'Unit' {
                 }
             }
 
-            It 'retries a 403 whose message matches, the other way a lagging service principal fails' {
-                InModuleScope TestEnvironment {
+            It 'retries a 403 that says <Message>' -ForEach @(
+                # Only the message of the first is on record, so its code is a placeholder. The second is
+                # the whole answer that Graph gave. Its code is the one of a plain refusal as well.
+                @{ Code = 'Forbidden'
+                    Message = ('backing application of the service principal being created must ' +
+                        'in the local tenant')
+                }
+                @{ Code = 'Authorization_RequestDenied'
+                    Message = ('Insufficient privileges to complete the operation. ' +
+                        'Request principal is not the owner.')
+                }
+            ) {
+                InModuleScope TestEnvironment -Parameters @{ Code = $Code; Message = $Message } {
+                    param($Code, $Message)
                     # Graph also answers the replication race with a 403 that reads as a refusal.
-                    # The pattern is the one the three service principal callers pass. Only the
-                    # message is Graph's wording, as far as it is on record; the code is a
-                    # placeholder, since the match is made on the message.
+                    # The pattern is the one the three service principal callers pass, and it
+                    # decides by the message alone.
+                    $script:TestDetail = '{"error":{"code":"' + $Code + '","message":"' + $Message + '"}}'
                     $script:CallCount = 0
                     Mock Invoke-WebRequest {
                         $script:CallCount++
@@ -473,8 +487,7 @@ Describe 'Invoke-EntraRequest' -Tag 'Unit' {
                             $exception | Add-Member -NotePropertyName Response -NotePropertyValue $response -Force
                             $record = [System.Management.Automation.ErrorRecord]::new($exception, 'E', 'NotSpecified', $null)
                             $record.ErrorDetails = [System.Management.Automation.ErrorDetails]::new(
-                                ('{"error":{"code":"Forbidden","message":"backing application of the service ' +
-                                    'principal being created must in the local tenant"}}'))
+                                $script:TestDetail)
                             throw $record
                         }
                         [PSCustomObject]@{ RawContentStream = $null; Content = '{"id":"sp1"}'; Headers = @{} }
