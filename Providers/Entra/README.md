@@ -946,8 +946,10 @@ object"* — which is indistinguishable from a malformed request by status code 
 *"backing application of the service principal being created must in the local tenant"*, or
 *"Insufficient privileges to complete the operation. Request principal is not the owner."* about an
 application the caller has just created — which reads as a refusal. All three answers about a
-service principal are retried on their message, by the seed and by `New-EntraServiceApp`. A caller that
-really is not the owner gets the error after the last attempt. And a
+service principal are retried on their message, by the seed and by `New-EntraServiceApp`. The one about the
+owner is retried as well for the other writes to such an application, the extension attributes and the
+certificate of the service app, although it has not been seen there. A caller that really is not the
+owner gets the error after the last attempt. And a
 **read** lags too: immediately after placing 305 users in an administrative unit, the unit
 reported 72 members, then 684, then all of them. That last one matters most, because a report run
 too early looks like a failure that never happened.

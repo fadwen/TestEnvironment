@@ -191,12 +191,16 @@
 
     # Sends one creation and gives the id of the property. There is none when Graph answers that the
     # property exists: the copy of the directory that answered can hold one the listing did not show.
+    # Only the owner of the application may write it with the permission of the service app, and a copy
+    # of the directory can take this run's application for somebody else's, as it does for the service
+    # principal. That refusal is asked for again.
     $createProperty = {
         param($Definition)
         $requestArgs = @{
             Method = 'POST'
             Connection = $connection
             RetryOnNotFound = $true
+            RetryOnErrorMatch = $script:EntraOwnerRaceMatch
             Path = "/applications/$($schemaApp.id)/extensionProperties"
             Body = @{
                 name = $Definition.Name
@@ -282,7 +286,7 @@
         $live = $null
         # By property name: what was declined, the last failure of what was refused, and what is not
         # sent again. A refusal for want of a right does not change by asking again. Any other failure
-        # can, because Graph took the same request a moment ago.
+        # can, because Graph took the same request a moment ago, and so can the one about the owner.
         $isDeclined = @{}
         $refusal = @{}
         $isGivenUp = @{}
@@ -329,7 +333,8 @@
                     Write-Verbose "Recreating '$($definition.Name)' failed: $($_.Exception.Message)"
                     $refusal[$propertyName] = $_
                     $status = [int]$_.Exception.Data['EntraStatusCode']
-                    if ($status -in 401, 403) { $isGivenUp[$propertyName] = $true }
+                    $isOwnerRace = $_.Exception.Message -match $script:EntraOwnerRaceMatch
+                    if ($status -in 401, 403 -and -not $isOwnerRace) { $isGivenUp[$propertyName] = $true }
                 }
             }
             if (@($toCreate | Where-Object { -not $isGivenUp.ContainsKey($_.PropertyName) }).Count -eq 0) { break }

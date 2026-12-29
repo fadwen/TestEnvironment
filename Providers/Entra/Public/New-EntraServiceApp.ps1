@@ -430,14 +430,22 @@
         try {
             # Only the public half. RawData is the DER-encoded certificate with no private key in
             # it, which is the entire security property this design rests on.
-            Invoke-EntraRequest -Method PATCH -Path "/applications/$($application.id)" -Connection $connection -RetryOnNotFound -Body @{
-                keyCredentials = @(@{
-                        type = 'AsymmetricX509Cert'
-                        usage = 'Verify'
-                        key = [Convert]::ToBase64String($certificate.RawData)
-                        displayName = "CN=$appName"
-                    })
-            } | Out-Null
+            $requestArgs = @{
+                Method = 'PATCH'
+                Path = "/applications/$($application.id)"
+                Connection = $connection
+                RetryOnNotFound = $true
+                RetryOnErrorMatch = $script:EntraOwnerRaceMatch
+                Body = @{
+                    keyCredentials = @(@{
+                            type = 'AsymmetricX509Cert'
+                            usage = 'Verify'
+                            key = [Convert]::ToBase64String($certificate.RawData)
+                            displayName = "CN=$appName"
+                        })
+                }
+            }
+            Invoke-EntraRequest @requestArgs | Out-Null
             Write-Verbose 'Uploaded the certificate public key'
         } catch {
             $errorArgs = @{
