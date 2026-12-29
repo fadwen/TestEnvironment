@@ -191,6 +191,12 @@
 
     # Sends one creation and gives the id of the property. There is none when Graph answers that the
     # property exists: the copy of the directory that answered can hold one the listing did not show.
+    # Only the owner of the application may write it with the permission of the service app, and a copy
+    # of the directory can take this run's application for somebody else's, as it does for the service
+    # principal. That refusal is asked for again. It can also be the truth: a reused application may
+    # belong to another identity. The lag is one of the application and not of the attribute, so once an
+    # attribute was refused to the last attempt the others are sent once each, until one is accepted.
+    $owner = @{ IsRefused = $false }
     $createProperty = {
         param($Definition)
         $requestArgs = @{
@@ -204,9 +210,12 @@
                 targetObjects = @($Definition.TargetObject)
             }
         }
+        if (-not $owner.IsRefused) { $requestArgs['RetryOnErrorMatch'] = $script:EntraOwnerRaceMatch }
         try {
             (Invoke-EntraRequest @requestArgs).id
+            $owner.IsRefused = $false
         } catch {
+            if ($_.Exception.Message -match $script:EntraOwnerRaceMatch) { $owner.IsRefused = $true }
             # Measured: for a name that exists Graph answers 409 with the code
             # Request_MultipleObjectsWithSameKeyValue.
             if ([int]$_.Exception.Data['EntraStatusCode'] -ne 409) { throw }
@@ -282,7 +291,7 @@
         $live = $null
         # By property name: what was declined, the last failure of what was refused, and what is not
         # sent again. A refusal for want of a right does not change by asking again. Any other failure
-        # can, because Graph took the same request a moment ago.
+        # can, because Graph took the same request a moment ago, and so can the one about the owner.
         $isDeclined = @{}
         $refusal = @{}
         $isGivenUp = @{}
@@ -329,7 +338,8 @@
                     Write-Verbose "Recreating '$($definition.Name)' failed: $($_.Exception.Message)"
                     $refusal[$propertyName] = $_
                     $status = [int]$_.Exception.Data['EntraStatusCode']
-                    if ($status -in 401, 403) { $isGivenUp[$propertyName] = $true }
+                    $isOwnerRace = $_.Exception.Message -match $script:EntraOwnerRaceMatch
+                    if ($status -in 401, 403 -and -not $isOwnerRace) { $isGivenUp[$propertyName] = $true }
                 }
             }
             if (@($toCreate | Where-Object { -not $isGivenUp.ContainsKey($_.PropertyName) }).Count -eq 0) { break }

@@ -61,7 +61,7 @@ AfterAll {
         Remove-Variable -Scope Script -ErrorAction SilentlyContinue -Name @(
             'TestAnswer', 'TestAnswersBeforeWrite', 'TestBodies', 'TestExisting', 'TestExtensionsPresent',
             'TestKept', 'TestKeepPerRound', 'TestLastPosts', 'TestListing', 'TestPending',
-            'TestPrincipalPattern', 'TestStatus', 'TestWrites'
+            'TestPrincipalPattern', 'TestPropertyPatterns', 'TestStatus', 'TestWhy', 'TestWrites'
         )
         Remove-Item -LiteralPath 'function:Set-TestLossyDirectory' -ErrorAction SilentlyContinue
     }
@@ -196,6 +196,55 @@ Describe 'New-EntraDirectoryExtension' -Tag 'Unit', 'Public', 'Safety' {
                     'Request principal is not the owner.')
                 $notOwner | Should-MatchString $script:TestPrincipalPattern
                 'Authorization_RequestDenied: Insufficient privileges' | Should-NotMatchString $script:TestPrincipalPattern
+            }
+        }
+
+        It 'asks for an extension with the retry for an owner that Graph does not know yet, and for nothing else' {
+            InModuleScope TestEnvironment {
+                Set-TestLossyDirectory -KeepPerRound 10
+                $script:TestPropertyPatterns = [System.Collections.Generic.List[string]]::new()
+                Mock Invoke-EntraRequest {
+                    $script:TestPropertyPatterns.Add($RetryOnErrorMatch)
+                    $fullName = 'extension_11111111222233334444555555555555_{0}' -f $Body.name
+                    $script:TestPending.Add($fullName)
+                    [PSCustomObject]@{ id = "first-$fullName"; name = $fullName }
+                } -ParameterFilter { $Method -eq 'POST' -and $Path -like '*/extensionProperties' }
+
+                $null = New-EntraDirectoryExtension -SkipValues -Confirm:$false -ErrorAction Stop
+
+                $script:TestPropertyPatterns | Should-BeCollection -Count 10
+                $denied = 'Authorization_RequestDenied: Insufficient privileges to complete the operation.'
+                $script:TestPropertyPatterns | Should-All {
+                    "$denied Request principal is not the owner." -match $_ -and $denied -notmatch $_
+                }
+            }
+        }
+
+        It 'waits for the owner once, and again only after an extension was accepted' {
+            InModuleScope TestEnvironment {
+                Set-TestLossyDirectory -KeepPerRound 10
+                $script:TestPropertyPatterns = [System.Collections.Generic.List[string]]::new()
+                Mock Invoke-EntraRequest {
+                    $script:TestPropertyPatterns.Add([string]$RetryOnErrorMatch)
+                    # Refused, refused, a fault that says nothing about the owner, accepted, refused.
+                    $status = @{ 1 = 403; 2 = 403; 3 = 503; 5 = 403; 6 = 403 }[$script:TestPropertyPatterns.Count]
+                    if ($status) {
+                        $why = if ($status -eq 403) { 'Request principal is not the owner.' } else { 'Busy.' }
+                        $exception = [System.InvalidOperationException]::new("HTTP ${status}: $why")
+                        $exception.Data['EntraStatusCode'] = $status
+                        throw $exception
+                    }
+                    $fullName = 'extension_11111111222233334444555555555555_{0}' -f $Body.name
+                    $script:TestPending.Add($fullName)
+                    [PSCustomObject]@{ id = "first-$fullName"; name = $fullName }
+                } -ParameterFilter { $Method -eq 'POST' -and $Path -like '*/extensionProperties' }
+
+                $output = @(New-EntraDirectoryExtension -SkipValues -Confirm:$false -ErrorAction Continue 2>&1)
+
+                @($output | Where-Object { $_ -is [System.Management.Automation.ErrorRecord] }) |
+                    Should-BeCollection -Count 5
+                $hasPattern = @($script:TestPropertyPatterns | ForEach-Object { [bool]$_ })
+                $hasPattern -join ' ' | Should-Be 'True False False False True False False True True True'
             }
         }
 
@@ -493,20 +542,25 @@ Describe 'New-EntraDirectoryExtension' -Tag 'Unit', 'Public', 'Safety' {
             }
         }
 
-        It 'reports why a lost extension was not created again: HTTP <Status>, sent <Asked> time(s)' -ForEach @(
-            # A missing right stays missing. A 503 can pass, so it is asked for in every round.
-            @{ Status = 403; Asked = 1 }
-            @{ Status = 503; Asked = 10 }
+        It 'reports why a lost extension was not created again: HTTP <Status>, <Why>, sent <Asked> time(s)' -ForEach @(
+            # A missing right stays missing. A 503 can pass, and so can an owner that Graph does not
+            # know yet, so those are asked for in every round.
+            @{ Status = 401; Why = 'Insufficient privileges'; Asked = 1 }
+            @{ Status = 403; Why = 'Insufficient privileges'; Asked = 1 }
+            @{ Status = 403; Why = 'Request principal is not the owner'; Asked = 10 }
+            @{ Status = 503; Why = 'refused'; Asked = 10 }
         ) {
-            InModuleScope TestEnvironment -Parameters @{ Status = $Status; Asked = $Asked } {
-                param($Status, $Asked)
+            InModuleScope TestEnvironment -Parameters @{ Status = $Status; Why = $Why; Asked = $Asked } {
+                param($Status, $Why, $Asked)
                 Set-TestLossyDirectory -KeepPerRound 9
                 $script:TestStatus = $Status
+                $script:TestWhy = $Why
                 $script:TestLastPosts = 0
                 Mock Invoke-EntraRequest {
                     $script:TestLastPosts++
                     if ($script:TestLastPosts -eq 1) { return [PSCustomObject]@{ id = 'lost' } }
-                    $exception = [System.InvalidOperationException]::new("HTTP $($script:TestStatus), refused")
+                    $text = "HTTP $($script:TestStatus), $($script:TestWhy)"
+                    $exception = [System.InvalidOperationException]::new($text)
                     $exception.Data['EntraStatusCode'] = $script:TestStatus
                     throw $exception
                 } -ParameterFilter {
@@ -520,7 +574,7 @@ Describe 'New-EntraDirectoryExtension' -Tag 'Unit', 'Public', 'Safety' {
                 $errors | Should-BeCollection -Count 1
                 $errors[0].FullyQualifiedErrorId | Should-Be 'EntraExtensionNotCreated,New-EntraDirectoryExtension'
                 "$($errors[0])" | Should-Be ("The directory did not keep extension 'labAssetTag', and it " +
-                    "could not be created again: HTTP $Status, refused")
+                    "could not be created again: HTTP $Status, $Why")
                 $output | Should-BeCollection -Count 10
                 $script:TestLastPosts | Should-Be (1 + $Asked)
             }

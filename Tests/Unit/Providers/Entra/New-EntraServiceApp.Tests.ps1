@@ -233,6 +233,21 @@ Describe 'New-EntraServiceApp' -Tag 'Unit', 'Safety' {
                 }
             }
 
+            It 'retries the certificate on the 404 and on an owner that Graph does not know yet, and not on a denial' {
+                InModuleScope TestEnvironment {
+                    New-EntraServiceApp -Confirm:$false 6>$null | Out-Null
+
+                    $upload = @($script:Calls | Where-Object {
+                            $_.Method -eq 'PATCH' -and $_.Path -like '/applications/*' })
+                    $upload | Should-BeCollection -Count 1
+                    $upload[0].RetryOnNotFound | Should-BeTrue
+                    $denied = 'Authorization_RequestDenied: Insufficient privileges to complete the operation.'
+                    "$denied Request principal is not the owner." |
+                        Should-MatchString $upload[0].RetryOnErrorMatch
+                    $denied | Should-NotMatchString $upload[0].RetryOnErrorMatch
+                }
+            }
+
             It 'retries a grant on the 400 about an object that is not there yet, and not on a denial' {
                 InModuleScope TestEnvironment {
                     New-EntraServiceApp -Confirm:$false -Scope User.ReadWrite.All 6>$null | Out-Null

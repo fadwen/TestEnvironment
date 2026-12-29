@@ -1,14 +1,18 @@
 # Entra provider initialisation.
 
+# What Graph says to a caller about an application that the same caller has just created, when the copy
+# of the directory that answers does not know the owner yet. It is a 403 and follows the sentence of
+# every denied request, so only its own sentence is matched. A write that an application's owner may
+# make retries on it alone.
+$script:EntraOwnerRaceMatch = 'Request principal is not the owner'
+
 # What Graph says when a service principal is asked for before the application behind it has
 # replicated. It arrives as a 400 or as a 403, about an application created moments earlier, so
 # the status cannot tell it from a real refusal and the retry matches the message. The second
-# wording is Graph's own, missing word included. The third follows the sentence of every denied
-# request, so only its own sentence is matched: it was the answer about an application that the
-# caller had just created, in a run where the same caller got the others.
+# wording is Graph's own, missing word included. The third is the one above.
 $script:EntraServicePrincipalRaceMatch = ('does not reference a valid application object|' +
     'backing application of the service principal being created must in the local tenant|' +
-    'Request principal is not the owner')
+    $script:EntraOwnerRaceMatch)
 
 # Which seed step owns each check Test-EntraEnvironment judges, for Repair-TestEnvironment, and
 # the steps that run alongside any repair: the units first, so a re-created object has a
