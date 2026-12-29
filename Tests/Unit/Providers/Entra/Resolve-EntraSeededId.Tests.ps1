@@ -32,6 +32,7 @@ Describe 'Resolve-EntraSeededId' -Tag 'Unit', 'Private', 'Safety' {
                 [PSCustomObject]@{ Key = 'dept-sales'; DisplayName = "Sales 'East'" }
             }
             # The answer of Graph, or the status it fails with: 0 for a connection that dropped.
+            Mock Select-EntraLiveObject { $InputObject }
             $script:TestStatus = $null
             $script:TestAnswer = [PSCustomObject]@{ id = 'id-1' }
             Mock Invoke-EntraRequest {
@@ -83,6 +84,17 @@ Describe 'Resolve-EntraSeededId' -Tag 'Unit', 'Private', 'Safety' {
                 Resolve-EntraSeededId @lookupArgs | Should-BeNull
 
                 Should-Invoke Invoke-EntraRequest -Times 1 -Exactly
+            }
+        }
+
+        It 'takes the group that exists when a deleted one of the same name is still listed' {
+            InModuleScope TestEnvironment {
+                $script:TestAnswer = @([PSCustomObject]@{ id = 'deleted' }, [PSCustomObject]@{ id = 'new' })
+                Mock Select-EntraLiveObject { $InputObject | Where-Object { $_.id -ne 'deleted' } }
+
+                Resolve-EntraSeededId -Key 'dept-sales' -Kind Group | Should-Be 'new'
+
+                Should-Invoke Select-EntraLiveObject -Times 1 -Exactly -ExclusiveFilter { $Type -eq 'Groups' }
             }
         }
 

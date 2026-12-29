@@ -120,12 +120,14 @@
                 Query = @{ '$filter' = "displayName eq '$literal'"; '$select' = 'id,displayName' }
             }
             try {
-                $found = @(Invoke-EntraRequest @requestArgs)
+                $listed = @(Invoke-EntraRequest @requestArgs)
             } catch {
                 # A filter that matches nothing is answered with an empty list, so every error is a
                 # failed lookup.
                 $PSCmdlet.ThrowTerminatingError($_)
             }
+            # A group that was deleted a moment ago can still be listed, beside a new one of the same name.
+            $found = @(Select-EntraLiveObject -InputObject $listed -Type Groups -Connection $activeConnection)
 
             if ($found.Count -gt 1) {
                 Write-Warning ("Found $($found.Count) groups called '$displayName'. Using the first; the " +

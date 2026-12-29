@@ -106,6 +106,28 @@ Describe 'New-EntraGuestUser' -Tag 'Unit', 'Safety' {
 
     Context 'Core Functionality' {
 
+        It 'reuses the identities it finds, unless <Case>' -ForEach @(
+            @{ Case = 'none was deleted'; Deleted = $false }
+            @{ Case = 'they were deleted a moment ago'; Deleted = $true }
+        ) {
+            InModuleScope TestEnvironment -Parameters @{ Deleted = $Deleted } {
+                param($Deleted)
+                Mock Invoke-EntraRequest { [PSCustomObject]@{ id = 'listed' } } -ParameterFilter {
+                    $Method -eq 'GET'
+                }
+                if ($Deleted) {
+                    Mock Select-EntraLiveObject { }
+                } else {
+                    Mock Select-EntraLiveObject { $InputObject }
+                }
+
+                $null = New-EntraGuestUser -Confirm:$false -WarningAction SilentlyContinue
+
+                $made = @($script:SentRequests | Where-Object { $_.Path -in '/invitations', '/users' }).Count
+                $made | Should-Be $(if ($Deleted) { @(Get-EntraSeedData -Name EntraGuestUsers).Count } else { 0 })
+            }
+        }
+
         Context 'Nothing ever leaves the tenant' {
 
             It 'never asks Entra to send an invitation message' {

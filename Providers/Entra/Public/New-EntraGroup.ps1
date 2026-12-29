@@ -46,8 +46,9 @@
     # duplicates. Users collide on their userPrincipalName, and are looked up as well so that a
     # re-run still tags and contains them.
     $existingByName = @{}
+    $listArgs = @{ Type = 'Groups'; SkipDeleted = $true; Connection = $connection; ErrorAction = 'Stop' }
     try {
-        foreach ($group in @(Get-EntraSeededObject -Type Groups -Connection $connection -ErrorAction Stop)) {
+        foreach ($group in @(Get-EntraSeededObject @listArgs)) {
             $existingByName[$group.displayName] = $group
         }
     } catch {
@@ -196,7 +197,7 @@
         $userIdByKey = @{}
         $usersAreKnown = $true
         try {
-            $userArgs = @{ Type = 'Users'; Connection = $connection; ErrorAction = 'Stop' }
+            $userArgs = @{ Type = 'Users'; SkipDeleted = $true; Connection = $connection; ErrorAction = 'Stop' }
             foreach ($user in @(Get-EntraSeededObject @userArgs)) {
                 $upn = $user.userPrincipalName
                 if ($upn -match "^$([regex]::Escape($marker.Prefix))(?<key>.+?)@") {

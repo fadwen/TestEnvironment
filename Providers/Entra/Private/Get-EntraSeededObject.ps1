@@ -45,6 +45,13 @@
         Ignores administrative unit membership and uses only the name-based fallback. Used by
         teardown after the units themselves have been removed.
 
+    .PARAMETER SkipDeleted
+        Leaves out the users, groups, devices and applications that Entra still lists although they were
+        deleted, through Select-EntraLiveObject. A seed step passes it, because it reuses what it finds.
+        Teardown, the report and the verifier do not: for them a deleted object does no harm, and an object
+        that is wrongly left out does. It has no effect on the other types, which left the listing at once
+        when it was measured.
+
     .PARAMETER Connection
         Connection to use instead of the module's active one
 
@@ -81,6 +88,9 @@
 
         [Parameter()]
         [switch]$SkipUnitLookup,
+
+        [Parameter()]
+        [switch]$SkipDeleted,
 
         [Parameter()]
         [hashtable]$Connection
@@ -463,6 +473,9 @@
     }
 
     $result = @($claimed.Values)
+    if ($SkipDeleted -and $Type -in 'Users', 'Groups', 'Devices', 'Applications') {
+        $result = @(Select-EntraLiveObject -InputObject $result -Type $Type -Connection $activeConnection)
+    }
     Write-Verbose "Found $($result.Count) seeded object(s) of type $Type"
     return $result
 }

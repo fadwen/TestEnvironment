@@ -75,7 +75,6 @@ function New-EntraGuestUser {
                     Query = @{ '$filter' = "mail eq '$literal'"; '$select' = 'id,userPrincipalName' }
                 }
                 $found = @(Invoke-EntraRequest @requestArgs)
-                if ($found.Count -ge 1) { $existingId = $found[0].id }
             } else {
                 $requestArgs = @{
                     Method = 'GET'
@@ -83,9 +82,11 @@ function New-EntraGuestUser {
                     Path = "/users/$([uri]::EscapeDataString($target))"
                     Query = @{ '$select' = 'id' }
                 }
-                $found = Invoke-EntraRequest @requestArgs
-                $existingId = $found.id
+                $found = @(Invoke-EntraRequest @requestArgs)
             }
+            # One that was deleted a moment ago can still be found.
+            $live = @(Select-EntraLiveObject -InputObject $found -Type Users -Connection $connection)
+            if ($live.Count -ge 1) { $existingId = $live[0].id }
         } catch {
             # A 404 on the direct address is the ordinary "not there yet" answer, not a fault. After any
             # other error nobody knows whether the identity exists, and a create could make a second one.

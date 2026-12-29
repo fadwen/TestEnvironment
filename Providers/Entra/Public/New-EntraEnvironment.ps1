@@ -67,8 +67,9 @@
         moment ago, so wait a few minutes and run again. Memberships, owners, assignments and a
         group licence that already exist are recognised and skipped quietly.
         To rebuild cleanly, tear down first with -PurgeRecycleBin, because a soft-deleted group
-        keeps its name reserved for thirty days and the re-seed will collide with it. Then wait a
-        few minutes, because Entra can still list what the teardown has deleted.
+        keeps its name reserved for thirty days and the re-seed will collide with it. Then wait half
+        a minute: a login is not free at once, and for some seconds no read shows that an object was
+        deleted. After that, what Entra still lists although it was deleted is not reused.
 
     .PARAMETER Skip
         Steps to leave out, by the names of the steps in the order in which they run.

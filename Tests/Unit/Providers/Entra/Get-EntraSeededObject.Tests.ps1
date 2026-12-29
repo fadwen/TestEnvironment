@@ -176,6 +176,27 @@ Describe 'Get-EntraSeededObject' -Tag 'Unit', 'Safety' {
                 }
             }
 
+            It 'asks which <Type> were deleted only under -SkipDeleted, and gives those that exist' -ForEach @(
+                @{ Type = 'Devices'; Selects = $true }
+                @{ Type = 'ConditionalAccessPolicies'; Selects = $false }
+            ) {
+                InModuleScope TestEnvironment -Parameters @{ Type = $Type; Selects = $Selects } {
+                    param($Type, $Selects)
+                    $script:Fallback = @('kept', 'deleted' | ForEach-Object {
+                            [PSCustomObject]@{ id = $_; displayName = "ENTRALAB-$_" }
+                        })
+                    Mock Select-EntraLiveObject { $InputObject | Where-Object { $_.id -eq 'kept' } }
+
+                    $listArgs = @{ Type = $Type; Connection = $script:TestConnection }
+                    @(Get-EntraSeededObject @listArgs) | Should-BeCollection -Count 2
+                    Should-NotInvoke Select-EntraLiveObject
+
+                    $live = @(Get-EntraSeededObject @listArgs -SkipDeleted)
+                    $live | Should-BeCollection -Count (2 - [int]$Selects)
+                    Should-Invoke Select-EntraLiveObject -Times ([int]$Selects) -Exactly
+                }
+            }
+
             It 'claims a user carrying only the seed tag, so an interrupted teardown can still find it' {
                 InModuleScope TestEnvironment {
                     $script:Fallback = @([PSCustomObject]@{

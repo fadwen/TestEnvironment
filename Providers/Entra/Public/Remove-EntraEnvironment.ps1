@@ -34,8 +34,8 @@
         thirty days, and they behave differently there: a deleted user has its UPN rewritten
         to free the original for reuse, while a deleted group keeps its displayName and
         mailNickname reserved. So a re-seed collides on groups for those thirty days unless
-        -PurgeRecycleBin is used, and on users only until Entra has caught up. Wait a few
-        minutes after a teardown before seeding again. Devices, named locations, Conditional
+        -PurgeRecycleBin is used, and on users only until Entra has caught up. Wait half a
+        minute after a teardown before seeding again. Devices, named locations, Conditional
         Access policies, authentication strengths and custom role definitions are not
         soft-deleted at all, and role eligibilities are withdrawn rather than deleted.
 

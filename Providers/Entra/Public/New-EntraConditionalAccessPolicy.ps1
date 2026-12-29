@@ -75,8 +75,9 @@
     # nothing at all. Built once here for the same reason the location map is.
     $applicationDefinitions = @(Get-EntraSeedData -Name 'EntraApplications')
     $applicationsByKey = @{}
+    $listArgs = @{ Type = 'Applications'; SkipDeleted = $true; Connection = $connection; ErrorAction = 'Stop' }
     try {
-        $seededApps = @(Get-EntraSeededObject -Type Applications -Connection $connection -ErrorAction Stop)
+        $seededApps = @(Get-EntraSeededObject @listArgs)
     } catch {
         $PSCmdlet.ThrowTerminatingError($_)
     }

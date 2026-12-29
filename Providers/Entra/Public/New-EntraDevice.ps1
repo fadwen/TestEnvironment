@@ -47,8 +47,9 @@
     # owner and its unit put back below, and the ones that do not exist are skipped with one
     # warning rather than one refusal each.
     $existingByName = @{}
+    $listArgs = @{ Type = 'Devices'; SkipDeleted = $true; Connection = $connection; ErrorAction = 'Stop' }
     try {
-        foreach ($device in @(Get-EntraSeededObject -Type Devices -Connection $connection -ErrorAction Stop)) {
+        foreach ($device in @(Get-EntraSeededObject @listArgs)) {
             $existingByName[$device.displayName] = $device
         }
     } catch {
@@ -92,7 +93,7 @@
         $userIdByKey = @{}
         $usersAreKnown = $true
         try {
-            $userArgs = @{ Type = 'Users'; Connection = $connection; ErrorAction = 'Stop' }
+            $userArgs = @{ Type = 'Users'; SkipDeleted = $true; Connection = $connection; ErrorAction = 'Stop' }
             foreach ($user in @(Get-EntraSeededObject @userArgs)) {
                 if ($user.userPrincipalName -match "^$([regex]::Escape($marker.Prefix))(?<key>.+?)@") {
                     $userIdByKey[$Matches['key']] = $user.id

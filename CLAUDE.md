@@ -577,6 +577,21 @@ write after its result. The steps of Authentik, FreeIPA and Okta still write an 
 fails, apart from `New-OktaUser`, so under `Stop` such a step ends there and gives the orchestrator no
 result, and the steps after it run. That work is #80; this paragraph goes when it lands.
 
+### Entra lists an object after it was deleted, so a seed step asks for it again
+
+A seed right after a teardown once reused deleted applications: the listing still had them, every write to
+them was a failure of its own or none at all, and the step ended with a result that named objects that were
+gone. Every listing of users, groups, devices or applications in a seed step passes `-SkipDeleted`, and the
+key resolver and the guest step, which look objects up by themselves, call `Select-EntraLiveObject`
+directly. A contract test holds the listings to it. The three questions it asks look like two too many. Each
+is behind the others on some copy of the directory: measured on the lab tenant, the listing had a deleted
+object for up to 15 seconds, the recycle bin showed all of them after about 10, and a read by id answers 404
+for an object that was made a moment ago as well as for one that is gone, so a 404 is asked about again and
+never believed at once. The recycle bin is read with a filter on the date of the deletion, because that of a
+tenant in use holds thousands of objects. A read that is refused leaves the object in. Teardown, the report
+and the verifiers do not pass the switch: a deleted object does them no harm, and one that is wrongly left
+out would stay behind.
+
 ### A lookup that failed is not a lookup that found nothing
 
 Where the answer to a lookup decides what is removed, kept, reused or reported, the lookup is

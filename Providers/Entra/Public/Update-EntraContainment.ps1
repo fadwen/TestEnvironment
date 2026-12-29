@@ -132,7 +132,7 @@
 
         # Everything the module can account for, by either route.
         try {
-            $seeded = @(Get-EntraSeededObject -Type $type -Connection $connection -ErrorAction Stop)
+            $seeded = @(Get-EntraSeededObject -Type $type -SkipDeleted -Connection $connection -ErrorAction Stop)
         } catch {
             $message = "Could not read the seeded ${type}, so none was placed: $($_.Exception.Message)"
             & $keepError $message 'EntraContainmentReadFailed' $type $_.Exception 'ReadError'
