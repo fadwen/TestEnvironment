@@ -50,6 +50,16 @@ type that no read has found empty. A read that ends in an error is made again af
 pauses are the `LateReadDelay` of the provider's repair map, and the other providers have none: they are
 read once.
 
+An error of the seed, of a verification or of the teardown is a finding and never ends the cycle, also in a
+workflow step, where the error preference is `Stop`: what the seed did make is removed, and the summary comes
+out. Only a connection that fails ends the script. `-SeedParameter` cannot turn that off: an `ErrorAction` in it
+is not passed on.
+
+A verification compares with the whole of the data and does not know what a seed left out. So a cycle with a
+step in the `Skip` of `-SeedParameter` fails when what the step makes is judged: without `GuestUsers`, the
+verification of an Entra tenant finds 0 of 4 guests. On a tenant that refuses the invitations, the cycle
+therefore fails with the step and without it.
+
 For every provider, a type that was counted after the seed and in no read after the teardown fails the
 cycle, and so does a last read that ended in an error. Neither says that nothing is left. A type that could
 be read neither after the seed nor after the teardown does not fail it, because a licence or a permission can

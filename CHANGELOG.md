@@ -415,6 +415,11 @@ All notable changes to this module are recorded here. Format follows
 
 ### Fixed
 
+- **`Verify/Invoke-LiveCycle.ps1` removes the seed also when a step of it failed.** Where the error preference
+  is `Stop`, as in a workflow step, the first error of the seed ended the script: nothing was verified or
+  removed, and the seeded objects stayed in the directory without a summary. An error of the seed, of its
+  verification or of the teardown is now a finding, and the cycle goes on to its end. (#492)
+
 - **`Test-TestEnvironment` says in its result what it could not read.** On Entra, Authentik and FreeIPA a type
   that the directory refused was left out of the checks, with a warning, and on Active Directory so were the
   DNS zones and records where the DnsServer module is missing. A script that reads the result could not tell

@@ -16,6 +16,10 @@
     teardown is no failure, because a licence or a permission can be the reason. The summary names it, so
     that nobody takes the cycle for proof that nothing of it is left.
 
+    An error of the seed, of either verification or of the teardown is a failure too, and the cycle goes on
+    after it whatever the error preference of the session is: what the seed did make is removed, and the
+    summary comes out. Only a connection that fails ends the script, because nothing was made then.
+
     This is a development tool, not part of the module: nothing under Verify/ ships. It exists so
     the claim "verified live" in the changelog is one command anybody with a lab can repeat, and
     so the unit suite, which reaches no directory, is not the only evidence that a provider works.
@@ -27,7 +31,9 @@
 .PARAMETER ConnectParameter
     Everything Connect-TestEnvironment needs beyond -Provider, as a hashtable to splat
 .PARAMETER SeedParameter
-    Anything to pass to New-TestEnvironment, such as a step to skip
+    Anything to pass to New-TestEnvironment, such as a step to skip. The verification compares with the
+    whole of the data, so a cycle that skips a step fails when what the step makes is judged, as it is for
+    the guests of Entra. ErrorAction is not passed on, because the errors of the seed are findings.
 .PARAMETER SkipSeed
     Verify and tear down what is already there rather than seeding first
 .PARAMETER SkipTeardown
@@ -48,6 +54,7 @@
 
 .OUTPUTS
     None, or with -PassThru a PSCustomObject with Provider, Seeded, Removed, Failures and Unread.
+    Seeded is $null when the verification of the seed gave no result.
     Removed holds for each type the answer that decided, which can come from different reads after the
     teardown. It is $null when every one of them ended in an error. Unread names the types that could be
     read neither after the seed nor after the teardown.
@@ -85,16 +92,42 @@ $step = { param($text) Write-Information ('[{0:mm\:ss}] {1}' -f $stopwatch.Elaps
 & $step "Connecting to $Provider"
 Connect-TestEnvironment -Provider $Provider @ConnectParameter | Out-Null
 
+$failures = [System.Collections.Generic.List[string]]::new()
+# Gives what a call writes, and makes a failure of each of its errors. Each call is given Continue, because
+# under a global Stop, as in a workflow step, the first error would end it, and this script with the seed left.
+$run = {
+    param([string]$Label, [scriptblock]$Call)
+    try {
+        & $Call 2>&1 | ForEach-Object {
+            if ($_ -is [System.Management.Automation.ErrorRecord]) {
+                $failures.Add("${Label}: $($_.Exception.Message)")
+            } else {
+                $_
+            }
+        }
+    } catch {
+        $failures.Add("${Label}: $($_.Exception.Message)")
+    }
+}
+
 if (-not $SkipSeed) {
     & $step 'Seeding'
-    New-TestEnvironment @SeedParameter | Out-Null
+    # PowerShell takes the alias and the start of the name for ErrorAction as well.
+    $seedArguments = @{ ErrorAction = 'Continue' }
+    foreach ($name in $SeedParameter.Keys) {
+        if ($name -notmatch '^(ea|ErrorA(c(t(i(on?)?)?)?)?)$') { $seedArguments[$name] = $SeedParameter[$name] }
+    }
+    $null = & $run 'seeding' { New-TestEnvironment @seedArguments }
 }
 
 & $step 'Verifying the seed'
 # Entra can take minutes to show what the seed has just written.
-$seeded = Test-TestEnvironment -Wait
-$failures = [System.Collections.Generic.List[string]]::new()
-if (-not $seeded.Passed) {
+$countBefore = $failures.Count
+$seeded = & $run 'verifying the seed' { Test-TestEnvironment -Wait -ErrorAction Continue }
+if ($null -eq $seeded -and $failures.Count -eq $countBefore) {
+    $failures.Add('verifying the seed: it gave no result')
+}
+if ($null -ne $seeded -and -not $seeded.Passed) {
     foreach ($check in @($seeded.Checks | Where-Object { $_.Passed -eq $false })) {
         $failures.Add(('after seeding, {0}: {1} missing, {2} unexpected' -f $check.Name, @($check.Missing).Count, @($check.Unexpected).Count))
     }
@@ -105,7 +138,7 @@ $unread = @()
 if (-not $SkipTeardown) {
     if ($PSCmdlet.ShouldProcess($Provider, 'Remove the seeded environment')) {
         & $step 'Tearing down'
-        Remove-TestEnvironment -Force | Out-Null
+        $null = & $run 'tearing down' { Remove-TestEnvironment -Force -ErrorAction Continue }
 
         & $step 'Verifying the teardown'
         # The answer that counts for each check, by its name. After teardown every identity check must find
@@ -114,7 +147,9 @@ if (-not $SkipTeardown) {
         # seed either: then waiting is not what it needs. The checks of values say nothing about what is
         # left, so they are not kept.
         $answers = [ordered]@{}
-        $neverRead = @($seeded.Checks | Where-Object { $_.Kind -eq 'Unread' } | ForEach-Object { $_.Name })
+        $neverRead = @(if ($null -ne $seeded) {
+                $seeded.Checks | Where-Object { $_.Kind -eq 'Unread' } | ForEach-Object { $_.Name }
+            })
         $getOpen = {
             foreach ($check in $answers.Values) {
                 if ($check.Kind -eq 'Unread') {
@@ -155,7 +190,9 @@ if (-not $SkipTeardown) {
             # A read that fails says nothing about what is left. The lag can be its cause, so the next one
             # is made all the same, and what the earlier ones have found stands.
             try {
-                $latest = Test-TestEnvironment -SkipMembership -Quiet -ErrorAction Stop
+                $answer = Test-TestEnvironment -SkipMembership -Quiet -ErrorAction Stop
+                if ($null -eq $answer) { throw 'it gave no result' }
+                $latest = $answer
                 $readError = $null
             } catch {
                 $readError = $_.Exception.Message
