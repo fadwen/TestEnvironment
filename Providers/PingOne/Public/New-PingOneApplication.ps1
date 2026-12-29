@@ -110,7 +110,7 @@ function New-PingOneApplication {
                     @{ id = $groupByName[$groupName].id }
                 } else {
                     $message = "Group '$groupKey' for application $name does not exist; run New-PingOneGroup first"
-                    $errors.Add($message)
+                    Add-TestStepFailure -ErrorList $errors -Message $message
                 }
             }
             if (@($assignedGroupIds).Count -gt 0) {
@@ -129,8 +129,8 @@ function New-PingOneApplication {
                     })
                 Write-Verbose "Created application $name"
             } catch {
-                $errors.Add("Could not create application ${name}: $($_.Exception.Message)")
-                Write-Warning "Could not create application ${name}: $($_.Exception.Message)"
+                $message = "Could not create application ${name}: $($_.Exception.Message)"
+                Add-TestStepFailure -ErrorList $errors -Message $message
                 continue
             }
         }
@@ -154,8 +154,7 @@ function New-PingOneApplication {
         } catch {
             $message = ("Could not read the grants of application ${name}, so none was added: " +
                 $_.Exception.Message)
-            $errors.Add($message)
-            Write-Warning $message
+            Add-TestStepFailure -ErrorList $errors -Message $message
             continue
         }
 
@@ -167,7 +166,7 @@ function New-PingOneApplication {
             if (-not $resource -and -not $WhatIfPreference) {
                 $message = ("Resource '$resourceKey' for application $name does not exist; " +
                     'run New-PingOneResource first')
-                $errors.Add($message)
+                Add-TestStepFailure -ErrorList $errors -Message $message
                 continue
             }
 
@@ -181,8 +180,7 @@ function New-PingOneApplication {
                 } catch {
                     $message = ("Could not read the scopes of $resourceName, so application $name was not " +
                         "granted any: $($_.Exception.Message)")
-                    $errors.Add($message)
-                    Write-Warning $message
+                    Add-TestStepFailure -ErrorList $errors -Message $message
                     continue
                 }
             }
@@ -191,7 +189,8 @@ function New-PingOneApplication {
                 if ($match) {
                     @{ id = $match[0].id }
                 } elseif (-not $WhatIfPreference) {
-                    $errors.Add("Scope '$scopeName' on $resourceName does not exist for application $name")
+                    $message = "Scope '$scopeName' on $resourceName does not exist for application $name"
+                    Add-TestStepFailure -ErrorList $errors -Message $message
                 }
             }
             if (@($wanted).Count -eq 0 -and -not $WhatIfPreference) { continue }
@@ -210,7 +209,8 @@ function New-PingOneApplication {
                 $null = Invoke-PingOneRequest @requestArgs
                 $grantsApplied++
             } catch {
-                $errors.Add("Could not grant $resourceName to ${name}: $($_.Exception.Message)")
+                $message = "Could not grant $resourceName to ${name}: $($_.Exception.Message)"
+                Add-TestStepFailure -ErrorList $errors -Message $message
             }
         }
     }

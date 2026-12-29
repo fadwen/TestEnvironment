@@ -8,18 +8,19 @@ function Invoke-TestSeedStep {
     record for each failure, for the seed to write after its own result. A step fails in two ways. It
     ends on an error, or it returns a result whose Errors names what it could not do, so not ending on
     an error does not mean that it worked. A step that wrote its result and then ended on an error
-    keeps both.
+    keeps both. What a step kept through Add-TestStepFailure is there also when it wrote no result.
 
     Nothing is written as an error here: under an error preference of Stop that would end the seed
     before its later steps ran. A step that ended on an error is announced with a warning as it
-    happens.
+    happens, as Add-TestStepFailure does with each failure that it keeps.
 
     .PARAMETER Name
     The name of the step, as it is in the seed's -Skip.
 
     .PARAMETER Run
     The call that performs the step. It reads the variables of the function that passes it, except one
-    that has a name this function uses (Name, Run, StepType, records, messages or fail) or that
+    that has a name this function uses (Name, Run, StepType, records, messages, outerFailure, kept or
+    fail) or that
     Invoke-TestResultCall uses (Call, written, failure or result).
 
     .PARAMETER StepType
@@ -61,13 +62,22 @@ function Invoke-TestSeedStep {
                 $exception, "${StepType}Failed", 'NotSpecified', $Name))
     }
 
-    $stepCall = Invoke-TestResultCall -Call $Run
+    $outerFailure = $script:TestSeedStepFailure
+    $kept = [System.Collections.Generic.List[string]]::new()
+    $script:TestSeedStepFailure = $kept
+    try {
+        $stepCall = Invoke-TestResultCall -Call $Run
+    } finally {
+        $script:TestSeedStepFailure = $outerFailure
+    }
     $stepResult = $stepCall.Result
     $reported = @()
     if ($null -ne $stepResult -and $stepResult.PSObject.Properties['Errors']) {
         $reported = @($stepResult.Errors | Where-Object { $_ })
     }
-    foreach ($message in $reported) {
+    # The result of a step names what it kept, so of that only the rest is added here.
+    foreach ($message in $reported) { $null = $kept.Remove([string]$message) }
+    foreach ($message in @($reported) + $kept.ToArray()) {
         $messages.Add([string]$message)
         & $fail "Step ${Name}: $message" $null
     }

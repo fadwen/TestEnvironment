@@ -66,7 +66,9 @@ function New-OneLoginRole {
                 Write-Verbose "Role $name already exists; reusing it"
                 $reused.Add([PSCustomObject]@{ Key = $row.Key; Name = $name; Id = $role.id })
             } else {
-                $errors.Add("Role '$name' already exists and holds users, apps or administrators this module did not seed. It is left alone, and nothing will be added to it.")
+                $message = ("Role '$name' already exists and holds users, apps or administrators this module " +
+                    'did not seed. It is left alone, and nothing will be added to it.')
+                Add-TestStepFailure -ErrorList $errors -Message $message
             }
             continue
         }
@@ -82,8 +84,8 @@ function New-OneLoginRole {
             # say how many; the trial's number is worth saying.
             $hint = ''
             if ($_.Exception.Message -match 'limit') { $hint = ' The account''s plan allows no more roles; a OneLogin trial allows five, the Default role among them.' }
-            $errors.Add("Could not create role ${name}: $($_.Exception.Message)$hint")
-            Write-Warning "Could not create role ${name}: $($_.Exception.Message)$hint"
+            $message = "Could not create role ${name}: $($_.Exception.Message)$hint"
+            Add-TestStepFailure -ErrorList $errors -Message $message
         }
     }
 

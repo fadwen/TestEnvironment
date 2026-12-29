@@ -175,6 +175,9 @@ Describe 'New-PingOneEnvironment' -Tag 'Unit', 'Public' {
                 @($r.Steps | Where-Object -Property Name -EQ -Value 'Users').Success | Should-BeFalse
                 $r.Summary.FailedSteps | Should-Be 1
                 $r.Summary.SuccessfulSteps | Should-Be 5
+                Should-Invoke Write-TestInformation -Times 1 -Exactly -ParameterFilter {
+                    "$MessageData" -eq '  ! Users: 1 failure(s)'
+                }
             }
         }
 
@@ -261,10 +264,12 @@ Describe 'New-PingOneEnvironment as a preview' -Tag 'Unit', 'Public', 'Safety' {
 
         It 'still reports a population that is missing in a run' {
             InModuleScope TestEnvironment {
-                $result = New-PingOneUser -Tier Core -PassThru -Confirm:$false
+                $quiet = @{ WarningVariable = 'warned'; WarningAction = 'SilentlyContinue' }
+                $result = New-PingOneUser -Tier Core -PassThru -Confirm:$false @quiet
 
                 @($result.Errors).Count | Should-Be $result.TotalUsers
                 $result.Errors[0] | Should-BeLikeString '*does not exist; run New-PingOnePopulation first'
+                @($warned | ForEach-Object { "$_" }) | Should-BeCollection @($result.Errors)
                 @($script:Changed) | Should-BeCollection -Count 0
             }
         }

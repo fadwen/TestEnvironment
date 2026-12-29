@@ -85,7 +85,7 @@ function New-PingOneGroup {
             } else {
                 $message = ("Population '$($row.Population)' for group $name does not exist; " +
                     'run New-PingOnePopulation first')
-                $errors.Add($message)
+                Add-TestStepFailure -ErrorList $errors -Message $message
                 continue
             }
         }
@@ -118,8 +118,8 @@ function New-PingOneGroup {
                 })
             Write-Verbose "Created group $name"
         } catch {
-            $errors.Add("Could not create group ${name}: $($_.Exception.Message)")
-            Write-Warning "Could not create group ${name}: $($_.Exception.Message)"
+            $message = "Could not create group ${name}: $($_.Exception.Message)"
+            Add-TestStepFailure -ErrorList $errors -Message $message
         }
     }
 
@@ -143,7 +143,8 @@ function New-PingOneGroup {
 
         # A preview made neither group, so there a missing one is no error.
         if ((-not $childId -or -not $parentId) -and -not $WhatIfPreference) {
-            $errors.Add("Could not nest '$($row.Key)' in '$($row.Parent)': one of them does not exist")
+            $message = "Could not nest '$($row.Key)' in '$($row.Parent)': one of them does not exist"
+            Add-TestStepFailure -ErrorList $errors -Message $message
             continue
         }
 
@@ -160,7 +161,8 @@ function New-PingOneGroup {
             $null = Invoke-PingOneRequest @requestArgs
             $nestingsApplied++
         } catch {
-            $errors.Add("Could not nest '$($row.Key)' in '$($row.Parent)': $($_.Exception.Message)")
+            $message = "Could not nest '$($row.Key)' in '$($row.Parent)': $($_.Exception.Message)"
+            Add-TestStepFailure -ErrorList $errors -Message $message
         }
     }
 

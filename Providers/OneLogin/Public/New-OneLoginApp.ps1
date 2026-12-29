@@ -89,7 +89,9 @@ function New-OneLoginApp {
         if ($existing.ContainsKey($name)) {
             $app = $existing[$name]
             if (-not ([string]$app.description).Contains($marker.Tag)) {
-                $errors.Add("App '$name' already exists without the seed tag in its description. It is somebody else's; it is left alone and granted to nothing.")
+                $message = ("App '$name' already exists without the seed tag in its description. It is somebody " +
+                    "else's; it is left alone and granted to nothing.")
+                Add-TestStepFailure -ErrorList $errors -Message $message
                 continue
             }
             Write-Verbose "App $name already exists; reusing it"
@@ -156,9 +158,15 @@ function New-OneLoginApp {
                             }
                             $null = Export-OneLoginAppSecret @secretArgs
                             $secretsSaved++
-                        } catch { $errors.Add("App $name was created, but its client secret could not be saved: $($_.Exception.Message)") }
+                        } catch {
+                            $message = ("App $name was created, but its client secret could not be saved: " +
+                                "$($_.Exception.Message)")
+                            Add-TestStepFailure -ErrorList $errors -Message $message
+                        }
                     } else {
-                        $errors.Add("App $name was created, but OneLogin's answer carried no client secret to save.")
+                        $message = ("App $name was created, but OneLogin's answer carried no client secret to " +
+                            'save.')
+                        Add-TestStepFailure -ErrorList $errors -Message $message
                     }
                     $sso = $null
                 }
@@ -166,8 +174,8 @@ function New-OneLoginApp {
             } catch {
                 $hint = ''
                 if ($_.Exception.Message -match 'limit') { $hint = ' The account''s plan allows no more apps; a OneLogin trial allows five.' }
-                $errors.Add("Could not create app ${name}: $($_.Exception.Message)$hint")
-                Write-Warning "Could not create app ${name}: $($_.Exception.Message)$hint"
+                $message = "Could not create app ${name}: $($_.Exception.Message)$hint"
+                Add-TestStepFailure -ErrorList $errors -Message $message
                 continue
             }
         }
@@ -178,7 +186,9 @@ function New-OneLoginApp {
             $role = $roleByName[$roleName]
             # A preview made no role, so there a missing one is no error.
             if (-not $role -and -not $WhatIfPreference) {
-                $errors.Add("Role '$roleKey' for app $name does not exist, or is not one the seed may use; run New-OneLoginRole first")
+                $message = ("Role '$roleKey' for app $name does not exist, or is not one the seed may use; run " +
+                    'New-OneLoginRole first')
+                Add-TestStepFailure -ErrorList $errors -Message $message
                 continue
             }
             # By name, because a role that a preview did not make has no id.
@@ -207,8 +217,7 @@ function New-OneLoginApp {
                 # The grant below replaces the apps of the role, so without them it would take some away.
                 $message = ("Could not read the apps of role $($grant.Name), so none was granted: " +
                     $_.Exception.Message)
-                $errors.Add($message)
-                Write-Warning $message
+                Add-TestStepFailure -ErrorList $errors -Message $message
                 continue
             }
         }
@@ -226,7 +235,8 @@ function New-OneLoginApp {
             $null = Invoke-OneLoginRequest -Method PUT -Path "roles/$($grant.Role.id)/apps" -Body $json -Connection $connection
             $grantsApplied += $missing.Count
         } catch {
-            $errors.Add("Could not grant apps to role $($grant.Role.name): $($_.Exception.Message)")
+            $message = "Could not grant apps to role $($grant.Role.name): $($_.Exception.Message)"
+            Add-TestStepFailure -ErrorList $errors -Message $message
         }
     }
 

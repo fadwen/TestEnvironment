@@ -97,7 +97,9 @@ function New-OneLoginPolicy {
         if ($byName.ContainsKey($name)) {
             $policy = $byName[$name]
             if (-not $usable.ContainsKey([string]$policy.id)) {
-                $errors.Add("Policy '$name' already exists and is the default, or is used by groups this module did not seed. It is left alone and attached to nothing.")
+                $message = ("Policy '$name' already exists and is the default, or is used by groups this module " +
+                    'did not seed. It is left alone and attached to nothing.')
+                Add-TestStepFailure -ErrorList $errors -Message $message
                 continue
             }
             $reused.Add([PSCustomObject]@{ Key = $row.Key; Name = $name; Id = $policy.id })
@@ -115,14 +117,16 @@ function New-OneLoginPolicy {
                 # What it holds is not known, so nothing of it is changed. Its groups are still judged.
                 $message = ("Could not read the settings of policy ${name}, so they were not put back: " +
                     $_.Exception.Message)
-                $errors.Add($message)
-                Write-Warning $message
+                Add-TestStepFailure -ErrorList $errors -Message $message
             }
             if ($change.Count -gt 0 -and $PSCmdlet.ShouldProcess($name, ('Update OneLogin policy ({0})' -f (@($change.Keys) -join ', ')))) {
                 try {
                     $null = Invoke-OneLoginRequest -Method PUT -Path "policies/$($policy.id)" -Body $change -Connection $connection
                     $settingsUpdated++
-                } catch { $errors.Add("Could not update policy ${name}: $($_.Exception.Message)") }
+                } catch {
+                    $message = "Could not update policy ${name}: $($_.Exception.Message)"
+                    Add-TestStepFailure -ErrorList $errors -Message $message
+                }
             }
         } else {
             if (-not $PSCmdlet.ShouldProcess($name, 'Create OneLogin user policy')) { continue }
@@ -133,8 +137,8 @@ function New-OneLoginPolicy {
                 $created.Add([PSCustomObject]@{ Key = $row.Key; Name = $name; Id = $policy.id })
                 Write-Verbose "Created policy $name"
             } catch {
-                $errors.Add("Could not create policy ${name}: $($_.Exception.Message)")
-                Write-Warning "Could not create policy ${name}: $($_.Exception.Message)"
+                $message = "Could not create policy ${name}: $($_.Exception.Message)"
+                Add-TestStepFailure -ErrorList $errors -Message $message
                 continue
             }
         }
@@ -144,7 +148,9 @@ function New-OneLoginPolicy {
             $group = $groupByName[$groupName]
             # A preview made no group, so there a missing one is no error.
             if (-not $group -and -not $WhatIfPreference) {
-                $errors.Add("Group '$groupKey' for policy $name does not exist, or is not one the seed may use; run New-OneLoginGroup first")
+                $message = ("Group '$groupKey' for policy $name does not exist, or is not one the seed may use; " +
+                    'run New-OneLoginGroup first')
+                Add-TestStepFailure -ErrorList $errors -Message $message
                 continue
             }
             if ($group -and [string]$group.policy_id -eq [string]$policy.id) { continue }
@@ -154,7 +160,10 @@ function New-OneLoginPolicy {
             try {
                 $null = Invoke-OneLoginRequest -Method PUT -Path "groups/$($group.id)" -Body @{ policy_id = [long]$policy.id } -Connection $connection
                 $attached++
-            } catch { $errors.Add("Could not attach policy $name to group $($group.name): $($_.Exception.Message)") }
+            } catch {
+                $message = "Could not attach policy $name to group $($group.name): $($_.Exception.Message)"
+                Add-TestStepFailure -ErrorList $errors -Message $message
+            }
         }
     }
 

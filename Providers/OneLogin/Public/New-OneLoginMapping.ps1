@@ -83,7 +83,9 @@ function New-OneLoginMapping {
                 Write-Verbose "Mapping $name already exists; reusing it"
                 $reused.Add([PSCustomObject]@{ Key = $row.Key; Name = $name; Id = $mapping.id; Enabled = [bool]$mapping.enabled })
             } else {
-                $errors.Add("Mapping '$name' already exists without the seed-tag condition. It is somebody else's and is left alone.")
+                $message = ("Mapping '$name' already exists without the seed-tag condition. It is somebody " +
+                    "else's and is left alone.")
+                Add-TestStepFailure -ErrorList $errors -Message $message
             }
             continue
         }
@@ -91,7 +93,9 @@ function New-OneLoginMapping {
         $role = $roleByName[$roleNameByKey[$row.Role]]
         # A preview made no role, so there a missing one is no error.
         if (-not $role -and -not $WhatIfPreference) {
-            $errors.Add("Role '$($row.Role)' for mapping $name does not exist, or is not one the seed may use; run New-OneLoginRole first")
+            $message = ("Role '$($row.Role)' for mapping $name does not exist, or is not one the seed may use; " +
+                'run New-OneLoginRole first')
+            Add-TestStepFailure -ErrorList $errors -Message $message
             continue
         }
 
@@ -100,7 +104,8 @@ function New-OneLoginMapping {
         foreach ($entry in @(([string]$row.Conditions -split ';') | Where-Object { $_ })) {
             $parts = $entry -split '\|', 3
             if ($parts.Count -ne 3) {
-                $errors.Add("Mapping $name has a condition '$entry' that is not source|operator|value")
+                $message = "Mapping $name has a condition '$entry' that is not source|operator|value"
+                Add-TestStepFailure -ErrorList $errors -Message $message
                 continue
             }
             $conditions.Add(@{ source = $parts[0]; operator = $parts[1]; value = $parts[2] })
@@ -121,8 +126,8 @@ function New-OneLoginMapping {
             $created.Add([PSCustomObject]@{ Key = $row.Key; Name = $name; Id = $result.id; Enabled = $body.enabled })
             Write-Verbose "Created mapping $name"
         } catch {
-            $errors.Add("Could not create mapping ${name}: $($_.Exception.Message)")
-            Write-Warning "Could not create mapping ${name}: $($_.Exception.Message)"
+            $message = "Could not create mapping ${name}: $($_.Exception.Message)"
+            Add-TestStepFailure -ErrorList $errors -Message $message
         }
     }
 

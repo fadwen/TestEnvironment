@@ -602,7 +602,11 @@ empty. The Entra seed steps then made every group, location and policy a second 
 two objects have one name. In a seed step, a refused listing of what exists ends the step before it writes
 anything. A refused read about one object, such as the scopes of one resource, leaves that object out and
 goes into the `Errors` of the result and into a warning or an error, because `Errors` leaves a step only with
-`-PassThru`. Two contract tests hold every seed step of the providers that use
+`-PassThru`. The steps of OneLogin and PingOne keep every failure through `Add-TestStepFailure` in `Core/`,
+which does both, and a contract test refuses an entry added to the list by itself. While
+`Invoke-TestSeedStep` runs the step it gives the failure to that function too, because a step that ends on
+an error writes no result, and what it had kept until then would be lost.
+Two contract tests hold every seed step of the providers that use
 requests: each listing has both the `try` and the `Stop`, and each request is in a `try`. AD has no such
 test. `Providers\RefusedRead.Tests.ps1` runs each step with every read it makes refused in turn, and
 `Entra\RefusedListing.Tests.ps1` does the same for a listing of each type, both in a runspace, because

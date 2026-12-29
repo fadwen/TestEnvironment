@@ -74,8 +74,8 @@ function New-PingOneResource {
                     })
                 Write-Verbose "Created resource $name"
             } catch {
-                $errors.Add("Could not create resource ${name}: $($_.Exception.Message)")
-                Write-Warning "Could not create resource ${name}: $($_.Exception.Message)"
+                $message = "Could not create resource ${name}: $($_.Exception.Message)"
+                Add-TestStepFailure -ErrorList $errors -Message $message
                 continue
             }
         }
@@ -88,8 +88,7 @@ function New-PingOneResource {
         } catch {
             $message = ("Could not read the scopes of resource ${name}, so none was added: " +
                 $_.Exception.Message)
-            $errors.Add($message)
-            Write-Warning $message
+            Add-TestStepFailure -ErrorList $errors -Message $message
             continue
         }
 
@@ -107,7 +106,8 @@ function New-PingOneResource {
                 $null = Invoke-PingOneRequest @requestArgs
                 $scopesCreated++
             } catch {
-                $errors.Add("Could not create scope $scopeName on ${name}: $($_.Exception.Message)")
+                $message = "Could not create scope $scopeName on ${name}: $($_.Exception.Message)"
+                Add-TestStepFailure -ErrorList $errors -Message $message
             }
         }
     }

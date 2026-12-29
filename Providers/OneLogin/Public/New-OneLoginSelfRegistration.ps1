@@ -65,7 +65,9 @@ function New-OneLoginSelfRegistration {
             $summary = $byName[$name]
             $registration = $ours[[string]$summary.id]
             if (-not $registration) {
-                $errors.Add("Self-registration profile '$name' already exists without the seed tag in its help text. It is somebody else's; it is left alone.")
+                $message = ("Self-registration profile '$name' already exists without the seed tag in its help " +
+                    "text. It is somebody else's; it is left alone.")
+                Add-TestStepFailure -ErrorList $errors -Message $message
                 continue
             }
             $reused.Add([PSCustomObject]@{ Key = $row.Key; Name = $name; Id = $registration.id })
@@ -77,7 +79,10 @@ function New-OneLoginSelfRegistration {
                 try {
                     $null = Invoke-OneLoginRequest -Method PUT -Path "self_registration_profiles/$($registration.id)" -Body @{ self_registration_profile = $safe } -Connection $connection
                     $restored++
-                } catch { $errors.Add("Could not restore self-registration profile ${name}: $($_.Exception.Message)") }
+                } catch {
+                    $message = "Could not restore self-registration profile ${name}: $($_.Exception.Message)"
+                    Add-TestStepFailure -ErrorList $errors -Message $message
+                }
             }
             continue
         }
@@ -89,8 +94,8 @@ function New-OneLoginSelfRegistration {
             $created.Add([PSCustomObject]@{ Key = $row.Key; Name = $name; Id = $id })
             Write-Verbose "Created self-registration profile $name, disabled"
         } catch {
-            $errors.Add("Could not create self-registration profile ${name}: $($_.Exception.Message)")
-            Write-Warning "Could not create self-registration profile ${name}: $($_.Exception.Message)"
+            $message = "Could not create self-registration profile ${name}: $($_.Exception.Message)"
+            Add-TestStepFailure -ErrorList $errors -Message $message
         }
     }
 

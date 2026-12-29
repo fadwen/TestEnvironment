@@ -71,13 +71,15 @@ function New-OneLoginAppRule {
         $role = $roleByName[$roleNameByKey[$row.Role]]
         # A preview made neither the app nor the role, so there a missing one is no error.
         if (-not $app -and -not $WhatIfPreference) {
-            $errors.Add(("App '$($row.App)' for app rule $name does not exist, or is not seeded; " +
-                    'run New-OneLoginApp first'))
+            $message = ("App '$($row.App)' for app rule $name does not exist, or is not seeded; " +
+                'run New-OneLoginApp first')
+            Add-TestStepFailure -ErrorList $errors -Message $message
             continue
         }
         if (-not $role -and -not $WhatIfPreference) {
-            $errors.Add(("Role '$($row.Role)' for app rule $name does not exist, or is not one the seed " +
-                    'may use; run New-OneLoginRole first'))
+            $message = ("Role '$($row.Role)' for app rule $name does not exist, or is not one the seed " +
+                'may use; run New-OneLoginRole first')
+            Add-TestStepFailure -ErrorList $errors -Message $message
             continue
         }
 
@@ -95,8 +97,7 @@ function New-OneLoginAppRule {
             } catch {
                 $message = ("Could not read the rules of $($app.name), so app rule $name was not created: " +
                     $_.Exception.Message)
-                $errors.Add($message)
-                Write-Warning $message
+                Add-TestStepFailure -ErrorList $errors -Message $message
                 continue
             }
             $rulesByApp[[string]$app.id] = $rules
@@ -124,8 +125,8 @@ function New-OneLoginAppRule {
             $created.Add([PSCustomObject]@{ Key = $row.Key; Name = $name; Id = $result.id; AppId = $app.id })
             Write-Verbose "Created app rule $name on $($app.name)"
         } catch {
-            $errors.Add("Could not create app rule $name on $($app.name): $($_.Exception.Message)")
-            Write-Warning "Could not create app rule $name on $($app.name): $($_.Exception.Message)"
+            $message = "Could not create app rule $name on $($app.name): $($_.Exception.Message)"
+            Add-TestStepFailure -ErrorList $errors -Message $message
         }
     }
 

@@ -67,8 +67,9 @@ function New-OneLoginSmartHook {
         $role = $roleByName[$roleName]
         # A preview made no role, so there a missing one is no error.
         if (-not $role -and -not $WhatIfPreference) {
-            $errors.Add(("Role '$($row.Role)' for hook $($row.Key) does not exist, or is not one the seed " +
-                    'may use; run New-OneLoginRole first'))
+            $message = ("Role '$($row.Role)' for hook $($row.Key) does not exist, or is not one the seed " +
+                'may use; run New-OneLoginRole first')
+            Add-TestStepFailure -ErrorList $errors -Message $message
             continue
         }
 
@@ -96,7 +97,10 @@ function New-OneLoginSmartHook {
                 try {
                     $null = Invoke-OneLoginRequest -Method PUT -Path "hooks/$($hook.id)" -Body $body -Connection $connection
                     $disabledAgain++
-                } catch { $errors.Add("Could not disable the seeded $($row.Type) hook: $($_.Exception.Message)") }
+                } catch {
+                    $message = "Could not disable the seeded $($row.Type) hook: $($_.Exception.Message)"
+                    Add-TestStepFailure -ErrorList $errors -Message $message
+                }
             }
             continue
         }
@@ -112,8 +116,7 @@ function New-OneLoginSmartHook {
             # left with it.
             $message = ("Could not create the $($row.Type) hook: $(Get-TestErrorMessage -ErrorRecord $_). " +
                 'An account can hold one hook of a type; if it already has its own, pass -Skip Hooks.')
-            $errors.Add($message)
-            Write-Warning $message
+            Add-TestStepFailure -ErrorList $errors -Message $message
         }
     }
 

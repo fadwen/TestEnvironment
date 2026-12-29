@@ -65,7 +65,9 @@ function New-OneLoginApiAuthorization {
         if ($existing.ContainsKey($name)) {
             $server = $existing[$name]
             if (-not ([string]$server.description).Contains($marker.Tag)) {
-                $errors.Add("API authorization '$name' already exists without the seed tag in its description. It is somebody else's; it is left alone.")
+                $message = ("API authorization '$name' already exists without the seed tag in its description. " +
+                    "It is somebody else's; it is left alone.")
+                Add-TestStepFailure -ErrorList $errors -Message $message
                 continue
             }
             $reused.Add([PSCustomObject]@{ Key = $row.Key; Name = $name; Id = $server.id })
@@ -85,8 +87,8 @@ function New-OneLoginApiAuthorization {
                 $created.Add([PSCustomObject]@{ Key = $row.Key; Name = $name; Id = $server.id })
                 Write-Verbose "Created API authorization $name"
             } catch {
-                $errors.Add("Could not create API authorization ${name}: $($_.Exception.Message)")
-                Write-Warning "Could not create API authorization ${name}: $($_.Exception.Message)"
+                $message = "Could not create API authorization ${name}: $($_.Exception.Message)"
+                Add-TestStepFailure -ErrorList $errors -Message $message
                 continue
             }
         }
@@ -100,8 +102,7 @@ function New-OneLoginApiAuthorization {
         } catch {
             $message = ("Could not read what API authorization ${name} holds, so nothing was added to it: " +
                 $_.Exception.Message)
-            $errors.Add($message)
-            Write-Warning $message
+            Add-TestStepFailure -ErrorList $errors -Message $message
             continue
         }
         $scopeByValue = @{}
@@ -114,7 +115,10 @@ function New-OneLoginApiAuthorization {
                 $scope = Invoke-OneLoginRequest -Method POST -Path "api_authorizations/$($server.id)/scopes" -Body @{ value = $value; description = $description } -Connection $connection
                 $scopeByValue[$value] = [PSCustomObject]@{ id = $scope.id; value = $value }
                 $scopesAdded++
-            } catch { $errors.Add("Could not create scope $value on ${name}: $($_.Exception.Message)") }
+            } catch {
+                $message = "Could not create scope $value on ${name}: $($_.Exception.Message)"
+                Add-TestStepFailure -ErrorList $errors -Message $message
+            }
         }
 
         # Claims, by name.
@@ -126,7 +130,10 @@ function New-OneLoginApiAuthorization {
             try {
                 $null = Invoke-OneLoginRequest -Method POST -Path "api_authorizations/$($server.id)/claims" -Body @{ name = $claim; user_attribute_mappings = $source } -Connection $connection
                 $claimsAdded++
-            } catch { $errors.Add("Could not create claim $claim on ${name}: $($_.Exception.Message)") }
+            } catch {
+                $message = "Could not create claim $claim on ${name}: $($_.Exception.Message)"
+                Add-TestStepFailure -ErrorList $errors -Message $message
+            }
         }
 
         # Clients: seeded apps, each with the scopes the data grants it.
@@ -140,13 +147,16 @@ function New-OneLoginApiAuthorization {
             $app = $appByName[$appName]
             # A preview made no app and no scope, so there a missing one is no error.
             if (-not $app -and -not $WhatIfPreference) {
-                $errors.Add("App '$appKey' for API authorization $name does not exist, or is not seeded; run New-OneLoginApp first")
+                $message = ("App '$appKey' for API authorization $name does not exist, or is not seeded; run " +
+                    'New-OneLoginApp first')
+                Add-TestStepFailure -ErrorList $errors -Message $message
                 continue
             }
             $wanted = @(([string]$scopeList -split ' ') | Where-Object { $_ })
             $scopeIds = @($wanted | ForEach-Object { if ($scopeByValue.ContainsKey($_)) { [long]$scopeByValue[$_].id } })
             if ($scopeIds.Count -ne $wanted.Count -and -not $WhatIfPreference) {
-                $errors.Add("App '$appKey' is granted a scope that API authorization $name does not have")
+                $message = "App '$appKey' is granted a scope that API authorization $name does not have"
+                Add-TestStepFailure -ErrorList $errors -Message $message
                 continue
             }
             $have = $null
@@ -162,7 +172,10 @@ function New-OneLoginApiAuthorization {
                     $null = Invoke-OneLoginRequest -Method PUT -Path "api_authorizations/$($server.id)/clients/$($app.id)" -Body @{ scopes = $scopeIds } -Connection $connection
                 }
                 $clientsLinked++
-            } catch { $errors.Add("Could not let $($app.name) ask for ${name}: $($_.Exception.Message)") }
+            } catch {
+                $message = "Could not let $($app.name) ask for ${name}: $($_.Exception.Message)"
+                Add-TestStepFailure -ErrorList $errors -Message $message
+            }
         }
     }
 
