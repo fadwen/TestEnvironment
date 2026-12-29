@@ -32,7 +32,8 @@ AfterAll {
     InModuleScope TestEnvironment {
         Remove-Variable -Scope Script -ErrorAction SilentlyContinue -Name @(
             'Asked', 'AskedOfUsers', 'CoreNames', 'ExpectedPairs', 'ExtensionNames', 'Fixture', 'GuestRows',
-            'GuestOnlyRows', 'ManagerOf', 'MembersByGroupId', 'StaticGroups', 'UserRows'
+            'GuestOnlyRows', 'ManagerOf', 'MembersByGroupId', 'OtherGroup', 'RefusedGroup',
+            'StaticGroups', 'UserRows'
         )
     }
 }
