@@ -221,8 +221,9 @@ function New-OneLoginEnvironment {
     Write-TestMessage -Message 'Environment Creation Summary' -Type Header
     Write-TestInformation ('Operations Completed: {0}/{1}' -f ($attempted.Count - $failed.Count), $attempted.Count)
     Write-TestInformation ('Duration: {0:hh\:mm\:ss}' -f ($endTime - $startTime))
+    # Counted only: each was a warning when it happened, and each is written as an error below.
     foreach ($step in $failed) {
-        foreach ($message in $step.Errors) { Write-TestInformation ('  ! {0}' -f $message) }
+        Write-TestInformation ('  ! {0}: {1} failure(s)' -f $step.Name, @($step.Errors).Count)
     }
 
     # The result goes out before the errors. Under -ErrorAction Stop the first error ends the command,

@@ -4087,23 +4087,37 @@ Contoso.Files\Get-Content -Path $eleven
         # These steps put what failed into the Errors of a result, which leaves a step only with -PassThru.
         # An entry added to the list by itself is one that a person who runs the step never sees.
         $steps = @($script:ModuleSource | Where-Object {
-                $_.Path -match "^Providers.$Provider.Public.New-" -and $_.Path -notmatch 'Environment\.ps1$' -and
-                $_.Ast.Extent.Text.Contains('Errors = $errors')
+                $_.Path -match "^Providers.$Provider.Public.New-" -and $_.Path -notmatch 'Environment\.ps1$'
             })
         $steps | Should-BeCollection -Count $Step
 
         $offending = @(
             foreach ($source in $steps) {
-                $text = $source.Ast.Extent.Text
-                if (-not $text.Contains('Add-TestStepFailure -ErrorList $errors')) { $source.Path }
+                # The list is the one that the result takes its Errors from, whatever its name is.
+                $listName = @($source.Ast.FindAll({
+                            param($node) $node -is [System.Management.Automation.Language.HashtableAst]
+                        }, $true) | ForEach-Object { $_.KeyValuePairs } |
+                        Where-Object { $_.Item1.Extent.Text -eq 'Errors' } | ForEach-Object {
+                            $_.Item2.Find({
+                                    param($node)
+                                    $node -is [System.Management.Automation.Language.VariableExpressionAst]
+                                }, $true)
+                        } | ForEach-Object { $_.Extent.Text } | Select-Object -Unique)
+                if ($listName.Count -ne 1) {
+                    "$($source.Path) takes its Errors from $($listName.Count) lists"
+                    continue
+                }
+                if (-not $source.Ast.Extent.Text.Contains("Add-TestStepFailure -ErrorList $listName")) {
+                    $source.Path
+                }
                 $source.Ast.FindAll({
                         param($node)
                         $language = 'System.Management.Automation.Language'
                         ($node -is "$language.InvokeMemberExpressionAst" -and
-                        $node.Expression.Extent.Text -eq '$errors' -and
+                        $node.Expression.Extent.Text -eq $listName[0] -and
                         $node.Member.Extent.Text -in 'Add', 'AddRange', 'Insert') -or
                         ($node -is "$language.AssignmentStatementAst" -and
-                        $node.Left.Extent.Text -eq '$errors' -and $node.Operator -ne 'Equals')
+                        $node.Left.Extent.Text -eq $listName[0] -and $node.Operator -ne 'Equals')
                     }, $true) | ForEach-Object { '{0}:{1}' -f $source.Path, $_.Extent.StartLineNumber }
             }
         )

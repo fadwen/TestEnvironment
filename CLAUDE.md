@@ -602,8 +602,9 @@ two objects have one name. In a seed step, a refused listing of what exists ends
 anything. A refused read about one object, such as the scopes of one resource, leaves that object out and
 goes into the `Errors` of the result and into a warning or an error, because `Errors` leaves a step only with
 `-PassThru`. The steps of OneLogin and PingOne keep every failure through `Add-TestStepFailure` in `Core/`,
-which does both, and a contract test refuses an entry added to the list by itself. It warns of nothing while
-`Invoke-TestSeedStep` runs the step, because the seed prints each error of a step and writes it as an error.
+which does both, and a contract test refuses an entry added to the list by itself. While
+`Invoke-TestSeedStep` runs the step it gives the failure to that function too, because a step that ends on
+an error writes no result, and what it had kept until then would be lost.
 Two contract tests hold every seed step of the providers that use
 requests: each listing has both the `try` and the `Stop`, and each request is in a `try`. AD has no such
 test. `Providers\RefusedRead.Tests.ps1` runs each step with every read it makes refused in turn, and

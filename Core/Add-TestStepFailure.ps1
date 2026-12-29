@@ -6,11 +6,11 @@ function Add-TestStepFailure {
     .DESCRIPTION
     Adds the message to the errors that the step puts into its result, and writes it as a warning. The
     result leaves a step only with -PassThru, so without the warning a person who runs one step by itself
-    sees a step that looks complete.
+    sees a step that looks complete. In a seed the warning says it while the steps run, where the errors
+    come only after the last one.
 
-    Nothing is warned about while Invoke-TestSeedStep runs the step. The seed that calls it always asks for
-    the result, prints each of its errors in the summary and writes each as an error, so a warning would
-    say the same thing a third time.
+    While Invoke-TestSeedStep runs the step, the message goes to it as well. A step writes its result
+    last, so one that ends on an error leaves none, and what it had kept until then would be lost.
 
     .PARAMETER Message
     What failed, and why.
@@ -42,8 +42,6 @@ function Add-TestStepFailure {
     )
 
     $ErrorList.Add($Message)
-    $seedStep = Get-Command -Name Invoke-TestSeedStep
-    if (@(Get-PSCallStack).Command -notcontains $seedStep.Name) {
-        Write-Warning $Message
-    }
+    if ($null -ne $script:TestSeedStepFailure) { $script:TestSeedStepFailure.Add($Message) }
+    Write-Warning $Message
 }
