@@ -419,8 +419,9 @@ All notable changes to this module are recorded here. Format follows
   yet.** For a moment after an application was created, Graph can take its creator for somebody else, which
   #481 found for the service principal. The extension attributes and the certificate of
   `New-EntraServiceApp` are writes to such an application as well, and one such answer left the attribute out
-  for the whole run, with its values, or ended the bootstrap. Both now send the request again. This was not
-  seen on a tenant for these two. (#503)
+  for the whole run, with its values, or ended the bootstrap. Both now send the request again. An application
+  that belongs to another identity gives the same answer for good, so once one attribute was refused to the
+  last attempt the others are asked for once each. This was not seen on a tenant for these two. (#503)
 
 - **The Entra documents say what a refused guest invitation and a missing licence do.** The README said that
   the guest step warns on a tenant that refuses invitations. It writes an error for each guest, after the rest
