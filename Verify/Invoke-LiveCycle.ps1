@@ -12,8 +12,9 @@
     looked for again after each of those pauses, until nothing is left, and only what no read has found
     empty is a failure. The other providers are read once. A type that was counted after the seed and in no
     read after the teardown is a failure as well, and so is a last read that ended in an error, because
-    neither says that nothing is left. A type that could never be counted is only named in the warning of
-    the verifier.
+    neither says that nothing is left. A type that could be read neither after the seed nor after the
+    teardown is no failure, because a licence or a permission can be the reason. The summary names it, so
+    that nobody takes the cycle for proof that nothing of it is left.
 
     This is a development tool, not part of the module: nothing under Verify/ ships. It exists so
     the claim "verified live" in the changelog is one command anybody with a lab can repeat, and
@@ -46,9 +47,10 @@
     None.
 
 .OUTPUTS
-    None, or with -PassThru a PSCustomObject with Provider, Seeded, Removed and Failures. Removed holds
-    for each type the answer that decided, which can come from different reads after the teardown. It is
-    $null when every one of them ended in an error.
+    None, or with -PassThru a PSCustomObject with Provider, Seeded, Removed, Failures and Unread.
+    Removed holds for each type the answer that decided, which can come from different reads after the
+    teardown. It is $null when every one of them ended in an error. Unread names the types that could be
+    read neither after the seed nor after the teardown.
 #>
 [CmdletBinding(SupportsShouldProcess = $true)]
 param(
@@ -99,6 +101,7 @@ if (-not $seeded.Passed) {
 }
 
 $removed = $null
+$unread = @()
 if (-not $SkipTeardown) {
     if ($PSCmdlet.ShouldProcess($Provider, 'Remove the seeded environment')) {
         & $step 'Tearing down'
@@ -107,16 +110,19 @@ if (-not $SkipTeardown) {
         & $step 'Verifying the teardown'
         # The answer that counts for each check, by its name. After teardown every identity check must find
         # nothing. The observational counts must be zero too: a leftover named location or role eligibility
-        # is a leftover. A provider leaves out a type that it could not count, so one that was counted after
-        # the seed and has no answer here is open as well. The checks of values say nothing about what is
+        # is a leftover. A type that could not be read is open as well, unless it could not be read after the
+        # seed either: then waiting is not what it needs. The checks of values say nothing about what is
         # left, so they are not kept.
         $answers = [ordered]@{}
-        $counted = @($seeded.Checks | Where-Object { $_.Kind -eq 'Count' } | ForEach-Object { $_.Name })
+        $neverRead = @($seeded.Checks | Where-Object { $_.Kind -eq 'Unread' } | ForEach-Object { $_.Name })
         $getOpen = {
             foreach ($check in $answers.Values) {
-                if ($check.Found -gt 0) { $check.Name }
+                if ($check.Kind -eq 'Unread') {
+                    if ($neverRead -notcontains $check.Name) { $check.Name }
+                } elseif ($check.Found -gt 0) {
+                    $check.Name
+                }
             }
-            foreach ($name in $counted) { if (-not $answers.Contains($name)) { $name } }
         }
 
         # A listing can come from a copy of the directory that does not have the deletions yet, and a
@@ -135,10 +141,10 @@ if (-not $SkipTeardown) {
                 $reasons = @(
                     if ($null -ne $readError) { "the last read failed ($readError)" }
                     foreach ($name in $open) {
-                        if ($answers.Contains($name)) {
+                        if ($answers[$name].Kind -eq 'Unread') {
+                            "$name not read"
+                        } else {
                             '{0} {1} still listed' -f $answers[$name].Found, $name
-                        } elseif ($null -ne $latest) {
-                            "$name not counted"
                         }
                     }
                 )
@@ -157,19 +163,23 @@ if (-not $SkipTeardown) {
             }
             foreach ($check in $latest.Checks) {
                 if ($check.Kind -eq 'Value') { continue }
-                if (-not $answers.Contains($check.Name) -or $open -contains $check.Name) {
-                    $answers[$check.Name] = $check
-                }
+                # What was not read never takes the place of an answer, and any answer takes the place of it.
+                $isKnown = $answers.Contains($check.Name)
+                $isBetter = $isKnown -and $check.Kind -ne 'Unread' -and
+                ($open -contains $check.Name -or $answers[$check.Name].Kind -eq 'Unread')
+                if (-not $isKnown -or $isBetter) { $answers[$check.Name] = $check }
             }
         }
 
         foreach ($name in @(& $getOpen)) {
-            if ($answers.Contains($name)) {
+            if ($answers[$name].Kind -eq 'Unread') {
+                $failures.Add("after teardown, ${name}: could not be read")
+            } else {
                 $failures.Add(('after teardown, {0}: {1} still found' -f $name, $answers[$name].Found))
-            } elseif ($null -ne $latest) {
-                $failures.Add("after teardown, ${name}: could not be counted")
             }
         }
+        $unread = @($answers.Values | Where-Object { $_.Kind -eq 'Unread' -and $neverRead -contains $_.Name } |
+                ForEach-Object { $_.Name })
         if ($null -ne $readError) {
             $failures.Add("after teardown, the last verification failed: $readError")
         }
@@ -185,6 +195,10 @@ if (-not $SkipTeardown) {
 }
 
 & $step 'Done'
+if ($unread.Count -gt 0) {
+    Write-Warning ("Could be read neither after the seed nor after the teardown, so this cycle does not say " +
+        "whether anything of it is left: $($unread -join ', ').")
+}
 if ($failures.Count -eq 0) {
     Write-Information "$Provider cycle verified." -InformationAction Continue
 } else {
@@ -193,7 +207,13 @@ if ($failures.Count -eq 0) {
 }
 
 if ($PassThru) {
-    [PSCustomObject]@{ Provider = $Provider; Seeded = $seeded; Removed = $removed; Failures = $failures.ToArray() }
+    [PSCustomObject]@{
+        Provider = $Provider
+        Seeded = $seeded
+        Removed = $removed
+        Failures = $failures.ToArray()
+        Unread = $unread
+    }
 }
 
 if ($failures.Count -gt 0) { exit 1 }

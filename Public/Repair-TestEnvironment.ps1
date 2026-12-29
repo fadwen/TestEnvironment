@@ -105,8 +105,20 @@ function Repair-TestEnvironment {
             Repaired = $null
         }
 
+        # What has no answer is named wherever this command says that the rest is fine.
+        $getUnread = {
+            param($verification)
+            $verification.Checks | Where-Object { $_.Kind -eq 'Unread' } | ForEach-Object { $_.Name }
+        }
+
         if ($failed.Count -eq 0) {
-            Write-TestMessage -Message 'Nothing to repair: every check passed.' -Type Success
+            $unread = @(& $getUnread $before)
+            $line = 'Nothing to repair: every check passed.'
+            if ($unread.Count -gt 0) {
+                $line = ('Nothing to repair: every check that could be read passed. Not read: {0}.' -f
+                    ($unread -join ', '))
+            }
+            Write-TestMessage -Message $line -Type Success
             $result.Repaired = $true
             return [PSCustomObject]$result
         }
@@ -247,7 +259,10 @@ function Repair-TestEnvironment {
             if ($null -ne $lateResult.Failure) { $passOn.Add($lateResult.Failure) }
         }
         $result.After = $after
-        $result.Repaired = $null -ne $after -and [bool]$after.Passed
+        # What failed before and could not be read now has no verdict, and is not known to be back.
+        $unread = @(if ($null -ne $after) { & $getUnread $after })
+        $unknown = @($unread | Where-Object { @($failed.Name) -contains $_ })
+        $result.Repaired = $null -ne $after -and [bool]$after.Passed -and $unknown.Count -eq 0
 
         if ($null -eq $after) {
             # With the reason: under Stop the first kept error ends the command, and when the seed
@@ -258,12 +273,22 @@ function Repair-TestEnvironment {
             }
             $line = "Not known to be repaired: the verification failed: $reason."
             Write-TestMessage -Message $line -Type Warning
+        } elseif ($after.Passed -and $unknown.Count -gt 0) {
+            $line = 'Not known to be repaired: {0} could not be read again.' -f ($unknown -join ', ')
+            Write-TestMessage -Message $line -Type Warning
         } elseif ($after.Passed) {
-            Write-TestMessage -Message 'Repaired: every check passes.' -Type Success
+            $line = 'Repaired: every check passes.'
+            if ($unread.Count -gt 0) {
+                $line = 'Repaired: every check that could be read passes. Not read: {0}.' -f ($unread -join ', ')
+            }
+            Write-TestMessage -Message $line -Type Success
         } else {
             $stillFailed = @($after.Checks | Where-Object { $_.Passed -eq $false })
             $stillFailedNames = @($stillFailed | ForEach-Object { $_.Name }) -join ', '
             $line = 'Not repaired: {0} check(s) still fail ({1}).' -f $stillFailed.Count, $stillFailedNames
+            if ($unknown.Count -gt 0) {
+                $line += ' {0} could not be read again.' -f ($unknown -join ', ')
+            }
             Write-TestMessage -Message $line -Type Warning
         }
         [PSCustomObject]$result

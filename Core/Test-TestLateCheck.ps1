@@ -38,7 +38,7 @@ function Test-TestLateCheck {
         [string[]]$SettledCheck = @()
     )
 
-    # An observational count has no verdict, which is neither.
+    # An observational count has no verdict, and neither has a check that was not read.
     if ($Check.Passed -ne $false -or $SettledCheck -contains $Check.Name) { return $false }
     if ($Check.Kind -eq 'Count') { return $Check.Found -lt $Check.Expected }
     return @($Check.Missing).Count -gt 0

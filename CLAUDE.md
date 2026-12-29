@@ -667,7 +667,9 @@ compared with `[string]::Equals(..., Ordinal)` and never `-eq`, which is the poi
 a decomposed and a precomposed name are equal to `-eq` and different on the wire. Memberships are
 judged on what is missing only, because dynamic groups, AD group rules and FreeIPA automember rules
 add members the data never lists. The result shape is built only by `New-TestEnvironmentCheck` and
-`New-TestEnvironmentVerification` in `Core/`, so one renderer prints every provider.
+`New-TestEnvironmentVerification` in `Core/`, so one renderer prints every provider. A type that could not
+be read gets a check with `-Unread` and is never left out: its `Found` is `$null`, so nobody takes it for
+none, and it has no part in the verdict, because a licence or a permission can be the reason.
 
 `Repair-TestEnvironment` is verification's other half: it re-runs only the orchestrator steps that
 own the failed checks, by the `$script:<Provider>RepairStep` map each provider declares in its

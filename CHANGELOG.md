@@ -415,6 +415,15 @@ All notable changes to this module are recorded here. Format follows
 
 ### Fixed
 
+- **`Test-TestEnvironment` says in its result what it could not read.** On Entra, Authentik and FreeIPA a type
+  that the directory refused was left out of the checks, with a warning, and on Active Directory so were the
+  DNS zones and records where the DnsServer module is missing. A script that reads the result could not tell
+  such a type from one of which there is nothing. It now has a check of the kind `Unread`, whose `Found` is
+  empty and not zero, and the console names it. It takes no part in the verdict, as before.
+  `Repair-TestEnvironment` no longer calls a check repaired that it could not read again, and
+  `Verify/Invoke-LiveCycle.ps1` names the types that it could read neither after the seed nor after the
+  teardown, which it passed over without a word. (#493)
+
 - **`Test-TestEnvironment -Provider Entra` gives a verification right after a teardown.** Entra goes on listing
   deleted objects for a while. When the application that owns the directory extensions was one of them, the
   read of its extensions was answered with a 404, and the command ended with that error, or printed it, and

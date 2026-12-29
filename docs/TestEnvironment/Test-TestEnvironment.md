@@ -35,7 +35,9 @@ describes present, found the way teardown finds them, and is nothing there that 
 describe? Does every name match the data by codepoint, so a name that came back mangled is caught
 rather than passed by a comparison that calls a decomposed and a precomposed name equal? Does every
 membership the data lists or its rules define hold? Object types whose count depends on a licence,
-or that do not map one to one onto seed rows, are counted and reported without a verdict.
+or that do not map one to one onto seed rows, are counted and reported without a verdict. One that could not
+be read, because the directory refused it, has a check of the kind Unread: its Found is empty and not zero, the
+console says that it could not be read, and it takes no part in the verdict either.
 
 The result is one object for every provider: Provider, Target, VerifiedOn, Checks, Failed and
 Passed. Each check carries Name, Kind, Expected, Found, Missing, Unexpected and Passed, with the
@@ -44,8 +46,8 @@ is about the directory. The console shows one line per check and a verdict.
 
 On Active Directory that includes the owners of computers and groups, the managers of users and
 service accounts, the password policies, the group each one applies to, and the DNS zones with the records in
-them. Where the DnsServer module is not available, DNS is not judged and a
-warning says so. Reading password policies takes an account with the right to: for one without it, all
+them. Where the DnsServer module is not available, the two checks of DNS are Unread and a
+warning says why. Reading password policies takes an account with the right to: for one without it, all
 of them and the groups they apply to are reported missing. A domain that was seeded with
 `-Skip PasswordPolicies` or `-Skip Dns` fails those checks, as it does for any other step left out.
 

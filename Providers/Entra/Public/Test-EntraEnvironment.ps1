@@ -34,7 +34,8 @@ function Test-EntraEnvironment {
         Service principals, named locations, Conditional Access policies, administrative units,
         authentication strengths, directory roles and role eligibilities are counted and reported
         without a verdict: how many of them a seed can create depends on the tenant's licence, and
-        a tenant without P2 is not a fault of the seed.
+        a tenant without P2 is not a fault of the seed. A type that could not be read has a check
+        of the kind Unread, with a warning that gives the reason, and takes no part in the verdict.
     .PARAMETER SkipMembership
         Do not read group memberships, which costs one batched request per seeded group
     .PARAMETER Quiet
@@ -339,6 +340,7 @@ function Test-EntraEnvironment {
             $checks.Add((New-TestEnvironmentCheck -Name $type -FoundCount $count))
         } catch {
             Write-Warning "Could not count the seeded $type`: $($_.Exception.Message)"
+            $checks.Add((New-TestEnvironmentCheck -Name $type -Unread))
         }
     }
 

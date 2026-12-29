@@ -36,7 +36,8 @@ BeforeAll {
         call and in any table it splats, and emits one object for each set of tables the call can
         be given, so a call whose table differs by branch makes one check for each branch, each
         judged on its own. Kind is Count for an observational count (-FoundCount and no
-        -ExpectedCount), Judged for every other check, with the literal -Name in Name, and
+        -ExpectedCount), Unread for one that was not read (-Unread), Judged for every other
+        check, with the literal -Name in Name, and
         Unreadable for a check whose arguments or name cannot be read from the source: a splat
         whose table cannot be read, an argument with no parameter name, a name that matches no
         parameter or several, a parameter with no value, or a judged check whose -Name is not a
@@ -173,6 +174,8 @@ BeforeAll {
                     $kind = 'Unreadable'
                 } elseif ($isCount) {
                     $kind = 'Count'
+                } elseif ($setArguments.ContainsKey('Unread')) {
+                    $kind = 'Unread'
                 } elseif ($setArguments['Name'] -is [System.Management.Automation.Language.StringConstantExpressionAst]) {
                     $name = $setArguments['Name'].Value
                 } else {
@@ -535,6 +538,84 @@ Describe 'Repair-TestEnvironment' -Tag 'Unit', 'Public' {
                     (Repair-TestEnvironment -SkipMembership).Repaired | Should-BeTrue
 
                     Should-Invoke Test-EntraEnvironment -Times 3 -Exactly -ExclusiveFilter { $SkipMembership }
+                }
+            }
+
+            It 'does not call a check repaired that could not be read again, and says so' {
+                InModuleScope TestEnvironment {
+                    $script:Verdicts.Add(@(
+                            New-TestEnvironmentCheck -Name 'Users' -Expected 'u' -Found 'u'
+                            New-TestEnvironmentCheck -Name 'Groups' -Expected 'a' -Found @()
+                        ))
+                    $script:Verdicts.Add(@(
+                            New-TestEnvironmentCheck -Name 'Users' -Expected 'u' -Found 'u'
+                            New-TestEnvironmentCheck -Name 'Groups' -Unread
+                        ))
+
+                    $result = Repair-TestEnvironment
+
+                    $result.After.Passed | Should-BeTrue
+                    $result.Repaired | Should-BeFalse
+                    Should-Invoke Write-TestMessage -Times 1 -Exactly -ParameterFilter {
+                        $Message -eq 'Not known to be repaired: Groups could not be read again.'
+                    }
+                    Should-NotInvoke Start-Sleep
+                }
+            }
+
+            It 'has nothing to repair for a check that could not be read' {
+                InModuleScope TestEnvironment {
+                    $script:Verdicts.Add(@(
+                            New-TestEnvironmentCheck -Name 'Users' -Expected 'u' -Found 'u'
+                            New-TestEnvironmentCheck -Name 'Groups' -Unread
+                        ))
+
+                    $result = Repair-TestEnvironment
+
+                    $result.Repaired | Should-BeTrue
+                    @($result.StepsRun) | Should-BeCollection -Count 0
+                    Should-Invoke Write-TestMessage -Times 1 -Exactly -ParameterFilter {
+                        $Message -eq ('Nothing to repair: every check that could be read passed. ' +
+                            'Not read: Groups.')
+                    }
+                }
+            }
+
+            It 'is repaired beside a check that was never read, and names that one' {
+                InModuleScope TestEnvironment {
+                    foreach ($found in @(), 'u') {
+                        $script:Verdicts.Add(@(
+                                New-TestEnvironmentCheck -Name 'Users' -Expected 'u' -Found $found
+                                New-TestEnvironmentCheck -Name 'NamedLocations' -Unread
+                            ))
+                    }
+
+                    $result = Repair-TestEnvironment
+
+                    $result.Repaired | Should-BeTrue
+                    Should-Invoke Write-TestMessage -Times 1 -Exactly -ParameterFilter {
+                        $Message -eq ('Repaired: every check that could be read passes. ' +
+                            'Not read: NamedLocations.')
+                    }
+                }
+            }
+
+            It 'names what still fails and what could not be read again in one line' {
+                InModuleScope TestEnvironment {
+                    $lost = New-TestEnvironmentCheck -Name 'Users' -Expected 'u' -Found @()
+                    $script:Verdicts.Add(@(
+                            $lost
+                            New-TestEnvironmentCheck -Name 'Groups' -Expected 'a' -Found @()
+                        ))
+                    $script:Verdicts.Add(@($lost, (New-TestEnvironmentCheck -Name 'Groups' -Unread)))
+
+                    $result = Repair-TestEnvironment
+
+                    $result.Repaired | Should-BeFalse
+                    Should-Invoke Write-TestMessage -Times 1 -Exactly -ParameterFilter {
+                        $Message -eq ('Not repaired: 1 check(s) still fail (Users). ' +
+                            'Groups could not be read again.')
+                    }
                 }
             }
 
@@ -1017,6 +1098,7 @@ Describe 'The repair map' -Tag 'Unit', 'Contract' {
             '$checks.Add((New-TestEnvironmentCheck -Name ''Hosts'' -Ex $a -Found $b))'
             '$checks.Add((New-TestEnvironmentCheck -Name ''Sites'' -IgnoreCase -Expected $a -Found $b))'
             '$checks.Add((New-TestEnvironmentCheck -Name -Expected $a -Found $b))'
+            '$checks.Add((New-TestEnvironmentCheck -Name $type -Unread))'
         ) -join [Environment]::NewLine
         $ast = [System.Management.Automation.Language.Parser]::ParseInput($snippet, [ref]$null, [ref]$null)
 
@@ -1027,7 +1109,8 @@ Describe 'The repair map' -Tag 'Unit', 'Contract' {
                 'Judged Users snippet:1', 'Judged Groups snippet:3', 'Count  snippet:4', 'Count  snippet:6',
                 'Unreadable  snippet:7', 'Unreadable  snippet:9', 'Unreadable  snippet:10',
                 'Judged Seats snippet:11', 'Judged Licences snippet:13', 'Unreadable  snippet:14',
-                'Unreadable  snippet:15', 'Judged Sites snippet:16', 'Unreadable  snippet:17'
+                'Unreadable  snippet:15', 'Judged Sites snippet:16', 'Unreadable  snippet:17',
+                'Unread  snippet:18'
             ) -join '; ')
     }
 

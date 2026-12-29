@@ -48,8 +48,11 @@ function Test-TestEnvironment {
     $checks = @(
         New-TestEnvironmentCheck -Name 'Users' -Expected 'u1', 'u2' -Found @(1..9 | Select-Object -First $users)
         New-TestEnvironmentCheck -Name 'Groups' -Expected 'g1' -Found @(1..9 | Select-Object -First $groups)
-        # A provider leaves out a type that it could not count.
-        if ($locations -ne '-') { New-TestEnvironmentCheck -Name 'NamedLocations' -FoundCount $locations }
+        if ($locations -ne '-') {
+            New-TestEnvironmentCheck -Name 'NamedLocations' -FoundCount $locations
+        } else {
+            New-TestEnvironmentCheck -Name 'NamedLocations' -Unread
+        }
         New-TestEnvironmentCheck -Name 'User display names' -Compared $users
         if (-not $SkipMembership) { New-TestEnvironmentCheck -Name 'Group memberships' -Expected 'm' -Found 'm' }
     )
@@ -66,7 +69,7 @@ function Test-TestEnvironment {
     Set-Content -LiteralPath $manifestPath -Value $manifest -Encoding utf8
 
     # Each text of Found is one read after the teardown: the users, groups and named locations in it, a
-    # dash for locations that could not be counted, or 'error' for a read that fails. The last one answers
+    # dash for locations that could not be read, or 'error' for a read that fails. The last one answers
     # every read after it. Seeded is what the verification of the seed has found, in the same form.
     $script:FoundPath = Join-Path -Path $root -ChildPath 'found.txt'
     $script:SeedPath = Join-Path -Path $root -ChildPath 'seed.txt'
@@ -79,15 +82,19 @@ function Test-TestEnvironment {
             $null = $shell.AddScript({
                     param($Path, $Provider)
                     $global:LASTEXITCODE = 0
-                    $output = & $Path -Provider $Provider -PassThru -Confirm:$false 3>$null 6>$null
+                    $parts = @(& $Path -Provider $Provider -PassThru -Confirm:$false 3>&1 6>$null)
+                    $isWarning = { $_ -is [System.Management.Automation.WarningRecord] }
+                    $output = $parts | Where-Object { -not (& $isWarning) }
                     [PSCustomObject]@{
                         ExitCode = $LASTEXITCODE
                         Failures = @($output.Failures)
+                        Unread = @($output.Unread)
+                        Warnings = @($parts | Where-Object -FilterScript $isWarning | ForEach-Object { $_.Message })
                         # What the returned object says is left, as in the texts of Found.
                         Removed = if ($null -eq $output.Removed) { 'none' } else {
                             @(foreach ($name in 'Users', 'Groups', 'NamedLocations') {
                                     $check = $output.Removed.Checks | Where-Object { $_.Name -eq $name }
-                                    if ($null -eq $check) { '-' } else { $check.Found }
+                                    if ($check.Kind -eq 'Unread') { '-' } else { $check.Found }
                                 }) -join ' '
                         }
                         Slept = @(Get-Slept)
@@ -138,12 +145,16 @@ Describe 'Invoke-LiveCycle' -Tag 'Unit', 'Verify' {
             @{ Case = 'a read that failed'; Seeded = '2 1 3'; Found = @('9 0 0', 'error', '0 0 0') }
             @{ Case = 'a first read that failed'; Seeded = '2 1 3'; Found = @('error', 'error', '0 0 0') }
             @{
-                Case = 'a type that the first read could not count'; Seeded = '2 1 3'
+                Case = 'a type that the first read was refused'; Seeded = '2 1 3'
                 Found = @('0 0 -', '0 0 -', '0 0 0')
             }
             @{
                 Case = 'a first read that failed, with nothing counted after the seed'
                 Seeded = '2 1 -'; Found = @('error', 'error', '0 0 0')
+            }
+            @{
+                Case = 'a type that could not be read after the seed'
+                Seeded = '2 1 -'; Found = @('9 0 -', '1 0 -', '0 0 0')
             }
         ) {
             $result = & $script:InvokeCycle 'Entra' $Found $Seeded
@@ -151,13 +162,34 @@ Describe 'Invoke-LiveCycle' -Tag 'Unit', 'Verify' {
             $result.ExitCode | Should-Be 0
             @($result.Failures) | Should-BeCollection -Count 0
             $result.Removed | Should-Be '0 0 0'
+            @($result.Unread) | Should-BeCollection -Count 0
             @($result.Slept) | Should-BeCollection @(10, 20)
+        }
+
+        It 'names a type that could be read neither after the seed nor after the teardown, and waits for none' {
+            $result = & $script:InvokeCycle 'Entra' @('0 0 -') '2 1 -'
+
+            $result.ExitCode | Should-Be 0
+            @($result.Failures) | Should-BeCollection -Count 0
+            @($result.Unread) | Should-BeCollection @('NamedLocations')
+            $result.Removed | Should-Be '0 0 -'
+            @($result.Warnings) | Should-BeCollection -Count 1
+            $result.Warnings[0] | Should-BeLikeString '*neither after the seed nor after*: NamedLocations.'
+            @($result.Slept) | Should-BeCollection -Count 0
+        }
+
+        It 'fails for a type that only the read after the teardown gave, and that is still there' {
+            $result = & $script:InvokeCycle 'Okta' @('0 0 2') '2 1 -'
+
+            $result.ExitCode | Should-Be 1
+            @($result.Failures) | Should-BeCollection @('after teardown, NamedLocations: 2 still found')
+            @($result.Unread) | Should-BeCollection -Count 0
         }
     }
 
     Context 'Error Handling' {
 
-        It 'fails for a type that a later read could not count and the reads around it have found' {
+        It 'fails for a type that a later read was refused and the reads around it have found' {
             $result = & $script:InvokeCycle 'Entra' @('0 0 1', '0 0 -', '0 0 2')
 
             $result.ExitCode | Should-Be 1
@@ -165,7 +197,7 @@ Describe 'Invoke-LiveCycle' -Tag 'Unit', 'Verify' {
             @($result.Slept) | Should-BeCollection @(10, 20, 30, 60)
         }
 
-        It 'fails for a type that was found once and could not be counted again' {
+        It 'fails for a type that was found once and could not be read again' {
             $result = & $script:InvokeCycle 'Entra' @('0 0 1', '0 0 -')
 
             $result.ExitCode | Should-Be 1
@@ -173,14 +205,14 @@ Describe 'Invoke-LiveCycle' -Tag 'Unit', 'Verify' {
             $result.Removed | Should-Be '0 0 1'
         }
 
-        It 'fails on <Provider> for a type that no read could count' -ForEach @(
+        It 'fails on <Provider> for a type that only the seed''s verification could read' -ForEach @(
             @{ Provider = 'Entra' }
             @{ Provider = 'Okta' }
         ) {
             $result = & $script:InvokeCycle $Provider @('0 0 -')
 
             $result.ExitCode | Should-Be 1
-            @($result.Failures) | Should-BeCollection @('after teardown, NamedLocations: could not be counted')
+            @($result.Failures) | Should-BeCollection @('after teardown, NamedLocations: could not be read')
             $result.Removed | Should-Be '0 0 -'
         }
 

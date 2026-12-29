@@ -52,7 +52,8 @@ read once.
 
 For every provider, a type that was counted after the seed and in no read after the teardown fails the
 cycle, and so does a last read that ended in an error. Neither says that nothing is left. A type that could
-never be counted is only named in the warning of the verifier.
+be read neither after the seed nor after the teardown does not fail it, because a licence or a permission can
+be the reason. The summary names it: the cycle says nothing about whether anything of that type is left.
 
 ## What a pass means, and what it does not
 

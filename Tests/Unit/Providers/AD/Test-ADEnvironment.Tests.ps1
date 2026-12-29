@@ -471,7 +471,9 @@ Describe 'Test-ADEnvironment' -Tag 'Unit', 'Public' {
                 $result = Test-ADEnvironment -SkipMembership -Quiet -WarningVariable warnings -WarningAction SilentlyContinue
 
                 $result.Passed | Should-BeTrue
-                @($result.Checks | Where-Object { $_.Name -like 'DNS*' }) | Should-BeCollection -Count 0
+                $dnsChecks = @($result.Checks | Where-Object { $_.Name -like 'DNS*' })
+                @($dnsChecks.Name) | Should-BeCollection @('DNS zones', 'DNS records')
+                @($dnsChecks.Kind) | Should-BeCollection @('Unread', 'Unread')
                 @($warnings | Where-Object { $_ -like '*DnsServer module is not available*' }) | Should-BeCollection -Count 1
                 Should-NotInvoke Get-ADTestDnsZoneObject
             }
