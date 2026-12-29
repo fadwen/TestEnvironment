@@ -419,6 +419,11 @@ All notable changes to this module are recorded here. Format follows
   parent went unnoticed there, while Active Directory, Entra and FreeIPA were checked already.
   `Repair-TestEnvironment` runs the group step for it, which nests the group again. (#489)
 
+- **`Test-TestEnvironment` on PingOne no longer calls missing what it could not read.** When the groups of one
+  person could not be read, every membership of that person counted as missing. They are left out now, and the
+  check is Unread when the other reads show nothing missing. A person who is in a group only through another
+  one no longer counts as a member that the data puts there directly. (#489)
+
 - **A teardown of OneLogin or PingOne says what it could not list.** For a caller with `-ErrorAction
   SilentlyContinue`, a refused listing read as an empty account: the teardown reported nothing removed and no
   error, and the seed stayed. Without it, the first refusal ended the command, on PingOne after some types

@@ -31,8 +31,8 @@ AfterAll {
     # so that the file the shuffle runs next does not meet them.
     InModuleScope TestEnvironment {
         Remove-Variable -Scope Script -ErrorAction SilentlyContinue -Name @(
-            'ExpectedPairs', 'Fixture', 'MembershipsByUserId', 'NestedCount', 'ParentsByGroupId', 'UserRows',
-            'UsersWithGroups'
+            'ExpectedPairs', 'Fixture', 'MembershipsByUserId', 'NestedCount', 'ParentsByGroupId',
+            'RefusedPath', 'UserRows', 'UsersWithGroups'
         )
     }
 }
@@ -186,6 +186,72 @@ Describe 'Test-PingOneEnvironment' -Tag 'Unit', 'Public' {
                 $failed.Name | Should-BeCollection @('Group nesting')
                 @($failed[0].Missing) | Should-BeCollection @("ZZ-TEST-All Staff <- $($child.name)")
                 @($failed[0].Unexpected) | Should-BeCollection -Count 0
+            }
+        }
+
+        It 'names a membership that a person has through another group alone, where the data lists it' {
+            InModuleScope TestEnvironment {
+                $userId = @($script:MembershipsByUserId.Keys |
+                        Where-Object { $script:MembershipsByUserId[$_].Count -gt 1 } | Sort-Object)[0]
+                $through = $script:MembershipsByUserId[$userId][0]
+                $through.type = 'INDIRECT'
+                $username = ($script:Fixture.Users | Where-Object { $_.id -eq $userId }).username
+
+                $result = Test-PingOneEnvironment -Quiet
+
+                $failed = @($result.Checks | Where-Object { $_.Passed -eq $false })
+                $failed.Name | Should-BeCollection @('Group memberships')
+                @($failed[0].Missing) | Should-BeCollection @("$($through.name) <- $username")
+            }
+        }
+
+        It 'fails <Check> for a known loss beside a refused read, and names only that loss' -ForEach @(
+            @{ Check = 'Group memberships' }
+            @{ Check = 'Group nesting' }
+        ) {
+            InModuleScope TestEnvironment -Parameters @{ Check = $Check } {
+                param($Check)
+                $isNesting = $Check -eq 'Group nesting'
+                $answers = if ($isNesting) { $script:ParentsByGroupId } else { $script:MembershipsByUserId }
+                $ids = @($answers.Keys | Where-Object { $answers[$_].Count -gt 0 } | Sort-Object)
+                $answers[$ids[0]].Clear()
+                $script:RefusedPath = "$(if ($isNesting) { 'groups' } else { 'users' })/$($ids[1])/memberOfGroups"
+                Mock Invoke-PingOneRequest -ParameterFilter { $Path -eq $script:RefusedPath } { throw 'HTTP 503' }
+
+                $quiet = @{ WarningVariable = 'warned'; WarningAction = 'SilentlyContinue' }
+                $result = Test-PingOneEnvironment -Quiet @quiet
+
+                $result.Passed | Should-BeFalse
+                $failed = @($result.Checks | Where-Object { $_.Passed -eq $false })
+                $failed.Name | Should-BeCollection @($Check)
+                $lost = $ids[0].Substring(2)
+                $lostName = if ($isNesting) {
+                    ($script:Fixture.Groups | Where-Object { $_.id -eq $ids[0] }).name
+                } else {
+                    "zz-test-$lost".ToLowerInvariant()
+                }
+                @($failed[0].Missing).Count | Should-BeGreaterThan 0
+                $failed[0].Missing | Should-All { $_.EndsWith(" <- $lostName") }
+                @($warned) | Should-BeCollection -Count 1
+            }
+        }
+
+        It 'does not judge the memberships when the groups of one person could not be read' {
+            InModuleScope TestEnvironment {
+                $userId = @($script:MembershipsByUserId.Keys |
+                        Where-Object { $script:MembershipsByUserId[$_].Count -gt 0 } | Sort-Object)[0]
+                $script:RefusedPath = "users/$userId/memberOfGroups"
+                Mock Invoke-PingOneRequest -ParameterFilter { $Path -eq $script:RefusedPath } { throw 'HTTP 503' }
+
+                $quiet = @{ WarningVariable = 'warned'; WarningAction = 'SilentlyContinue' }
+                $result = Test-PingOneEnvironment -Quiet @quiet
+
+                $check = $result.Checks | Where-Object { $_.Name -eq 'Group memberships' }
+                $check.Kind | Should-Be 'Unread'
+                $check.Found | Should-BeNull
+                $result.Passed | Should-BeTrue
+                @($warned) | Should-BeCollection -Count 1
+                "$($warned[0])" | Should-BeLikeString '*not judged: HTTP 503'
             }
         }
 
