@@ -87,5 +87,44 @@ Describe 'Invoke-TestSeedStep' -Tag 'Unit', 'Private' {
                 "$warned" | Should-Be 'Step Groups failed: connection lost'
             }
         }
+
+        It 'keeps what a step kept before it ended without a result, and lets go of it afterwards' {
+            InModuleScope TestEnvironment {
+                $run = {
+                    $list = [System.Collections.Generic.List[string]]::new()
+                    Add-TestStepFailure -Message 'a was refused' -ErrorList $list
+                    Add-TestStepFailure -Message 'b was refused' -ErrorList $list
+                    throw [System.IO.IOException]::new('connection lost')
+                }
+                $stepArgs = @{ Name = 'Groups'; StepType = 'LabStep'; WarningAction = 'SilentlyContinue' }
+
+                $call = Invoke-TestSeedStep -Run $run @stepArgs
+                $next = Invoke-TestSeedStep -Run { } @stepArgs
+
+                $expected = 'a was refused', 'b was refused', 'Step Groups failed: connection lost'
+                $call.Step.Errors | Should-BeCollection $expected
+                @($call.ErrorRecord | ForEach-Object { $_.Exception.Message }) | Should-BeCollection @(
+                    'Step Groups: a was refused', 'Step Groups: b was refused', $expected[2])
+                $next.Step.Errors | Should-BeCollection -Count 0
+                $null -eq $script:TestSeedStepFailure | Should-BeTrue
+            }
+        }
+
+        It 'names a failure once for each time the step kept it, and one that its result left out' {
+            InModuleScope TestEnvironment {
+                $run = {
+                    $list = [System.Collections.Generic.List[string]]::new()
+                    foreach ($message in 'same', 'same', 'left out') {
+                        Add-TestStepFailure -Message $message -ErrorList $list
+                    }
+                    [PSCustomObject]@{ Errors = @('same', 'same', 'not kept') }
+                }
+
+                $stepArgs = @{ Name = 'Groups'; StepType = 'LabStep'; WarningAction = 'SilentlyContinue' }
+                $call = Invoke-TestSeedStep -Run $run @stepArgs
+
+                $call.Step.Errors | Should-BeCollection @('same', 'same', 'not kept', 'left out')
+            }
+        }
     }
 }

@@ -418,15 +418,24 @@ Describe 'Repair-TestEnvironment' -Tag 'Unit', 'Public' {
             }
         }
 
-        It 'runs the FreeIPA steps that write the managers when <Case> was deleted' -ForEach @(
-            @{ Case = 'a user who manages a group and a host group'; Expected = 'Users,Hostgroups'
+        It 'runs the FreeIPA steps that write the managers when <Case>' -ForEach @(
+            @{ Case = 'a user who manages a group and a host group was deleted'; Expected = 'Users,Hostgroups'
                 Failed = 'Users', 'Group memberships', 'Group manager users', 'Hostgroup managers'
             }
-            @{ Case = 'a group that manages both'; Expected = 'Groups,Users,Hostgroups'
+            @{ Case = 'a group that manages both was deleted'; Expected = 'Groups,Users,Hostgroups'
                 Failed = 'Groups', 'Group memberships', 'Group manager groups', 'Hostgroup managers'
             }
-            @{ Case = 'a group that a user manages'; Expected = 'Groups,Users'
+            @{ Case = 'a group that a user manages was deleted'; Expected = 'Groups,Users'
                 Failed = 'Groups', 'Group memberships', 'Group manager users'
+            }
+            @{ Case = 'a group lost a group that manages it, and nothing else'; Expected = 'Groups'
+                Failed = @('Group manager groups')
+            }
+            @{ Case = 'a group lost a user who manages it, and nothing else'; Expected = 'Users'
+                Failed = @('Group manager users')
+            }
+            @{ Case = 'a host group lost a manager, and nothing else'; Expected = 'Hostgroups'
+                Failed = @('Hostgroup managers')
             }
         ) {
             InModuleScope TestEnvironment -Parameters @{ Expected = $Expected; Failed = $Failed } {

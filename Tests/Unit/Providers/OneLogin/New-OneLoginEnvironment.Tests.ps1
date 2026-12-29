@@ -194,6 +194,9 @@ Describe 'New-OneLoginEnvironment' -Tag 'Unit', 'Public' {
                 $script:StepOrder | Should-ContainCollection @('Apps', 'Mappings', 'Users')
                 $r.Summary.FailedSteps | Should-Be 2
                 $r.Summary.SuccessfulSteps | Should-Be 10
+                Should-Invoke Write-TestInformation -Times 1 -Exactly -ParameterFilter {
+                    "$MessageData" -eq '  ! Users: 1 failure(s)'
+                }
             }
         }
     }

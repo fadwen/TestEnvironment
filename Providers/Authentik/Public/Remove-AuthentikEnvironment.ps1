@@ -123,6 +123,7 @@ function Remove-AuthentikEnvironment {
     )
 
     $connection = Get-AuthentikConnection
+    $listArgs = @{ Connection = $connection; ErrorAction = 'Stop' }
     $marker = Get-AuthentikSeedMarker -Connection $connection
 
     $results = [PSCustomObject]@{
@@ -228,7 +229,7 @@ function Remove-AuthentikEnvironment {
     # --- 1. Invitations and tokens, which depend on nothing ---------------------------------
     if ('Invitations' -notin $Keep) {
         try {
-            $invitations = @(Get-AuthentikSeededObject -Type Invitations -Connection $connection)
+            $invitations = @(Get-AuthentikSeededObject -Type Invitations @listArgs)
             $nameOf = { param($i) $i.name }
             $pathOf = { param($i) "/stages/invitation/invitations/$($i.pk)/" }
             & $sweep 'Invitations' 'invitations' 'invitation' $invitations $nameOf $pathOf
@@ -240,7 +241,7 @@ function Remove-AuthentikEnvironment {
 
     if ('Tokens' -notin $Keep) {
         try {
-            $tokens = @(Get-AuthentikSeededObject -Type Tokens -Connection $connection)
+            $tokens = @(Get-AuthentikSeededObject -Type Tokens @listArgs)
             $nameOf = { param($t) $t.identifier }
             $pathOf = { param($t) "/core/tokens/$($t.identifier)/" }
             & $sweep 'Tokens' 'tokens' 'token' $tokens $nameOf $pathOf
@@ -257,13 +258,13 @@ function Remove-AuthentikEnvironment {
     if ('Bindings' -notin $Keep) {
         try {
             $bindingTargets = [System.Collections.Generic.List[hashtable]]::new()
-            foreach ($application in @(Get-AuthentikSeededObject -Type Applications -Connection $connection)) {
+            foreach ($application in @(Get-AuthentikSeededObject -Type Applications @listArgs)) {
                 $bindingTargets.Add(@{ Uuid = [string]$application.pbm_uuid; Name = $application.slug })
             }
-            foreach ($entitlement in @(Get-AuthentikSeededObject -Type Entitlements -Connection $connection)) {
+            foreach ($entitlement in @(Get-AuthentikSeededObject -Type Entitlements @listArgs)) {
                 $bindingTargets.Add(@{ Uuid = [string]$entitlement.pbm_uuid; Name = $entitlement.name })
             }
-            foreach ($rule in @(Get-AuthentikSeededObject -Type NotificationRules -Connection $connection)) {
+            foreach ($rule in @(Get-AuthentikSeededObject -Type NotificationRules @listArgs)) {
                 $bindingTargets.Add(@{ Uuid = [string]$rule.pk; Name = $rule.name })
             }
             foreach ($bindingTarget in $bindingTargets) {
@@ -289,7 +290,7 @@ function Remove-AuthentikEnvironment {
     # --- 3. Policies, then entitlements ------------------------------------------------------
     if ('Policies' -notin $Keep) {
         try {
-            $policies = @(Get-AuthentikSeededObject -Type Policies -Connection $connection)
+            $policies = @(Get-AuthentikSeededObject -Type Policies @listArgs)
             $nameOf = { param($p) $p.name }
             $pathOf = { param($p) "/policies/all/$($p.pk)/" }
             & $sweep 'Policies' 'policies' 'policy' $policies $nameOf $pathOf
@@ -301,7 +302,7 @@ function Remove-AuthentikEnvironment {
 
     if ('Entitlements' -notin $Keep) {
         try {
-            $entitlements = @(Get-AuthentikSeededObject -Type Entitlements -Connection $connection)
+            $entitlements = @(Get-AuthentikSeededObject -Type Entitlements @listArgs)
             $nameOf = { param($e) '{0} on {1}' -f $e.name, $e.app_slug }
             $pathOf = { param($e) "/core/application_entitlements/$($e.pbm_uuid)/" }
             $label = 'application entitlements'
@@ -317,7 +318,7 @@ function Remove-AuthentikEnvironment {
     # provider, so it goes after.
     if ('Outposts' -notin $Keep) {
         try {
-            $outposts = @(Get-AuthentikSeededObject -Type Outposts -Connection $connection)
+            $outposts = @(Get-AuthentikSeededObject -Type Outposts @listArgs)
 
             # Every outpost has a service account of its own, named ak-outpost-<uuid>, which
             # Authentik deletes with the outpost and whose hidden role it does not. Found by
@@ -355,11 +356,11 @@ function Remove-AuthentikEnvironment {
 
     if ('Applications' -notin $Keep) {
         try {
-            $applications = @(Get-AuthentikSeededObject -Type Applications -Connection $connection)
+            $applications = @(Get-AuthentikSeededObject -Type Applications @listArgs)
             $nameOf = { param($a) $a.name }
             $pathOf = { param($a) "/core/applications/$($a.slug)/" }
             & $sweep 'Applications' 'applications' 'application' $applications $nameOf $pathOf
-            $providers = @(Get-AuthentikSeededObject -Type Providers -Connection $connection)
+            $providers = @(Get-AuthentikSeededObject -Type Providers @listArgs)
             $nameOf = { param($p) $p.name }
             $pathOf = { param($p) "/providers/all/$($p.pk)/" }
             & $sweep 'Providers' 'providers' 'provider' $providers $nameOf $pathOf
@@ -371,7 +372,7 @@ function Remove-AuthentikEnvironment {
 
     if ('ScopeMappings' -notin $Keep) {
         try {
-            $mappings = @(Get-AuthentikSeededObject -Type ScopeMappings -Connection $connection)
+            $mappings = @(Get-AuthentikSeededObject -Type ScopeMappings @listArgs)
             $nameOf = { param($m) $m.name }
             $pathOf = { param($m) "/propertymappings/provider/scope/$($m.pk)/" }
             & $sweep 'ScopeMappings' 'scope mappings' 'scope mapping' $mappings $nameOf $pathOf
@@ -383,7 +384,7 @@ function Remove-AuthentikEnvironment {
 
     if ('Certificates' -notin $Keep) {
         try {
-            $keypairs = @(Get-AuthentikSeededObject -Type Certificates -Connection $connection)
+            $keypairs = @(Get-AuthentikSeededObject -Type Certificates @listArgs)
             $nameOf = { param($k) $k.name }
             $pathOf = { param($k) "/crypto/certificatekeypairs/$($k.pk)/" }
             & $sweep 'Certificates' 'certificates' 'certificate keypair' $keypairs $nameOf $pathOf
@@ -398,11 +399,11 @@ function Remove-AuthentikEnvironment {
     # only ours by luck. Stages after the flows that bound them.
     if ('Flows' -notin $Keep) {
         try {
-            $flows = @(Get-AuthentikSeededObject -Type Flows -Connection $connection)
+            $flows = @(Get-AuthentikSeededObject -Type Flows @listArgs)
             $nameOf = { param($f) $f.slug }
             $pathOf = { param($f) "/flows/instances/$($f.slug)/" }
             & $sweep 'Flows' 'flows' 'flow' $flows $nameOf $pathOf
-            $stages = @(Get-AuthentikSeededObject -Type Stages -Connection $connection)
+            $stages = @(Get-AuthentikSeededObject -Type Stages @listArgs)
             & $sweep 'Stages' 'stages' 'stage' $stages { param($s) $s.name } { param($s) "/stages/all/$($s.pk)/" }
         } catch {
             $results.Flows.Errors.Add($_.Exception.Message)
@@ -413,7 +414,7 @@ function Remove-AuthentikEnvironment {
     # --- 5. Roles, before the groups that hold them ------------------------------------------
     if ('Roles' -notin $Keep) {
         try {
-            $roles = @(Get-AuthentikSeededObject -Type Roles -Connection $connection)
+            $roles = @(Get-AuthentikSeededObject -Type Roles @listArgs)
             & $sweep 'Roles' 'roles' 'role' $roles { param($r) $r.name } { param($r) "/rbac/roles/$($r.pk)/" }
         } catch {
             $results.Roles.Errors.Add($_.Exception.Message)
@@ -424,7 +425,7 @@ function Remove-AuthentikEnvironment {
     # --- 6. Users ----------------------------------------------------------------------------
     if ('Users' -notin $Keep) {
         try {
-            $users = @(Get-AuthentikSeededObject -Type Users -Connection $connection)
+            $users = @(Get-AuthentikSeededObject -Type Users @listArgs)
             try {
                 $pathOf = { param($u) "/core/users/$($u.pk)/" }
                 & $sweep 'Users' 'users' 'user' $users { param($u) $u.username } $pathOf
@@ -442,7 +443,7 @@ function Remove-AuthentikEnvironment {
     # deletion midway fails.
     if ('Groups' -notin $Keep) {
         try {
-            $groups = @(Get-AuthentikSeededObject -Type Groups -Connection $connection)
+            $groups = @(Get-AuthentikSeededObject -Type Groups @listArgs)
 
             # Depth is walked, not counted: a leaf and its parent both have one parent each.
             $byPk = @{}
@@ -475,11 +476,11 @@ function Remove-AuthentikEnvironment {
     # --- 8. Notification rules, then their transports ---------------------------------------
     if ('NotificationRules' -notin $Keep) {
         try {
-            $rules = @(Get-AuthentikSeededObject -Type NotificationRules -Connection $connection)
+            $rules = @(Get-AuthentikSeededObject -Type NotificationRules @listArgs)
             $nameOf = { param($r) $r.name }
             $pathOf = { param($r) "/events/rules/$($r.pk)/" }
             & $sweep 'NotificationRules' 'notification rules' 'notification rule' $rules $nameOf $pathOf
-            $transports = @(Get-AuthentikSeededObject -Type NotificationTransports -Connection $connection)
+            $transports = @(Get-AuthentikSeededObject -Type NotificationTransports @listArgs)
             $nameOf = { param($t) $t.name }
             $pathOf = { param($t) "/events/transports/$($t.pk)/" }
             $label = 'notification transports'
@@ -495,7 +496,7 @@ function Remove-AuthentikEnvironment {
     if ($RemoveServiceAccount) {
         try {
             $accountName = Get-AuthentikServiceAccountName -Marker $marker
-            $account = @(Get-AuthentikSeededObject -Type Users -IncludeServiceAccount -Connection $connection |
+            $account = @(Get-AuthentikSeededObject -Type Users -IncludeServiceAccount @listArgs |
                     Where-Object { $_.username -eq $accountName })
 
             $isOwnCredential = ($account.Count -gt 0 -and

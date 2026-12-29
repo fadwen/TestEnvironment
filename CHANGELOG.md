@@ -424,26 +424,40 @@ All notable changes to this module are recorded here. Format follows
   parent went unnoticed there, while Active Directory, Entra and FreeIPA were checked already.
   `Repair-TestEnvironment` runs the group step for it, which nests the group again. (#489)
 
+- **`Test-TestEnvironment` on PingOne no longer calls missing what it could not read.** When the groups of one
+  person could not be read, every membership of that person counted as missing. They are left out now, and the
+  check is Unread when the other reads show nothing missing. A person who is in a group only through another
+  one no longer counts as a member that the data puts there directly. (#489)
+
 - **A teardown of OneLogin or PingOne says what it could not list.** For a caller with `-ErrorAction
   SilentlyContinue`, a refused listing read as an empty account: the teardown reported nothing removed and no
   error, and the seed stayed. Without it, the first refusal ended the command, on PingOne after some types
   were already deleted, and `-PassThru` gave no result. Each refused listing is now named in `Errors` and in
   a warning, and the teardown goes on. OneLogin leaves what the refused type proves as well, and PingOne the
   populations and attributes when the users could not be listed. An Okta teardown also names a refused
-  listing of the user types when it removes the attributes, where it took the type for gone. (#495)
+  listing of the user types when it removes the attributes, where it took the type for gone. The result of an
+  Entra teardown names the eligibilities that it could not list, which was a warning alone. (#495)
+
+- **A OneLogin teardown keeps what proves an object that it could not delete.** When OneLogin refused to
+  delete a user, a role or a group, the teardown went on to delete the people and the seed tag field that
+  prove it, and no later teardown could claim it. Those now stay, and the next run finishes. Policies are
+  deleted before their groups for the same reason. A policy that OneLogin will not delete before or after
+  them is named with the advice to delete it by hand. (#495)
 
 - **A OneLogin or PingOne seed step says what it could not do also without `-PassThru`.** Many refusals, such
   as a scope, a role grant, a group membership or a manager that the service did not take, went into the
   `Errors` of the result alone, and the result is written only with `-PassThru`. A person who ran one step saw
-  one that looked complete. Each entry is now a warning as well. In a run of `New-TestEnvironment` a failure
-  is no longer a warning too: the seed prints it in its summary and writes it as an error. (#506)
+  one that looked complete. Each entry is now a warning as well, when it happens. The seed of these two keeps
+  it also when the step then ends on an error, which lost it before. Its summary gives the number of failures
+  of each step in place of their text, which the warnings and the errors carry. (#506)
 
 - **An Entra seed asks again for an extension attribute that Graph refused because it did not know the owner
   yet.** For a moment after an application was created, Graph can take its creator for somebody else, which
   #481 found for the service principal. The extension attributes and the certificate of
   `New-EntraServiceApp` are writes to such an application as well, and one such answer left the attribute out
-  for the whole run, with its values, or ended the bootstrap. Both now send the request again. This was not
-  seen on a tenant for these two. (#503)
+  for the whole run, with its values, or ended the bootstrap. Both now send the request again. An application
+  that belongs to another identity gives the same answer for good, so once one attribute was refused to the
+  last attempt the others are asked for once each. This was not seen on a tenant for these two. (#503)
 
 - **The Entra documents say what a refused guest invitation and a missing licence do.** The README said that
   the guest step warns on a tenant that refuses invitations. It writes an error for each guest, after the rest

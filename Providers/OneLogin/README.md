@@ -145,8 +145,13 @@ the roles they name.
 
 A listing that OneLogin refuses is not taken for an empty one. That type is left, and so is every type
 that would have been proved by it, with what their own proof needs, as if `-Keep` had named them. The rest
-is removed, and a warning and the `Errors` of the result name what was not listed. Run the teardown
-again to finish.
+is removed, and a warning and the `Errors` of the result name what was not listed. An object that OneLogin
+refuses to delete is treated the same way: what proves it stays. Run the teardown again to finish.
+
+Policies are deleted before the groups that prove them. OneLogin does not document whether it deletes a
+policy that a group uses. If it refuses one with HTTP 400, 409 or 422, the policy is tried again after its
+groups. When that is refused as well nothing proves the policy any more, and the error says to delete it by
+hand.
 
 ## 🚫 What it never does, and has no parameter for
 

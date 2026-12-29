@@ -18,8 +18,9 @@ function Test-PingOneEnvironment {
         Memberships are read one user at a time, for the users the data puts in a group, and are
         judged on what is missing only: a dynamic group's filter and a nested group add members
         the data never lists, and that is not a fault. The nesting is read one nested group at a time.
-        When one of those reads fails the nesting has a check of the kind Unread, with a warning that
-        gives the reason, and takes no part in the verdict.
+        When one of those reads fails a warning gives the reason, and what the data puts there is not
+        called missing. The check then fails for what the other reads show to be missing, and is of the
+        kind Unread, with no part in the verdict, when they show nothing.
     .PARAMETER SkipMembership
         Do not read group memberships, which costs one call per seeded user that has any, or the nesting
         of the groups
@@ -128,79 +129,80 @@ function Test-PingOneEnvironment {
         $groupNameById = @{}
         foreach ($group in $groups) { $groupNameById[[string]$group.id] = [string]$group.name }
 
+        # The groups that a user or a group is in directly. PingOne also names, as INDIRECT, the ones that a
+        # parent is in, and one of those does not stand for a membership that was removed.
+        $directGroupOf = {
+            param([string]$Path)
+            foreach ($membership in @(Invoke-PingOneRequest @listing -Path "$Path/memberOfGroups")) {
+                if ($null -eq $membership) { continue }
+                $kind = $membership.PSObject.Properties['type']
+                if ($null -ne $kind -and $kind.Value -eq 'INDIRECT') { continue }
+                $name = $membership.PSObject.Properties['name']
+                if ($null -ne $name -and $name.Value) {
+                    [string]$name.Value
+                } else {
+                    $groupNameById[[string]$membership.id]
+                }
+            }
+        }
+
         $expectedPairs = [System.Collections.Generic.List[string]]::new()
         $foundPairs = [System.Collections.Generic.List[string]]::new()
+        $unknownPairs = [System.Collections.Generic.List[string]]::new()
         foreach ($row in $userRows) {
             $keys = @($row.Groups -split ';' | Where-Object { $_ })
             if ($keys.Count -eq 0) { continue }
             $username = & $usernameOf $row.Key
-            foreach ($key in $keys) {
+            $userPairs = foreach ($key in $keys) {
                 $groupName = if ($groupNameByKey.ContainsKey($key)) {
                     $groupNameByKey[$key]
                 } else {
                     & $displayOf $key
                 }
-                $expectedPairs.Add(('{0} <- {1}' -f $groupName, $username))
+                '{0} <- {1}' -f $groupName, $username
             }
+            $expectedPairs.AddRange([string[]]@($userPairs))
 
             $user = $userByName[$username.ToLowerInvariant()]
             if (-not $user) { continue }
             try {
-                $memberships = @(Invoke-PingOneRequest @listing -Path "users/$($user.id)/memberOfGroups")
-                foreach ($membership in $memberships) {
-                    if ($null -eq $membership) { continue }
-                    $groupName = if ($membership.name) {
-                        [string]$membership.name
-                    } else {
-                        $groupNameById[[string]$membership.id]
-                    }
+                foreach ($groupName in @(& $directGroupOf "users/$($user.id)")) {
                     if ($groupName) { $foundPairs.Add(('{0} <- {1}' -f $groupName, [string]$user.username)) }
                 }
             } catch {
-                Write-Warning ("Could not read the groups of '$username': " +
-                    "$(Get-TestErrorMessage -ErrorRecord $_). They are counted as missing.")
+                $unknownPairs.AddRange([string[]]@($userPairs))
+                Write-Warning ("Could not read the groups of '$username', so they are not judged: " +
+                    (Get-TestErrorMessage -ErrorRecord $_))
             }
         }
-        $pairs = @{ Expected = $expectedPairs; Found = $foundPairs; IgnoreCase = $true; MissingOnly = $true }
-        $checks.Add((New-TestEnvironmentCheck -Name 'Group memberships' @pairs))
+        $pairs = @{ Expected = $expectedPairs; Found = $foundPairs; Unknown = $unknownPairs; IgnoreCase = $true }
+        $checks.Add((New-TestEnvironmentPartialCheck -Name 'Group memberships' @pairs))
 
-        # Nesting, read from each child that is there. PingOne also names the groups that a parent is in,
-        # as INDIRECT, and one of those does not stand for a link that was removed.
+        # Nesting, read from each child that is there.
         $nestedRows = @($groupRows | Where-Object { $_.Parent })
         $groupByName = [System.Collections.Generic.Dictionary[string, object]]::new([StringComparer]::Ordinal)
         foreach ($group in $groups) { $groupByName[[string]$group.name] = $group }
+        $expectedPairs = [System.Collections.Generic.List[string]]::new()
         $foundPairs = [System.Collections.Generic.List[string]]::new()
-        $isRead = $true
+        $unknownPairs = [System.Collections.Generic.List[string]]::new()
         foreach ($row in $nestedRows) {
             $childName = $groupNameByKey[$row.Key]
+            $pair = '{0} <- {1}' -f $groupNameByKey[$row.Parent], $childName
+            $expectedPairs.Add($pair)
             $child = $null
             if (-not $groupByName.TryGetValue($childName, [ref]$child)) { continue }
             try {
-                foreach ($parent in @(Invoke-PingOneRequest @listing -Path "groups/$($child.id)/memberOfGroups")) {
-                    if ($null -eq $parent) { continue }
-                    $kind = $parent.PSObject.Properties['type']
-                    if ($null -ne $kind -and $kind.Value -eq 'INDIRECT') { continue }
-                    $parentName = $groupNameById[[string]$parent.id]
+                foreach ($parentName in @(& $directGroupOf "groups/$($child.id)")) {
                     if ($parentName) { $foundPairs.Add(('{0} <- {1}' -f $parentName, $childName)) }
                 }
             } catch {
-                $isRead = $false
-                Write-Warning ("Could not read the parents of group '$childName', so the nesting is not " +
+                $unknownPairs.Add($pair)
+                Write-Warning ("Could not read the parents of group '$childName', so its nesting is not " +
                     "judged: $(Get-TestErrorMessage -ErrorRecord $_)")
             }
         }
-        if ($isRead) {
-            $pairs = @{
-                Expected = @($nestedRows | ForEach-Object {
-                        '{0} <- {1}' -f $groupNameByKey[$_.Parent], $groupNameByKey[$_.Key]
-                    })
-                Found = $foundPairs
-                MissingOnly = $true
-            }
-            $checks.Add((New-TestEnvironmentCheck -Name 'Group nesting' @pairs))
-        } else {
-            $checks.Add((New-TestEnvironmentCheck -Name 'Group nesting' -Unread))
-        }
+        $pairs = @{ Expected = $expectedPairs; Found = $foundPairs; Unknown = $unknownPairs }
+        $checks.Add((New-TestEnvironmentPartialCheck -Name 'Group nesting' @pairs))
     }
 
     $verification = @{

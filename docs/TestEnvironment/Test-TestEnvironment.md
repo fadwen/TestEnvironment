@@ -67,8 +67,10 @@ have the member managers, the users and groups who may change its members, that 
 that was seeded with `-Skip Hostgroups` fails those checks.
 
 On Authentik and PingOne every group has to be in the parents that the data names as well. PingOne is asked
-for them one nested group at a time, and when one of those reads fails the nesting is not judged and its
-check is Unread. -SkipMembership leaves the nesting out on all three, and the member managers of FreeIPA.
+for the parents of each nested group and for the groups of each person by itself. When one of those reads
+fails, what the data puts there is not called missing: the check fails for what the other reads show to be
+missing, and is Unread when they show nothing. -SkipMembership leaves the nesting out on all three, and the
+member managers of FreeIPA.
 
 Entra answers a read from one of several copies of the directory, and for some minutes one can be behind
 what a seed has just written. A verification made right after a seed can then fail for a tenant that is in

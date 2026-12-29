@@ -175,6 +175,9 @@ Describe 'New-PingOneEnvironment' -Tag 'Unit', 'Public' {
                 @($r.Steps | Where-Object -Property Name -EQ -Value 'Users').Success | Should-BeFalse
                 $r.Summary.FailedSteps | Should-Be 1
                 $r.Summary.SuccessfulSteps | Should-Be 5
+                Should-Invoke Write-TestInformation -Times 1 -Exactly -ParameterFilter {
+                    "$MessageData" -eq '  ! Users: 1 failure(s)'
+                }
             }
         }
 

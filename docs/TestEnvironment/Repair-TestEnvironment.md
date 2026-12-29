@@ -54,7 +54,8 @@ On Active Directory a deleted group also takes the link of the password policy t
 repair that puts the group back applies the policy to it again.
 
 On FreeIPA a deleted user or group is also gone from the member managers of the groups and host groups it
-managed. The repair that puts it back runs the steps that write those, so it manages them again.
+managed. The repair that puts it back runs the steps that write those, so it manages them again. With
+-SkipMembership it does not, because the managers are not read.
 
 Otherwise a repair on FreeIPA that puts a group or a host group back does not repair what named it. The
 HBAC and sudo rules, netgroups, CA ACLs and the other types that Test-TestEnvironment only counts lose a
@@ -227,7 +228,10 @@ Verify without reading memberships, before and after, which is the expensive par
 an account that is put back then stays without its group memberships, unless a group is missing as well.
 On Entra a group that is put back then stays without its guests, unless a guest is missing as well.
 On FreeIPA a host group that is put back then stays without its hosts, unless a host is missing as well,
-and a group without its users, unless a check of the users fails as well.
+and a group without its users, unless a check of the users fails as well. The member managers stay lost
+too: a user or a group that is put back does not manage the groups and host groups it managed, unless the
+step that writes those runs for another failed check, and a group that is put back stays without the users
+who manage it, unless a check of the users fails as well.
 
 ```yaml
 Type: System.Management.Automation.SwitchParameter
