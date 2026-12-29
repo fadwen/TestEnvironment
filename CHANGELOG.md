@@ -428,7 +428,8 @@ All notable changes to this module are recorded here. Format follows
   delete a user, a role or a group, the teardown went on to delete the people and the seed tag field that
   prove it, and no later teardown could claim it. Those now stay, and the next run finishes. Policies are
   deleted before their groups for the same reason. A policy that OneLogin will not delete before or after
-  them is named with the advice to delete it by hand. (#495)
+  them is named with the advice to delete it by hand, and a group whose policy is already gone is still
+  known for the seed's. (#495)
 
 - **A OneLogin or PingOne seed step says what it could not do also without `-PassThru`.** Many refusals, such
   as a scope, a role grant, a group membership or a manager that the service did not take, went into the

@@ -367,8 +367,8 @@ least one member, and nothing but proved seeded people and apps in it; a group l
 policy but a prefixed non-default one; a policy by being used by proved seeded groups alone; a
 mapping by the seed-tag condition, match all, and add-role actions; an app rule by the seeded app it
 sits on; a hook by the marker line first in its code. A mapping, rule or hook may name a seeded role
-or one that no longer exists - teardown deletes roles, and a re-run must still prove what is left -
-but never one that exists and is somebody else's. An empty prefixed role is refused like one holding
+or one that no longer exists, and a group may name a policy that no longer exists - teardown deletes
+both, and a re-run must still prove what is left - but never one that exists and is somebody else's. An empty prefixed role is refused like one holding
 a real person. Group detail and hook code are read one by one, because the listings leave out
 administrators and code.
 

@@ -303,6 +303,7 @@ function Remove-OneLoginEnvironment {
     }
     $secretsDeleted = [System.Collections.Generic.List[string]]::new()
 
+    $goneGroupId = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
     # Deletes one object, and gives back the error when OneLogin refused.
     $deleteObject = {
         param([string]$Type, $Object)
@@ -322,6 +323,7 @@ function Remove-OneLoginEnvironment {
             return $_
         }
         $removed[$Type]++
+        if ($Type -eq 'Groups') { $null = $goneGroupId.Add([string]$Object.id) }
         if ($secret) {
             & $removeSecret $secret
             $secretByAppId.Remove([string]$Object.id)
@@ -366,7 +368,9 @@ function Remove-OneLoginEnvironment {
         $refusal = & $deleteObject 'Policies' $policy
         if ($null -eq $refusal) { continue }
         $message = "Could not delete $($noun['Policies']) '$($policy.name)': $($refusal.Exception.Message)"
-        if (-not $kept.Contains('Groups')) {
+        # A policy is proved by every group that uses it, so one that is still there is enough.
+        $provingGroup = @($policy.GroupIds | Where-Object { -not $goneGroupId.Contains([string]$_) })
+        if ($provingGroup.Count -eq 0) {
             $message += (' The groups that proved it are gone, so no later teardown can claim it: delete it ' +
                 'by hand.')
         }
