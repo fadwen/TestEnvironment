@@ -8,8 +8,10 @@ function Test-FreeIPAEnvironment {
         staged user, preserved user, group, host group and host should be present, nothing the
         module owns should be there that the data does not describe, every user's display name
         should match the data by codepoint, every user should have the manager the data names, every
-        group a user row lists and every host group a host row lists should hold its member, and
-        every group and host group should be nested in the parents its row names.
+        group a user row lists and every host group a host row lists should hold its member, every
+        group and host group should be nested in the parents its row names, and every group and host
+        group should have the member managers its row names, the users and groups who may change its
+        members.
 
         The managers of active, disabled and staged users are judged. Those of preserved users are
         not: a preserved entry is an audit trail that the seed never writes to again.
@@ -26,7 +28,8 @@ function Test-FreeIPAEnvironment {
         map one to one onto objects. A type that could not be read has a check of the kind Unread,
         with a warning that gives the reason, and takes no part in the verdict.
     .PARAMETER SkipMembership
-        Do not compare group and hostgroup memberships, nor the nesting of either
+        Do not compare group and hostgroup memberships, nor the nesting and the member managers of
+        either
     .PARAMETER Quiet
         Return the result without writing to the console
     .INPUTS
@@ -129,8 +132,8 @@ function Test-FreeIPAEnvironment {
     $checks.Add((New-TestEnvironmentCheck -Name 'User managers' @pairs))
 
     # --- Groups, host groups and hosts -----------------------------------------------------
-    # The realm leaves the parents of a group and the host groups of a host out of a listing unless every
-    # attribute is asked for. Only the checks of the memberships and the nesting read those.
+    # The realm leaves the parents and the member managers of a group and the host groups of a host out of a
+    # listing unless every attribute is asked for. Only the checks under Memberships read those.
     $linkArgs = @{ Detail = -not $SkipMembership; Connection = $connection }
     $groupRows = & $read 'FreeIPAGroups.csv'
     $groups = @(Get-FreeIPASeededObject -Type Groups @linkArgs)
@@ -184,38 +187,73 @@ function Test-FreeIPAEnvironment {
         }
         $checks.Add((New-TestEnvironmentCheck -Name 'Hostgroup memberships' -Expected $expectedHostPairs -Found $foundHostPairs -IgnoreCase -MissingOnly))
 
-        # Nesting. The realm names the direct parents of a group apart from the ones it reaches through them.
-        $expectedNesting = {
-            param($rows)
+        # Nesting and member managers. The realm names the direct parents of a group apart from the ones it
+        # reaches through them, answers a user by login and a group by name, and leaves an attribute out where
+        # there is nothing in it. In a format {0} is the parent or the manager, and {1} the group itself.
+        $expectedLink = {
+            param($rows, $column, $format)
             foreach ($row in $rows) {
-                foreach ($key in @($row.Parent -split ';' | Where-Object { $_ })) {
-                    '{0} <- {1}' -f (& $nameOf $key), (& $nameOf $row.Name)
+                foreach ($key in @($row.$column -split ';' | Where-Object { $_ })) {
+                    $other = if ($column -eq 'ManagerUsers') { $key } else { & $nameOf $key }
+                    $format -f $other, (& $nameOf $row.Name)
                 }
             }
         }
-        $foundNesting = {
-            param($entries, $attribute)
+        $foundLink = {
+            param($entries, $attribute, $format)
             foreach ($entry in $entries) {
                 $property = $entry.PSObject.Properties[$attribute]
-                foreach ($parent in @(if ($null -ne $property) { $property.Value })) {
-                    if ($parent) { '{0} <- {1}' -f [string]$parent, (& $first $entry.cn) }
+                foreach ($other in @(if ($null -ne $property) { $property.Value })) {
+                    if ($other) { $format -f [string]$other, (& $first $entry.cn) }
                 }
             }
         }
-        $nesting = @{
-            Expected = @(& $expectedNesting $groupRows)
-            Found = @(& $foundNesting $groups 'memberof_group')
+        $format = '{0} <- {1}'
+        $pairs = @{
+            Expected = @(& $expectedLink $groupRows 'Parent' $format)
+            Found = @(& $foundLink $groups 'memberof_group' $format)
             IgnoreCase = $true
             MissingOnly = $true
         }
-        $checks.Add((New-TestEnvironmentCheck -Name 'Group nesting' @nesting))
-        $nesting = @{
-            Expected = @(& $expectedNesting $hostgroupRows)
-            Found = @(& $foundNesting $hostgroups 'memberof_hostgroup')
+        $checks.Add((New-TestEnvironmentCheck -Name 'Group nesting' @pairs))
+        $pairs = @{
+            Expected = @(& $expectedLink $hostgroupRows 'Parent' $format)
+            Found = @(& $foundLink $hostgroups 'memberof_hostgroup' $format)
             IgnoreCase = $true
             MissingOnly = $true
         }
-        $checks.Add((New-TestEnvironmentCheck -Name 'Hostgroup nesting' @nesting))
+        $checks.Add((New-TestEnvironmentCheck -Name 'Hostgroup nesting' @pairs))
+
+        # The users who manage a group have a check of their own, because the users step writes them and the
+        # groups step the rest.
+        $format = '{1} <- {0}'
+        $pairs = @{
+            Expected = @(& $expectedLink $groupRows 'ManagerUsers' $format)
+            Found = @(& $foundLink $groups 'membermanager_user' $format)
+            IgnoreCase = $true
+            MissingOnly = $true
+        }
+        $checks.Add((New-TestEnvironmentCheck -Name 'Group manager users' @pairs))
+        $pairs = @{
+            Expected = @(& $expectedLink $groupRows 'ManagerGroups' $format)
+            Found = @(& $foundLink $groups 'membermanager_group' $format)
+            IgnoreCase = $true
+            MissingOnly = $true
+        }
+        $checks.Add((New-TestEnvironmentCheck -Name 'Group manager groups' @pairs))
+        $pairs = @{
+            Expected = @(
+                & $expectedLink $hostgroupRows 'ManagerUsers' $format
+                & $expectedLink $hostgroupRows 'ManagerGroups' $format
+            )
+            Found = @(
+                & $foundLink $hostgroups 'membermanager_user' $format
+                & $foundLink $hostgroups 'membermanager_group' $format
+            )
+            IgnoreCase = $true
+            MissingOnly = $true
+        }
+        $checks.Add((New-TestEnvironmentCheck -Name 'Hostgroup managers' @pairs))
     }
 
     # --- Everything else, counted ----------------------------------------------------------

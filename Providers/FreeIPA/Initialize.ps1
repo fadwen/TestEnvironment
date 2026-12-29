@@ -26,7 +26,9 @@ $script:FreeIPAReportSections = @(
 
 # Which seed step owns each check Test-FreeIPAEnvironment judges, for Repair-TestEnvironment.
 # Group memberships live on the users step and host group memberships on the hosts step, which
-# is where each is applied. The nesting of either is written by the step that creates it. There is
+# is where each is applied. The nesting of either is written by the step that creates it, and so are
+# the member managers, apart from the users who manage a group: the groups step runs before there is
+# a user, so the users step writes those. There is
 # no Membership entry: a group that is gone fails its memberships as well, because the ones that
 # are expected come from the data, so the step that fills it again runs with the one that makes it.
 $script:FreeIPARepairStep = @{
@@ -38,9 +40,12 @@ $script:FreeIPARepairStep = @{
         'User managers' = 'Users'
         'Groups' = 'Groups'
         'Group nesting' = 'Groups'
+        'Group manager groups' = 'Groups'
+        'Group manager users' = 'Users'
         'Group memberships' = 'Users'
         'Hostgroups' = 'Hostgroups'
         'Hostgroup nesting' = 'Hostgroups'
+        'Hostgroup managers' = 'Hostgroups'
         'Hosts' = 'Hosts'
         'Hostgroup memberships' = 'Hosts'
     }

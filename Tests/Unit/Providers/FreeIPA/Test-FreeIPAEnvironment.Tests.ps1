@@ -61,7 +61,7 @@ Describe 'Test-FreeIPAEnvironment' -Tag 'Unit', 'Public' {
             $hostRows = @(Import-Csv -Path (Join-Path -Path $DataPath -ChildPath 'FreeIPAHosts.csv') -Encoding UTF8)
             $hostgroupPath = Join-Path -Path $DataPath -ChildPath 'FreeIPAHostgroups.csv'
             $hostgroupRows = @(Import-Csv -LiteralPath $hostgroupPath -Encoding UTF8)
-            # A group without a parent does not have the attribute at all, as in the realm.
+            # A group without a parent or a manager does not have the attribute at all, as in the realm.
             $group = {
                 param($row, $attribute)
                 $entry = [ordered]@{
@@ -71,6 +71,11 @@ Describe 'Test-FreeIPAEnvironment' -Tag 'Unit', 'Public' {
                 $parents = @($row.Parent -split ';' | Where-Object { $_ } |
                         ForEach-Object { 'zz-test-{0}' -f $_.ToLowerInvariant() })
                 if ($parents.Count -gt 0) { $entry[$attribute] = $parents }
+                if ($row.ManagerUsers) { $entry['membermanager_user'] = @($row.ManagerUsers -split ';') }
+                if ($row.ManagerGroups) {
+                    $entry['membermanager_group'] = @($row.ManagerGroups -split ';' |
+                            ForEach-Object { 'zz-test-{0}' -f $_.ToLowerInvariant() })
+                }
                 [PSCustomObject]$entry
             }
             $user = {
@@ -149,6 +154,11 @@ Describe 'Test-FreeIPAEnvironment' -Tag 'Unit', 'Public' {
                     $nesting.Expected | Should-BeGreaterThan 0
                 }
 
+                $managed = @{ 'Group manager users' = 2; 'Group manager groups' = 1; 'Hostgroup managers' = 2 }
+                foreach ($name in $managed.Keys) {
+                    ($result.Checks | Where-Object { $_.Name -eq $name }).Expected | Should-Be $managed[$name]
+                }
+
                 # And managers, which a plain listing of the staged users leaves out.
                 Should-Invoke Get-FreeIPASeededObject -Times 1 -Exactly -ParameterFilter {
                     $Type -eq 'StagedUsers' -and $Detail
@@ -179,11 +189,13 @@ Describe 'Test-FreeIPAEnvironment' -Tag 'Unit', 'Public' {
                 $result = Test-FreeIPAEnvironment -Quiet
 
                 $failed = @($result.Checks | Where-Object { $_.Passed -eq $false })
-                $failed.Name | Should-BeCollection @('Hostgroups', 'Hostgroup memberships', 'Hostgroup nesting')
+                $failed.Name | Should-BeCollection @(
+                    'Hostgroups', 'Hostgroup memberships', 'Hostgroup nesting', 'Hostgroup managers')
                 @($failed[0].Missing) | Should-BeCollection @('zz-test-web-servers')
                 @($failed[0].Unexpected) | Should-BeCollection @('zz-test-stray')
                 @($failed[1].Missing) | Should-BeCollection $lostHosts -IgnoreOrder
                 @($failed[2].Missing) | Should-BeCollection @('zz-test-all-servers <- zz-test-web-servers')
+                @($failed[3].Missing) | Should-BeCollection @('zz-test-web-servers <- awhitfield')
             }
         }
 
@@ -207,6 +219,37 @@ Describe 'Test-FreeIPAEnvironment' -Tag 'Unit', 'Public' {
                 $failed = @($result.Checks | Where-Object { $_.Passed -eq $false })
                 $failed.Name | Should-BeCollection @("$Name nesting")
                 @($failed[0].Missing) | Should-BeCollection @("zz-test-$Lost <- zz-test-$Child")
+                @($failed[0].Unexpected) | Should-BeCollection -Count 0
+            }
+        }
+
+        It 'names <Group> when <Lost> no longer manages it, and forgives another manager' -ForEach @(
+            @{ Check = 'Group manager users'; Key = 'Groups'; Group = 'zz-test-dept-engineering'
+                Attribute = 'membermanager_user'; Lost = 'awhitfield'
+            }
+            @{ Check = 'Group manager groups'; Key = 'Groups'; Group = 'zz-test-contractors'
+                Attribute = 'membermanager_group'; Lost = 'zz-test-lab-admins'
+            }
+            @{ Check = 'Hostgroup managers'; Key = 'Hostgroups'; Group = 'zz-test-web-servers'
+                Attribute = 'membermanager_user'; Lost = 'awhitfield'
+            }
+            @{ Check = 'Hostgroup managers'; Key = 'Hostgroups'; Group = 'zz-test-bastions'
+                Attribute = 'membermanager_group'; Lost = 'zz-test-lab-admins'
+            }
+        ) {
+            $parameters = @{ Check = $Check; Key = $Key; Group = $Group; Attribute = $Attribute; Lost = $Lost }
+            InModuleScope TestEnvironment -Parameters $parameters {
+                param($Check, $Key, $Group, $Attribute, $Lost)
+                Set-StrictMode -Version Latest
+                $entry = $script:Fixture[$Key] | Where-Object { $_.cn[0] -eq $Group }
+                @($entry.$Attribute) | Should-BeCollection @($Lost)
+                $entry.$Attribute = @('somebody-else')
+
+                $result = Test-FreeIPAEnvironment -Quiet
+
+                $failed = @($result.Checks | Where-Object { $_.Passed -eq $false })
+                $failed.Name | Should-BeCollection @($Check)
+                @($failed[0].Missing) | Should-BeCollection @("$Group <- $Lost")
                 @($failed[0].Unexpected) | Should-BeCollection -Count 0
             }
         }
@@ -305,10 +348,10 @@ Describe 'Test-FreeIPAEnvironment' -Tag 'Unit', 'Public' {
             }
         }
 
-        It 'compares no memberships and no nesting under -SkipMembership and prints nothing under -Quiet' {
+        It 'compares no memberships, nesting or managers under -SkipMembership and prints nothing under -Quiet' {
             InModuleScope TestEnvironment {
                 $result = Test-FreeIPAEnvironment -SkipMembership -Quiet
-                @($result.Checks | Where-Object { $_.Name -match 'memberships|nesting' }) |
+                @($result.Checks | Where-Object { $_.Name -match 'memberships|nesting|group manager' }) |
                     Should-BeCollection -Count 0
                 # Nor are they read: each kind is listed once, without the attributes that hold them.
                 foreach ($name in 'Groups', 'Hostgroups', 'Hosts') {

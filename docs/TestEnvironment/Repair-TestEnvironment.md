@@ -53,9 +53,13 @@ that was lost in another way is a failed check of its own.
 On Active Directory a deleted group also takes the link of the password policy that applied to it, so a
 repair that puts the group back applies the policy to it again.
 
-On FreeIPA a repair that puts a group or a host group back does not repair what named it. The HBAC and sudo
-rules, netgroups, CA ACLs and the other types that Test-TestEnvironment only counts lose a deleted group in
-the realm, and no check reports that. Running New-TestEnvironment again writes them.
+On FreeIPA a deleted user or group is also gone from the member managers of the groups and host groups it
+managed. The repair that puts it back runs the steps that write those, so it manages them again. With
+-SkipMembership the host groups stay without it, because the managers are not read.
+
+Otherwise a repair on FreeIPA that puts a group or a host group back does not repair what named it. The
+HBAC and sudo rules, netgroups, CA ACLs and the other types that Test-TestEnvironment only counts lose a
+deleted group in the realm, and no check reports that. Running New-TestEnvironment again writes them.
 
 Entra answers a read from one of several copies of the directory, and one can be behind what the repair
 has just written. There, a check that still fails after the repair is read again after 10, 20, 30 and 60
@@ -224,7 +228,10 @@ Verify without reading memberships, before and after, which is the expensive par
 an account that is put back then stays without its group memberships, unless a group is missing as well.
 On Entra a group that is put back then stays without its guests, unless a guest is missing as well.
 On FreeIPA a host group that is put back then stays without its hosts, unless a host is missing as well,
-and a group without its users, unless a check of the users fails as well.
+and a group without its users, unless a check of the users fails as well. A user or a group that is put
+back then manages its groups again but not its host groups, unless a check of the host groups fails as
+well, and a group that is put back stays without the users who manage it, unless a check of the users
+fails as well.
 
 ```yaml
 Type: System.Management.Automation.SwitchParameter

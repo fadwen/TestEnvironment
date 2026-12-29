@@ -217,8 +217,8 @@ AfterAll {
     InModuleScope TestEnvironment {
         Remove-Variable -Scope Script -ErrorAction SilentlyContinue -Name @(
             'EntraRead', 'EntraSteps',
-            'Failing', 'FileName', 'Generated', 'HasResult', 'MissingCheck', 'OwnPassword', 'Passing', 'Ran',
-            'Stored', 'Verdicts', 'Verifications'
+            'FailedName', 'Failing', 'FileName', 'Generated', 'HasResult', 'MissingCheck', 'OwnPassword',
+            'Passing', 'Ran', 'Stored', 'Verdicts', 'Verifications'
         )
     }
 }
@@ -429,6 +429,44 @@ Describe 'Repair-TestEnvironment' -Tag 'Unit', 'Public' {
                 Mock New-FreeIPAEnvironment { }
 
                 $result = Repair-TestEnvironment -SkipMembership:$SkipMembership -WhatIf
+
+                @($result.StepsRun) -join ',' | Should-Be $Expected
+            }
+        }
+
+        It 'runs the FreeIPA steps that write the managers when <Case>' -ForEach @(
+            @{ Case = 'a user who manages a group and a host group was deleted'; Expected = 'Users,Hostgroups'
+                Failed = 'Users', 'Group memberships', 'Group manager users', 'Hostgroup managers'
+            }
+            @{ Case = 'a group that manages both was deleted'; Expected = 'Groups,Users,Hostgroups'
+                Failed = 'Groups', 'Group memberships', 'Group manager groups', 'Hostgroup managers'
+            }
+            @{ Case = 'a group that a user manages was deleted'; Expected = 'Groups,Users'
+                Failed = 'Groups', 'Group memberships', 'Group manager users'
+            }
+            @{ Case = 'a group lost a group that manages it, and nothing else'; Expected = 'Groups'
+                Failed = @('Group manager groups')
+            }
+            @{ Case = 'a group lost a user who manages it, and nothing else'; Expected = 'Users'
+                Failed = @('Group manager users')
+            }
+            @{ Case = 'a host group lost a manager, and nothing else'; Expected = 'Hostgroups'
+                Failed = @('Hostgroup managers')
+            }
+        ) {
+            InModuleScope TestEnvironment -Parameters @{ Expected = $Expected; Failed = $Failed } {
+                param($Expected, $Failed)
+                $script:ActiveProvider = 'FreeIPA'
+                $script:FailedName = $Failed
+                Mock Test-FreeIPAEnvironment {
+                    $checks = foreach ($name in $script:FailedName) {
+                        New-TestEnvironmentCheck -Name $name -Expected 'one' -Found @()
+                    }
+                    [PSCustomObject]@{ Passed = $false; Checks = $checks }
+                }
+                Mock New-FreeIPAEnvironment { }
+
+                $result = Repair-TestEnvironment -WhatIf
 
                 @($result.StepsRun) -join ',' | Should-Be $Expected
             }
