@@ -72,8 +72,7 @@
             foreach ($key in @($row.Groups -split ';' | Where-Object { $_ })) {
                 if ($groupIdByKey.ContainsKey($key)) { $groupIdByKey[$key] } else {
                     $message = "Policy '$name' scopes to group '$key', which does not exist. Skipped."
-                    $result.Errors.Add($message)
-                    Write-Warning $message
+                    Add-TestStepFailure -ErrorList $result.Errors -Message $message
                 }
             }
         )
@@ -84,8 +83,7 @@
             # people out, so this refuses rather than falling back to org-wide.
             $message = ("Policy '$name' resolved no groups, so it was not created. An " +
                 'unscoped policy would apply to the whole org.')
-            $result.Errors.Add($message)
-            Write-Warning $message
+            Add-TestStepFailure -ErrorList $result.Errors -Message $message
             continue
         }
 
@@ -147,8 +145,7 @@
                         } else {
                             $message = ("Policy '$name' rule references seeded zone '$($row.RuleZone)', " +
                                 'which does not exist. The rule was created for ANYWHERE instead.')
-                            $result.Errors.Add($message)
-                            Write-Warning $message
+                            Add-TestStepFailure -ErrorList $result.Errors -Message $message
                         }
                     }
 

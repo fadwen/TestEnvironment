@@ -1795,6 +1795,81 @@ function Test-TestCaughtNode {
     $false
 }
 
+function Get-TestUnsaidFailure {
+    <#
+    .SYNOPSIS
+    Gets the failures that a step adds to its Errors and tells nobody.
+
+    .DESCRIPTION
+    The Errors of a step leave it only with -PassThru, so each entry is also said. Add-TestStepFailure
+    does both. An entry that a step adds by itself is accepted when the next statement writes the same
+    text with Write-Error, or when the step writes everything that its Errors holds as errors at its end:
+    a foreach in the body of the function, over a variable that was taken from the whole list.
+
+    .PARAMETER Ast
+    The parsed source to read.
+
+    .EXAMPLE
+    Get-TestUnsaidFailure -Ast $source.Ast
+
+    Emits the line of each entry that is added and not said.
+
+    .INPUTS
+    None.
+
+    .OUTPUTS
+    System.Int32. The line of each entry reported.
+    #>
+    [CmdletBinding()]
+    [OutputType([int])]
+    param(
+        [Parameter(Mandatory)]
+        [System.Management.Automation.Language.Ast]$Ast
+    )
+
+    $language = 'System.Management.Automation.Language'
+    $isErrorOf = {
+        param($statement, $text)
+        $statement -is "$language.PipelineAst" -and $statement.PipelineElements.Count -eq 1 -and
+        $statement.PipelineElements[0] -is "$language.CommandAst" -and
+        $statement.PipelineElements[0].GetCommandName() -eq 'Write-Error' -and
+        $statement.PipelineElements[0].CommandElements.Count -eq 2 -and
+        $statement.PipelineElements[0].CommandElements[1].Extent.Text -eq $text
+    }
+
+    # The lists that are written whole. The loop has to run whatever happened before it, so it counts only as
+    # a statement of the function's own body.
+    $saidLists = @(foreach ($loop in $Ast.FindAll({ param($node) $node -is "$language.ForEachStatementAst" }, $true)) {
+            if ($loop.Parent -isnot "$language.NamedBlockAst") { continue }
+            $written = @($loop.Body.Statements)
+            if ($written.Count -ne 1 -or -not (& $isErrorOf $written[0] $loop.Variable.Extent.Text)) { continue }
+            foreach ($assignment in $loop.Parent.Statements) {
+                if ($assignment -is "$language.AssignmentStatementAst" -and
+                    $assignment.Left.Extent.Text -eq $loop.Condition.Extent.Text -and
+                    $assignment.Right.Extent.Text -match '^(?<list>\$\S+)\.ToArray\(\)$') { $Matches['list'] }
+            }
+        })
+
+    $added = $Ast.FindAll({
+            param($node)
+            $node -is "$language.InvokeMemberExpressionAst" -and
+            $node.Expression -is "$language.MemberExpressionAst" -and
+            $node.Expression.Member.Extent.Text -eq 'Errors' -and
+            $node.Member.Extent.Text -in 'Add', 'AddRange', 'Insert'
+        }, $true)
+    foreach ($call in $added) {
+        if ($call.Expression.Extent.Text -in $saidLists) { continue }
+
+        $statement = $call
+        while ($statement.Parent -isnot "$language.StatementBlockAst" -and
+            $statement.Parent -isnot "$language.NamedBlockAst") { $statement = $statement.Parent }
+        $siblings = @($statement.Parent.Statements)
+        $next = $siblings[[array]::IndexOf($siblings, $statement) + 1]
+        if ($call.Member.Extent.Text -eq 'Add' -and (& $isErrorOf $next $call.Arguments[0].Extent.Text)) { continue }
+        $call.Extent.StartLineNumber
+    }
+}
+
 function Get-TestUnguardedCall {
     <#
     .SYNOPSIS

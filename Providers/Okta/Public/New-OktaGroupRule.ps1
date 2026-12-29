@@ -77,8 +77,7 @@
         if (-not $targetOktaName -or -not $groupIdByName.ContainsKey($targetOktaName)) {
             $message = ("Rule '$ruleFullName' targets group '$($row.TargetGroup)', which does not " +
                 'exist. Run New-OktaGroup first. Skipped.')
-            $result.Errors.Add($message)
-            Write-Warning $message
+            Add-TestStepFailure -ErrorList $result.Errors -Message $message
             continue
         }
 

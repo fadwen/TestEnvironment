@@ -117,8 +117,7 @@ function New-AuthentikFlow {
         $name = '{0}{1}' -f $marker.Prefix, $row.DisplayName
         if (-not $stagePath.ContainsKey($row.Type)) {
             $message = "Stage '$name' has type '$($row.Type)', which the seed cannot create. Skipped."
-            $result.Errors.Add($message)
-            Write-Warning $message
+            Add-TestStepFailure -ErrorList $result.Errors -Message $message
             continue
         }
 
@@ -235,8 +234,7 @@ function New-AuthentikFlow {
                 $order = $index * 10
                 if (-not $stagePkByKey.ContainsKey($stageKey)) {
                     $message = "Flow '$slug' binds stage '$stageKey', which does not exist. Skipped."
-                    $result.Errors.Add($message)
-                    Write-Warning $message
+                    Add-TestStepFailure -ErrorList $result.Errors -Message $message
                     continue
                 }
                 $stagePk = $stagePkByKey[$stageKey]
@@ -279,8 +277,7 @@ function New-AuthentikFlow {
                         -not $providerPathByComponent.ContainsKey($component)) {
                         $message = ("Flow '$slug' names application '$applicationSlug', which does not exist or " +
                             'has no provider the seed can edit. Skipped.')
-                        $result.Errors.Add($message)
-                        Write-Warning $message
+                        Add-TestStepFailure -ErrorList $result.Errors -Message $message
                         continue
                     }
                     $providerType = $providerPathByComponent[$component]
@@ -309,8 +306,7 @@ function New-AuthentikFlow {
             } elseif (-not $SkipProvider -and $row.Applications) {
                 $message = ("Flow '$slug' is a $($row.Designation) flow, which no provider holds a field for. " +
                     'Not attached.')
-                $result.Errors.Add($message)
-                Write-Warning $message
+                Add-TestStepFailure -ErrorList $result.Errors -Message $message
             }
 
             $flows.Add([PSCustomObject]@{

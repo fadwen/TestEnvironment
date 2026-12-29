@@ -86,8 +86,7 @@ function New-AuthentikInvitation {
                 } else {
                     $message = ("Invitation '$name' is tied to flow '$($row.Flow)', which does not exist. " +
                         'Created for any flow.')
-                    $result.Errors.Add($message)
-                    Write-Warning $message
+                    Add-TestStepFailure -ErrorList $result.Errors -Message $message
                 }
             }
 

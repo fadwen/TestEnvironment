@@ -103,8 +103,7 @@ function New-AuthentikRole {
                 foreach ($key in @($row.Groups -split ';' | Where-Object { $_ })) {
                     if (-not $groupByKey.ContainsKey($key)) {
                         $message = "Role '$name' names group '$key', which does not exist. Skipped."
-                        $result.Errors.Add($message)
-                        Write-Warning $message
+                        Add-TestStepFailure -ErrorList $result.Errors -Message $message
                         continue
                     }
                     $group = $groupByKey[$key]

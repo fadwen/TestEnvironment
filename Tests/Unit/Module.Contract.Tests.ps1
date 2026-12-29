@@ -4127,6 +4127,64 @@ Contoso.Files\Get-Content -Path $eleven
         $offending | Should-BeCollection @()
     }
 
+    It 'says every failure that a seed step of <Provider> puts into its Errors' -ForEach @(
+        @{ Provider = 'Authentik'; Step = 13 }
+        @{ Provider = 'FreeIPA'; Step = 20 }
+        @{ Provider = 'Okta'; Step = 11 }
+    ) {
+        # As above. These steps write an error for what was refused, so an entry of their own is accepted
+        # when the error follows it.
+        $steps = @($script:ModuleSource | Where-Object {
+                $_.Path -match "^Providers.$Provider.Public.New-(?!.*(Environment|ServiceApp)\.ps1$)" })
+        $steps | Should-BeCollection -Count $Step
+
+        $offending = @(
+            foreach ($source in $steps) {
+                foreach ($line in Get-TestUnsaidFailure -Ast $source.Ast) { '{0}:{1}' -f $source.Path, $line }
+            }
+        )
+
+        $offending | Should-BeCollection @()
+    }
+
+    It 'accepts a failure that is said and refuses every other: <Source>' -ForEach @(
+        @{ Source = '$r.Errors.Add($m); Write-Error $m'; Refused = $false }
+        @{ Source = 'try { a } catch { $r.Errors.Add("a $b"); Write-Error "a $b" }'; Refused = $false }
+        @{ Source = '$say = { param($p) $r.Errors.Add($p); Write-Error $p }'; Refused = $false }
+        @{ Source = 'Add-TestStepFailure -ErrorList $r.Errors -Message $m'; Refused = $false }
+        @{ Source = '$r.Errors.Add($m)'; Refused = $true }
+        @{ Source = 'foreach ($i in $x) { $r.Errors.Add($m); continue; Write-Error $m }'; Refused = $true }
+        @{ Source = '$r.Errors.Add($m); Write-Error $other'; Refused = $true }
+        @{ Source = '$r.Errors.Add($m); Write-Warning $m'; Refused = $true }
+        @{ Source = '$r.Errors.Add($m); Write-Verbose $m'; Refused = $true }
+        @{ Source = '$r.Errors.AddRange($m); Write-Error $m'; Refused = $true }
+        @{ Source = 'if ($a) { $r.Errors.Add($m) }; Write-Error $m'; Refused = $true }
+        @{
+            Source = 'if ($a) { $r.Errors.Add($m) }; $e = $r.Errors.ToArray(); foreach ($i in $e) { Write-Error $i }'
+            Refused = $false
+        }
+        @{
+            Source = '$r.Errors.Add($m); $e = $r.Errors.ToArray(); if ($a) { foreach ($i in $e) { Write-Error $i } }'
+            Refused = $true
+        }
+        @{
+            Source = '$r.Errors.Add($m); if ($a) { $e = $r.Errors.ToArray(); foreach ($i in $e) { Write-Error $i } }'
+            Refused = $true
+        }
+        @{
+            Source = '$r.Errors.Add($m); $e = $o.Errors.ToArray(); foreach ($i in $e) { Write-Error $i }'
+            Refused = $true
+        }
+        @{
+            Source = '$r.Errors.Add($m); $e = $r.Errors.ToArray(); foreach ($i in $e) { Write-Verbose $i }'
+            Refused = $true
+        }
+    ) {
+        $ast = [System.Management.Automation.Language.Parser]::ParseInput($Source, [ref]$null, [ref]$null)
+
+        @(Get-TestUnsaidFailure -Ast $ast) | Should-BeCollection -Count ([int]$Refused)
+    }
+
     It 'takes the answer of a provider command that only reads in a try with a catch: <Command>' -ForEach @(
         @{ Command = 'Compare-TestEnvironment'; Call = 1 }
         @{ Command = 'Get-TestEnvironmentReport'; Call = 1 }

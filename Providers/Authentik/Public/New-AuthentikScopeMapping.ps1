@@ -104,8 +104,7 @@ function New-AuthentikScopeMapping {
                     if (-not $providerBySlug.ContainsKey($slug)) {
                         $message = ("Scope mapping '$name' names application '$slug', which does not exist or " +
                             'has no provider. Skipped.')
-                        $result.Errors.Add($message)
-                        Write-Warning $message
+                        Add-TestStepFailure -ErrorList $result.Errors -Message $message
                         continue
                     }
 
@@ -123,8 +122,7 @@ function New-AuthentikScopeMapping {
                     } catch {
                         $message = ("Scope mapping '$name' names application '$slug', whose provider is not " +
                             'OAuth2. Skipped.')
-                        $result.Errors.Add($message)
-                        Write-Warning $message
+                        Add-TestStepFailure -ErrorList $result.Errors -Message $message
                         continue
                     }
 

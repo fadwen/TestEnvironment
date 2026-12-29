@@ -22,7 +22,8 @@ through branches, loops, `try` and jumps, and finds each table it can hold there
 gives the sets of tables one call can get, so that each is judged on its own; the contract suite and
 `Providers\AD\SeedLookupScope.Tests.ps1` dot-source it, and a suite that needs to read a splatted
 table uses it rather than writing its own. `Get-TestUnguardedCall` finds the calls of a command that do
-not run under `-ErrorAction Stop` in a `try` with a `catch`. `Get-TestSeedStep` reads the steps of an
+not run under `-ErrorAction Stop` in a `try` with a `catch`, and `Get-TestUnsaidFailure` the entries that a
+step adds to the `Errors` of its result without saying them. `Get-TestSeedStep` reads the steps of an
 orchestrator, each with its name and the commands that it calls. `CsvField.ps1` finds the rows of a CSV file
 whose field count differs from the header's, which `Import-Csv` passes without a word:
 `Get-TestCsvFieldCountMismatch` emits each one, and `Get-TestCsvFieldCountReport` joins them into

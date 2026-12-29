@@ -415,6 +415,11 @@ All notable changes to this module are recorded here. Format follows
 
 ### Fixed
 
+- **`New-OktaLinkedObject` says that it skipped a malformed link.** An entry of `Links` that is not in the form
+  `primary>associated` was only in the `Errors` of the result, which leaves the command with `-PassThru`
+  alone. It is a warning now, like a link that names a user who does not exist. The data that ships with the
+  module has no such entry. (#515)
+
 - **`Test-TestEnvironment` checks who manages the groups and host groups on FreeIPA.** A member manager that
   was lost was not reported, and when a user who manages a host group was deleted, `Repair-TestEnvironment`
   put the user back and the host group stayed without its manager. The repair now runs the step that writes
