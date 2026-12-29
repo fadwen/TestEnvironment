@@ -30,6 +30,8 @@ function Test-EntraEnvironment {
         Guests are counted rather than named, because an invited guest's UPN is minted by Entra. Their
         memberships are judged for the guests that are found, and a guest is matched with its row by the
         key in the UPN. Memberships are judged on what is missing only: a dynamic group owns its own membership.
+        A group whose members cannot be read is not judged, for the guests in it either, and a warning gives
+        the reason. A check then fails for what the other groups lack, and is Unread when they lack nothing.
 
         Service principals, named locations, Conditional Access policies, administrative units,
         authentication strengths, directory roles and role eligibilities are counted and reported
@@ -269,7 +271,10 @@ function Test-EntraEnvironment {
 
         $expectedPairs = [System.Collections.Generic.List[string]]::new()
         $expectedGuestPairs = [System.Collections.Generic.List[string]]::new()
+        $unknownPairs = [System.Collections.Generic.List[string]]::new()
+        $unknownGuestPairs = [System.Collections.Generic.List[string]]::new()
         $requests = [System.Collections.Generic.List[object]]::new()
+        $pairsByGroup = [System.Collections.Generic.Dictionary[string, object]]::new([System.StringComparer]::Ordinal)
         foreach ($row in $groupRows) {
             if ($row.MembershipType -eq 'Dynamic') { continue }
             $memberKeys = @($row.Members -split ';' | Where-Object { $_ } | ForEach-Object { $_.Trim() })
@@ -278,15 +283,20 @@ function Test-EntraEnvironment {
             if ($memberKeys.Count + $memberGroupKeys.Count + $guestsOfGroup.Count -eq 0) { continue }
 
             $groupName = & $prefixed $row.DisplayName
-            foreach ($pair in $guestsOfGroup) { $expectedGuestPairs.Add(('{0} <- {1}' -f $groupName, $pair.Upn)) }
-            foreach ($key in $memberKeys) { $expectedPairs.Add(('{0} <- {1}' -f $groupName, (& $upnOf $key))) }
-            foreach ($key in $memberGroupKeys) {
-                $memberGroupName = if ($groupNameByKey.ContainsKey($key)) { $groupNameByKey[$key] } else { & $prefixed $key }
-                $expectedPairs.Add(('{0} <- {1}' -f $groupName, $memberGroupName))
-            }
+            $ofGuests = [string[]]@($guestsOfGroup | ForEach-Object { '{0} <- {1}' -f $groupName, $_.Upn })
+            $ofMembers = [string[]]@(
+                foreach ($key in $memberKeys) { '{0} <- {1}' -f $groupName, (& $upnOf $key) }
+                foreach ($key in $memberGroupKeys) {
+                    $memberGroupName = if ($groupNameByKey.ContainsKey($key)) { $groupNameByKey[$key] } else { & $prefixed $key }
+                    '{0} <- {1}' -f $groupName, $memberGroupName
+                }
+            )
+            $expectedGuestPairs.AddRange($ofGuests)
+            $expectedPairs.AddRange($ofMembers)
 
             $group = $groupByName[$groupName]
             if ($group) {
+                $pairsByGroup[$groupName] = @{ Guest = $ofGuests; Member = $ofMembers }
                 $requests.Add([PSCustomObject]@{
                         Reference = $groupName
                         Method = 'GET'
@@ -300,8 +310,10 @@ function Test-EntraEnvironment {
         if ($requests.Count -gt 0) {
             foreach ($result in (Invoke-EntraBatch -Request $requests.ToArray() -Connection $connection -Activity 'Reading memberships')) {
                 if (-not $result.Success) {
-                    Write-Warning ("The members of '$($result.Reference)' could not be read and are counted as " +
-                        "missing: $($result.Error)")
+                    $unknownPairs.AddRange($pairsByGroup[$result.Reference].Member)
+                    $unknownGuestPairs.AddRange($pairsByGroup[$result.Reference].Guest)
+                    Write-Warning ("Could not read the members of '$($result.Reference)', so they are not " +
+                        "judged: $($result.Error)")
                     continue
                 }
                 foreach ($member in @($result.Body.value)) {
@@ -318,12 +330,12 @@ function Test-EntraEnvironment {
                 }
             }
         }
-        $checkArgs = @{ Expected = $expectedPairs; Found = $foundPairs; IgnoreCase = $true; MissingOnly = $true }
-        $checks.Add((New-TestEnvironmentCheck -Name 'Group memberships' @checkArgs))
+        $checkArgs = @{ Expected = $expectedPairs; Found = $foundPairs; Unknown = $unknownPairs; IgnoreCase = $true }
+        $checks.Add((New-TestEnvironmentPartialCheck -Name 'Group memberships' @checkArgs))
         $checkArgs = @{
-            Expected = $expectedGuestPairs; Found = $foundGuestPairs; IgnoreCase = $true; MissingOnly = $true
+            Expected = $expectedGuestPairs; Found = $foundGuestPairs; Unknown = $unknownGuestPairs; IgnoreCase = $true
         }
-        $checks.Add((New-TestEnvironmentCheck -Name 'Guest memberships' @checkArgs))
+        $checks.Add((New-TestEnvironmentPartialCheck -Name 'Guest memberships' @checkArgs))
     }
 
     # --- Everything the licence decides, counted -------------------------------------------

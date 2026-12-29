@@ -534,7 +534,48 @@ Describe 'Test-EntraEnvironment' -Tag 'Unit', 'Public' {
             }
         }
 
-        It 'says why the members of a group could not be read, and counts them as missing' {
+        It 'does not judge a group whose members could not be read, and still names one another group lacks' {
+            InModuleScope TestEnvironment {
+                $nameOf = { param($id) ($script:Fixture.Groups | Where-Object { $_.id -eq $id }).displayName }
+                $script:RefusedGroup = & $nameOf 'g-dept-engineering'
+                $script:OtherGroup = & $nameOf 'g-dept-finance'
+                Mock Invoke-EntraBatch {
+                    foreach ($item in @($Request)) {
+                        $isRefused = $item.Reference -eq $script:RefusedGroup
+                        $null = $item.Url -match '^/groups/(.+?)/members'
+                        [PSCustomObject]@{
+                            Reference = $item.Reference; Success = -not $isRefused; Status = 200; Error = 'refused'
+                            Body = [PSCustomObject]@{ value = $script:MembersByGroupId[$matches[1]].ToArray() }
+                        }
+                    }
+                }
+                $quiet = @{ WarningVariable = 'warnings'; WarningAction = 'SilentlyContinue' }
+
+                $result = Test-EntraEnvironment -Quiet @quiet
+
+                # The group has a guest as well, so neither check has the whole answer.
+                foreach ($name in 'Group memberships', 'Guest memberships') {
+                    ($result.Checks | Where-Object { $_.Name -eq $name }).Kind | Should-Be 'Unread'
+                }
+                $result.Passed | Should-BeTrue
+                @($warnings) | Should-BeCollection -Count 1
+
+                $members = $script:MembersByGroupId['g-dept-finance']
+                $user = @($members | Where-Object { $_.id -like 'u-*' })[0]
+                $guest = @($members | Where-Object { $_.id -like 'guest-*' })[0]
+                $null = $members.Remove($user)
+                $null = $members.Remove($guest)
+
+                $result = Test-EntraEnvironment -Quiet @quiet
+
+                $check = $result.Checks | Where-Object { $_.Name -eq 'Group memberships' }
+                @($check.Missing) | Should-BeCollection @("$script:OtherGroup <- $($user.userPrincipalName)")
+                $check = $result.Checks | Where-Object { $_.Name -eq 'Guest memberships' }
+                @($check.Missing) | Should-BeCollection @("$script:OtherGroup <- $($guest.userPrincipalName)")
+            }
+        }
+
+        It 'says why the members of a group could not be read, and does not judge them' {
             InModuleScope TestEnvironment {
                 Mock Invoke-EntraBatch {
                     foreach ($item in @($Request)) {
@@ -548,9 +589,11 @@ Describe 'Test-EntraEnvironment' -Tag 'Unit', 'Public' {
                 $result = Test-EntraEnvironment -Quiet -WarningVariable warnings -WarningAction SilentlyContinue
 
                 @($warnings) | Should-BeCollection -Count $script:StaticGroups
-                "$($warnings[0])" | Should-BeLikeString 'The members of * counted as missing: *Last answer: HTTP 429'
+                "$($warnings[0])" | Should-BeLikeString 'Could not read the members of *, so they are not judged: *Last answer: HTTP 429'
                 $check = $result.Checks | Where-Object { $_.Name -eq 'Group memberships' }
-                @($check.Missing) | Should-BeCollection -Count $script:ExpectedPairs
+                $check.Kind | Should-Be 'Unread'
+                @($check.Missing) | Should-BeCollection -Count 0
+                $result.Passed | Should-BeTrue
             }
         }
 

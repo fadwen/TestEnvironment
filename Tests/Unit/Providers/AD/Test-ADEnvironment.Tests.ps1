@@ -450,7 +450,66 @@ Describe 'Test-ADEnvironment' -Tag 'Unit', 'Public' {
             }
         }
 
-        It 'fails the records, with a warning, when the DNS server does not answer' {
+        It 'does not judge the records of a zone that could not be read, and still names one gone from the other' {
+            InModuleScope TestEnvironment {
+                Mock Get-DnsServerResourceRecord -ParameterFilter { $ZoneName -eq '214.10.in-addr.arpa' } { throw 'refused' }
+                $quiet = @{ WarningVariable = 'warnings'; WarningAction = 'SilentlyContinue' }
+
+                $result = Test-ADEnvironment -SkipMembership -Quiet @quiet
+
+                ($result.Checks | Where-Object { $_.Name -eq 'DNS records' }).Kind | Should-Be 'Unread'
+                $result.Passed | Should-BeTrue
+                "$($warnings[0])" | Should-Be ("Could not read the records of the DNS zone '214.10.in-addr.arpa', " +
+                    'so they are not judged: refused')
+
+                $forward = $script:ServerRecords['zz-test-lab.contoso.com']
+                $count = $forward.Count
+                $gone = $forward | Where-Object {
+                    $_.HostName -eq 'vip' -and $_.RecordData.PSObject.Properties['IPv4Address'] -and
+                    $_.RecordData.IPv4Address -eq '10.214.0.31'
+                }
+                $null = $forward.Remove($gone)
+
+                $result = Test-ADEnvironment -SkipMembership -Quiet @quiet
+
+                $records = $result.Checks | Where-Object { $_.Name -eq 'DNS records' }
+                $records.Passed | Should-BeFalse
+                $records.Expected | Should-Be $count
+                @($records.Missing) | Should-BeCollection @('zz-test-lab.contoso.com: vip A 10.214.0.31')
+            }
+        }
+
+        It 'does not judge a group whose members could not be read, and still names one another group lacks' {
+            InModuleScope TestEnvironment {
+                # One that has a rule and is a parent as well, so its pairs come from two kinds of row.
+                $parents = @($script:GroupRows.MemberOfGroup | ForEach-Object { $_ -split ';' } | ForEach-Object { $_.Trim() })
+                $refused = @($script:RuleRows | Where-Object { $parents -contains $_.GroupName })[0].GroupName
+                $script:RefusedDn = "CN=ZZ-TEST-$refused,OU=Groups,OU=ZZ-TEST-TestData,DC=contoso,DC=com"
+                Mock Get-ADGroupMember -ParameterFilter { $Identity -eq $script:RefusedDn } { throw 'refused' }
+                $quiet = @{ WarningVariable = 'warnings'; WarningAction = 'SilentlyContinue' }
+
+                $result = Test-ADEnvironment -Quiet @quiet
+
+                ($result.Checks | Where-Object { $_.Name -eq 'Group memberships' }).Kind | Should-Be 'Unread'
+                $result.Passed | Should-BeTrue
+                @($warnings) | Should-BeCollection -Count 1
+                "$($warnings[0])" | Should-Be "Could not read the members of 'ZZ-TEST-$refused', so they are not judged: refused"
+
+                $other = @($script:RuleRows | Where-Object { $_.GroupName -ne $refused })[0].GroupName
+                $members = $script:MembersByDn["CN=ZZ-TEST-$other,OU=Groups,OU=ZZ-TEST-TestData,DC=contoso,DC=com"]
+                $dropped = $members[0].DistinguishedName
+                $members.RemoveAt(0)
+
+                $result = Test-ADEnvironment -Quiet @quiet
+
+                $check = $result.Checks | Where-Object { $_.Name -eq 'Group memberships' }
+                $check.Passed | Should-BeFalse
+                $check.Expected | Should-Be ($script:ExpectedPairs - $script:MembersByDn[$script:RefusedDn].Count)
+                @($check.Missing) | Should-BeCollection @("ZZ-TEST-$other <- $dropped")
+            }
+        }
+
+        It 'judges no record, with a warning for each zone, when the DNS server does not answer' {
             InModuleScope TestEnvironment {
                 Mock Get-DnsServerResourceRecord { throw 'The RPC server is unavailable.' }
 
@@ -458,9 +517,9 @@ Describe 'Test-ADEnvironment' -Tag 'Unit', 'Public' {
 
                 ($result.Checks | Where-Object { $_.Name -eq 'DNS zones' }).Passed | Should-BeTrue
                 $records = $result.Checks | Where-Object { $_.Name -eq 'DNS records' }
-                $records.Passed | Should-BeFalse
-                $records.Found | Should-Be 0
-                @($warnings | Where-Object { $_ -like '*RPC server is unavailable*counted as missing*' }) | Should-BeCollection -Count 2
+                $records.Kind | Should-Be 'Unread'
+                $records.Found | Should-BeNull
+                @($warnings | Where-Object { $_ -like '*not judged: The RPC server is unavailable*' }) | Should-BeCollection -Count 2
             }
         }
 

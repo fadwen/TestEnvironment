@@ -247,6 +247,34 @@ Describe 'Test-OktaEnvironment' -Tag 'Unit', 'Public' {
             }
         }
 
+        It 'does not judge a group whose members could not be read, and still names one another group lacks' {
+            InModuleScope TestEnvironment {
+                $refused, $other = @($script:MembersByGroupId.Keys |
+                        Where-Object { $script:MembersByGroupId[$_].Count -gt 0 } | Sort-Object)[0, 1]
+                $script:RefusedPath = "/api/v1/groups/$refused/users"
+                Mock Invoke-OktaRequest -ParameterFilter { $Path -eq $script:RefusedPath } { throw 'refused' }
+                $nameOf = { param($id) ($script:Groups | Where-Object { $_.id -eq $id }).profile.name }
+                $quiet = @{ WarningVariable = 'warnings'; WarningAction = 'SilentlyContinue' }
+
+                $result = Test-OktaEnvironment -Quiet @quiet
+
+                ($result.Checks | Where-Object { $_.Name -eq 'Group memberships' }).Kind | Should-Be 'Unread'
+                $result.Passed | Should-BeTrue
+                @($warnings) | Should-BeCollection -Count 1
+                "$($warnings[0])" |
+                    Should-Be "Could not read the members of '$(& $nameOf $refused)', so they are not judged: refused"
+
+                $dropped = $script:MembersByGroupId[$other][0].profile.login
+                $script:MembersByGroupId[$other].RemoveAt(0)
+
+                $result = Test-OktaEnvironment -Quiet @quiet
+
+                $check = $result.Checks | Where-Object { $_.Name -eq 'Group memberships' }
+                $check.Passed | Should-BeFalse
+                @($check.Missing) | Should-BeCollection @("$(& $nameOf $other) <- $dropped")
+            }
+        }
+
         It 'counts <Check> as missing when the object of that name is not proved to be the seed''s' -ForEach @(
             @{ Check = 'User types'; Listing = '/api/v1/meta/types/user'; Name = 'oktalabContractor' }
             @{ Check = 'Group rules'; Listing = '/api/v1/groups/rules'; Name = 'OKTALAB-Rule-Contractors' }
