@@ -61,7 +61,8 @@ Describe 'Get-OktaSchemaPath' -Tag 'Unit', 'Private', 'Safety' {
             InModuleScope TestEnvironment {
                 $script:LiveType.description = 'Our contractors'
                 { Get-OktaSchemaPath -UserTypeKey Contractor } |
-                    Should-Throw -ExceptionMessage "*No user type 'zztestContractor' is proved*"
+                    Should-Throw -FullyQualifiedErrorId 'OktaUserTypeNotSeeded*' -ExceptionMessage (
+                    "*No user type 'zztestContractor' is proved*")
             }
         }
     }

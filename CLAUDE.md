@@ -602,17 +602,21 @@ goes into the `Errors` of the result and into a warning or an error, because `Er
 `-PassThru`. The steps of OneLogin and PingOne keep every failure through `Add-TestStepFailure` in `Core/`,
 which does both, and a contract test refuses an entry added to the list by itself. It warns of nothing while
 `Invoke-TestSeedStep` runs the step, because the seed prints each error of a step and writes it as an error.
-Two contract tests hold every seed step of the providers that use
-requests: each listing has both the `try` and the `Stop`, and each request is in a `try`. AD has no such
-test. `Providers\RefusedRead.Tests.ps1` runs each step with every read it makes refused in turn, and
-`Entra\RefusedListing.Tests.ps1` does the same for a listing of each type, both in a runspace, because
-Pester runs a test inside a `try`.
+Two contract tests hold every seed step and the teardown of the providers that use requests: each listing has
+both the `try` and the `Stop`, of which a teardown needs only the `try`, and each request is in a `try`. AD
+has no such test. `Providers\RefusedRead.Tests.ps1` runs each step, and the teardown, with every read it
+makes refused in turn, and `Entra\RefusedListing.Tests.ps1` does the same for a listing of each type, both in
+a runspace, because Pester runs a test inside a `try`.
 
 A provider's verifier and report read without a `try` of their own where nothing can be said without the
 answer. The `try` that ends them is in the dispatcher: `Test-TestEnvironment`,
 `Get-TestEnvironmentReport`, the first read of `Repair-TestEnvironment`, and `Compare-TestEnvironment`. It
-looks like one that does nothing, because its `catch` only passes the error on. The teardowns of OneLogin
-and PingOne still list without one (#495).
+looks like one that does nothing, because its `catch` only passes the error on.
+
+A teardown lists each type in a `try` of its own, goes on with the types it could read, and names the
+refusal in its result and in a warning or an error. What depends on the refused type is left too: on OneLogin
+what is proved by it, and what proves that, as with `-Keep`; on PingOne the populations and the attributes,
+when the users could not be listed.
 
 A vault is looked up by name only through `Get-TestSecretVault`. Five lookups that silenced the
 error themselves read a failed one as no vault, and then registered a second vault or told a

@@ -415,6 +415,14 @@ All notable changes to this module are recorded here. Format follows
 
 ### Fixed
 
+- **A teardown of OneLogin or PingOne says what it could not list.** For a caller with `-ErrorAction
+  SilentlyContinue`, a refused listing read as an empty account: the teardown reported nothing removed and no
+  error, and the seed stayed. Without it, the first refusal ended the command, on PingOne after some types
+  were already deleted, and `-PassThru` gave no result. Each refused listing is now named in `Errors` and in
+  a warning, and the teardown goes on. OneLogin leaves what the refused type proves as well, and PingOne the
+  populations and attributes when the users could not be listed. An Okta teardown also names a refused
+  listing of the user types when it removes the attributes, where it took the type for gone. (#495)
+
 - **A OneLogin or PingOne seed step says what it could not do also without `-PassThru`.** Many refusals, such
   as a scope, a role grant, a group membership or a manager that the service did not take, went into the
   `Errors` of the result alone, and the result is written only with `-PassThru`. A person who ran one step saw

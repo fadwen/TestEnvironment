@@ -44,6 +44,11 @@ function Remove-OneLoginEnvironment {
         by, read from the provider's proof dependency table, so nothing is left behind that the next
         teardown could not claim. What that adds is said.
 
+        A listing that OneLogin refused is not one that found nothing. The type is left, and so is each
+        type that would have been proved by it. All of them count as kept, so what their proof needs
+        stays too and the next teardown can claim them. The rest is removed. Errors and a warning name
+        what was not listed.
+
         The confirmation is asked once, for the whole run, in the body of the function, and not in
         a begin{} block: a return inside begin{} ends that block and nothing else, so a refusal
         there would not stop the deletion. A session that cannot answer the prompt is refused too,
@@ -164,46 +169,24 @@ function Remove-OneLoginEnvironment {
 
     Write-TestMessage -Message ('OneLogin Test Environment Teardown ({0}.onelogin.com)' -f $connection.Subdomain) -Type Header
 
-    # Keeping a type keeps everything its proof reads, transitively.
+    # Keeping a type keeps everything its proof reads, transitively. Returns what that adds.
     $kept = [System.Collections.Generic.HashSet[string]]::new()
-    $pending = [System.Collections.Generic.Queue[string]]::new()
-    foreach ($type in $Keep) { $pending.Enqueue($type) }
-    while ($pending.Count -gt 0) {
-        $type = $pending.Dequeue()
-        if (-not $kept.Add($type)) { continue }
-        foreach ($dependency in @($script:OneLoginProofDependency[$type])) { if ($dependency) { $pending.Enqueue($dependency) } }
+    $keepWithProof = {
+        param([string[]]$Name)
+        $pending = [System.Collections.Generic.Queue[string]]::new()
+        foreach ($type in $Name) { $pending.Enqueue($type) }
+        while ($pending.Count -gt 0) {
+            $type = $pending.Dequeue()
+            if (-not $kept.Add($type)) { continue }
+            if ($Name -notcontains $type) { $type }
+            foreach ($dependency in @($script:OneLoginProofDependency[$type])) {
+                if ($dependency) { $pending.Enqueue($dependency) }
+            }
+        }
     }
-    $implied = @($kept | Where-Object { $Keep -notcontains $_ } | Sort-Object)
+    $implied = @(& $keepWithProof $Keep | Sort-Object)
     if ($implied.Count -gt 0) {
         $errors.Add(('Also kept, because what -Keep keeps is proved by them and without them no later teardown could claim it: {0}.' -f ($implied -join ', ')))
-    }
-
-    # Everything proved first, while every proof still stands.
-    $users = @(Get-OneLoginSeededObject -Type Users -Connection $connection)
-    $apps = @(Get-OneLoginSeededObject -Type Apps -Connection $connection)
-    $userIds = @($users | ForEach-Object { [string]$_.id })
-    $appIds = @($apps | ForEach-Object { [string]$_.id })
-    $roles = @(Get-OneLoginSeededObject -Type Roles -OwnedUserId $userIds -OwnedAppId $appIds -Connection $connection)
-    $roleIds = @($roles | ForEach-Object { [string]$_.id })
-    $groups = @(Get-OneLoginSeededObject -Type Groups -OwnedUserId $userIds -Connection $connection)
-    $groupIds = @($groups | ForEach-Object { [string]$_.id })
-    $owned = @{ OwnedUserId = $userIds; OwnedAppId = $appIds; OwnedRoleId = $roleIds; OwnedGroupId = $groupIds; Connection = $connection }
-    $found = [ordered]@{
-        SelfRegistration = @(Get-OneLoginSeededObject -Type SelfRegistration -Connection $connection)
-        Hooks = @(Get-OneLoginSeededObject -Type Hooks @owned)
-        Mappings = @(Get-OneLoginSeededObject -Type Mappings @owned)
-        AppRules = @(Get-OneLoginSeededObject -Type AppRules @owned)
-        ApiAuthorizations = @(Get-OneLoginSeededObject -Type ApiAuthorizations -Connection $connection)
-        Roles = $roles
-        Groups = $groups
-        Policies = @(Get-OneLoginSeededObject -Type Policies @owned)
-        Apps = $apps
-        Users = $users
-        Attributes = @(Get-OneLoginSeededObject -Type Attributes -Connection $connection)
-    }
-
-    foreach ($type in 'SelfRegistration', 'Hooks', 'Mappings', 'AppRules', 'ApiAuthorizations', 'Roles', 'Groups', 'Policies', 'Apps') {
-        foreach ($refused in @(Get-OneLoginSeededObject -Type $type -Unproven @owned)) { $leftAlone.Add($refused) }
     }
 
     $noun = @{
@@ -211,6 +194,64 @@ function Remove-OneLoginEnvironment {
         ApiAuthorizations = 'API authorization server'; Roles = 'role'; Groups = 'group'; Policies = 'user policy'; Apps = 'app'
         Users = 'user'; Attributes = 'custom user field'
     }
+
+    # Everything proved first, while every proof still stands, and each type after the ones it is proved
+    # by. The parameter each of those hands its ids over with is named here.
+    $ownedParameter = @{
+        Users = 'OwnedUserId'; Apps = 'OwnedAppId'; Roles = 'OwnedRoleId'; Groups = 'OwnedGroupId'
+    }
+    $found = @{}
+    $owned = @{ Connection = $connection }
+    $notListed = [System.Collections.Generic.List[string]]::new()
+    foreach ($type in 'Attributes', 'Users', 'Apps', 'Roles', 'Groups', 'Policies', 'Hooks', 'Mappings',
+        'AppRules', 'ApiAuthorizations', 'SelfRegistration') {
+        $found[$type] = @()
+        # Against an empty list in place of one that was refused, everything the seed made would be
+        # somebody else's. The proof of a user reads the field itself, so a refused list of the fields is
+        # not among these.
+        $missingProof = @($script:OneLoginProofDependency[$type] |
+                Where-Object { $ownedParameter.ContainsKey($_) -and $notListed -contains $_ })
+        if ($missingProof.Count -gt 0) {
+            $notListed.Add($type)
+            $message = ("Could not tell which $($noun[$type]) objects are seeded, so none was removed: they are " +
+                "proved by what was not listed ($($missingProof -join ', ')).")
+            Add-TestStepFailure -ErrorList $errors -Message $message
+            continue
+        }
+        try {
+            $found[$type] = @(Get-OneLoginSeededObject -Type $type @owned -ErrorAction Stop)
+        } catch {
+            $notListed.Add($type)
+            $message = ("Could not list the seeded $($noun[$type]) objects, so none was removed: " +
+                $_.Exception.Message)
+            Add-TestStepFailure -ErrorList $errors -Message $message
+            continue
+        }
+        if ($ownedParameter.ContainsKey($type)) {
+            $owned[$ownedParameter[$type]] = @($found[$type] | ForEach-Object { [string]$_.id })
+        }
+    }
+    $implied = @(& $keepWithProof $notListed.ToArray() | Sort-Object)
+    if ($implied.Count -gt 0) {
+        $message = ('Also left, because what was not listed is proved by them and without them no later ' +
+            "teardown could claim it: $($implied -join ', ').")
+        Add-TestStepFailure -ErrorList $errors -Message $message
+    }
+
+    foreach ($type in 'SelfRegistration', 'Hooks', 'Mappings', 'AppRules', 'ApiAuthorizations', 'Roles',
+        'Groups', 'Policies', 'Apps') {
+        if ($notListed -contains $type) { continue }
+        try {
+            $unproven = @(Get-OneLoginSeededObject -Type $type -Unproven @owned -ErrorAction Stop)
+        } catch {
+            $message = ("Could not list the $($noun[$type]) objects that carry the prefix and are not seeded: " +
+                $_.Exception.Message)
+            Add-TestStepFailure -ErrorList $errors -Message $message
+            continue
+        }
+        foreach ($refused in $unproven) { $leftAlone.Add($refused) }
+    }
+
     $pathOf = {
         param([string]$Type, $Object)
         switch ($Type) {

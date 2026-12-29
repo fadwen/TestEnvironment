@@ -23,6 +23,10 @@ function Remove-PingOneEnvironment {
         6. Attributes     - last, because PingOne refuses to delete a custom attribute while
                             any user still holds a value in it.
 
+        A listing that PingOne refused is not one that found nothing. None of that type is removed,
+        Errors and a warning say so, and the other types are still removed. When it is the listing of the
+        users, the populations and the attributes are left as well.
+
         The confirmation is asked once, for the whole run, in the body of the function, and not in
         a begin{} block: a return inside begin{} ends that block and nothing else, so a refusal
         there would not stop the deletion. A refusal here stops the function. A session that
@@ -158,10 +162,26 @@ function Remove-PingOneEnvironment {
         }
     }
 
+    # The types whose listing was refused. What is left of them is not known.
+    $notListed = [System.Collections.Generic.List[string]]::new()
+    $listSeeded = {
+        param([string]$Type)
+        try {
+            $seeded = @(Get-PingOneSeededObject -Type $Type -Connection $connection -ErrorAction Stop)
+        } catch {
+            $notListed.Add($Type)
+            $message = ("Could not list the seeded $($Type.ToLowerInvariant()), so none was removed: " +
+                $_.Exception.Message)
+            Add-TestStepFailure -ErrorList $errors -Message $message
+            return
+        }
+        $seeded
+    }
+
     # --- 1. Applications -------------------------------------------------------------------
     if ($Keep -notcontains 'Applications') {
         Write-TestInformation 'Removing applications'
-        foreach ($application in (Get-PingOneSeededObject -Type Applications -Connection $connection)) {
+        foreach ($application in (& $listSeeded 'Applications')) {
             & $delete 'Applications' "applications/$($application.id)" $application.name
         }
     }
@@ -169,7 +189,7 @@ function Remove-PingOneEnvironment {
     # --- 2. Resources ----------------------------------------------------------------------
     if ($Keep -notcontains 'Resources') {
         Write-TestInformation 'Removing resources'
-        foreach ($resource in (Get-PingOneSeededObject -Type Resources -Connection $connection)) {
+        foreach ($resource in (& $listSeeded 'Resources')) {
             & $delete 'Resources' "resources/$($resource.id)" $resource.name
         }
     }
@@ -177,7 +197,7 @@ function Remove-PingOneEnvironment {
     # --- 3. Users --------------------------------------------------------------------------
     if ($Keep -notcontains 'Users') {
         Write-TestInformation 'Removing users'
-        foreach ($user in (Get-PingOneSeededObject -Type Users -Connection $connection)) {
+        foreach ($user in (& $listSeeded 'Users')) {
             & $delete 'Users' "users/$($user.id)" $user.username
         }
     }
@@ -185,7 +205,7 @@ function Remove-PingOneEnvironment {
     # --- 4. Groups -------------------------------------------------------------------------
     if ($Keep -notcontains 'Groups') {
         Write-TestInformation 'Removing groups'
-        foreach ($group in (Get-PingOneSeededObject -Type Groups -Connection $connection)) {
+        foreach ($group in (& $listSeeded 'Groups')) {
             & $delete 'Groups' "groups/$($group.id)" $group.name
         }
     }
@@ -197,9 +217,13 @@ function Remove-PingOneEnvironment {
         if ($Keep -contains 'Users') {
             $errors.Add(('Populations were not removed: -Keep Users leaves them holding people, ' +
                     'and PingOne only deletes an empty population.'))
+        } elseif ($notListed -contains 'Users') {
+            $message = ('Populations were not removed: the users in them could not be listed, and PingOne ' +
+                'only deletes an empty population.')
+            Add-TestStepFailure -ErrorList $errors -Message $message
         } else {
             Write-TestInformation 'Removing populations'
-            foreach ($population in (Get-PingOneSeededObject -Type Populations -Connection $connection)) {
+            foreach ($population in (& $listSeeded 'Populations')) {
                 & $delete 'Populations' "populations/$($population.id)" $population.name
             }
         }
@@ -210,9 +234,13 @@ function Remove-PingOneEnvironment {
     if ($Keep -notcontains 'Attributes') {
         if ($Keep -contains 'Users') {
             $errors.Add('Custom attributes were not removed: -Keep Users leaves people holding values in them.')
+        } elseif ($notListed -contains 'Users') {
+            $message = ('Custom attributes were not removed: the users who hold values in them could not be ' +
+                'listed.')
+            Add-TestStepFailure -ErrorList $errors -Message $message
         } else {
             Write-TestInformation 'Removing custom attributes'
-            foreach ($attribute in (Get-PingOneSeededObject -Type Attributes -Connection $connection)) {
+            foreach ($attribute in (& $listSeeded 'Attributes')) {
                 & $delete 'Attributes' "schemas/$($attribute.SchemaId)/attributes/$($attribute.id)" $attribute.name
             }
         }

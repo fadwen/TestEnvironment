@@ -4012,7 +4012,7 @@ Contoso.Files\Get-Content -Path $eleven
         $found | Should-BeCollection -Count ([int]$Refused)
     }
 
-    It 'ends a seed step of <Provider> whose listing of what exists was refused' -ForEach @(
+    It 'guards the listing of what exists in each seed step and the teardown of <Provider>' -ForEach @(
         @{ Provider = 'Authentik'; Listing = @('Get-AuthentikSeededObject'); Step = 13 }
         @{ Provider = 'Entra'; Listing = @('Get-EntraSeededObject'); Step = 13 }
         @{ Provider = 'FreeIPA'; Listing = @('Get-FreeIPASeededObject'); Step = 18 }
@@ -4026,9 +4026,10 @@ Contoso.Files\Get-Content -Path $eleven
         @{ Provider = 'PingOne'; Listing = @('Get-PingOneSeededObject'); Step = 0 }
     ) {
         # A step that takes a refused listing for an empty service creates everything again where a name may
-        # be used twice, and is refused object by object, or refers to nothing, where it may not.
+        # be used twice, and is refused object by object, or refers to nothing, where it may not. A teardown
+        # that does reports that nothing was left.
         $steps = @($script:ModuleSource | Where-Object {
-                $_.Path -match "^Providers.$Provider.(Public.(New|Set|Update)|Private.Add)-" })
+                $_.Path -match "^Providers.$Provider.(Public.(New|Set|Update|Remove)|Private.Add)-" })
         $listingSteps = @($steps | Where-Object {
                 $text = $_.Ast.Extent.Text
                 @($Listing | Where-Object { $text.Contains($_) }).Count -gt 0
@@ -4037,8 +4038,11 @@ Contoso.Files\Get-Content -Path $eleven
 
         $offending = @(
             foreach ($source in $steps) {
+                # The listing functions raise a failure as a terminating error, so the try is what counts.
+                # Four of the teardowns call them without a preference.
+                $guard = @{ Ast = $source.Ast; AnyPreference = $source.Path -match '.Public.Remove-' }
                 foreach ($name in $Listing) {
-                    foreach ($line in Get-TestUnguardedCall -Ast $source.Ast -Name $name) {
+                    foreach ($line in Get-TestUnguardedCall @guard -Name $name) {
                         '{0}:{1}' -f $source.Path, $line
                     }
                 }
@@ -4048,7 +4052,7 @@ Contoso.Files\Get-Content -Path $eleven
         $offending | Should-BeCollection @()
     }
 
-    It 'sends every request of a seed step of <Provider> in a try with a catch' -ForEach @(
+    It 'sends every request of a seed step and the teardown of <Provider> in a try with a catch' -ForEach @(
         # Add-FreeIPAMember, which has no try of its own, is a request to the steps that call it.
         @{ Provider = 'Authentik'; Step = 13 }
         @{ Provider = 'Entra'; Step = 10 }
@@ -4062,7 +4066,7 @@ Contoso.Files\Get-Content -Path $eleven
         # for nothing there.
         $request = "Invoke-${Provider}Request"
         $steps = @($script:ModuleSource | Where-Object {
-                $_.Path -match "^Providers.$Provider.(Public.(New|Set|Update)|Private.Add)-" -and
+                $_.Path -match "^Providers.$Provider.(Public.(New|Set|Update|Remove)|Private.Add)-" -and
                 $_.Path -notmatch 'Add-FreeIPAMember' })
         @($steps | Where-Object { $_.Ast.Extent.Text.Contains($request) }).Count |
             Should-BeGreaterThanOrEqual $Step

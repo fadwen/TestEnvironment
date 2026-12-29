@@ -150,6 +150,10 @@ every object it would have.
 empty population and an unreferenced attribute. Running teardown again on an already-clean
 environment removes nothing and reports no error.
 
+A listing that PingOne refuses is not taken for an empty one: none of that type is removed, a warning and
+the `Errors` of the result name it, and the other types still go. When the users could not be listed,
+the populations and the attributes are left as well. Run the teardown again to finish.
+
 ## 📊 Test data inventory
 
 ### Users (319 = 19 core + 300 bulk)

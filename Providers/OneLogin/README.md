@@ -143,6 +143,11 @@ type is proved by, and says so: keeping people keeps the field that proves them,
 their people and apps, keeping policies keeps their groups, and keeping mappings or the hook keeps
 the roles they name.
 
+A listing that OneLogin refuses is not taken for an empty one. That type is left, and so is every type
+that would have been proved by it, with what their own proof needs, as if `-Keep` had named them. The rest
+is removed, and a warning and the `Errors` of the result name what was not listed. Run the teardown
+again to finish.
+
 ## 🚫 What it never does, and has no parameter for
 
 - **No mapping is created without the seed-tag condition, with match all.** An enabled mapping acts

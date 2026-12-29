@@ -27,7 +27,7 @@ AfterAll {
     # so that the file the shuffle runs next does not meet them.
     InModuleScope TestEnvironment {
         Remove-Variable -Scope Script -ErrorAction SilentlyContinue -Name @(
-            'ConfirmSeen', 'Events'
+            'ConfirmSeen', 'Events', 'RefusedType'
         )
     }
 }
@@ -215,6 +215,134 @@ Describe 'Remove-OneLoginEnvironment' -Tag 'Unit', 'Public', 'Destructive', 'Saf
     }
 
     Context 'Error Handling' {
+
+        Context 'A listing that OneLogin refused' {
+
+            It 'leaves <Refused>, what they prove and what proves them, and removes the rest' -ForEach @(
+                @{
+                    Refused = 'Attributes'
+                    Left = @()
+                    Deleted = 'self', 'hook', 'mapping', 'api', 'role', 'group', 'policy', 'app', 'user'
+                }
+                @{
+                    Refused = 'Users'
+                    Left = 'Roles', 'Groups', 'Policies', 'Hooks', 'Mappings', 'AppRules'
+                    Deleted = 'api', 'self'
+                }
+                @{
+                    Refused = 'Apps'
+                    Left = 'Roles', 'Hooks', 'Mappings', 'AppRules'
+                    Deleted = 'api', 'self', 'group', 'policy'
+                }
+                @{
+                    Refused = 'Roles'
+                    Left = 'Hooks', 'Mappings', 'AppRules'
+                    Deleted = 'api', 'self', 'group', 'policy'
+                }
+                @{
+                    Refused = 'Groups'
+                    Left = @('Policies')
+                    Deleted = 'api', 'self', 'hook', 'mapping', 'role', 'app'
+                }
+                @{
+                    Refused = 'Policies'
+                    Left = @()
+                    Deleted = 'api', 'self', 'hook', 'mapping', 'role', 'app'
+                }
+                @{
+                    Refused = 'Hooks'
+                    Left = @()
+                    Deleted = 'api', 'self', 'mapping', 'rule', 'group', 'policy'
+                }
+                @{
+                    Refused = 'Mappings'
+                    Left = @()
+                    Deleted = 'api', 'self', 'hook', 'rule', 'group', 'policy'
+                }
+                @{
+                    Refused = 'AppRules'
+                    Left = @()
+                    Deleted = 'api', 'self', 'hook', 'mapping', 'group', 'policy'
+                }
+                @{
+                    Refused = 'ApiAuthorizations'
+                    Left = @()
+                    Deleted = 'self', 'hook', 'mapping', 'role', 'group', 'policy', 'app', 'user', 'field'
+                }
+                @{
+                    Refused = 'SelfRegistration'
+                    Left = @()
+                    Deleted = 'api', 'hook', 'mapping', 'role', 'group', 'policy', 'app', 'user', 'field'
+                }
+            ) {
+                $case = @{ Refused = $Refused; Left = $Left; Deleted = $Deleted }
+                InModuleScope TestEnvironment -Parameters $case {
+                    param($Refused, $Left, $Deleted)
+                    $script:RefusedType = $Refused
+                    Mock Get-OneLoginSeededObject -ParameterFilter { $Type -eq $script:RefusedType } {
+                        throw 'OneLogin refused the listing: HTTP 503'
+                    }
+                    $pathOf = @{
+                        self = 'self_registration_profiles/8'
+                        hook = 'hooks/h1'
+                        mapping = 'mappings/3'
+                        rule = 'apps/50/rules/6'
+                        api = 'api_authorizations/7'
+                        role = 'roles/1'
+                        group = 'groups/2'
+                        policy = 'policies/5'
+                        app = 'apps/50'
+                        user = 'users/10'
+                        field = 'users/custom_attributes/4'
+                    }
+
+                    $quiet = @{ WarningVariable = 'warned'; WarningAction = 'SilentlyContinue' }
+                    $result = Remove-OneLoginEnvironment -Force -PassThru -ErrorAction Continue @quiet
+
+                    $gone = @($script:Events | Where-Object { $_.StartsWith('delete ') } |
+                            ForEach-Object { $_.Substring(7) })
+                    $gone | Should-BeCollection @($Deleted | ForEach-Object { $pathOf[$_] }) -IgnoreOrder
+                    $result.TotalRemoved | Should-Be $Deleted.Count
+                    @($result.Errors | Where-Object { $_ -like 'Could not list the seeded*HTTP 503' }) |
+                        Should-BeCollection -Count 1
+                    @($result.Errors | Where-Object { $_ -like 'Could not tell which*' }) |
+                        Should-BeCollection -Count @($Left).Count
+                    @($warned | ForEach-Object { "$_" }) | Should-BeCollection @($result.Errors)
+                    # Nothing is judged against a list that was refused, not even to name it as left alone.
+                    foreach ($leftType in $Left) {
+                        Should-NotInvoke Get-OneLoginSeededObject -ParameterFilter { $Type -eq $leftType }
+                    }
+                }
+            }
+
+            It 'says so when it cannot tell what else carries the prefix, and removes everything all the same' {
+                InModuleScope TestEnvironment {
+                    Mock Get-OneLoginSeededObject -ParameterFilter { $Unproven -and $Type -eq 'Roles' } {
+                        throw 'OneLogin refused the listing: HTTP 503'
+                    }
+
+                    $quiet = @{ WarningVariable = 'warned'; WarningAction = 'SilentlyContinue' }
+                    $result = Remove-OneLoginEnvironment -Force -PassThru -ErrorAction Continue @quiet
+
+                    $result.TotalRemoved | Should-Be 10
+                    $result.Errors | Should-BeCollection -Count 1
+                    $result.Errors[0] | Should-BeLikeString 'Could not list the role objects*not seeded*HTTP 503'
+                    @($warned) | Should-BeCollection -Count 1
+                }
+            }
+
+            It 'reads and removes no saved app secret when the apps could not be listed' {
+                InModuleScope TestEnvironment {
+                    Mock Get-OneLoginSeededObject -ParameterFilter { $Type -eq 'Apps' } { throw 'HTTP 503' }
+                    Mock Remove-OneLoginAppSecret { $true }
+
+                    $null = Remove-OneLoginEnvironment -Force -PassThru -WarningAction SilentlyContinue
+
+                    Should-NotInvoke Get-OneLoginAppSecretRecord
+                    Should-NotInvoke Remove-OneLoginAppSecret
+                }
+            }
+        }
 
         Context 'Keep keeps what the kept type is proved by' {
 
