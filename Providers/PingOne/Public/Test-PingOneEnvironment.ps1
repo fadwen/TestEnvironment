@@ -7,7 +7,8 @@ function Test-PingOneEnvironment {
         owns in the connected environment, the same way teardown finds them, and compares them with
         the seed files: every seeded name should be present, nothing the module owns should be
         there that the data does not describe, every user's given and family name should match the
-        data by codepoint, and every group a user row lists should hold that user.
+        data by codepoint, every group a user row lists should hold that user, and every group should
+        be in the parent that its row names.
 
         Names are compared ordinally, not with -eq, because a decomposed and a precomposed name are
         equal to -eq and different on the wire; a name that came back mangled is the fault this
@@ -16,9 +17,12 @@ function Test-PingOneEnvironment {
 
         Memberships are read one user at a time, for the users the data puts in a group, and are
         judged on what is missing only: a dynamic group's filter and a nested group add members
-        the data never lists, and that is not a fault.
+        the data never lists, and that is not a fault. The nesting is read one nested group at a time.
+        When one of those reads fails the nesting has a check of the kind Unread, with a warning that
+        gives the reason, and takes no part in the verdict.
     .PARAMETER SkipMembership
-        Do not read group memberships, which costs one call per seeded user that has any
+        Do not read group memberships, which costs one call per seeded user that has any, or the nesting
+        of the groups
     .PARAMETER Quiet
         Return the result without writing to the console
     .INPUTS
@@ -159,6 +163,44 @@ function Test-PingOneEnvironment {
         }
         $pairs = @{ Expected = $expectedPairs; Found = $foundPairs; IgnoreCase = $true; MissingOnly = $true }
         $checks.Add((New-TestEnvironmentCheck -Name 'Group memberships' @pairs))
+
+        # Nesting, read from each child that is there. PingOne also names the groups that a parent is in,
+        # as INDIRECT, and one of those does not stand for a link that was removed.
+        $nestedRows = @($groupRows | Where-Object { $_.Parent })
+        $groupByName = [System.Collections.Generic.Dictionary[string, object]]::new([StringComparer]::Ordinal)
+        foreach ($group in $groups) { $groupByName[[string]$group.name] = $group }
+        $foundPairs = [System.Collections.Generic.List[string]]::new()
+        $isRead = $true
+        foreach ($row in $nestedRows) {
+            $childName = $groupNameByKey[$row.Key]
+            $child = $null
+            if (-not $groupByName.TryGetValue($childName, [ref]$child)) { continue }
+            try {
+                foreach ($parent in @(Invoke-PingOneRequest @listing -Path "groups/$($child.id)/memberOfGroups")) {
+                    if ($null -eq $parent) { continue }
+                    $kind = $parent.PSObject.Properties['type']
+                    if ($null -ne $kind -and $kind.Value -eq 'INDIRECT') { continue }
+                    $parentName = $groupNameById[[string]$parent.id]
+                    if ($parentName) { $foundPairs.Add(('{0} <- {1}' -f $parentName, $childName)) }
+                }
+            } catch {
+                $isRead = $false
+                Write-Warning ("Could not read the parents of group '$childName', so the nesting is not " +
+                    "judged: $(Get-TestErrorMessage -ErrorRecord $_)")
+            }
+        }
+        if ($isRead) {
+            $pairs = @{
+                Expected = @($nestedRows | ForEach-Object {
+                        '{0} <- {1}' -f $groupNameByKey[$_.Parent], $groupNameByKey[$_.Key]
+                    })
+                Found = $foundPairs
+                MissingOnly = $true
+            }
+            $checks.Add((New-TestEnvironmentCheck -Name 'Group nesting' @pairs))
+        } else {
+            $checks.Add((New-TestEnvironmentCheck -Name 'Group nesting' -Unread))
+        }
     }
 
     $verification = @{

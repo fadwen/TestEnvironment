@@ -16,13 +16,15 @@ $script:AuthentikReportSections = @(
 )
 
 # Which seed step owns each check Test-AuthentikEnvironment judges, for Repair-TestEnvironment.
-# Memberships live on the users step, which sets a user's groups when it creates or updates them.
+# Memberships live on the users step, which sets a user's groups when it creates or updates them. The
+# nesting is written by the step that creates the groups.
 $script:AuthentikRepairStep = @{
     Step = @{
         'Users' = 'Users'
         'User names' = 'Users'
         'User managers' = 'Users'
         'Groups' = 'Groups'
+        'Group nesting' = 'Groups'
         'Group memberships' = 'Users'
         'Applications' = 'Applications'
     }

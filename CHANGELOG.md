@@ -415,6 +415,10 @@ All notable changes to this module are recorded here. Format follows
 
 ### Fixed
 
+- **`Test-TestEnvironment` checks the nesting of the groups on Authentik and PingOne.** A group that lost its
+  parent went unnoticed there, while Active Directory, Entra and FreeIPA were checked already.
+  `Repair-TestEnvironment` runs the group step for it, which nests the group again. (#489)
+
 - **A teardown of OneLogin or PingOne says what it could not list.** For a caller with `-ErrorAction
   SilentlyContinue`, a refused listing read as an empty account: the teardown reported nothing removed and no
   error, and the seed stayed. Without it, the first refusal ended the command, on PingOne after some types

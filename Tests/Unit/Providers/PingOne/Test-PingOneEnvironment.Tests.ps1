@@ -31,7 +31,8 @@ AfterAll {
     # so that the file the shuffle runs next does not meet them.
     InModuleScope TestEnvironment {
         Remove-Variable -Scope Script -ErrorAction SilentlyContinue -Name @(
-            'ExpectedPairs', 'Fixture', 'MembershipsByUserId', 'UserRows', 'UsersWithGroups'
+            'ExpectedPairs', 'Fixture', 'MembershipsByUserId', 'NestedCount', 'ParentsByGroupId', 'UserRows',
+            'UsersWithGroups'
         )
     }
 }
@@ -80,6 +81,18 @@ Describe 'Test-PingOneEnvironment' -Tag 'Unit', 'Public' {
                         [PSCustomObject]@{ id = "g-$_"; name = $groupNameByKey[$_]; type = 'DIRECT' }
                     })
             }
+            # A group names its direct parent and, as INDIRECT, the parents of that one.
+            $script:ParentsByGroupId = @{}
+            foreach ($row in $groupRows) {
+                $parents = [System.Collections.Generic.List[object]]::new()
+                $type = 'DIRECT'
+                for ($key = $row.Parent; $key; $type = 'INDIRECT') {
+                    $parents.Add([PSCustomObject]@{ id = "g-$key"; type = $type })
+                    $key = ($groupRows | Where-Object { $_.Key -eq $key }).Parent
+                }
+                $script:ParentsByGroupId["g-$($row.Key)"] = $parents
+            }
+            $script:NestedCount = @($groupRows | Where-Object { $_.Parent }).Count
             $script:UserRows = $userRows
             $script:ExpectedPairs = @($userRows | ForEach-Object { @($_.Groups -split ';' | Where-Object { $_ }) }).Count
             $script:UsersWithGroups = @($userRows | Where-Object { $_.Groups }).Count
@@ -87,6 +100,9 @@ Describe 'Test-PingOneEnvironment' -Tag 'Unit', 'Public' {
             Mock Get-PingOneSeededObject { @($script:Fixture[$Type]) }
             Mock Invoke-PingOneRequest {
                 if ($Method -eq 'GET' -and $Path -match '^users/(.+)/memberOfGroups$') { return $script:MembershipsByUserId[$matches[1]].ToArray() }
+                if ($Method -eq 'GET' -and $Path -match '^groups/(.+)/memberOfGroups$') {
+                    return $script:ParentsByGroupId[$matches[1]].ToArray()
+                }
                 throw "Unexpected request $Method $Path"
             }
         }
@@ -105,11 +121,17 @@ Describe 'Test-PingOneEnvironment' -Tag 'Unit', 'Public' {
 
                 ($result.Checks | Where-Object { $_.Name -eq 'Users' }).Expected | Should-Be $script:UserRows.Count
                 ($result.Checks | Where-Object { $_.Name -eq 'Group memberships' }).Expected | Should-Be $script:ExpectedPairs
+                $script:NestedCount | Should-BeGreaterThan 0
+                $nesting = $result.Checks | Where-Object { $_.Name -eq 'Group nesting' }
+                $nesting.Expected | Should-Be $script:NestedCount
                 $attributes = $result.Checks | Where-Object { $_.Name -eq 'Attributes' }
                 $attributes.Kind | Should-Be 'Count'
                 $attributes.Passed | Should-BeTrue
 
                 Should-Invoke Invoke-PingOneRequest -Times $script:UsersWithGroups -Exactly -ParameterFilter { $Path -like 'users/*/memberOfGroups' }
+                Should-Invoke Invoke-PingOneRequest -Times $script:NestedCount -Exactly -ParameterFilter {
+                    $Path -like 'groups/*/memberOfGroups'
+                }
             }
         }
 
@@ -151,10 +173,46 @@ Describe 'Test-PingOneEnvironment' -Tag 'Unit', 'Public' {
             }
         }
 
-        It 'reads no memberships under -SkipMembership and prints nothing under -Quiet' {
+        It 'names a group that lost its parent, also when it reaches that one by another way' {
+            InModuleScope TestEnvironment {
+                Set-StrictMode -Version Latest
+                $child = $script:Fixture.Groups | Where-Object { $_.id -eq 'g-engineering' }
+                $script:ParentsByGroupId['g-engineering'][0].type = 'INDIRECT'
+                $script:ParentsByGroupId['g-engineering'].Add([PSCustomObject]@{ id = 'g-other'; type = 'DIRECT' })
+
+                $result = Test-PingOneEnvironment -Quiet
+
+                $failed = @($result.Checks | Where-Object { $_.Passed -eq $false })
+                $failed.Name | Should-BeCollection @('Group nesting')
+                @($failed[0].Missing) | Should-BeCollection @("ZZ-TEST-All Staff <- $($child.name)")
+                @($failed[0].Unexpected) | Should-BeCollection -Count 0
+            }
+        }
+
+        It 'does not judge the nesting when the parents of one group could not be read' {
+            InModuleScope TestEnvironment {
+                Mock Invoke-PingOneRequest -ParameterFilter { $Path -eq 'groups/g-engineering/memberOfGroups' } {
+                    throw 'HTTP 503'
+                }
+
+                $quiet = @{ WarningVariable = 'warned'; WarningAction = 'SilentlyContinue' }
+                $result = Test-PingOneEnvironment -Quiet @quiet
+
+                $check = @($result.Checks | Where-Object { $_.Name -eq 'Group nesting' })
+                $check | Should-BeCollection -Count 1
+                $check[0].Kind | Should-Be 'Unread'
+                $check[0].Found | Should-BeNull
+                $result.Passed | Should-BeTrue
+                @($warned) | Should-BeCollection -Count 1
+                "$($warned[0])" | Should-BeLikeString "*parents of group 'ZZ-TEST-Engineering'*HTTP 503*"
+            }
+        }
+
+        It 'reads no memberships and no nesting under -SkipMembership and prints nothing under -Quiet' {
             InModuleScope TestEnvironment {
                 $result = Test-PingOneEnvironment -SkipMembership -Quiet
-                @($result.Checks | Where-Object { $_.Name -eq 'Group memberships' }) | Should-BeCollection -Count 0
+                @($result.Checks | Where-Object { $_.Name -match 'memberships|nesting' }) |
+                    Should-BeCollection -Count 0
                 Should-NotInvoke Invoke-PingOneRequest
                 Should-NotInvoke Write-TestMessage
             }

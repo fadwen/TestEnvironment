@@ -30,7 +30,7 @@ AfterAll {
     # so that the file the shuffle runs next does not meet them.
     InModuleScope TestEnvironment {
         Remove-Variable -Scope Script -ErrorAction SilentlyContinue -Name @(
-            'ExpectedPairs', 'Fixture', 'UserRows'
+            'ExpectedPairs', 'Fixture', 'NestedPairs', 'UserRows'
         )
     }
 }
@@ -64,12 +64,18 @@ Describe 'Test-AuthentikEnvironment' -Tag 'Unit', 'Public' {
                         }
                     })
                 Groups = [System.Collections.Generic.List[object]]@($groupRows | ForEach-Object {
-                        [PSCustomObject]@{ pk = $_.Name; name = 'ZZ-TEST-{0}' -f $_.DisplayName }
+                        [PSCustomObject]@{
+                            pk = $_.Name
+                            name = 'ZZ-TEST-{0}' -f $_.DisplayName
+                            parents = @($_.Parent -split ';' | Where-Object { $_ })
+                        }
                     })
                 Applications = @($applicationRows | ForEach-Object { [PSCustomObject]@{ pk = "a-$($_.Name)"; name = 'ZZ-TEST-{0}' -f $_.Name; slug = $_.Slug } })
                 Flows = @([PSCustomObject]@{ pk = 'f-1'; name = 'ZZ-TEST-Sign in' }, [PSCustomObject]@{ pk = 'f-2'; name = 'ZZ-TEST-Enrol' })
             }
             $script:UserRows = $userRows
+            $script:NestedPairs = @($groupRows |
+                    ForEach-Object { $_.Parent -split ';' | Where-Object { $_ } }).Count
             $script:ExpectedPairs = @($userRows | ForEach-Object { @($_.Groups -split ';' | Where-Object { $_ }) }).Count
 
             Mock Get-AuthentikSeededObject {
@@ -93,6 +99,9 @@ Describe 'Test-AuthentikEnvironment' -Tag 'Unit', 'Public' {
 
                 ($result.Checks | Where-Object { $_.Name -eq 'Users' }).Expected | Should-Be $script:UserRows.Count
                 ($result.Checks | Where-Object { $_.Name -eq 'Group memberships' }).Expected | Should-Be $script:ExpectedPairs
+                $script:NestedPairs | Should-BeGreaterThan 0
+                $nesting = $result.Checks | Where-Object { $_.Name -eq 'Group nesting' }
+                $nesting.Expected | Should-Be $script:NestedPairs
                 $managed = @($script:UserRows | Where-Object { $_.Manager })
                 ($result.Checks | Where-Object { $_.Name -eq 'User managers' }).Expected | Should-Be $managed.Count
 
@@ -174,6 +183,47 @@ Describe 'Test-AuthentikEnvironment' -Tag 'Unit', 'Public' {
             }
         }
 
+        It 'names a group that lost one of its parents, and forgives a parent that the data does not name' {
+            InModuleScope TestEnvironment {
+                Set-StrictMode -Version Latest
+                $child = @($script:Fixture.Groups | Where-Object { @($_.parents).Count -gt 1 } |
+                        Sort-Object name)[0]
+                $lost = $script:Fixture.Groups | Where-Object { $_.pk -eq $child.parents[0] }
+                $child.parents = @($child.parents | Select-Object -Skip 1) + 'All-Staff' + 'somebody-elses'
+                # One that has no parents can come without the property.
+                $root = @($script:Fixture.Groups | Where-Object { @($_.parents).Count -eq 0 })[0]
+                $root.PSObject.Properties.Remove('parents')
+
+                $result = Test-AuthentikEnvironment -Quiet
+
+                $failed = @($result.Checks | Where-Object { $_.Passed -eq $false })
+                $failed.Name | Should-BeCollection @('Group nesting')
+                @($failed[0].Missing) | Should-BeCollection @('{0} <- {1}' -f $lost.name, $child.name)
+                @($failed[0].Unexpected) | Should-BeCollection -Count 0
+            }
+        }
+
+        It 'names the groups that lost their parent with it, beside the parent' {
+            InModuleScope TestEnvironment {
+                $gone = $script:Fixture.Groups | Where-Object { $_.pk -eq 'Dept-Engineering' }
+                $null = $script:Fixture.Groups.Remove($gone)
+                $children = @($script:Fixture.Groups | Where-Object { @($_.parents) -contains 'Dept-Engineering' })
+                $children.Count | Should-BeGreaterThan 0
+                foreach ($child in $children) {
+                    $child.parents = @($child.parents | Where-Object { $_ -ne 'Dept-Engineering' })
+                }
+
+                $result = Test-AuthentikEnvironment -Quiet
+
+                $check = $result.Checks | Where-Object { $_.Name -eq 'Group nesting' }
+                $expected = @($children | ForEach-Object { '{0} <- {1}' -f $gone.name, $_.name }) +
+                    "ZZ-TEST-All Staff <- $($gone.name)"
+                @($check.Missing) | Should-BeCollection $expected -IgnoreOrder
+                @(($result.Checks | Where-Object { $_.Name -eq 'Groups' }).Missing) |
+                    Should-BeCollection @($gone.name)
+            }
+        }
+
         It 'has a check for a type that was refused, which is not one of which there is none' {
             InModuleScope TestEnvironment {
                 Mock Get-AuthentikSeededObject { throw 'HTTP 403' } -ParameterFilter { $Type -eq 'Tokens' }
@@ -191,10 +241,11 @@ Describe 'Test-AuthentikEnvironment' -Tag 'Unit', 'Public' {
             }
         }
 
-        It 'compares no memberships under -SkipMembership and prints nothing under -Quiet' {
+        It 'compares no memberships and no nesting under -SkipMembership and prints nothing under -Quiet' {
             InModuleScope TestEnvironment {
                 $result = Test-AuthentikEnvironment -SkipMembership -Quiet
-                @($result.Checks | Where-Object { $_.Name -eq 'Group memberships' }) | Should-BeCollection -Count 0
+                @($result.Checks | Where-Object { $_.Name -match 'memberships|nesting' }) |
+                    Should-BeCollection -Count 0
                 Should-NotInvoke Write-TestMessage
             }
         }
