@@ -109,7 +109,7 @@
     $eligibilities = $null
     $capability = $connection.Capabilities
     if ($capability -and $capability.Known -and -not $capability.EntraP2) {
-        # Without P2 there can be none, and the read would be refused: zero, not unknown.
+        # Without P2 or Governance there can be none, and the read would be refused: zero, not unknown.
         $eligibilities = @()
     } else {
         try {

@@ -594,8 +594,11 @@ as an optional permission. Drop it and skip the `GuestUsers` step; keep it and t
 work. The seed app asks for it separately rather than relying on `User.ReadWrite.All` precisely
 because the documented coverage turned out not to survive a tenant that restricts invitations.
 
-Without it the step warns, names the setting, and continues, so `glocal` and the rest of the
-environment are still seeded. `-Skip GuestUsers` opts out entirely.
+Without it the step writes one error for each invitation that was refused, naming the setting and the
+permission. `glocal` and the rest of the environment are still seeded, also where the error preference is
+`Stop`: the errors are written after the work, so a script ends there with the tenant seeded.
+`-Skip GuestUsers` opts out of the errors, not of the check: `Test-TestEnvironment` compares with the
+whole of the data, so `Guests` fails either way.
 
 > A Global Administrator role is **not** a substitute for the Graph permission on the endpoints
 > that check scopes explicitly. Verified against an app-only token whose service principal was a

@@ -415,6 +415,11 @@ All notable changes to this module are recorded here. Format follows
 
 ### Fixed
 
+- **The Entra documents say what a refused guest invitation and a missing licence do.** The README said that
+  the guest step warns on a tenant that refuses invitations. It writes an error for each guest, after the rest
+  of its work. The help and the warning of `New-EntraRoleEligibility` named Entra ID P2 alone, although Entra
+  ID Governance is enough too, as the seed already knew. (#504, #505)
+
 - **A seed step no longer takes a refused listing for an empty service on Authentik, FreeIPA, Okta, OneLogin
   and PingOne.** For a caller that passed `-ErrorAction SilentlyContinue`, a listing of what exists that the
   service refused read as one with nothing in it, and the step went on to create every object again. The step

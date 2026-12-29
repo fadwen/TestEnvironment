@@ -71,8 +71,8 @@ A row
    afterDuration expiry rather than noExpiration, so a lab nobody ever tore down stops
    granting the option to activate after thirty days.
 
-Privileged Identity Management needs Entra ID P2. Without it the create is refused, and this reports
-that plainly rather than failing in a way that reads like a bug.
+Privileged Identity Management needs Entra ID P2 or Entra ID Governance. Without either the create is
+refused, and this reports that plainly rather than failing in a way that reads like a bug.
 
 A principal that was not seeded is skipped with a warning. One that Graph refuses to look up is an
 error, because nobody knows then whether it exists.

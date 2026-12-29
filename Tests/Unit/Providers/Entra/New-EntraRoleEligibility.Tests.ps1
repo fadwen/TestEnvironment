@@ -349,7 +349,7 @@ Describe 'New-EntraRoleEligibility' -Tag 'Unit', 'Safety' {
                 }
             }
 
-            It 'warns, and writes no error, when the refusal is the tenant having no P2' {
+            It 'warns, and writes no error, when the refusal is the tenant having neither P2 nor Governance' {
                 InModuleScope TestEnvironment {
                     Mock Invoke-EntraRequest {
                         if ($Method -eq 'GET') { return @() }
@@ -360,7 +360,8 @@ Describe 'New-EntraRoleEligibility' -Tag 'Unit', 'Safety' {
 
                     $output | Should-BeCollection -Count 0
                     $warnings | Should-BeCollection -Count 3
-                    "$($warnings[0])" | Should-BeLikeString "Could not create the eligibility '*'*requires Entra ID P2*"
+                    $named = "Could not create the eligibility '*'*requires Entra ID P2 or Entra ID Governance*"
+                    "$($warnings[0])" | Should-BeLikeString $named
                 }
             }
         }
