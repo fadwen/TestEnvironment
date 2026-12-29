@@ -223,6 +223,7 @@ function Invoke-OneLoginRequest {
                     $statusText = if ($detail.Status) { ' with HTTP {0}' -f $detail.Status } else { '' }
                     $message = 'OneLogin {0} {1} failed{2}: {3}' -f $Method, $Path, $statusText, $detail.Summary
                     $failure = [System.Exception]::new($message, $_.Exception)
+                    $failure.Data['OneLoginStatusCode'] = [int]$detail.Status
                 }
             }
 

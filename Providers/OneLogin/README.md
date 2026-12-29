@@ -120,7 +120,8 @@ OneLogin role, group or mapping has nothing but a name to prove anything with.
   seeded person and every app a proved seeded app. A prefixed role holding one real person is
   refused. So is an empty one.
 - **A group** needs the prefix, no administrators, at least one member, every member a proved
-  seeded person, and no policy unless it is a prefixed one that is not the default.
+  seeded person, and no policy unless it is a prefixed one that is not the default, or one that no
+  longer exists.
 - **A policy** needs the prefix, not to be the default, and to be used by proved seeded groups and
   nothing else.
 - **A mapping** needs the prefix, match **all**, the seed-tag condition, and only add-role actions
@@ -132,9 +133,9 @@ OneLogin role, group or mapping has nothing but a name to prove anything with.
   description or help text **and** the prefix on the name.
 - **A custom field** needs to be declared by this provider's data **and** to start `zztest_`.
 
-A mapping, rule or hook may also name a role that no longer exists, because teardown deletes the
-roles and a re-run must still be able to prove what was left; it may never name a role that exists
-and is somebody else's.
+A mapping, rule or hook may also name a role that no longer exists, and a group a policy that no
+longer exists, because teardown deletes the roles and the policies and a re-run must still be able to
+prove what was left; none of them may name one that exists and is somebody else's.
 
 Teardown proves everything before it deletes anything, because a role is proved by the people and
 apps in it, a policy by its groups, and a mapping, rule or hook by the roles it names. A prefixed
@@ -142,6 +143,16 @@ object that fails its proof is listed with the reason and left alone. `-Keep` ke
 type is proved by, and says so: keeping people keeps the field that proves them, keeping roles keeps
 their people and apps, keeping policies keeps their groups, and keeping mappings or the hook keeps
 the roles they name.
+
+A listing that OneLogin refuses is not taken for an empty one. That type is left, and so is every type
+that would have been proved by it, with what their own proof needs, as if `-Keep` had named them. The rest
+is removed, and a warning and the `Errors` of the result name what was not listed. An object that OneLogin
+refuses to delete is treated the same way: what proves it stays. Run the teardown again to finish.
+
+Policies are deleted before the groups that prove them. OneLogin does not document whether it deletes a
+policy that a group uses. If it refuses one with HTTP 400, 409 or 422, the policy is tried again after its
+groups. When that is refused as well nothing proves the policy any more, and the error says to delete it by
+hand.
 
 ## 🚫 What it never does, and has no parameter for
 

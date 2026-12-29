@@ -1,7 +1,8 @@
 #Requires -Modules @{ ModuleName = 'Pester'; ModuleVersion = '6.3.0' }
 
 <#
-    A read that the service refused, in every seed step of the providers that create objects by request.
+    A read that the service refused, in every seed step and in the teardown of the providers that create
+    objects by request.
     Entra has a suite of its own beside its steps, because it refuses a listing by its type.
 
     Each step runs once against an empty service that answers every read, which gives the reads that the step
@@ -9,7 +10,8 @@
     can ask two questions with one name. Two answers are right. A listing of what exists ends the step before
     it writes anything. A read about one object leaves that object out and is named in the errors of the
     result, and a caller without -PassThru, who gets no result, is told by a warning or an error. A step
-    that gives a result without a word took the refused read for nothing there.
+    that gives a result without a word took the refused read for nothing there. A teardown has one right
+    answer: it goes on with what it could read, and names the refusal in its result and to the caller.
 
     The caller passes -ErrorAction SilentlyContinue and has no try, where PowerShell steps over a throw and
     goes on with the next statement. Pester runs every test inside a try, where that cannot show, so the
@@ -63,6 +65,12 @@ Describe 'A read that <Provider> refused' -Tag 'Unit', 'Safety' -ForEach $script
                     $script:Reads = [System.Collections.Generic.List[string]]::new()
 
                     function script:Start-Sleep { }
+                    # The teardown of OneLogin reads these from the folder of the person who runs the suite.
+                    # One saved secret, or it would not list the apps that the secrets are compared with.
+                    function script:Get-OneLoginAppSecretRecord {
+                        [PSCustomObject]@{ AppId = '70'; Path = 'the record of app 70' }
+                    }
+                    function script:Remove-OneLoginAppSecret { $true }
                     # A read is named by what it asks for, with the ids in its path left out, and refused
                     # by its position, as the request functions raise a failure of their own.
                     function script:Get-RequestAnswer {
@@ -112,13 +120,13 @@ Describe 'A read that <Provider> refused' -Tag 'Unit', 'Safety' -ForEach $script
         # Direct is a person at a prompt: no -PassThru and no preference. What such a run says is read from
         # the streams, because -ErrorVariable also holds an error that the step has dealt with.
         function Invoke-StepWithRefusedRead {
-            param($Step, [int]$Refused = 0, [switch]$Direct)
+            param($Step, [int]$Refused = 0, [switch]$Direct, [hashtable]$Parameter = @{ Confirm = $false })
             $script:Runner.Commands.Clear()
             $script:Runner.Streams.ClearStreams()
             $null = $script:Runner.AddScript({
-                    param($Step, $Refused, $IsDirect)
+                    param($Step, $Refused, $IsDirect, $Parameter)
                     & (Get-Module -Name TestEnvironment) {
-                        param($Step, $Refused, $IsDirect)
+                        param($Step, $Refused, $IsDirect, $Parameter)
                         $script:Refused = $Refused
                         $script:Written = 0
                         $script:Reads.Clear()
@@ -126,15 +134,23 @@ Describe 'A read that <Provider> refused' -Tag 'Unit', 'Safety' -ForEach $script
                         $how = @{ PassThru = $true }
                         $how['ErrorAction'] = $how['WarningAction'] = 'SilentlyContinue'
                         if ($IsDirect) { $how = @{} }
-                        $result = & $Step -Confirm:$false @how
+                        $result = & $Step @Parameter @how
+                        # A teardown of most providers keeps the errors of each type with the type.
+                        $kept = @(
+                            if ($null -ne $result) {
+                                $result.Errors
+                                $result.PSObject.Properties.Value | Where-Object { $null -ne $_ } |
+                                    ForEach-Object { $_.Errors }
+                            }
+                        )
                         [PSCustomObject]@{
                             Reads = $script:Reads.ToArray()
                             Written = $script:Written
                             HasResult = $null -ne $result
-                            Named = @($result.Errors) -join ' ' -like '*refused the read: HTTP 503*'
+                            Named = $kept -join ' ' -like '*refused the read: HTTP 503*'
                         }
-                    } $Step $Refused $IsDirect
-                }).AddArgument($Step).AddArgument($Refused).AddArgument([bool]$Direct)
+                    } $Step $Refused $IsDirect $Parameter
+                }).AddArgument($Step).AddArgument($Refused).AddArgument([bool]$Direct).AddArgument($Parameter)
             $outcome = @($script:Runner.Invoke())[-1]
             $raised = @($script:Runner.Streams.Error | ForEach-Object { "$_" })
             $warned = @($script:Runner.Streams.Warning | ForEach-Object { "$_" })
@@ -162,6 +178,24 @@ Describe 'A read that <Provider> refused' -Tag 'Unit', 'Safety' -ForEach $script
             }
             if (-not $hasEnded -and -not $hasNamed) {
                 "$position $($whole.Reads[$position - 1]), with $($outcome.Written) writes"
+            }
+        }
+
+        @($wrong) | Should-BeCollection @()
+    }
+
+    It 'the teardown of <Provider> goes on past the refused read and names it' {
+        $teardown = @{ Step = "Remove-${Provider}Environment"; Parameter = @{ Force = $true } }
+        $whole = Invoke-StepWithRefusedRead @teardown
+        $whole.Raised | Should-BeCollection @()
+        $whole.HasResult | Should-BeTrue
+        $whole.Reads.Count | Should-BeGreaterThan 5
+
+        $wrong = for ($position = 1; $position -le $whole.Reads.Count; $position++) {
+            $outcome = Invoke-StepWithRefusedRead @teardown -Refused $position
+            $said = (Invoke-StepWithRefusedRead @teardown -Refused $position -Direct).Said
+            if (-not $outcome.HasResult -or -not $outcome.Named -or -not $said) {
+                "$position $($whole.Reads[$position - 1])"
             }
         }
 

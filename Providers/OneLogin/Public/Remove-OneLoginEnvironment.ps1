@@ -25,8 +25,9 @@ function Remove-OneLoginEnvironment {
                                 with their apps
         4.  ApiAuthorizations - their scopes, claims and client links go with them
         5.  Roles             - their memberships and app grants go with them
-        6.  Groups            - their members are left in no group
-        7.  Policies
+        6.  Policies          - before the groups that use them, which are their only proof. One that
+                                OneLogin will not delete while it is used is tried again at the end
+        7.  Groups            - their members are left in no group
         8.  Apps              - with each app, the client secret New-OneLoginApp -SaveAppSecret
                                 saved for it, record and vault secret both
         9.  Users             - their MFA factors go with them
@@ -43,6 +44,16 @@ function Remove-OneLoginEnvironment {
         -Keep keeps what its proof needs as well: keeping a type keeps every type that type is proved
         by, read from the provider's proof dependency table, so nothing is left behind that the next
         teardown could not claim. What that adds is said.
+
+        A listing that OneLogin refused is not one that found nothing. The type is left, and so is each
+        type that would have been proved by it. All of them count as kept, so what their proof needs
+        stays too and the next teardown can claim them. The rest is removed. Errors and a warning name
+        what was not listed.
+
+        An object that OneLogin refused to delete is treated the same way: its type counts as kept from
+        then on, with what proves it, so what is deleted later in the order stays and the next teardown can
+        finish. The one exception is a policy that could not be deleted before its groups nor after them.
+        Nothing proves it any more, and the error says to delete it by hand.
 
         The confirmation is asked once, for the whole run, in the body of the function, and not in
         a begin{} block: a return inside begin{} ends that block and nothing else, so a refusal
@@ -121,7 +132,8 @@ function Remove-OneLoginEnvironment {
 
     $connection = Get-OneLoginConnection
 
-    $order = @('SelfRegistration', 'Hooks', 'Mappings', 'AppRules', 'ApiAuthorizations', 'Roles', 'Groups', 'Policies', 'Apps', 'Users', 'Attributes')
+    $order = @('SelfRegistration', 'Hooks', 'Mappings', 'AppRules', 'ApiAuthorizations', 'Roles', 'Policies',
+        'Groups', 'Apps', 'Users', 'Attributes')
     $removed = [ordered]@{}
     foreach ($type in $order) { $removed[$type] = 0 }
     $errors = [System.Collections.Generic.List[string]]::new()
@@ -164,46 +176,26 @@ function Remove-OneLoginEnvironment {
 
     Write-TestMessage -Message ('OneLogin Test Environment Teardown ({0}.onelogin.com)' -f $connection.Subdomain) -Type Header
 
-    # Keeping a type keeps everything its proof reads, transitively.
+    # Keeping a type keeps everything its proof reads, transitively. Returns what that adds.
     $kept = [System.Collections.Generic.HashSet[string]]::new()
-    $pending = [System.Collections.Generic.Queue[string]]::new()
-    foreach ($type in $Keep) { $pending.Enqueue($type) }
-    while ($pending.Count -gt 0) {
-        $type = $pending.Dequeue()
-        if (-not $kept.Add($type)) { continue }
-        foreach ($dependency in @($script:OneLoginProofDependency[$type])) { if ($dependency) { $pending.Enqueue($dependency) } }
+    $keepWithProof = {
+        param([string[]]$Name)
+        $pending = [System.Collections.Generic.Queue[string]]::new()
+        foreach ($type in $Name) { $pending.Enqueue($type) }
+        while ($pending.Count -gt 0) {
+            $type = $pending.Dequeue()
+            if (-not $kept.Add($type)) { continue }
+            if ($Name -notcontains $type) { $type }
+            foreach ($dependency in @($script:OneLoginProofDependency[$type])) {
+                if ($dependency) { $pending.Enqueue($dependency) }
+            }
+        }
     }
-    $implied = @($kept | Where-Object { $Keep -notcontains $_ } | Sort-Object)
+    $implied = @(& $keepWithProof $Keep | Sort-Object)
     if ($implied.Count -gt 0) {
-        $errors.Add(('Also kept, because what -Keep keeps is proved by them and without them no later teardown could claim it: {0}.' -f ($implied -join ', ')))
-    }
-
-    # Everything proved first, while every proof still stands.
-    $users = @(Get-OneLoginSeededObject -Type Users -Connection $connection)
-    $apps = @(Get-OneLoginSeededObject -Type Apps -Connection $connection)
-    $userIds = @($users | ForEach-Object { [string]$_.id })
-    $appIds = @($apps | ForEach-Object { [string]$_.id })
-    $roles = @(Get-OneLoginSeededObject -Type Roles -OwnedUserId $userIds -OwnedAppId $appIds -Connection $connection)
-    $roleIds = @($roles | ForEach-Object { [string]$_.id })
-    $groups = @(Get-OneLoginSeededObject -Type Groups -OwnedUserId $userIds -Connection $connection)
-    $groupIds = @($groups | ForEach-Object { [string]$_.id })
-    $owned = @{ OwnedUserId = $userIds; OwnedAppId = $appIds; OwnedRoleId = $roleIds; OwnedGroupId = $groupIds; Connection = $connection }
-    $found = [ordered]@{
-        SelfRegistration = @(Get-OneLoginSeededObject -Type SelfRegistration -Connection $connection)
-        Hooks = @(Get-OneLoginSeededObject -Type Hooks @owned)
-        Mappings = @(Get-OneLoginSeededObject -Type Mappings @owned)
-        AppRules = @(Get-OneLoginSeededObject -Type AppRules @owned)
-        ApiAuthorizations = @(Get-OneLoginSeededObject -Type ApiAuthorizations -Connection $connection)
-        Roles = $roles
-        Groups = $groups
-        Policies = @(Get-OneLoginSeededObject -Type Policies @owned)
-        Apps = $apps
-        Users = $users
-        Attributes = @(Get-OneLoginSeededObject -Type Attributes -Connection $connection)
-    }
-
-    foreach ($type in 'SelfRegistration', 'Hooks', 'Mappings', 'AppRules', 'ApiAuthorizations', 'Roles', 'Groups', 'Policies', 'Apps') {
-        foreach ($refused in @(Get-OneLoginSeededObject -Type $type -Unproven @owned)) { $leftAlone.Add($refused) }
+        $message = ('Also kept, because what -Keep keeps is proved by them and without them no later ' +
+            "teardown could claim it: $($implied -join ', ').")
+        Add-TestStepFailure -ErrorList $errors -Message $message
     }
 
     $noun = @{
@@ -211,6 +203,64 @@ function Remove-OneLoginEnvironment {
         ApiAuthorizations = 'API authorization server'; Roles = 'role'; Groups = 'group'; Policies = 'user policy'; Apps = 'app'
         Users = 'user'; Attributes = 'custom user field'
     }
+
+    # Everything proved first, while every proof still stands, and each type after the ones it is proved
+    # by. The parameter each of those hands its ids over with is named here.
+    $ownedParameter = @{
+        Users = 'OwnedUserId'; Apps = 'OwnedAppId'; Roles = 'OwnedRoleId'; Groups = 'OwnedGroupId'
+    }
+    $found = @{}
+    $owned = @{ Connection = $connection }
+    $notListed = [System.Collections.Generic.List[string]]::new()
+    foreach ($type in 'Attributes', 'Users', 'Apps', 'Roles', 'Groups', 'Policies', 'Hooks', 'Mappings',
+        'AppRules', 'ApiAuthorizations', 'SelfRegistration') {
+        $found[$type] = @()
+        # Against an empty list in place of one that was refused, everything the seed made would be
+        # somebody else's. The proof of a user reads the field itself, so a refused list of the fields is
+        # not among these.
+        $missingProof = @($script:OneLoginProofDependency[$type] |
+                Where-Object { $ownedParameter.ContainsKey($_) -and $notListed -contains $_ })
+        if ($missingProof.Count -gt 0) {
+            $notListed.Add($type)
+            $message = ("Could not tell which $($noun[$type]) objects are seeded, so none was removed: they are " +
+                "proved by what was not listed ($($missingProof -join ', ')).")
+            Add-TestStepFailure -ErrorList $errors -Message $message
+            continue
+        }
+        try {
+            $found[$type] = @(Get-OneLoginSeededObject -Type $type @owned -ErrorAction Stop)
+        } catch {
+            $notListed.Add($type)
+            $message = ("Could not list the seeded $($noun[$type]) objects, so none was removed: " +
+                $_.Exception.Message)
+            Add-TestStepFailure -ErrorList $errors -Message $message
+            continue
+        }
+        if ($ownedParameter.ContainsKey($type)) {
+            $owned[$ownedParameter[$type]] = @($found[$type] | ForEach-Object { [string]$_.id })
+        }
+    }
+    $implied = @(& $keepWithProof $notListed.ToArray() | Sort-Object)
+    if ($implied.Count -gt 0) {
+        $message = ('Also left, because what was not listed is proved by them and without them no later ' +
+            "teardown could claim it: $($implied -join ', ').")
+        Add-TestStepFailure -ErrorList $errors -Message $message
+    }
+
+    foreach ($type in 'SelfRegistration', 'Hooks', 'Mappings', 'AppRules', 'ApiAuthorizations', 'Roles',
+        'Groups', 'Policies', 'Apps') {
+        if ($notListed -contains $type) { continue }
+        try {
+            $unproven = @(Get-OneLoginSeededObject -Type $type -Unproven @owned -ErrorAction Stop)
+        } catch {
+            $message = ("Could not list the $($noun[$type]) objects that carry the prefix and are not seeded: " +
+                $_.Exception.Message)
+            Add-TestStepFailure -ErrorList $errors -Message $message
+            continue
+        }
+        foreach ($refused in $unproven) { $leftAlone.Add($refused) }
+    }
+
     $pathOf = {
         param([string]$Type, $Object)
         switch ($Type) {
@@ -234,7 +284,8 @@ function Remove-OneLoginEnvironment {
         return [string]$Object.name
     }
 
-    # Saved app secrets, by the app they open. Read only when the apps are going.
+    # Saved app secrets, by the app they open. Read only when the apps are going, so none of them is
+    # touched under -Keep Apps.
     $secretByAppId = @{}
     if (-not $kept.Contains('Apps')) {
         foreach ($record in @(Get-OneLoginAppSecretRecord -Subdomain $connection.Subdomain)) { $secretByAppId[$record.AppId] = $record }
@@ -246,11 +297,43 @@ function Remove-OneLoginEnvironment {
         try {
             if (Remove-OneLoginAppSecret -Record $Record @secretArgs) { $secretsDeleted.Add($Record.Path) }
         } catch {
-            $errors.Add("Could not delete the saved client secret at $($Record.Path): $($_.Exception.Message)")
+            $message = "Could not delete the saved client secret at $($Record.Path): $($_.Exception.Message)"
+            Add-TestStepFailure -ErrorList $errors -Message $message
         }
     }
     $secretsDeleted = [System.Collections.Generic.List[string]]::new()
 
+    $goneGroupId = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
+    # Deletes one object, and gives back the error when OneLogin refused.
+    $deleteObject = {
+        param([string]$Type, $Object)
+        $label = & $labelOf $Type $Object
+        $secret = if ($Type -eq 'Apps') { $secretByAppId[[string]$Object.id] } else { $null }
+        if (-not $PSCmdlet.ShouldProcess($label, "Delete OneLogin $($noun[$Type])")) {
+            # Under -WhatIf, name the saved secret that would go with the app; it removes nothing.
+            if ($secret) { & $removeSecret $secret }
+            return
+        }
+        try {
+            $deleteArgs = @{
+                Method = 'DELETE'; Path = (& $pathOf $Type $Object); Connection = $connection; IgnoreStatus = 404
+            }
+            $null = Invoke-OneLoginRequest @deleteArgs
+        } catch {
+            return $_
+        }
+        $removed[$Type]++
+        if ($Type -eq 'Groups') { $null = $goneGroupId.Add([string]$Object.id) }
+        if ($secret) {
+            & $removeSecret $secret
+            $secretByAppId.Remove([string]$Object.id)
+        }
+    }
+
+    # OneLogin's documentation names one policy that it will not delete, the default one, with a 422, and
+    # says nothing of one that a group uses. So an answer about the request itself is taken for that, and
+    # any other one, such as a missing right or a fault of the service, for a policy that has to stay.
+    $usedPolicy = [System.Collections.Generic.List[object]]::new()
     foreach ($type in $order) {
         if ($kept.Contains($type)) { continue }
         # An app rule goes with its app; it is deleted on its own only when the app stays.
@@ -258,37 +341,53 @@ function Remove-OneLoginEnvironment {
         if (@($found[$type]).Count -eq 0) { continue }
 
         Write-TestInformation ('Removing {0}' -f $noun[$type])
+        $isRefused = $false
         foreach ($object in $found[$type]) {
-            $label = & $labelOf $type $object
-            $secret = if ($type -eq 'Apps') { $secretByAppId[[string]$object.id] } else { $null }
-            if (-not $PSCmdlet.ShouldProcess($label, "Delete OneLogin $($noun[$type])")) {
-                # Under -WhatIf, name the saved secret that would go with the app; it removes nothing.
-                if ($secret) { & $removeSecret $secret }
+            $refusal = & $deleteObject $type $object
+            if ($null -eq $refusal) { continue }
+            if ($type -eq 'Policies' -and $refusal.Exception.Data['OneLoginStatusCode'] -in 400, 409, 422) {
+                $usedPolicy.Add($object)
                 continue
             }
-            try {
-                $null = Invoke-OneLoginRequest -Method DELETE -Path (& $pathOf $type $object) -Connection $connection -IgnoreStatus 404
-                $removed[$type]++
-                if ($secret) {
-                    & $removeSecret $secret
-                    $secretByAppId.Remove([string]$object.id)
-                }
-            } catch {
-                $errors.Add("Could not delete $($noun[$type]) '${label}': $($_.Exception.Message)")
-                Write-Warning "Could not delete $($noun[$type]) '${label}': $($_.Exception.Message)"
-            }
+            $isRefused = $true
+            $message = ("Could not delete $($noun[$type]) '$(& $labelOf $type $object)': " +
+                $refusal.Exception.Message)
+            Add-TestStepFailure -ErrorList $errors -Message $message
         }
+        if (-not $isRefused) { continue }
+
+        $implied = @(& $keepWithProof $type | Sort-Object)
+        if ($implied.Count -gt 0) {
+            $message = ("Also left, because the $($noun[$type]) that could not be deleted is proved by them and " +
+                "without them no later teardown could claim it: $($implied -join ', ').")
+            Add-TestStepFailure -ErrorList $errors -Message $message
+        }
+    }
+
+    foreach ($policy in $usedPolicy) {
+        $refusal = & $deleteObject 'Policies' $policy
+        if ($null -eq $refusal) { continue }
+        $message = "Could not delete $($noun['Policies']) '$($policy.name)': $($refusal.Exception.Message)"
+        # A policy is proved by every group that uses it, so one that is still there is enough.
+        $provingGroup = @($policy.GroupIds | Where-Object { -not $goneGroupId.Contains([string]$_) })
+        if ($provingGroup.Count -eq 0) {
+            $message += (' The groups that proved it are gone, so no later teardown can claim it: delete it ' +
+                'by hand.')
+        }
+        Add-TestStepFailure -ErrorList $errors -Message $message
     }
 
     # Saved secrets whose app is no longer in the account, whatever removed it. Read against every
     # app in the account, not only the seeded ones, so a record is never deleted while its app lives.
-    if (-not $kept.Contains('Apps') -and $secretByAppId.Count -gt 0) {
+    if ($secretByAppId.Count -gt 0) {
         $liveAppIds = $null
         try {
             $liveAppIds = @(Invoke-OneLoginRequest -Method GET -Path 'apps' -Paginate -Connection $connection |
                     Where-Object { $null -ne $_ } | ForEach-Object { [string]$_.id })
         } catch {
-            $errors.Add("Could not list the account's apps, so saved client secrets of apps deleted elsewhere were left: $($_.Exception.Message)")
+            $message = ("Could not list the account's apps, so saved client secrets of apps deleted elsewhere " +
+                "were left: $($_.Exception.Message)")
+            Add-TestStepFailure -ErrorList $errors -Message $message
         }
         if ($null -ne $liveAppIds) {
             foreach ($appId in @($secretByAppId.Keys)) {

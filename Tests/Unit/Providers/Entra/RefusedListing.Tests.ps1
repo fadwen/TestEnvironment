@@ -1,9 +1,9 @@
 #Requires -Modules @{ ModuleName = 'Pester'; ModuleVersion = '6.3.0' }
 
 <#
-    A listing that Graph refused, in the Entra seed steps that look before they create. Entra does not
-    require a display name to be unique, so a step that takes the refused listing for an empty tenant
-    creates everything a second time.
+    A listing that Graph refused, in the Entra seed steps that look before they create, and in the
+    teardown. Entra does not require a display name to be unique, so a step that takes the refused listing
+    for an empty tenant creates everything a second time, and a teardown that does reports a clean tenant.
 
     The caller passes -ErrorAction SilentlyContinue and has no try, where PowerShell steps over a throw and
     goes on with the next statement. Pester runs every test inside a try, where that cannot show, so each
@@ -87,6 +87,93 @@ Describe 'A listing that Graph refused' -Tag 'Unit', 'Safety' {
             $output | Should-BeCollection @('written: 0')
             $runner.Streams.Error | Should-BeCollection -Count 1
             "$($runner.Streams.Error[0])" | Should-Be 'Graph refused the listing: HTTP 503'
+        } finally {
+            $runner.Dispose()
+        }
+    }
+
+    It 'the teardown leaves <Stays> when the listing of <Refused> is refused, says so, and removes the rest' -ForEach @(
+        @{ Refused = 'nothing'; Stays = @() }
+        @{ Refused = 'ConditionalAccessPolicies'; Stays = @('ConditionalAccessPolicies') }
+        @{ Refused = 'AuthenticationStrengths'; Stays = @('AuthenticationStrengths') }
+        # An eligibility is identified by its role alone, so the roles stay with it.
+        @{ Refused = 'RoleEligibilities'; Stays = @('DirectoryRoles', 'RoleEligibilities') }
+        @{ Refused = 'DirectoryRoles'; Stays = @('DirectoryRoles') }
+        @{ Refused = 'NamedLocations'; Stays = @('NamedLocations') }
+        @{ Refused = 'ServicePrincipals'; Stays = @('ServicePrincipals') }
+        @{ Refused = 'Applications'; Stays = @('Applications') }
+        @{ Refused = 'Devices'; Stays = @('Devices') }
+        @{ Refused = 'Groups'; Stays = @('Groups') }
+        @{ Refused = 'Users'; Stays = @('Users') }
+        @{ Refused = 'AdministrativeUnits'; Stays = @('AdministrativeUnits') }
+    ) {
+        $manifest = Join-Path -Path $script:ModuleRoot -ChildPath 'TestEnvironment.psd1'
+        $runner = [powershell]::Create()
+        try {
+            $null = $runner.AddScript({
+                    param($Manifest, $Refused)
+                    Import-Module -Name $Manifest
+                    & (Get-Module -Name TestEnvironment) {
+                        param($Refused)
+                        $script:Refused = $Refused
+                        $script:Gone = [System.Collections.Generic.List[string]]::new()
+                        function script:Start-Sleep { }
+                        function script:Get-EntraConnection {
+                            @{ TenantId = 'tenant-1'; TenantName = 'Contoso'; Prefix = 'ZZ-TEST-'; UpnSuffix = 'example.test' }
+                        }
+                        # One object of each type, with an id that names the type.
+                        function script:Get-EntraSeededObject {
+                            param($Type)
+                            if ($Type -eq $script:Refused) {
+                                throw 'Graph refused the listing: HTTP 503'
+                                return
+                            }
+                            [PSCustomObject]@{
+                                id = "$Type-1"; appId = "$Type-app"; displayName = "ZZ-TEST-$Type"
+                                userPrincipalName = "ZZ-TEST-$Type@example.test"; principalId = 'principal-1'
+                                roleDefinitionId = 'role-1'; directoryScopeId = '/'; tags = @(); state = 'disabled'
+                                assignedLicenses = @(); isAssignableToRole = $false; servicePrincipalType = 'Application'
+                            }
+                        }
+                        function script:Invoke-EntraBatch {
+                            param($Request)
+                            foreach ($item in $Request) {
+                                $script:Gone.Add($item.Url)
+                                [PSCustomObject]@{ Reference = $item.Reference; Success = $true; Error = $null }
+                            }
+                        }
+                        function script:Invoke-EntraRequest {
+                            param($Method, $Path)
+                            if ($Method -eq 'DELETE') { $script:Gone.Add($Path) }
+                            if ($Method -eq 'POST' -and $Path -like '*roleEligibilityScheduleRequests') {
+                                $script:Gone.Add('RoleEligibilities-1')
+                            }
+                        }
+                        $how = @{ ErrorAction = 'SilentlyContinue'; WarningAction = 'Continue' }
+                        $result = Remove-EntraEnvironment -Force -SkipPermissionCheck -PassThru @how
+                        [PSCustomObject]@{
+                            Gone = @($script:Gone | ForEach-Object { ($_ -split '/')[-1] -replace '-1$' } |
+                                    Sort-Object -Unique)
+                            HasResult = $null -ne $result
+                            Named = @($result.Skipped | Where-Object {
+                                    $_.Outcome -eq 'Failed' -and "$($_.Detail)" -like '*HTTP 503*'
+                                }).Count
+                        }
+                    } $Refused
+                }).AddArgument($manifest).AddArgument($Refused)
+            $output = @($runner.Invoke())[-1]
+
+            $all = 'AdministrativeUnits', 'Applications', 'AuthenticationStrengths', 'ConditionalAccessPolicies',
+            'Devices', 'DirectoryRoles', 'Groups', 'NamedLocations', 'RoleEligibilities', 'ServicePrincipals', 'Users'
+            $output.HasResult | Should-BeTrue
+            $output.Gone | Should-BeCollection @($all | Where-Object { $Stays -notcontains $_ })
+            $warned = @($runner.Streams.Warning | Where-Object { "$_" -like '*HTTP 503*' })
+            if ($Refused -eq 'nothing') {
+                $warned | Should-BeCollection -Count 0
+            } else {
+                $warned.Count | Should-BeGreaterThan 0
+                $output.Named | Should-BeGreaterThan 0
+            }
         } finally {
             $runner.Dispose()
         }

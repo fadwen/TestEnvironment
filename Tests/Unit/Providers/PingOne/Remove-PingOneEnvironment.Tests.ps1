@@ -32,7 +32,7 @@ AfterAll {
     # so that the file the shuffle runs next does not meet them.
     InModuleScope TestEnvironment {
         Remove-Variable -Scope Script -ErrorAction SilentlyContinue -Name @(
-            'ConfirmSeen', 'Deleted'
+            'ConfirmSeen', 'Deleted', 'RefusedType'
         )
     }
 }
@@ -238,14 +238,69 @@ Describe 'Remove-PingOneEnvironment' -Tag 'Unit', 'Public', 'Destructive', 'Safe
 
     Context 'Error Handling' {
 
+        Context 'A listing that PingOne refused' {
+
+            It 'removes none of the <Refused>, says so, and goes on with the rest' -ForEach @(
+                # A population is deleted only when it is empty, and an attribute when no user holds a value, so a
+                # refused listing of the users leaves both.
+                @{
+                    Refused = 'Applications'
+                    Deleted = 'resources/r1', 'users/u1', 'groups/g1', 'populations/p1', 'schemas/s1/attributes/t1'
+                }
+                @{
+                    Refused = 'Resources'
+                    Deleted = 'applications/a1', 'users/u1', 'groups/g1', 'populations/p1',
+                    'schemas/s1/attributes/t1'
+                }
+                @{
+                    Refused = 'Users'
+                    Deleted = 'applications/a1', 'resources/r1', 'groups/g1'
+                }
+                @{
+                    Refused = 'Groups'
+                    Deleted = 'applications/a1', 'resources/r1', 'users/u1', 'populations/p1',
+                    'schemas/s1/attributes/t1'
+                }
+                @{
+                    Refused = 'Populations'
+                    Deleted = 'applications/a1', 'resources/r1', 'users/u1', 'groups/g1',
+                    'schemas/s1/attributes/t1'
+                }
+                @{
+                    Refused = 'Attributes'
+                    Deleted = 'applications/a1', 'resources/r1', 'users/u1', 'groups/g1', 'populations/p1'
+                }
+            ) {
+                InModuleScope TestEnvironment -Parameters @{ Refused = $Refused; Deleted = $Deleted } {
+                    param($Refused, $Deleted)
+                    $script:RefusedType = $Refused
+                    Mock Get-PingOneSeededObject -ParameterFilter { $Type -eq $script:RefusedType } {
+                        throw 'PingOne refused the listing: HTTP 503'
+                    }
+
+                    $quiet = @{ WarningVariable = 'warned'; WarningAction = 'SilentlyContinue' }
+                    $result = Remove-PingOneEnvironment -Force -PassThru -ErrorAction Continue @quiet 6>$null
+
+                    @($script:Deleted) | Should-BeCollection $Deleted
+                    $result.Errors[0] | Should-Be ("Could not list the seeded $($Refused.ToLowerInvariant()), " +
+                        'so none was removed: PingOne refused the listing: HTTP 503')
+                    @($result.Errors | Where-Object { $_ -like '*were not removed*' }) |
+                        Should-BeCollection -Count $(if ($Refused -eq 'Users') { 2 } else { 0 })
+                    @($warned | ForEach-Object { "$_" }) | Should-BeCollection @($result.Errors)
+                }
+            }
+        }
+
         Context 'Keep' {
 
             It 'refuses to remove populations or attributes while keeping the users that depend on them' {
                 InModuleScope TestEnvironment {
-                    $result = Remove-PingOneEnvironment -Force -Keep Users -PassThru 6>$null
+                    $quiet = @{ WarningVariable = 'warned'; WarningAction = 'SilentlyContinue' }
+                    $result = Remove-PingOneEnvironment -Force -Keep Users -PassThru @quiet 6>$null
                     @($script:Deleted | Where-Object { $_ -like 'populations/*' }) | Should-BeCollection -Count 0
                     @($script:Deleted | Where-Object { $_ -like 'schemas/*' }) | Should-BeCollection -Count 0
-                    @($result.Errors).Count | Should-BeGreaterThan 0
+                    $result.Errors | Should-BeCollection -Count 2
+                    @($warned | ForEach-Object { "$_" }) | Should-BeCollection @($result.Errors)
                 }
             }
         }

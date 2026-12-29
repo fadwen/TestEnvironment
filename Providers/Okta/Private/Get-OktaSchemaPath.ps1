@@ -54,9 +54,13 @@
             Where-Object { $_.name -eq $typeName })
 
     if ($match.Count -eq 0) {
-        throw ("No user type '$typeName' is proved to be the seed's, so its schema is not written. " +
+        $message = ("No user type '$typeName' is proved to be the seed's, so its schema is not written. " +
             'If none exists, run New-OktaUserType. If one does, it is somebody else''s: rename or ' +
             'delete it by hand.')
+        # An id of its own, because a teardown takes this answer as done and no other failure.
+        throw [System.Management.Automation.ErrorRecord]::new(
+            [System.InvalidOperationException]::new($message), 'OktaUserTypeNotSeeded',
+            [System.Management.Automation.ErrorCategory]::ObjectNotFound, $typeName)
     }
 
     if (-not $match[0]._links -or -not $match[0]._links.schema -or -not $match[0]._links.schema.href) {

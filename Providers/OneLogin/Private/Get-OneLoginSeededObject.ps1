@@ -26,7 +26,8 @@ function Get-OneLoginSeededObject {
           is refused. So is an empty one, because nothing about it says who made it.
         - A group is proved the same way by its members: the prefix, no administrators, at least
           one member, every member a proved seeded user, and either no security policy or a
-          prefixed one that is not the account's default.
+          prefixed one that is not the account's default. A policy that is not in the account any
+          more counts as none, because teardown deletes the policies before the groups.
         - A user security policy has no description either, so it is proved by the groups that use
           it: the prefix, not the default, and used by at least one group and by proved seeded
           groups alone.
@@ -344,7 +345,7 @@ function Get-OneLoginSeededObject {
                 $reason = $null
                 if ($admins.Count -gt 0) {
                     $reason = 'It has administrators, and the seed never gives a group one'
-                } elseif ($detail.policy_id -and (-not $policy -or $policy.is_default -or -not (& $hasPrefix $policy.name))) {
+                } elseif ($policy -and ($policy.is_default -or -not (& $hasPrefix $policy.name))) {
                     $reason = 'It carries a security policy the seed did not make'
                 } elseif ($members.Count -eq 0) {
                     if (-not $AllowEmpty) { $reason = 'It has no members, so nothing about it says who made it' }

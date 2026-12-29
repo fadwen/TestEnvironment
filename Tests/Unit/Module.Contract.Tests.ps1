@@ -4012,7 +4012,7 @@ Contoso.Files\Get-Content -Path $eleven
         $found | Should-BeCollection -Count ([int]$Refused)
     }
 
-    It 'ends a seed step of <Provider> whose listing of what exists was refused' -ForEach @(
+    It 'guards the listing of what exists in each seed step and the teardown of <Provider>' -ForEach @(
         @{ Provider = 'Authentik'; Listing = @('Get-AuthentikSeededObject'); Step = 13 }
         @{ Provider = 'Entra'; Listing = @('Get-EntraSeededObject'); Step = 13 }
         @{ Provider = 'FreeIPA'; Listing = @('Get-FreeIPASeededObject'); Step = 18 }
@@ -4026,9 +4026,10 @@ Contoso.Files\Get-Content -Path $eleven
         @{ Provider = 'PingOne'; Listing = @('Get-PingOneSeededObject'); Step = 0 }
     ) {
         # A step that takes a refused listing for an empty service creates everything again where a name may
-        # be used twice, and is refused object by object, or refers to nothing, where it may not.
+        # be used twice, and is refused object by object, or refers to nothing, where it may not. A teardown
+        # that does reports that nothing was left.
         $steps = @($script:ModuleSource | Where-Object {
-                $_.Path -match "^Providers.$Provider.(Public.(New|Set|Update)|Private.Add)-" })
+                $_.Path -match "^Providers.$Provider.(Public.(New|Set|Update|Remove)|Private.Add)-" })
         $listingSteps = @($steps | Where-Object {
                 $text = $_.Ast.Extent.Text
                 @($Listing | Where-Object { $text.Contains($_) }).Count -gt 0
@@ -4048,7 +4049,7 @@ Contoso.Files\Get-Content -Path $eleven
         $offending | Should-BeCollection @()
     }
 
-    It 'sends every request of a seed step of <Provider> in a try with a catch' -ForEach @(
+    It 'sends every request of a seed step and the teardown of <Provider> in a try with a catch' -ForEach @(
         # Add-FreeIPAMember, which has no try of its own, is a request to the steps that call it.
         @{ Provider = 'Authentik'; Step = 13 }
         @{ Provider = 'Entra'; Step = 10 }
@@ -4062,7 +4063,7 @@ Contoso.Files\Get-Content -Path $eleven
         # for nothing there.
         $request = "Invoke-${Provider}Request"
         $steps = @($script:ModuleSource | Where-Object {
-                $_.Path -match "^Providers.$Provider.(Public.(New|Set|Update)|Private.Add)-" -and
+                $_.Path -match "^Providers.$Provider.(Public.(New|Set|Update|Remove)|Private.Add)-" -and
                 $_.Path -notmatch 'Add-FreeIPAMember' })
         @($steps | Where-Object { $_.Ast.Extent.Text.Contains($request) }).Count |
             Should-BeGreaterThanOrEqual $Step
@@ -4080,14 +4081,15 @@ Contoso.Files\Get-Content -Path $eleven
         $offending | Should-BeCollection @()
     }
 
-    It 'keeps a failure of a seed step of <Provider> through the function that also says it' -ForEach @(
-        @{ Provider = 'OneLogin'; Step = 12 }
-        @{ Provider = 'PingOne'; Step = 6 }
+    It 'keeps a failure of a seed step and the teardown of <Provider> through the function that also says it' -ForEach @(
+        # The steps and the teardown.
+        @{ Provider = 'OneLogin'; Step = 13 }
+        @{ Provider = 'PingOne'; Step = 7 }
     ) {
-        # These steps put what failed into the Errors of a result, which leaves a step only with -PassThru.
-        # An entry added to the list by itself is one that a person who runs the step never sees.
+        # These put what failed into the Errors of a result, which leaves a command only with -PassThru.
+        # An entry added to the list by itself is one that a person who runs the command never sees.
         $steps = @($script:ModuleSource | Where-Object {
-                $_.Path -match "^Providers.$Provider.Public.New-" -and $_.Path -notmatch 'Environment\.ps1$'
+                $_.Path -match "^Providers.$Provider.Public.(New-(?!.*Environment\.ps1$)|Remove-.*Environment)"
             })
         $steps | Should-BeCollection -Count $Step
 

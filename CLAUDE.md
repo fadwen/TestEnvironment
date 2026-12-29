@@ -367,8 +367,8 @@ least one member, and nothing but proved seeded people and apps in it; a group l
 policy but a prefixed non-default one; a policy by being used by proved seeded groups alone; a
 mapping by the seed-tag condition, match all, and add-role actions; an app rule by the seeded app it
 sits on; a hook by the marker line first in its code. A mapping, rule or hook may name a seeded role
-or one that no longer exists - teardown deletes roles, and a re-run must still prove what is left -
-but never one that exists and is somebody else's. An empty prefixed role is refused like one holding
+or one that no longer exists, and a group may name a policy that no longer exists - teardown deletes
+both, and a re-run must still prove what is left - but never one that exists and is somebody else's. An empty prefixed role is refused like one holding
 a real person. Group detail and hook code are read one by one, because the listings leave out
 administrators and code.
 
@@ -603,20 +603,26 @@ two objects have one name. In a seed step, a refused listing of what exists ends
 anything. A refused read about one object, such as the scopes of one resource, leaves that object out and
 goes into the `Errors` of the result and into a warning or an error, because `Errors` leaves a step only with
 `-PassThru`. The steps of OneLogin and PingOne keep every failure through `Add-TestStepFailure` in `Core/`,
-which does both, and a contract test refuses an entry added to the list by itself. While
-`Invoke-TestSeedStep` runs the step it gives the failure to that function too, because a step that ends on
-an error writes no result, and what it had kept until then would be lost.
-Two contract tests hold every seed step of the providers that use
-requests: each listing has both the `try` and the `Stop`, and each request is in a `try`. AD has no such
-test. `Providers\RefusedRead.Tests.ps1` runs each step with every read it makes refused in turn, and
-`Entra\RefusedListing.Tests.ps1` does the same for a listing of each type, both in a runspace, because
-Pester runs a test inside a `try`.
+which does both, and a contract test refuses an entry added to the list by itself. The teardowns of the two
+go through it as well. While `Invoke-TestSeedStep` runs a step it gives the failure to that function too,
+because a step that ends on an error writes no result, and what it had kept until then would be lost.
+Two contract tests hold every seed step and the teardown of the providers that use requests: each listing has
+both the `try` and the `Stop`, and each request is in a `try`. AD has no such test.
+`Providers\RefusedRead.Tests.ps1` runs each step, and the teardown, with every read it makes refused in turn,
+and `Entra\RefusedListing.Tests.ps1` runs the Entra steps that list, and the Entra teardown, with a listing of
+each type refused. Both use a runspace, because Pester runs a test inside a `try`.
 
 A provider's verifier and report read without a `try` of their own where nothing can be said without the
 answer. The `try` that ends them is in the dispatcher: `Test-TestEnvironment`,
 `Get-TestEnvironmentReport`, the first read of `Repair-TestEnvironment`, and `Compare-TestEnvironment`. It
-looks like one that does nothing, because its `catch` only passes the error on. The teardowns of OneLogin
-and PingOne still list without one (#495).
+looks like one that does nothing, because its `catch` only passes the error on.
+
+A teardown lists each type in a `try` of its own, goes on with the types it could read, and names the
+refusal in its result and in a warning or an error. What depends on the refused type is left too: on OneLogin
+what is proved by it, and what proves that, as with `-Keep`; on PingOne the populations and the attributes,
+when the users could not be listed. On OneLogin an object that could not be deleted keeps what proves it in
+the same way, or no later teardown could claim it. A policy is proved by its groups, so it goes before them;
+one that OneLogin will not delete while a group uses it is tried again when they are gone.
 
 A vault is looked up by name only through `Get-TestSecretVault`. Five lookups that silenced the
 error themselves read a failed one as no vault, and then registered a second vault or told a

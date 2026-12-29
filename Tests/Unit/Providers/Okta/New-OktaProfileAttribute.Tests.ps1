@@ -202,7 +202,11 @@ Describe 'New-OktaProfileAttribute' -Tag 'Unit', 'Public' {
                 # so it must not be reported as a failure.
                 InModuleScope TestEnvironment {
                     Mock Get-OktaSchemaPath {
-                        if ($UserTypeKey) { throw "User type '$UserTypeKey' was not found" }
+                        if ($UserTypeKey) {
+                            $missing = [System.InvalidOperationException]::new("No type '$UserTypeKey'")
+                            throw [System.Management.Automation.ErrorRecord]::new(
+                                $missing, 'OktaUserTypeNotSeeded', 'ObjectNotFound', $UserTypeKey)
+                        }
                         return '/api/v1/meta/schemas/user/default'
                     }
 
@@ -211,6 +215,27 @@ Describe 'New-OktaProfileAttribute' -Tag 'Unit', 'Public' {
                     @($r.Errors) | Should-BeCollection -Count 0
                     @($r.Removed) | Should-BeCollection -Count 8
                     Should-Invoke Invoke-OktaPendingCleanupRequest -Times 1 -Exactly
+                }
+            }
+
+            It 'reports a listing of the types that Okta refused when removing' {
+                # Refused is not gone: the attributes of that type are still there.
+                InModuleScope TestEnvironment {
+                    Mock Get-OktaSchemaPath {
+                        if ($UserTypeKey) { throw 'Okta refused the listing: HTTP 503' }
+                        return '/api/v1/meta/schemas/user/default'
+                    }
+
+                    $removal = @{ Remove = $true; PassThru = $true; Confirm = $false; ErrorAction = 'Continue' }
+                    $output = @(New-OktaProfileAttribute @removal 2>&1)
+
+                    $errors = @($output | Where-Object { $_ -is [System.Management.Automation.ErrorRecord] })
+                    $refusal = 'Okta refused the listing: HTTP 503'
+                    @($errors | ForEach-Object { "$_" }) | Should-BeCollection @($refusal)
+                    $r = @($output | Where-Object { $_ -isnot [System.Management.Automation.ErrorRecord] })
+                    $r | Should-BeCollection -Count 1
+                    @($r[0].Errors) | Should-BeCollection @($refusal)
+                    @($r[0].Removed) | Should-BeCollection -Count 8
                 }
             }
 

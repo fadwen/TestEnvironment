@@ -84,8 +84,9 @@
         } catch {
             # A type that is missing or not proved to be the seed's is only fatal when adding.
             # During teardown a missing type has already gone, which is the desired end state, and
-            # one that is somebody else's must keep its attributes: skip it, never delete from it.
-            if ($Remove) {
+            # one that is somebody else's must keep its attributes: skip it, never delete from it. A
+            # listing that Okta refused says neither, so it is reported.
+            if ($Remove -and $_.FullyQualifiedErrorId -like 'OktaUserTypeNotSeeded*') {
                 Write-Verbose "Skipping schema for '$userTypeKey': $($_.Exception.Message)"
                 continue
             }
