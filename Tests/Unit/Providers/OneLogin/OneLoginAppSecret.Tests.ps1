@@ -325,7 +325,12 @@ Describe 'Saved OneLogin app secrets' -Tag 'Unit', 'Private', 'Safety' {
         BeforeEach {
             InModuleScope TestEnvironment {
                 $script:Sent = [System.Collections.Generic.List[object]]::new()
-                Mock Get-OneLoginSeededObject -ParameterFilter { $Type -eq 'Roles' } { }
+                Mock Get-OneLoginSeededObject -ParameterFilter { $Type -eq 'Roles' } {
+                    [PSCustomObject]@{ id = 31; name = 'ZZ-TEST-All Staff' }
+                    [PSCustomObject]@{ id = 32; name = 'ZZ-TEST-Finance' }
+                    [PSCustomObject]@{ id = 33; name = 'ZZ-TEST-Contractors' }
+                }
+                Mock Invoke-OneLoginRequest -ParameterFilter { $Path -like 'roles/*/apps' } { }
                 Mock Invoke-OneLoginRequest -ParameterFilter { $Method -eq 'GET' -and $Path -eq 'apps' } { }
                 $script:NextApp = 800
                 Mock Invoke-OneLoginRequest -ParameterFilter { $Method -eq 'POST' -and $Path -eq 'apps' } {

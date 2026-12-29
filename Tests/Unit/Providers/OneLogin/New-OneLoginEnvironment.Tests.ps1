@@ -317,10 +317,12 @@ Describe 'New-OneLoginEnvironment as a preview' -Tag 'Unit', 'Public', 'Safety' 
 
         It 'still reports a role that is missing in a run' {
             InModuleScope TestEnvironment {
-                $result = New-OneLoginMapping -PassThru -Confirm:$false
+                $quiet = @{ WarningVariable = 'warned'; WarningAction = 'SilentlyContinue' }
+                $result = New-OneLoginMapping -PassThru -Confirm:$false @quiet
 
                 @($result.Errors).Count | Should-BeGreaterThan 0
                 $result.Errors[0] | Should-BeLikeString '*run New-OneLoginRole first'
+                @($warned | ForEach-Object { "$_" }) | Should-BeCollection @($result.Errors)
                 @($script:Changed) | Should-BeCollection -Count 0
             }
         }

@@ -415,6 +415,12 @@ All notable changes to this module are recorded here. Format follows
 
 ### Fixed
 
+- **A OneLogin or PingOne seed step says what it could not do also without `-PassThru`.** Many refusals, such
+  as a scope, a role grant, a group membership or a manager that the service did not take, went into the
+  `Errors` of the result alone, and the result is written only with `-PassThru`. A person who ran one step saw
+  one that looked complete. Each entry is now a warning as well. In a run of `New-TestEnvironment` a failure
+  is no longer a warning too: the seed prints it in its summary and writes it as an error. (#506)
+
 - **An Entra seed asks again for an extension attribute that Graph refused because it did not know the owner
   yet.** For a moment after an application was created, Graph can take its creator for somebody else, which
   #481 found for the service principal. The extension attributes and the certificate of

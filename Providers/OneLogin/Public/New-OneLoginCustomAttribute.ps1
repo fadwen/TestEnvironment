@@ -57,8 +57,8 @@ function New-OneLoginCustomAttribute {
             $created.Add([PSCustomObject]@{ Shortname = $row.Shortname; Id = $result.id })
             Write-Verbose "Created custom field $($row.Shortname)"
         } catch {
-            $errors.Add("Could not create custom field $($row.Shortname): $($_.Exception.Message)")
-            Write-Warning "Could not create custom field $($row.Shortname): $($_.Exception.Message)"
+            $message = "Could not create custom field $($row.Shortname): $($_.Exception.Message)"
+            Add-TestStepFailure -ErrorList $errors -Message $message
         }
     }
 

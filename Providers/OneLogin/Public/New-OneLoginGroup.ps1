@@ -61,7 +61,9 @@ function New-OneLoginGroup {
                 Write-Verbose "Group $name already exists; reusing it"
                 $reused.Add([PSCustomObject]@{ Key = $row.Key; Name = $name; Id = $group.id })
             } else {
-                $errors.Add("Group '$name' already exists and holds users, a policy or administrators this module did not seed. It is left alone, and nobody will be put in it.")
+                $message = ("Group '$name' already exists and holds users, a policy or administrators this " +
+                    'module did not seed. It is left alone, and nobody will be put in it.')
+                Add-TestStepFailure -ErrorList $errors -Message $message
             }
             continue
         }
@@ -75,8 +77,8 @@ function New-OneLoginGroup {
             $created.Add([PSCustomObject]@{ Key = $row.Key; Name = $name; Id = $result.id })
             Write-Verbose "Created group $name"
         } catch {
-            $errors.Add("Could not create group ${name}: $($_.Exception.Message)")
-            Write-Warning "Could not create group ${name}: $($_.Exception.Message)"
+            $message = "Could not create group ${name}: $($_.Exception.Message)"
+            Add-TestStepFailure -ErrorList $errors -Message $message
         }
     }
 

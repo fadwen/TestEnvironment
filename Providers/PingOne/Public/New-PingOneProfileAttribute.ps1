@@ -82,8 +82,8 @@ function New-PingOneProfileAttribute {
                 })
             Write-Verbose "Created attribute $($row.Name)"
         } catch {
-            $errors.Add("Could not create attribute $($row.Name): $($_.Exception.Message)")
-            Write-Warning "Could not create attribute $($row.Name): $($_.Exception.Message)"
+            $message = "Could not create attribute $($row.Name): $($_.Exception.Message)"
+            Add-TestStepFailure -ErrorList $errors -Message $message
         }
     }
 

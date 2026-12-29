@@ -51,7 +51,10 @@ function New-OneLoginMfaFactor {
             $skipped.Add("${login}: not created yet, so the factors the account offers are not known")
             continue
         }
-        if (-not $user) { $errors.Add("$login is not seeded; run New-OneLoginUser first"); continue }
+        if (-not $user) {
+            Add-TestStepFailure -ErrorList $errors -Message "$login is not seeded; run New-OneLoginUser first"
+            continue
+        }
 
         # Which factors the account offers this person. The seed does not turn a factor on: that is an
         # account-wide setting, and changing it would change what every real person is offered.
@@ -64,8 +67,7 @@ function New-OneLoginMfaFactor {
                     ForEach-Object { $_ } | Where-Object { $null -ne $_ })
         } catch {
             $message = "Could not read the factors of $login, so none was enrolled: $($_.Exception.Message)"
-            $errors.Add($message)
-            Write-Warning $message
+            Add-TestStepFailure -ErrorList $errors -Message $message
             continue
         }
         $factor = @($available | Where-Object { ([string]$_.name -like "*$($row.Mfa)*") -or ([string]$_.auth_factor_name -like "*$($row.Mfa)*") }) | Select-Object -First 1
@@ -87,7 +89,10 @@ function New-OneLoginMfaFactor {
                 verified = $true
             }
             $enrolled.Add([PSCustomObject]@{ Key = $row.Key; Username = $login; Factor = $row.Mfa })
-        } catch { $errors.Add("Could not enrol $($row.Mfa) for ${login}: $($_.Exception.Message)") }
+        } catch {
+            $message = "Could not enrol $($row.Mfa) for ${login}: $($_.Exception.Message)"
+            Add-TestStepFailure -ErrorList $errors -Message $message
+        }
     }
 
     if ($skipped.Count -gt 0) {

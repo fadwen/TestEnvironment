@@ -70,8 +70,8 @@ function New-PingOnePopulation {
                 })
             Write-Verbose "Created population $name"
         } catch {
-            $errors.Add("Could not create population ${name}: $($_.Exception.Message)")
-            Write-Warning "Could not create population ${name}: $($_.Exception.Message)"
+            $message = "Could not create population ${name}: $($_.Exception.Message)"
+            Add-TestStepFailure -ErrorList $errors -Message $message
         }
     }
 

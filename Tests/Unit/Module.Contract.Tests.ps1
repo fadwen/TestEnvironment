@@ -4080,6 +4080,37 @@ Contoso.Files\Get-Content -Path $eleven
         $offending | Should-BeCollection @()
     }
 
+    It 'keeps a failure of a seed step of <Provider> through the function that also says it' -ForEach @(
+        @{ Provider = 'OneLogin'; Step = 12 }
+        @{ Provider = 'PingOne'; Step = 6 }
+    ) {
+        # These steps put what failed into the Errors of a result, which leaves a step only with -PassThru.
+        # An entry added to the list by itself is one that a person who runs the step never sees.
+        $steps = @($script:ModuleSource | Where-Object {
+                $_.Path -match "^Providers.$Provider.Public.New-" -and $_.Path -notmatch 'Environment\.ps1$' -and
+                $_.Ast.Extent.Text.Contains('Errors = $errors')
+            })
+        $steps | Should-BeCollection -Count $Step
+
+        $offending = @(
+            foreach ($source in $steps) {
+                $text = $source.Ast.Extent.Text
+                if (-not $text.Contains('Add-TestStepFailure -ErrorList $errors')) { $source.Path }
+                $source.Ast.FindAll({
+                        param($node)
+                        $language = 'System.Management.Automation.Language'
+                        ($node -is "$language.InvokeMemberExpressionAst" -and
+                        $node.Expression.Extent.Text -eq '$errors' -and
+                        $node.Member.Extent.Text -in 'Add', 'AddRange', 'Insert') -or
+                        ($node -is "$language.AssignmentStatementAst" -and
+                        $node.Left.Extent.Text -eq '$errors' -and $node.Operator -ne 'Equals')
+                    }, $true) | ForEach-Object { '{0}:{1}' -f $source.Path, $_.Extent.StartLineNumber }
+            }
+        )
+
+        $offending | Should-BeCollection @()
+    }
+
     It 'takes the answer of a provider command that only reads in a try with a catch: <Command>' -ForEach @(
         @{ Command = 'Compare-TestEnvironment'; Call = 1 }
         @{ Command = 'Get-TestEnvironmentReport'; Call = 1 }

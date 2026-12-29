@@ -91,7 +91,9 @@ function New-OneLoginUser {
         Write-TestProgress @progressArgs
 
         if (-not $script:OneLoginUserStatus.Contains($row.Status) -or -not $script:OneLoginUserState.Contains($row.State)) {
-            $errors.Add("User $login has status '$($row.Status)' and state '$($row.State)', which the provider does not know")
+            $message = ("User $login has status '$($row.Status)' and state '$($row.State)', which the provider " +
+                'does not know')
+            Add-TestStepFailure -ErrorList $errors -Message $message
             continue
         }
 
@@ -127,7 +129,9 @@ function New-OneLoginUser {
                 # in it.
                 $groupToCome = $true
             } else {
-                $errors.Add("Group '$($row.Group)' for $login does not exist, or is not one the seed may use; run New-OneLoginGroup first")
+                $message = ("Group '$($row.Group)' for $login does not exist, or is not one the seed may use; " +
+                    'run New-OneLoginGroup first')
+                Add-TestStepFailure -ErrorList $errors -Message $message
             }
         }
 
@@ -173,7 +177,8 @@ function New-OneLoginUser {
                     $null = Invoke-OneLoginRequest -Method PUT -Path "users/$($existing.id)" -Body $change -Connection $connection
                     $updated++
                 } catch {
-                    $errors.Add("Could not update user ${login}: $($_.Exception.Message)")
+                    $message = "Could not update user ${login}: $($_.Exception.Message)"
+                    Add-TestStepFailure -ErrorList $errors -Message $message
                 }
             }
         } else {
@@ -196,8 +201,8 @@ function New-OneLoginUser {
             } catch {
                 # A 422 here is usually a username or email that already exists. It is not one this
                 # module seeded - those were found above - so it is left alone.
-                $errors.Add("Could not create user ${login}: $($_.Exception.Message)")
-                Write-Warning "Could not create user ${login}: $($_.Exception.Message)"
+                $message = "Could not create user ${login}: $($_.Exception.Message)"
+                Add-TestStepFailure -ErrorList $errors -Message $message
                 continue
             }
         }
@@ -226,7 +231,10 @@ function New-OneLoginUser {
         try {
             $null = Invoke-OneLoginRequest -Method PUT -Path "/api/1/users/$($pending.Id)/lock_user" -Body @{ locked_until = $script:OneLoginLockMinutes } -Connection $connection
             $lockedCount++
-        } catch { $errors.Add("Could not lock $($pending.Login): $($_.Exception.Message)") }
+        } catch {
+            $message = "Could not lock $($pending.Login): $($_.Exception.Message)"
+            Add-TestStepFailure -ErrorList $errors -Message $message
+        }
     }
 
     Write-TestProgress -Activity 'Creating OneLogin users' -Completed -ShowProgress:$ShowProgress
@@ -248,7 +256,8 @@ function New-OneLoginUser {
             $null = Invoke-OneLoginRequest -Method PUT -Path "users/$userId" -Body @{ manager_user_id = [long]$managerId } -Connection $connection
             $managersSet++
         } catch {
-            $errors.Add("Could not set the manager of $($pending.Login): $($_.Exception.Message)")
+            $message = "Could not set the manager of $($pending.Login): $($_.Exception.Message)"
+            Add-TestStepFailure -ErrorList $errors -Message $message
         }
     }
 
@@ -262,7 +271,9 @@ function New-OneLoginUser {
         $role = $roleByName[$roleName]
         # A preview made no role, so there a missing one is no error.
         if (-not $role -and -not $WhatIfPreference) {
-            $errors.Add("Role '$roleKey' does not exist, or is not one the seed may use; run New-OneLoginRole first")
+            $message = ("Role '$roleKey' does not exist, or is not one the seed may use; run New-OneLoginRole " +
+                'first')
+            Add-TestStepFailure -ErrorList $errors -Message $message
             continue
         }
         $current = @($role.users | Where-Object { $null -ne $_ } | ForEach-Object { [string]$_ })
@@ -282,7 +293,9 @@ function New-OneLoginUser {
                 if (-not $grantedTo.ContainsKey([string]$role.id)) { $grantedTo[[string]$role.id] = [System.Collections.Generic.List[string]]::new() }
                 foreach ($id in $batch) { $grantedTo[[string]$role.id].Add([string]$id) }
             } catch {
-                $errors.Add("Could not add $($batch.Count) user(s) to role $($role.name): $($_.Exception.Message)")
+                $message = ("Could not add $($batch.Count) user(s) to role $($role.name): " +
+                    "$($_.Exception.Message)")
+                Add-TestStepFailure -ErrorList $errors -Message $message
             }
         }
     }
@@ -352,8 +365,7 @@ function New-OneLoginUser {
             $pendingGrants = $null
             $message = ("Could not read the role grants, so it is not known which of them OneLogin has " +
                 "applied: $refusal")
-            $errors.Add($message)
-            Write-Warning $message
+            Add-TestStepFailure -ErrorList $errors -Message $message
         } elseif ($pendingGrants -gt 0) {
             # Formatted as one string first: -f binds tighter than +.
             $template = 'OneLogin has not yet shown {0} of the role grants it accepted. They usually appear within seconds; until they do, ' +
@@ -378,8 +390,7 @@ function New-OneLoginUser {
                 } | ForEach-Object { [string]$_.username } | Sort-Object)
         } catch {
             $message = "Could not read back who got a user licence: $($_.Exception.Message)"
-            $errors.Add($message)
-            Write-Warning $message
+            Add-TestStepFailure -ErrorList $errors -Message $message
         }
         if ($unlicensed.Count -gt 0) {
             $shown = @($unlicensed | Select-Object -First 5) -join ', '
@@ -389,7 +400,7 @@ function New-OneLoginUser {
             $template = '{0} person(s) the data approves were made Unlicensed by OneLogin, which means the account has no user licence left ' +
             'for them. They exist, but hold no roles: {1}'
             $message = $template -f $unlicensed.Count, $shown
-            $errors.Add($message)
+            Add-TestStepFailure -ErrorList $errors -Message $message
         }
     }
 

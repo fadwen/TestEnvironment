@@ -88,7 +88,8 @@ function New-PingOneUser {
         # or a missing group below, is no error.
         $populationReady = $populationName -and ($populationId.ContainsKey($populationName) -or $WhatIfPreference)
         if (-not $populationReady) {
-            $errors.Add("Population '$populationName' for $login does not exist; run New-PingOnePopulation first")
+            $message = "Population '$populationName' for $login does not exist; run New-PingOnePopulation first"
+            Add-TestStepFailure -ErrorList $errors -Message $message
             continue
         }
 
@@ -97,8 +98,7 @@ function New-PingOneUser {
             $existing = @(Invoke-PingOneRequest @listing -Path 'users' -Query $filter)
         } catch {
             $message = "Could not look for user ${login}, so it was not created: $($_.Exception.Message)"
-            $errors.Add($message)
-            Write-Warning $message
+            Add-TestStepFailure -ErrorList $errors -Message $message
             continue
         }
 
@@ -143,8 +143,8 @@ function New-PingOneUser {
                         Id = $user.id
                     })
             } catch {
-                $errors.Add("Could not create user ${login}: $($_.Exception.Message)")
-                Write-Warning "Could not create user ${login}: $($_.Exception.Message)"
+                $message = "Could not create user ${login}: $($_.Exception.Message)"
+                Add-TestStepFailure -ErrorList $errors -Message $message
                 continue
             }
 
@@ -159,7 +159,8 @@ function New-PingOneUser {
                     }
                     $null = Invoke-PingOneRequest @requestArgs
                 } catch {
-                    $errors.Add("Could not enable MFA for ${login}: $($_.Exception.Message)")
+                    $message = "Could not enable MFA for ${login}: $($_.Exception.Message)"
+                    Add-TestStepFailure -ErrorList $errors -Message $message
                 }
             }
         }
@@ -167,7 +168,8 @@ function New-PingOneUser {
         foreach ($groupKey in @(($row.Groups -split ';') | Where-Object { $_ })) {
             $groupRow = $groupRows[$groupKey]
             if (-not $groupRow) {
-                $errors.Add("Group key '$groupKey' on $login is not in the groups file")
+                $message = "Group key '$groupKey' on $login is not in the groups file"
+                Add-TestStepFailure -ErrorList $errors -Message $message
                 continue
             }
             if ($groupRow.UserFilter) {
@@ -178,7 +180,8 @@ function New-PingOneUser {
             $groupName = Resolve-PingOneSeedName -Key $groupRow.Name -Kind DisplayName -Connection $connection
             $group = $groupByName[$groupName]
             if (-not $group -and -not $WhatIfPreference) {
-                $errors.Add("Group '$groupName' for $login does not exist; run New-PingOneGroup first")
+                $message = "Group '$groupName' for $login does not exist; run New-PingOneGroup first"
+                Add-TestStepFailure -ErrorList $errors -Message $message
                 continue
             }
 
@@ -195,7 +198,8 @@ function New-PingOneUser {
                 $null = Invoke-PingOneRequest @requestArgs
                 $membershipsApplied++
             } catch {
-                $errors.Add("Could not add $login to ${groupName}: $($_.Exception.Message)")
+                $message = "Could not add $login to ${groupName}: $($_.Exception.Message)"
+                Add-TestStepFailure -ErrorList $errors -Message $message
             }
         }
     }

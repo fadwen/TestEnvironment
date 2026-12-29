@@ -261,10 +261,12 @@ Describe 'New-PingOneEnvironment as a preview' -Tag 'Unit', 'Public', 'Safety' {
 
         It 'still reports a population that is missing in a run' {
             InModuleScope TestEnvironment {
-                $result = New-PingOneUser -Tier Core -PassThru -Confirm:$false
+                $quiet = @{ WarningVariable = 'warned'; WarningAction = 'SilentlyContinue' }
+                $result = New-PingOneUser -Tier Core -PassThru -Confirm:$false @quiet
 
                 @($result.Errors).Count | Should-Be $result.TotalUsers
                 $result.Errors[0] | Should-BeLikeString '*does not exist; run New-PingOnePopulation first'
+                @($warned | ForEach-Object { "$_" }) | Should-BeCollection @($result.Errors)
                 @($script:Changed) | Should-BeCollection -Count 0
             }
         }
