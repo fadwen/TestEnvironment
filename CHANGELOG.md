@@ -459,7 +459,13 @@ All notable changes to this module are recorded here. Format follows
 
 - **The hosts step on FreeIPA writes no address into a zone that is not the seed's.** A zone of the seed's name
   with another contact was refused by the DNS step and left alone, and the hosts step then wrote its records into
-  it. The hosts are created without addresses there, with a warning. (#519)
+  it. The hosts are created without addresses there, with a warning. When the reverse zone is the one that is
+  somebody else's or is missing, the hosts keep their addresses and get no reverse record. FreeIPA would have
+  written it into any zone of the realm that covers the address. (#519)
+
+- **The report and the teardown work on a FreeIPA realm that was installed without DNS.** Such a realm refuses the
+  search for zones. The report ended with that error, the teardown counted it as a failure of its own, and
+  `Test-TestEnvironment` could not count the zones. The answer now means that there are no zones. (#538)
 
 - **The FreeIPA and Authentik seeds report a parent or a manager that is not there as a failure.** A group or
   host group whose parent does not exist was created without it, and a host whose managing host does not exist

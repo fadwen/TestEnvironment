@@ -2,10 +2,10 @@
 
 <#
     Every seeded host is a record and never a machine, and the two things that would make it
-    otherwise are pinned: the add is forced, so the realm's DNS is never consulted or
-    written, and nothing here ever touches a keytab. Beyond that: the fully qualified name
-    under the realm's domain, the tag and the class in userclass, the list attributes sent as
-    lists, membership one call per host group after every host exists, and the managed-by
+    otherwise are pinned: the add is forced, so its name is not looked up, and nothing here ever
+    touches a keytab. Its address goes into the zones of the seed alone, and only what is not
+    there yet. Beyond that: the fully qualified name under the realm's domain, the tag and the
+    class in userclass, the list attributes sent as lists, membership one call per host group after every host exists, and the managed-by
     relationship applied only once both hosts exist.
 #>
 
@@ -136,6 +136,21 @@ Describe 'New-FreeIPAHost' -Tag 'Unit', 'Public', 'Safety' {
             }
         }
 
+        It 'sends the address without a reverse record when the reverse zone is not the one of the seed' {
+            InModuleScope TestEnvironment {
+                $script:Zones = @('Forward')
+
+                $r = New-FreeIPAHost -HostName web01 -PassThru -Confirm:$false
+
+                $r.CreatedHosts | Should-Be 1
+                $add = @($script:Calls | Where-Object { $_.Method -eq 'host_add' })
+                $add | Should-BeCollection -Count 1
+                $add[0].Options['ip_address'] | Should-Be '10.213.0.11'
+                $add[0].Options['no_reverse'] | Should-BeTrue
+                @($script:Calls | Where-Object { $_.Method -like 'dns*' }) | Should-BeCollection -Count 0
+            }
+        }
+
         It 'puts back a host when <Case>' -ForEach @(
             @{ Case = 'both of its records outlived it'
                 Forward = '10.213.0.11'; Reverse = 'zz-test-web01.zz-test-lab.ipa.example.com.'
@@ -215,6 +230,8 @@ Describe 'New-FreeIPAHost' -Tag 'Unit', 'Public', 'Safety' {
             InModuleScope TestEnvironment {
                 $null = New-FreeIPAHost -Tier Core -WhatIf
                 Should-NotInvoke Invoke-FreeIPARequest
+                Should-NotInvoke Invoke-FreeIPABatch
+                Should-NotInvoke Get-FreeIPASeededObject -ParameterFilter { $Type -like 'Dns*' }
             }
         }
 
@@ -222,8 +239,9 @@ Describe 'New-FreeIPAHost' -Tag 'Unit', 'Public', 'Safety' {
             InModuleScope TestEnvironment {
                 $null = New-FreeIPAHost -Tier Core -Confirm:$false
                 $methods = @($script:Calls | ForEach-Object { $_.Method } | Sort-Object -Unique)
-                # The A and PTR records are FreeIPA's to write from the address on host_add, into
-                # the seed's zone; no dnsrecord or dnszone write ever leaves here.
+                # The A and PTR records of a new host are FreeIPA's to write from the address on
+                # host_add, into the seed's zones. Only a record that is missing beside one that
+                # outlived its host is written from here.
                 @($methods | Where-Object { $_ -like 'dns*' }) | Should-BeCollection -Count 0
                 @($methods | Where-Object { $_ -like '*keytab*' -or $_ -like '*enroll*' }) | Should-BeCollection -Count 0
             }
