@@ -605,9 +605,12 @@ anything. A refused read about one object, such as the scopes of one resource, l
 goes into the `Errors` of the result and into a warning or an error, because `Errors` leaves a step only with
 `-PassThru`. The steps of OneLogin and PingOne keep every failure through `Add-TestStepFailure` in `Core/`,
 which does both, and a contract test refuses an entry added to the list by itself. The teardowns of the two
-go through it as well. The steps of Okta, Authentik and FreeIPA use it for what they skip, and write an error
-for what was refused; there a contract test refuses an entry that is not followed by its error. While `Invoke-TestSeedStep` runs a step it gives the failure to that function too,
-because a step that ends on an error writes no result, and what it had kept until then would be lost.
+go through it as well. The steps of Okta and Authentik use it for a row that they skip and write an error for
+what was refused; those of FreeIPA write an error for each entry. There a contract test accepts an entry of the
+step's own only when its error is the next statement, or when the step writes its whole list as errors at its
+end, as `New-OktaUser` does. Four rows that are skipped with a warning alone never reach `Errors` (#527).
+While `Invoke-TestSeedStep` runs a step it gives the failure to `Add-TestStepFailure` too, because a step that
+ends on an error writes no result, and what it had kept until then would be lost.
 Two contract tests hold every seed step and the teardown of the providers that use requests: each listing has
 both the `try` and the `Stop`, and each request is in a `try`. AD has no such test.
 `Providers\RefusedRead.Tests.ps1` runs each step, and the teardown, with every read it makes refused in turn,
@@ -699,6 +702,9 @@ none, and it has no part in the verdict, because a licence or a permission can b
 is put together from several reads goes through `New-TestEnvironmentPartialCheck`: what a refused one would
 have shown is not called missing, and the check never passes on a part of the answer. AD, Okta, Entra and
 PingOne ask for memberships one group or person at a time, and AD for the DNS records one zone at a time.
+An answer that the object is not there, `Test-ADTestNotFoundError` or a 404, is not a refused read: its rows
+stay out of `-Unknown` and count as missing. A copy of Entra that is behind answers so right after a seed, and
+a check that is Unread is not one that `-Wait` reads again. `Write-TestPartialReadWarning` words both cases.
 
 `Repair-TestEnvironment` is verification's other half: it re-runs only the orchestrator steps that
 own the failed checks, by the `$script:<Provider>RepairStep` map each provider declares in its

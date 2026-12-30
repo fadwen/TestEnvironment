@@ -236,6 +236,30 @@ Describe 'Test-PingOneEnvironment' -Tag 'Unit', 'Public' {
             }
         }
 
+        It 'fails <Check> for what PingOne answers is not there' -ForEach @(
+            @{ Check = 'Group memberships'; Kind = 'users' }
+            @{ Check = 'Group nesting'; Kind = 'groups' }
+        ) {
+            InModuleScope TestEnvironment -Parameters @{ Check = $Check; Kind = $Kind } {
+                param($Check, $Kind)
+                $isNesting = $Kind -eq 'groups'
+                $answers = if ($isNesting) { $script:ParentsByGroupId } else { $script:MembershipsByUserId }
+                $gone = @($answers.Keys | Where-Object { $answers[$_].Count -gt 0 } | Sort-Object)[0]
+                $script:RefusedPath = "$Kind/$gone/memberOfGroups"
+                Mock Invoke-PingOneRequest -ParameterFilter { $Path -eq $script:RefusedPath } {
+                    throw "PingOne GET $Path failed with HTTP 404: not found"
+                }
+
+                $result = Test-PingOneEnvironment -Quiet -WarningVariable warned -WarningAction SilentlyContinue
+
+                $failed = @($result.Checks | Where-Object { $_.Passed -eq $false })
+                $failed.Name | Should-BeCollection @($Check)
+                @($failed[0].Missing) | Should-BeCollection -Count $answers[$gone].Count
+                @($warned) | Should-BeCollection -Count 1
+                "$($warned[0])" | Should-BeLikeString '*was not found*counts as missing: *HTTP 404*'
+            }
+        }
+
         It 'does not judge the memberships when the groups of one person could not be read' {
             InModuleScope TestEnvironment {
                 $userId = @($script:MembershipsByUserId.Keys |

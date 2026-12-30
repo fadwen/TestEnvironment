@@ -32,6 +32,8 @@ function Test-EntraEnvironment {
         key in the UPN. Memberships are judged on what is missing only: a dynamic group owns its own membership.
         A group whose members cannot be read is not judged, for the guests in it either, and a warning gives
         the reason. A check then fails for what the other groups lack, and is Unread when they lack nothing.
+        A 404 is no such refusal: a copy of the directory that is behind does not have the group yet, so its
+        members count as missing and Test-TestEnvironment -Wait reads them again.
 
         Service principals, named locations, Conditional Access policies, administrative units,
         authentication strengths, directory roles and role eligibilities are counted and reported
@@ -310,10 +312,15 @@ function Test-EntraEnvironment {
         if ($requests.Count -gt 0) {
             foreach ($result in (Invoke-EntraBatch -Request $requests.ToArray() -Connection $connection -Activity 'Reading memberships')) {
                 if (-not $result.Success) {
-                    $unknownPairs.AddRange($pairsByGroup[$result.Reference].Member)
-                    $unknownGuestPairs.AddRange($pairsByGroup[$result.Reference].Guest)
-                    Write-Warning ("Could not read the members of '$($result.Reference)', so they are not " +
-                        "judged: $($result.Error)")
+                    # A 404 is an answer: right after a seed, the copy that was asked does not have the
+                    # group yet. Its members are then missing, and -Wait reads them again.
+                    $notFound = $result.Status -eq 404
+                    if (-not $notFound) {
+                        $unknownPairs.AddRange($pairsByGroup[$result.Reference].Member)
+                        $unknownGuestPairs.AddRange($pairsByGroup[$result.Reference].Guest)
+                    }
+                    $what = "the members of '$($result.Reference)'"
+                    Write-TestPartialReadWarning -What $what -Reason $result.Error -NotFound:$notFound
                     continue
                 }
                 foreach ($member in @($result.Body.value)) {

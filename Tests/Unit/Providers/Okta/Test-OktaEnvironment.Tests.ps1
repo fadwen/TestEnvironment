@@ -248,12 +248,33 @@ Describe 'Test-OktaEnvironment' -Tag 'Unit', 'Public' {
             }
         }
 
+        It 'counts the members of a group that Okta does not find as missing' {
+            InModuleScope TestEnvironment {
+                $gone = @($script:MembersByGroupId.Keys |
+                        Where-Object { $script:MembersByGroupId[$_].Count -gt 0 } | Sort-Object)[0]
+                $groupName = ($script:Groups | Where-Object { $_.id -eq $gone }).profile.name
+                $script:RefusedPath = "/api/v1/groups/$gone/users"
+                Mock Invoke-OktaRequest -ParameterFilter { $Path -eq $script:RefusedPath } {
+                    throw "Okta GET $Path failed with HTTP 404: Not found"
+                }
+
+                $result = Test-OktaEnvironment -Quiet -WarningVariable warnings -WarningAction SilentlyContinue
+
+                $check = $result.Checks | Where-Object { $_.Name -eq 'Group memberships' }
+                $check.Passed | Should-BeFalse
+                @($check.Missing) | Should-BeCollection -Count $script:MembersByGroupId[$gone].Count
+                @($check.Missing) | Should-All { $_.StartsWith("$groupName <- ", [StringComparison]::Ordinal) }
+                @($warnings) | Should-BeCollection -Count 1
+                "$($warnings[0])" | Should-BeLikeString '*was not found*counts as missing: *HTTP 404*'
+            }
+        }
+
         It 'does not judge a group whose members could not be read, and still names one another group lacks' {
             InModuleScope TestEnvironment {
                 $refused, $other = @($script:MembersByGroupId.Keys |
                         Where-Object { $script:MembersByGroupId[$_].Count -gt 0 } | Sort-Object)[0, 1]
                 $script:RefusedPath = "/api/v1/groups/$refused/users"
-                Mock Invoke-OktaRequest -ParameterFilter { $Path -eq $script:RefusedPath } { throw 'refused' }
+                Mock Invoke-OktaRequest -ParameterFilter { $Path -eq $script:RefusedPath } { throw 'HTTP 403: no' }
                 $nameOf = { param($id) ($script:Groups | Where-Object { $_.id -eq $id }).profile.name }
                 $quiet = @{ WarningVariable = 'warnings'; WarningAction = 'SilentlyContinue' }
 
@@ -262,8 +283,8 @@ Describe 'Test-OktaEnvironment' -Tag 'Unit', 'Public' {
                 ($result.Checks | Where-Object { $_.Name -eq 'Group memberships' }).Kind | Should-Be 'Unread'
                 $result.Passed | Should-BeTrue
                 @($warnings) | Should-BeCollection -Count 1
-                "$($warnings[0])" |
-                    Should-Be "Could not read the members of '$(& $nameOf $refused)', so they are not judged: refused"
+                "$($warnings[0])" | Should-Be ("Could not read the members of '$(& $nameOf $refused)', " +
+                    'so they are not judged: HTTP 403: no')
 
                 $dropped = $script:MembersByGroupId[$other][0].profile.login
                 $script:MembersByGroupId[$other].RemoveAt(0)
