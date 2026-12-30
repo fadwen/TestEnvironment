@@ -192,7 +192,11 @@ Describe 'New-FreeIPAHost' -Tag 'Unit', 'Public', 'Safety' {
 
         It 'modifies a host that exists without forcing' {
             InModuleScope TestEnvironment {
-                Mock Get-FreeIPASeededObject -ParameterFilter { $Type -eq 'Hosts' } { @([PSCustomObject]@{ fqdn = @('zz-test-web01.zz-test-lab.ipa.example.com'); userclass = @('ZZ-TEST-seed', 'server') }) }
+                Mock Get-FreeIPASeededObject -ParameterFilter { $Type -eq 'Hosts' } {
+                    [PSCustomObject]@{
+                        fqdn = @('zz-test-web01.zz-test-lab.ipa.example.com'); userclass = @('ZZ-TEST-seed', 'server')
+                    }
+                }
                 $r = New-FreeIPAHost -HostName web01 -PassThru -Confirm:$false
                 $r.UpdatedHosts | Should-Be 1
                 $changes = @($script:Calls | Where-Object { $_.Method -eq 'host_mod' })
