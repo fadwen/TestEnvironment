@@ -96,8 +96,8 @@
 
         DESCRIPTION: Removes everything and empties the recycle bin of it
         OUTPUT: None
-        USE CASE: Tearing down before a re-seed, where a reserved group name would collide. Wait a few
-        minutes before that re-seed
+        USE CASE: Tearing down before a re-seed, where a reserved group name would collide. Wait half a
+        minute before that re-seed
 
     .EXAMPLE
         Remove-EntraEnvironment -Keep Users, Groups -Force
@@ -181,10 +181,10 @@
         } else {
             "every object tagged '$($marker.Prefix)' in tenant $tenant"
         }
-        $prompt = ("This deletes $scope. Users, groups and applications go to the recycle bin for " +
-            '30 days; devices, named locations, Conditional Access policies, authentication ' +
-            'strengths and custom role definitions cannot be restored, and role eligibilities ' +
-            'are withdrawn.')
+        $prompt = ("This deletes $scope. Users, groups, applications and administrative units go to the " +
+            'recycle bin for 30 days; devices, named locations, Conditional Access policies, ' +
+            'authentication strengths and custom role definitions cannot be restored, and role ' +
+            'eligibilities are withdrawn.')
         if ($RemoveServiceApp) {
             $prompt += (' -RemoveServiceApp also deletes the service app this module signs in ' +
                 'with, so the tenant cannot be reached until New-TestServiceApp is run again.')
@@ -218,9 +218,10 @@
         if ($Outcome -eq 'Removed') { $removed.Add($entry) } else { $skipped.Add($entry) }
     }
 
-    # Records an object that is gone. Entra goes on listing it for a while, and a seed in this session must
-    # not reuse it. A licence taken off a group is recorded as removed under the id of the group, which is
-    # still there, so the id is kept here and not by the block above.
+    # Records an object that is gone, or an eligibility that was withdrawn. Entra goes on listing it for a
+    # while, and a seed in this session must not reuse it. A licence taken off a group is recorded as
+    # removed under the id of the group, which is still there, so the id is kept here and not by the block
+    # above.
     $recordDeleted = {
         param($Type, $Name, $Id)
         & $record $Type $Name $Id 'Removed' $null
@@ -458,7 +459,7 @@
                     }
                 }
                 Invoke-EntraRequest @requestArgs | Out-Null
-                & $record 'RoleEligibility' $eligibility.displayName $eligibility.id 'Removed' $null
+                & $recordDeleted 'RoleEligibility' $eligibility.displayName $eligibility.id
                 Write-Verbose "Withdrew eligibility '$($eligibility.displayName)'"
             } catch {
                 & $record 'RoleEligibility' $eligibility.displayName $eligibility.id 'Failed' $_.Exception.Message

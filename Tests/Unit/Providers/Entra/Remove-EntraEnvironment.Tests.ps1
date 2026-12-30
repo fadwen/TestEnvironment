@@ -367,6 +367,7 @@ Describe 'Remove-EntraEnvironment' -Tag 'Unit', 'Destructive', 'Safety' {
 
                     Should-Invoke Confirm-TestTeardown -Times 1 -Exactly -ParameterFilter {
                         $Question -like '*except the kept layers (Groups, Users)*' -and
+                        $Question -like '*applications and administrative units go to the recycle bin*' -and
                         $Question -like '*authentication strengths and custom role definitions cannot be restored*' -and
                         $Question -like '*-RemoveServiceApp*New-TestServiceApp*'
                     }

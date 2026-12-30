@@ -115,7 +115,13 @@
             Path = '/identity/conditionalAccess/authenticationStrength/policies'
             Connection = $connection
         }
-        foreach ($strength in (Invoke-EntraRequest @requestArgs).value) {
+        # Not through Get-EntraSeededObject, which leaves out the built-in ones.
+        $liveArgs = @{
+            InputObject = @((Invoke-EntraRequest @requestArgs).value | Where-Object { $null -ne $_ })
+            Type = 'AuthenticationStrengths'
+            Connection = $connection
+        }
+        foreach ($strength in @(Select-EntraLiveObject @liveArgs)) {
             $strengthsByName[$strength.displayName] = $strength.id
         }
     } catch {
@@ -385,8 +391,10 @@
                 # a baseline can only catch that if the policy points at an object this module
                 # controls. The built-in is the fallback so the policy is still meaningful when
                 # the strengths step was skipped.
+                $seededStrength = @(Get-EntraSeedData -Name 'EntraAuthenticationStrengths') |
+                    Where-Object { $_.Key -eq 'strength-phishres' }
                 $strengthName = @(
-                    '{0}Phishing Resistant Lab' -f $marker.Prefix
+                    '{0}{1}' -f $marker.Prefix, $seededStrength.DisplayName
                     'Phishing-resistant MFA'
                 ) | Where-Object { $strengthsByName.ContainsKey($_) } | Select-Object -First 1
 

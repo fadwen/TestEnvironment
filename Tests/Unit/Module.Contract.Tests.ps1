@@ -4078,6 +4078,75 @@ Contoso.Files\Get-Content -Path $eleven
         @($calls | Where-Object { -not $_.Skips } | ForEach-Object { $_.Place }) | Should-BeCollection @()
     }
 
+    It 'passes what a seed step of Entra reads by itself through the same check' {
+        # As above, for a step that asks Graph for a collection of seeded objects and not through
+        # Get-EntraSeededObject. Service principals are looked up by the appId of an application that was
+        # checked. New-EntraServiceApp is no seed step: it asks for the one app that it replaces.
+        $language = 'System.Management.Automation.Language'
+        $typeOf = @{
+            '/users' = 'Users'
+            '/groups' = 'Groups'
+            '/devices' = 'Devices'
+            '/applications' = 'Applications'
+            '/directory/administrativeUnits' = 'AdministrativeUnits'
+            '/identity/conditionalAccess/policies' = 'ConditionalAccessPolicies'
+            '/identity/conditionalAccess/namedLocations' = 'NamedLocations'
+            '/identity/conditionalAccess/authenticationStrength/policies' = 'AuthenticationStrengths'
+            '/roleManagement/directory/roleDefinitions' = 'DirectoryRoles'
+            '/roleManagement/directory/roleEligibilitySchedules' = 'RoleEligibilities'
+        }
+        $argumentOf = {
+            param($call, $set)
+            $given = @{}
+            $elements = @($call.CommandElements)
+            for ($i = 1; $i -lt $elements.Count - 1; $i++) {
+                if ($elements[$i] -is "$language.CommandParameterAst") {
+                    $given[$elements[$i].ParameterName] = $elements[$i + 1].Extent.Text.Trim("'", '"')
+                }
+            }
+            foreach ($pair in $set.Splats | Where-Object { $null -ne $_.Table } |
+                    ForEach-Object { $_.Table.KeyValuePairs }) {
+                $given[$pair.Item1.Extent.Text] = $pair.Item2.Extent.Text.Trim("'", '"')
+            }
+            $given
+        }
+
+        $reads = @(foreach ($source in $script:ModuleSource) {
+                if ($source.Path -notmatch '^Providers.Entra.(Public.(New|Set|Update)|Private.(Add|Resolve))-' -or
+                    $source.Path -match 'New-EntraServiceApp') { continue }
+                $commands = @($source.Ast.FindAll({ param($node) $node -is "$language.CommandAst" }, $true))
+                $selects = @($commands | Where-Object { $_.GetCommandName() -eq 'Select-EntraLiveObject' })
+                $checks = @(foreach ($call in $selects) {
+                        foreach ($set in @(Get-TestSplatSet -Command $call -Scope $source.Ast)) {
+                            [PSCustomObject]@{
+                                Type = (& $argumentOf $call $set)['Type']
+                                At = $call.Extent.StartOffset
+                            }
+                        }
+                    })
+                foreach ($call in $commands | Where-Object { $_.GetCommandName() -eq 'Invoke-EntraRequest' }) {
+                    foreach ($set in @(Get-TestSplatSet -Command $call -Scope $source.Ast)) {
+                        $given = & $argumentOf $call $set
+                        # One user is asked for by the login, which is a lookup as well.
+                        $byLogin = '^(/users)/\$\(\[uri\]::EscapeDataString.*$'
+                        $collection = [string]$given['Path'] -replace $byLogin, '$1'
+                        if ($given['Method'] -ne 'GET' -or -not $typeOf.ContainsKey($collection)) { continue }
+                        # The resolver makes the type from the kind it was asked for.
+                        $accepted = $typeOf[$collection], '${Kind}s'
+                        $later = @($checks | Where-Object { $_.At -gt $call.Extent.StartOffset })
+                        [PSCustomObject]@{
+                            Place = '{0}:{1} {2}' -f $source.Path, $call.Extent.StartLineNumber, $collection
+                            IsChecked = @($later | Where-Object { $_.Type -in $accepted }).Count -gt 0
+                        }
+                    }
+                }
+            })
+
+        # Two of the guest step, two of the resolver, the strengths and the eligibilities.
+        $reads | Should-BeCollection -Count 6
+        @($reads | Where-Object { -not $_.IsChecked } | ForEach-Object { $_.Place }) | Should-BeCollection @()
+    }
+
     It 'sends every request of a seed step and the teardown of <Provider> in a try with a catch' -ForEach @(
         # Add-FreeIPAMember, which has no try of its own, is a request to the steps that call it.
         @{ Provider = 'Authentik'; Step = 13 }

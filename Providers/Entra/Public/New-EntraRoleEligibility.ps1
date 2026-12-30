@@ -58,7 +58,9 @@ function New-EntraRoleEligibility {
             Path = '/roleManagement/directory/roleEligibilitySchedules'
             Query = @{ '$select' = 'id,principalId,roleDefinitionId,directoryScopeId' }
         }
-        $existing = @(Invoke-EntraRequest @requestArgs)
+        # One that a teardown of this session withdrew can still be listed.
+        $liveArgs = @{ InputObject = @(Invoke-EntraRequest @requestArgs); Type = 'RoleEligibilities' }
+        $existing = @(Select-EntraLiveObject @liveArgs -Connection $connection)
     } catch {
         Write-Verbose "Could not read the existing eligibility schedules: $($_.Exception.Message)"
     }

@@ -47,9 +47,10 @@
 
     .PARAMETER SkipDeleted
         Leaves out the objects that Entra still lists although they were deleted, through
-        Select-EntraLiveObject. A seed step passes it, because it reuses what it finds. Teardown, the report
-        and the verifier do not: for them a deleted object does no harm, and an object that is wrongly left
-        out does.
+        Select-EntraLiveObject. A seed step passes it, because it reuses what it finds. Teardown does not:
+        a deleted object costs it a request, and an object that is wrongly left out stays behind. The
+        verifier and the report find objects the way teardown does, so they do not pass it either. The cost
+        is that right after a deletion both can count an object that is gone.
 
     .PARAMETER Connection
         Connection to use instead of the module's active one
@@ -169,7 +170,13 @@
     $unitKey = if ($shape.ContainsKey($Type)) { $shape[$Type].UnitKey } else { $null }
 
     if ($unitKey -and -not $SkipUnitLookup) {
-        $units = @(Get-EntraSeededObject -Type AdministrativeUnits -Connection $activeConnection)
+        # A deleted unit can be listed beside the new one of its name, and has no members to give.
+        $unitArgs = @{
+            Type = 'AdministrativeUnits'
+            SkipDeleted = $SkipDeleted
+            Connection = $activeConnection
+        }
+        $units = @(Get-EntraSeededObject @unitArgs)
         $unit = $units | Where-Object { $_.displayName -eq ('{0}{1}' -f $prefix, $unitKey) } | Select-Object -First 1
 
         if ($unit) {
@@ -420,7 +427,8 @@
             # borrowed one. Delete the role definitions and the eligibilities become
             # unidentifiable, which is why the read below refuses to fail quietly and why
             # teardown keeps the definitions when it does.
-            $seededRoles = @(Get-EntraSeededObject -Type DirectoryRoles -Connection $activeConnection)
+            $roleArgs = @{ Type = 'DirectoryRoles'; SkipDeleted = $SkipDeleted; Connection = $activeConnection }
+            $seededRoles = @(Get-EntraSeededObject @roleArgs)
             if ($seededRoles.Count -eq 0) {
                 Write-Verbose 'No seeded custom roles exist, so no eligibility can belong to this module.'
                 break

@@ -582,15 +582,18 @@ result, and the steps after it run. That work is #80; this paragraph goes when i
 
 A seed right after a teardown once reused deleted applications: the listing still had them, and the step ended
 without an error with a result that named objects that were gone. A seed step therefore lists with
-`-SkipDeleted`, and a contract test holds every listing to it. The key resolver and the guest step, which look
-objects up by themselves, call `Select-EntraLiveObject` directly. Teardown, the report and the verifiers do not
-pass the switch: a deleted object does them no harm, and one that is wrongly left out would stay behind.
+`-SkipDeleted`. The key resolver and the steps that read a collection by themselves, for guests, eligibilities
+and authentication strengths, pass the answer through `Select-EntraLiveObject`. A contract test holds both
+kinds of read to it. It leaves out service principals, which are looked up by the `appId` of an application that
+was checked. Teardown does not pass the switch: a deleted object costs it a request, and one that is wrongly
+left out would stay behind. The verifier and the report do not either, because they find objects the way
+teardown does. That has a price: right after a deletion both can count an object that is gone (#528).
 
 Both halves of it are needed. `$script:EntraDeletedObject` holds the ids that a teardown of this session
 deleted, because for some 10 seconds every kind of read can still have a deleted object. Measured on the lab
 tenant, a unit, a role and a named location too, and the units are what a teardown deletes last and a seed
 lists first. Only `$recordDeleted` writes to it: a licence taken off a group is recorded as removed under the
-id of the group. After 10 minutes an id no longer counts, because the object can have been restored.
+id of the group. An eligibility that was withdrawn is remembered too. After 10 minutes an id no longer counts, because the object can have been restored.
 
 What another process deleted is asked for in three ways, which looks like two too many. Each is behind the
 others on some copy of the directory, and a read by id answers 404 for an object that was made a moment ago as

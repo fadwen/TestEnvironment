@@ -198,9 +198,55 @@ Describe 'Get-EntraSeededObject' -Tag 'Unit', 'Safety' {
                     $live = @(Get-EntraSeededObject @listArgs -SkipDeleted)
                     $live.id | Should-BeCollection @('kept')
                     $expectedType = $Type
-                    Should-Invoke Select-EntraLiveObject -Times 1 -Exactly -ExclusiveFilter {
+                    Should-Invoke Select-EntraLiveObject -Times 1 -Exactly -ParameterFilter {
                         $Type -eq $expectedType
                     }
+                }
+            }
+
+            It 'asks the unit that exists when a deleted one of its name is listed <Place> it' -ForEach @(
+                @{ Place = 'before'; Order = 'gone', 'au-users' }
+                @{ Place = 'after'; Order = 'au-users', 'gone' }
+            ) {
+                InModuleScope TestEnvironment -Parameters @{ Order = $Order } {
+                    param($Order)
+                    $script:Units = @($Order | ForEach-Object {
+                            [PSCustomObject]@{
+                                id = $_; displayName = 'ENTRALAB-Users'; description = '[ENTRALAB-seed]'
+                            }
+                        })
+                    # Neither its name nor a tag says that the seed made it. Only the unit does.
+                    $script:UnitMembers = @([PSCustomObject]@{ id = 'u1'; displayName = 'Renamed' })
+                    Mock Select-EntraLiveObject { $InputObject | Where-Object { $_.id -ne 'gone' } }
+                    Mock Invoke-EntraRequest { throw 'HTTP 404' } -ParameterFilter {
+                        $Path -like '/directory/administrativeUnits/gone/members/*'
+                    }
+
+                    $listArgs = @{ Type = 'Users'; SkipDeleted = $true; Connection = $script:TestConnection }
+                    $output = @(Get-EntraSeededObject @listArgs 3>&1)
+
+                    $output | Should-BeCollection -Count 1
+                    $output[0].id | Should-Be 'u1'
+                }
+            }
+
+            It 'asks for the eligibilities of the roles that exist' {
+                InModuleScope TestEnvironment {
+                    Mock Invoke-EntraRequest -ParameterFilter { $Path -like '*/roleDefinitions' } {
+                        'gone', 'role-new' | ForEach-Object {
+                            [PSCustomObject]@{ id = $_; displayName = 'ENTRALAB-Reader'; isBuiltIn = $false }
+                        }
+                    }
+                    Mock Invoke-EntraRequest -ParameterFilter { $Path -like '*/roleEligibilitySchedules' } {
+                        [PSCustomObject]@{ id = 's1'; roleDefinitionId = 'gone'; directoryScopeId = '/' }
+                        [PSCustomObject]@{ id = 's2'; roleDefinitionId = 'role-new'; directoryScopeId = '/' }
+                    }
+                    Mock Select-EntraLiveObject { $InputObject | Where-Object { $_.id -ne 'gone' } }
+
+                    $listArgs = @{ Type = 'RoleEligibilities'; Connection = $script:TestConnection }
+
+                    @(Get-EntraSeededObject @listArgs -SkipDeleted).id | Should-BeCollection @('s2')
+                    @(Get-EntraSeededObject @listArgs).id | Should-BeCollection @('s1', 's2') -IgnoreOrder
                 }
             }
 

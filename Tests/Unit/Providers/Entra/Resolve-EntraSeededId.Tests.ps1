@@ -98,6 +98,27 @@ Describe 'Resolve-EntraSeededId' -Tag 'Unit', 'Private', 'Safety' {
             }
         }
 
+        It 'gives no <Kind> that was deleted, and asks again for the next row' -ForEach @(
+            @{ Kind = 'User'; Key = 'jnino' }
+            @{ Kind = 'Group'; Key = 'dept-sales' }
+        ) {
+            InModuleScope TestEnvironment -Parameters @{ Kind = $Kind; Key = $Key } {
+                param($Kind, $Key)
+                $script:TestAnswer = [PSCustomObject]@{ id = 'deleted' }
+                Mock Select-EntraLiveObject { $InputObject | Where-Object { $_.id -ne 'deleted' } }
+                $lookupArgs = @{ Key = $Key; Kind = $Kind; Cache = @{}; ErrorAction = 'Stop' }
+
+                Resolve-EntraSeededId @lookupArgs | Should-BeNull
+
+                # The new object can be read by now.
+                $script:TestAnswer = [PSCustomObject]@{ id = 'new' }
+                Resolve-EntraSeededId @lookupArgs | Should-Be 'new'
+
+                $expectedType = "${Kind}s"
+                Should-Invoke Select-EntraLiveObject -Times 2 -Exactly -ExclusiveFilter { $Type -eq $expectedType }
+            }
+        }
+
         It 'asks nothing for a group key that the data does not have' {
             InModuleScope TestEnvironment {
                 Resolve-EntraSeededId -Key 'no-such-group' -Kind Group -Cache @{} | Should-BeNull

@@ -184,11 +184,38 @@ Describe 'New-EntraConditionalAccessPolicy' -Tag 'Unit', 'Safety' {
             }
         }
 
-        It 'resolves an authentication strength by name rather than by hardcoded id' {
+        It 'takes the built-in strength, by its name and not by a hardcoded id, when the seeded one is not there' {
             InModuleScope TestEnvironment {
                 New-EntraConditionalAccessPolicy -PolicyKey 'ca-strength-phish' | Out-Null
 
                 $script:SentBodies[0].grantControls.authenticationStrength.id | Should-Be 'strength-1'
+            }
+        }
+
+        It 'uses the seeded strength before the built-in one, and not a deleted one of its name' {
+            InModuleScope TestEnvironment {
+                Mock Invoke-EntraRequest -ParameterFilter { $Path -like '*authenticationStrength*' } {
+                    # The name comes from the data of the step that makes the strengths. The deleted one is
+                    # listed last, where it would replace the new one.
+                    $row = @(Get-EntraSeedData -Name EntraAuthenticationStrengths) |
+                        Where-Object { $_.Key -eq 'strength-phishres' }
+                    $seeded = "ENTRALAB-$($row.DisplayName)"
+                    [PSCustomObject]@{ value = @(
+                            [PSCustomObject]@{ id = 'built-in'; displayName = 'Phishing-resistant MFA' }
+                            [PSCustomObject]@{ id = 'new'; displayName = $seeded }
+                            [PSCustomObject]@{ id = 'deleted'; displayName = $seeded }
+                        )
+                    }
+                }
+                $script:EntraDeletedObject['deleted'] = [datetime]::UtcNow
+                try {
+                    $null = New-EntraConditionalAccessPolicy -PolicyKey 'ca-strength-phish'
+                } finally {
+                    $null = $script:EntraDeletedObject.Remove('deleted')
+                }
+
+                $script:SentBodies | Should-BeCollection -Count 1
+                $script:SentBodies[0].grantControls.authenticationStrength.id | Should-Be 'new'
             }
         }
 

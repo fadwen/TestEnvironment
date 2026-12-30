@@ -422,6 +422,11 @@ All notable changes to this module are recorded here. Format follows
   out what a teardown of the same session deleted. For what another session deleted it asks the recycle bin,
   and then asks for the listed objects by id. (#507)
 
+- **The seeded policy that asks for phishing-resistant sign-in uses the seeded authentication strength.**
+  `New-EntraConditionalAccessPolicy` looked for that strength under a name it does not have, so the policy always
+  got the built-in one of Entra, which nobody can edit. The built-in one is still used when the seeded strength
+  is not there. A policy that exists is not changed. (#507)
+
 - **`New-TestEnvironment` on Authentik, FreeIPA and Okta runs every step under `-ErrorAction Stop` and gives its
   result.** The first failed step ended the command, so the steps after it did not run and nothing said what
   the ones before had made. As on the other providers, the errors are now written after the result, and
