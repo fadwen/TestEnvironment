@@ -31,8 +31,8 @@ AfterAll {
     # so that the file the shuffle runs next does not meet them.
     InModuleScope TestEnvironment {
         Remove-Variable -Scope Script -ErrorAction SilentlyContinue -Name @(
-            'Asked', 'AskedOfUsers', 'CoreNames', 'ExpectedPairs', 'ExtensionNames', 'Fixture', 'GuestRows',
-            'GuestOnlyRows', 'ManagerOf', 'MembersByGroupId', 'OtherGroup', 'Reads', 'RefusedGroup',
+            'Asked', 'AskedOfUsers', 'CoreNames', 'DeletedId', 'ExpectedPairs', 'ExtensionNames', 'Fixture',
+            'GuestRows', 'GuestOnlyRows', 'ManagerOf', 'MembersByGroupId', 'OtherGroup', 'Reads', 'RefusedGroup',
             'StaticGroups', 'UserRows'
         )
     }
@@ -140,9 +140,13 @@ Describe 'Test-EntraEnvironment' -Tag 'Unit', 'Public' {
                     @($_.Members -split ';' | Where-Object { $_ }) + @($_.MemberGroups -split ';' | Where-Object { $_ })
                 }).Count
 
+            # What was deleted is still in the listing, except for a caller that asks to leave it out.
+            $script:DeletedId = @()
             Mock Get-EntraSeededObject {
-                if ($script:Fixture.ContainsKey($Type)) { return @($script:Fixture[$Type]) }
-                @()
+                if ($script:Fixture.ContainsKey($Type)) {
+                    @($script:Fixture[$Type]) |
+                        Where-Object { -not ($SkipDeleted -and $_.id -in $script:DeletedId) }
+                }
             }
             Mock Invoke-EntraBatch {
                 foreach ($item in @($Request)) {
@@ -250,6 +254,35 @@ Describe 'Test-EntraEnvironment' -Tag 'Unit', 'Public' {
                     'ZZ-TEST-{0}@lab.example.com <- ZZ-TEST-{1}@lab.example.com' -f $_.Key, $_.Manager
                 }
                 @($managers.Missing) | Should-BeCollection @($expected) -IgnoreOrder
+            }
+        }
+
+        It 'names what was deleted and is still listed, and reads nothing of it' {
+            InModuleScope TestEnvironment {
+                # The deleted group is listed after the one that was made in its place, and it is empty.
+                $group = $script:Fixture.Groups |
+                    Where-Object { $script:MembersByGroupId[$_.id].Count -gt 0 } | Select-Object -First 1
+                $old = $group.PSObject.Copy()
+                $old.id = 'g-deleted'
+                $script:Fixture.Groups.Add($old)
+                $script:MembersByGroupId['g-deleted'] = [System.Collections.Generic.List[object]]::new()
+                $user = $script:Fixture.Users | Where-Object { $_.id -eq "u-$($script:UserRows[-1].Key)" }
+                $guest = $script:Fixture.Users | Where-Object { $_.id -like 'guest-*' } | Select-Object -First 1
+                $application = $script:Fixture.Applications[0]
+                $policy = $script:Fixture.ConditionalAccessPolicies[0]
+                $script:DeletedId = @('g-deleted', $user.id, $guest.id, $application.id, $policy.id)
+
+                $checks = (Test-EntraEnvironment -Quiet).Checks
+
+                @(($checks | Where-Object { $_.Name -eq 'Users' }).Missing) |
+                    Should-BeCollection @($user.userPrincipalName)
+                @(($checks | Where-Object { $_.Name -eq 'Applications' }).Missing) |
+                    Should-BeCollection @($application.displayName)
+                foreach ($name in 'Groups', 'Group memberships') {
+                    ($checks | Where-Object { $_.Name -eq $name }).Passed | Should-BeTrue
+                }
+                ($checks | Where-Object { $_.Name -eq 'Guests' }).Found | Should-Be ($script:GuestRows.Count - 1)
+                ($checks | Where-Object { $_.Name -eq 'ConditionalAccessPolicies' }).Found | Should-Be 0
             }
         }
 

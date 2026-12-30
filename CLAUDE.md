@@ -588,8 +588,8 @@ without an error with a result that named objects that were gone. A seed step th
 and authentication strengths, pass the answer through `Select-EntraLiveObject`. A contract test holds both
 kinds of read to it. It leaves out service principals, which are looked up by the `appId` of an application that
 was checked. Teardown does not pass the switch: a deleted object costs it a request, and one that is wrongly
-left out would stay behind. The verifier and the report do not either, because they find objects the way
-teardown does. That has a price: right after a deletion both can count an object that is gone (#528).
+left out would stay behind. It is the one command that does not: the verifier, the report and the identity
+snapshot say what exists, and a verification that counted a deleted user passed.
 
 Both halves of it are needed. `$script:EntraDeletedObject` holds the ids that a teardown of this session
 deleted, because for some 10 seconds every kind of read can still have a deleted object. Measured on the lab
@@ -715,7 +715,8 @@ FreeIPA realm are different things. Every provider that stores a credential also
 `Test-TestEnvironment` dispatches to `Test-<Provider>Environment`, and every one of those reads the
 directory through the same ownership discovery teardown uses (`Get-<Provider>SeededObject`,
 `Select-ADTestOwnedObject`), never through a name pattern of its own, so what verification calls
-present is exactly what teardown would remove. Expected names come from the seed data through the
+present is exactly what teardown would remove. The one difference is an object that is gone and that
+Entra still lists: teardown asks for its deletion again, and verification does not count it. Expected names come from the seed data through the
 same rule the seed applies - the prefix, `Resolve-FreeIPASeedName`, `Resolve-PingOneSeedName`, the
 UPN suffix - and the per-provider tests build a directory from the seed files by those rules and
 require a pass, so a naming rule that drifts between seed and verifier fails there. Names are

@@ -21,7 +21,7 @@ function Get-EntraIdentitySnapshot {
 
     $connection = Get-EntraConnection
     $marker = Get-EntraSeedMarker -Connection $connection
-    $identities = foreach ($user in @(Get-EntraSeededObject -Type Users -Connection $connection)) {
+    $identities = foreach ($user in @(Get-EntraSeededObject -Type Users -SkipDeleted -Connection $connection)) {
         if (Test-EntraExternalUser -User $user) { continue }
         $login = [string]$user.userPrincipalName
         $identityArgs = @{

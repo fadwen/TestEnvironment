@@ -96,13 +96,13 @@
 
     Write-Verbose "Reading the seeded environment under '$($marker.Prefix)'"
 
-    $users = @(Get-EntraSeededObject -Type Users -Connection $connection)
-    $groups = @(Get-EntraSeededObject -Type Groups -Connection $connection)
-    $devices = @(Get-EntraSeededObject -Type Devices -Connection $connection)
-    $applications = @(Get-EntraSeededObject -Type Applications -Connection $connection)
-    $principals = @(Get-EntraSeededObject -Type ServicePrincipals -Connection $connection)
-    $locations = @(Get-EntraSeededObject -Type NamedLocations -Connection $connection)
-    $policies = @(Get-EntraSeededObject -Type ConditionalAccessPolicies -Connection $connection)
+    $users = @(Get-EntraSeededObject -Type Users -SkipDeleted -Connection $connection)
+    $groups = @(Get-EntraSeededObject -Type Groups -SkipDeleted -Connection $connection)
+    $devices = @(Get-EntraSeededObject -Type Devices -SkipDeleted -Connection $connection)
+    $applications = @(Get-EntraSeededObject -Type Applications -SkipDeleted -Connection $connection)
+    $principals = @(Get-EntraSeededObject -Type ServicePrincipals -SkipDeleted -Connection $connection)
+    $locations = @(Get-EntraSeededObject -Type NamedLocations -SkipDeleted -Connection $connection)
+    $policies = @(Get-EntraSeededObject -Type ConditionalAccessPolicies -SkipDeleted -Connection $connection)
     # Discovery raises a terminating error here rather than returning empty when it cannot tell,
     # because teardown has to distinguish the two. The report goes on, and $null stands for a read
     # that was refused: it is printed as unknown, where a zero would read as "none".
@@ -113,7 +113,8 @@
         $eligibilities = @()
     } else {
         try {
-            $eligibilities = @(Get-EntraSeededObject -Type RoleEligibilities -Connection $connection -ErrorAction Stop)
+            $eligibilityArgs = @{ Type = 'RoleEligibilities'; Connection = $connection; ErrorAction = 'Stop' }
+            $eligibilities = @(Get-EntraSeededObject @eligibilityArgs -SkipDeleted)
         } catch {
             Write-Warning "Could not read the role eligibilities, so they are reported as unknown: $($_.Exception.Message)"
         }
@@ -135,7 +136,7 @@
     # eligibility read does: a partial count would print as a smaller number, often zero, which
     # reads as "none".
     # Read role by role: the id of an empty list is one $null, and Graph refuses a filter without a role.
-    $seededRoles = @(Get-EntraSeededObject -Type DirectoryRoles -Connection $connection)
+    $seededRoles = @(Get-EntraSeededObject -Type DirectoryRoles -SkipDeleted -Connection $connection)
     $seededRoleIds = @(foreach ($role in $seededRoles) { $role.id })
     $unreadableRoleCount = 0
     $activeAssignments = @(

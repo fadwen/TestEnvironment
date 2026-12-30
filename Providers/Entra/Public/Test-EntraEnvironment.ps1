@@ -14,6 +14,8 @@ function Test-EntraEnvironment {
         equal to -eq and different on the wire; a name that came back mangled is the fault this
         exists to catch. UPNs are compared case-insensitively because the directory folds them.
 
+        An object that was deleted and that Entra still lists is not counted, so it is named as missing.
+
         The manager of a user is judged against the one the data names. A user who is missing has none,
         and neither has one whose manager was deleted, so both are named and one repair puts them back.
 
@@ -80,7 +82,7 @@ function Test-EntraEnvironment {
     # and its name holds the id of the application that owns it.
     $applicationRows = @(Get-EntraSeedData -Name EntraApplications)
     $extensionRows = @(Get-EntraSeedData -Name EntraDirectoryExtensions)
-    $applications = @(Get-EntraSeededObject -Type Applications -Connection $connection)
+    $applications = @(Get-EntraSeededObject -Type Applications -SkipDeleted -Connection $connection)
     $schemaName = & $prefixed 'Schema'
     $schemaApp = $applications |
         Where-Object { [string]::Equals([string]$_.displayName, $schemaName, [StringComparison]::Ordinal) } |
@@ -94,9 +96,8 @@ function Test-EntraEnvironment {
             $propertyArgs = @{ ApplicationId = $schemaApp.id; Connection = $connection; ErrorAction = 'Stop' }
             $properties = @(Get-EntraExtensionProperty @propertyArgs)
         } catch {
-            # Entra goes on listing a deleted application for a while, and one just created can be in the
-            # listing and not yet in the copy that is asked here. It has no extensions then. After any
-            # other error nobody knows what it has.
+            # An application that was just created can be in the listing and not yet in the copy that is
+            # asked here. It has no extensions then. After any other error nobody knows what it has.
             if (-not (Test-EntraNotFoundError -ErrorRecord $_)) { $PSCmdlet.ThrowTerminatingError($_) }
             Write-Verbose "The schema application '$schemaName' is listed and could not be found"
         }
@@ -124,7 +125,7 @@ function Test-EntraEnvironment {
     $userRows = @(Get-EntraSeedData -Name EntraUsers)
     $guestRows = @(Get-EntraSeedData -Name EntraGuestUsers)
     $userProperty = @(@($userExtensions) + @($coreExtensions) | ForEach-Object { & $fullNameOf $_ })
-    $allUsers = @(Get-EntraSeededObject -Type Users -Property $userProperty -Connection $connection)
+    $allUsers = @(Get-EntraSeededObject -Type Users -SkipDeleted -Property $userProperty -Connection $connection)
     # One guest is a member of the tenant by its type and one has an ordinary UPN.
     $members = @($allUsers | Where-Object { -not (Test-EntraExternalUser -User $_) })
     $guests = @($allUsers | Where-Object { Test-EntraExternalUser -User $_ })
@@ -179,13 +180,13 @@ function Test-EntraEnvironment {
     # --- Groups, devices, applications -----------------------------------------------------
     $groupRows = @(Get-EntraSeedData -Name EntraGroups)
     $groupProperty = @($groupExtensions | ForEach-Object { & $fullNameOf $_ })
-    $groups = @(Get-EntraSeededObject -Type Groups -Property $groupProperty -Connection $connection)
+    $groups = @(Get-EntraSeededObject -Type Groups -SkipDeleted -Property $groupProperty -Connection $connection)
     $expected = @($groupRows | ForEach-Object { & $prefixed $_.DisplayName })
     $found = @($groups | ForEach-Object { [string]$_.displayName })
     $checks.Add((New-TestEnvironmentCheck -Name 'Groups' -Expected $expected -Found $found))
 
     $deviceRows = @(Get-EntraSeedData -Name EntraDevices)
-    $devices = @(Get-EntraSeededObject -Type Devices -Connection $connection)
+    $devices = @(Get-EntraSeededObject -Type Devices -SkipDeleted -Connection $connection)
     $found = @($devices | ForEach-Object { [string]$_.displayName })
     # Only the devices that exist are expected, because the seed cannot create a device; see the
     # description. A found name the data does not describe is still reported as unexpected.
@@ -355,7 +356,7 @@ function Test-EntraEnvironment {
             continue
         }
         try {
-            $count = @(Get-EntraSeededObject -Type $type -Connection $connection).Count
+            $count = @(Get-EntraSeededObject -Type $type -SkipDeleted -Connection $connection).Count
             $checks.Add((New-TestEnvironmentCheck -Name $type -FoundCount $count))
         } catch {
             Write-Warning "Could not count the seeded $type`: $($_.Exception.Message)"

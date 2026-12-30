@@ -4049,12 +4049,14 @@ Contoso.Files\Get-Content -Path $eleven
         $offending | Should-BeCollection @()
     }
 
-    It 'reuses no deleted object in a seed step of Entra' {
-        # Entra goes on listing an object after it was deleted. A step that reused one ended without an error
-        # for an object that is gone.
+    It 'takes no deleted object of Entra for an existing one, outside the teardown' {
+        # Entra goes on listing an object after it was deleted. A seed step that reused one ended without an
+        # error, and a verification that counted one passed, for an object that is gone. The teardown does
+        # not ask, because an object that is wrongly left out would stay behind.
         $language = 'System.Management.Automation.Language'
         $calls = @(foreach ($source in $script:ModuleSource) {
-                if ($source.Path -notmatch '^Providers.Entra.(Public.(New|Set|Update)|Private.Add)-') { continue }
+                if ($source.Path -notmatch '^Providers.Entra.' -or
+                    $source.Path -match 'Remove-EntraEnvironment') { continue }
                 $found = $source.Ast.FindAll({ param($node) $node -is "$language.CommandAst" }, $true) |
                     Where-Object { $_.GetCommandName() -eq 'Get-EntraSeededObject' }
                 foreach ($call in $found) {
@@ -4074,7 +4076,7 @@ Contoso.Files\Get-Content -Path $eleven
                 }
             })
 
-        $calls | Should-BeCollection -Count 20
+        $calls.Count | Should-Be 37
         @($calls | Where-Object { -not $_.Skips } | ForEach-Object { $_.Place }) | Should-BeCollection @()
     }
 

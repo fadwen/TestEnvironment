@@ -451,6 +451,11 @@ All notable changes to this module are recorded here. Format follows
   another, so that it may fetch its keytab, and a link that was lost, or that the seed could not write, was
   not reported. `Repair-TestEnvironment` runs the hosts step for it. (#516)
 
+- **`Test-TestEnvironment` on Entra no longer counts an object that was deleted.** Entra goes on listing one, a user
+  sometimes for minutes, so a verification in that time passed for people who were gone, and
+  `Repair-TestEnvironment` had nothing to repair. The listed objects are now checked as the seed checks them, and
+  `Get-TestEnvironmentReport` and `Compare-TestEnvironment` do the same. (#528)
+
 - **The teardown of Entra says that `-PurgeRecycleBin` leaves the administrative units in the recycle bin.** The
   switch promised to remove the deleted objects permanently. Graph cannot do that for an administrative unit, so
   the four of a seed stay there for thirty days. They keep no name reserved. The question before the teardown, the

@@ -45,7 +45,8 @@ An Entra cycle can take up to four minutes longer than its seed and teardown, pl
 more verifications. Graph answers a read from any copy of the directory, and one can be behind: an
 object that was just created is missing, and one that was just deleted is still listed. So a check that
 fails after the seed, and a type that is still found after the teardown, are read again after 10, 20,
-30 and 60 seconds, each only for as long as it is needed. After the teardown the script fails for a
+30 and 60 seconds, each only for as long as it is needed. What the teardown of the cycle deleted itself is known in the session
+and not waited for; a service principal, which goes with its application, is. After the teardown the script fails for a
 type that no read has found empty. A read that ends in an error is made again after the next pause. Those
 pauses are the `LateReadDelay` of the provider's repair map, and the other providers have none: they are
 read once.

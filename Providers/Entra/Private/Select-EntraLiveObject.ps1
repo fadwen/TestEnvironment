@@ -5,8 +5,9 @@ function Select-EntraLiveObject {
 
     .DESCRIPTION
         Entra goes on listing an object for a while after it was deleted, for some seconds as a rule and
-        sometimes for minutes. A seed step that reuses such an object ends without an error, and the object
-        is gone. This passes on the listed objects that exist.
+        sometimes for minutes. A seed step that reuses such an object ends without an error, and a
+        verification that counts it passes, and the object is gone. This passes on the listed objects that
+        exist.
 
         What a teardown of this session deleted in the last 10 minutes is left out without asking, because for
         some 10 seconds after a deletion every read can answer as if nothing had happened. After that time an
@@ -15,7 +16,7 @@ function Select-EntraLiveObject {
         What another session deleted has to be asked for. Named locations, Conditional Access policies, roles,
         role eligibilities and authentication strengths are not: a teardown deletes them early, and they leave
         the listing within some 10 seconds. For the others three answers decide, the cheap ones first, because
-        a seed lists a few hundred users several times:
+        a seed or a verification lists a few hundred users several times:
 
         1. The recycle bin, for what was deleted in the last hour. What is in it is deleted, whatever
            another copy of the directory still says. Devices have no recycle bin.
@@ -108,7 +109,7 @@ function Select-EntraLiveObject {
             foreach ($item in @(Invoke-EntraRequest @binArgs)) { $null = $deleted.Add([string]$item.id) }
         } catch {
             Write-Warning ("Could not read which $label were deleted in the last hour, so one that Entra still " +
-                "lists may be reused: $(Get-TestErrorMessage -ErrorRecord $_)")
+                "lists may be taken for an existing one: $(Get-TestErrorMessage -ErrorRecord $_)")
         }
     }
 

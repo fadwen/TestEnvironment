@@ -930,8 +930,8 @@ differently there**:
 So a re-seed collides on groups for thirty days, and on users only until Entra has caught up.
 
 A deleted object can still be listed for a while: for up to 10 seconds as a rule, and a user sometimes for
-minutes. A seed does not reuse one. What a teardown of the same session deleted, it knows. For what another
-session deleted, it asks the recycle bin and then for the other objects by id, which covers users, groups,
+minutes. A seed does not reuse one, and the verification, the report and the comparison do not count one. What a
+teardown of the same session deleted, they know. For what another session deleted, they ask the recycle bin and then for the other objects by id, which covers users, groups,
 devices, applications and administrative units. For about 10 seconds after a deletion those answers can be
 behind as well, and for some 20 the login of a deleted user is refused, so wait half a minute after a teardown
 before seeding again.
