@@ -105,7 +105,7 @@ Describe 'New-FreeIPAGroup' -Tag 'Unit', 'Public' {
             }
         }
 
-        It 'skips a parent that neither exists nor is selected, with a warning, and nests under one that already exists' {
+        It 'says and keeps a parent that neither exists nor is selected, and nests under one that exists' {
             InModuleScope TestEnvironment {
                 Mock Get-FreeIPASeededObject { @([PSCustomObject]@{ cn = @('zz-test-dept-engineering'); description = @('Engineering [ZZ-TEST-seed]') }) }
 
@@ -113,6 +113,8 @@ Describe 'New-FreeIPAGroup' -Tag 'Unit', 'Public' {
 
                 $r.CreatedGroups | Should-Be 2
                 @($warnings | Where-Object { $_ -like "*names parent 'all-staff'*" }).Count | Should-Be 1
+                $r.Errors | Should-BeCollection -Count 1
+                $r.Errors[0] | Should-BeLikeString "Group 'zz-test-dept-sales' names parent 'all-staff'*"
                 $nests = @($script:Calls | Where-Object { $_.Method -eq 'group_add_member' })
                 $nests.Arguments | Should-BeCollection @('zz-test-dept-engineering')
             }

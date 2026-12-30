@@ -98,8 +98,9 @@ function New-AuthentikGroup {
                 if ($pkByKey.ContainsKey($parentKey)) {
                     $parents.Add($pkByKey[$parentKey])
                 } else {
-                    Write-Warning ("Group '$name' names parent '$parentKey', which does not exist yet. Created " +
+                    $message = ("Group '$name' names parent '$parentKey', which does not exist yet. Created " +
                         'without it.')
+                    Add-TestStepFailure -ErrorList $result.Errors -Message $message
                 }
             }
 

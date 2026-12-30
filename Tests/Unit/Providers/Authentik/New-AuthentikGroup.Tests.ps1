@@ -115,12 +115,16 @@ Describe 'New-AuthentikGroup' -Tag 'Unit', 'Public' {
             }
         }
 
-        It 'warns about a parent that is not in the selection and creates the child without it' {
+        It 'says and keeps a parent that is not in the selection, and creates the child without it' {
             InModuleScope TestEnvironment {
                 $r = New-AuthentikGroup -GroupName testprintoperators, testserveroperators -PassThru -Confirm:$false -WarningVariable warnings -WarningAction SilentlyContinue
 
                 $r.CreatedGroups | Should-Be 2
                 @($warnings | Where-Object { $_ -like '*testaccountoperators*' }).Count | Should-Be 1
+                # Both groups of the selection have a parent outside it.
+                $r.Errors | Should-BeCollection -Count 2
+                $r.Errors[0] | Should-BeLikeString "Group '*' names parent 'testdomainadmins'*"
+                $r.Errors[1] | Should-BeLikeString "Group '*' names parent 'testaccountoperators'*"
                 ($script:TestCreated | Where-Object { $_.attributes.labKey -eq 'testprintoperators' }).parents | Should-BeCollection @('pk-testserveroperators')
             }
         }

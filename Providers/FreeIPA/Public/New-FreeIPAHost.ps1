@@ -72,7 +72,11 @@ function New-FreeIPAHost {
             $script:__zoneReady = [bool]($shownZone -and $shownZone.result)
             Set-Variable -Name zoneReady -Scope 1 -Value $script:__zoneReady
             Remove-Variable -Name __zoneReady -Scope Script
-            if (-not $zoneReady) { Write-Warning "DNS zone $($zone.Forward) is not there, so the hosts are created without addresses." }
+            if (-not $zoneReady) {
+                # A warning alone, because a seed without its zone is one that skipped DNS.
+                Write-Warning ("DNS zone $($zone.Forward) is not there, so the hosts are created without " +
+                    'addresses.')
+            }
         }
         $zoneReady
     }
@@ -198,7 +202,8 @@ function New-FreeIPAHost {
         $managerKey = $managedBy[$fqdn]
         $managerFqdn = Resolve-FreeIPASeedName -Key $managerKey -Kind Host -Marker $marker -Connection $connection
         if (-not ($created.ContainsKey($managerKey) -or $existing.ContainsKey($managerFqdn))) {
-            Write-Warning "Host '$fqdn' is managed by '$managerKey', which does not exist. Left unmanaged."
+            $message = "Host '$fqdn' is managed by '$managerKey', which does not exist. Left unmanaged."
+            Add-TestStepFailure -ErrorList $result.Errors -Message $message
             continue
         }
         if (-not $PSCmdlet.ShouldProcess($fqdn, "Managed by $managerFqdn")) { continue }

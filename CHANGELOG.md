@@ -451,6 +451,12 @@ All notable changes to this module are recorded here. Format follows
   another, so that it may fetch its keytab, and a link that was lost, or that the seed could not write, was
   not reported. `Repair-TestEnvironment` runs the hosts step for it. (#516)
 
+- **The FreeIPA and Authentik seeds report a parent or a manager that is not there as a failure.** A group or
+  host group whose parent does not exist was created without it, and a host whose managing host does not exist
+  was left unmanaged. The step only warned, so its `Errors` were empty and the seed counted it as a success. The
+  entry is in `Errors` now, beside the same warning. This can happen with a data file of your own, when the
+  parent could not be created, or when a step is run for some rows only. (#527)
+
 - **`New-OktaLinkedObject` says that it skipped a malformed link.** An entry of `Links` that is not in the form
   `primary>associated` was only in the `Errors` of the result, which leaves the command with `-PassThru`
   alone. It is a warning now, like a link that names a user who does not exist. The data that ships with the

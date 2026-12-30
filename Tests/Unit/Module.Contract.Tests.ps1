@@ -4237,6 +4237,31 @@ Contoso.Files\Get-Content -Path $eleven
         $offending | Should-BeCollection @()
     }
 
+    It 'keeps what a seed step of <Provider> warns about in its Errors' -ForEach @(
+        @{ Provider = 'Authentik'; Step = 13; Alone = @() }
+        # A realm without DNS, or a seed that skipped it: nothing was refused and nothing is missing.
+        @{ Provider = 'FreeIPA'; Step = 20; Alone = @('New-FreeIPADnsZone.ps1', 'New-FreeIPAHost.ps1') }
+        @{ Provider = 'Okta'; Step = 11; Alone = @() }
+    ) {
+        # A caller that reads the result sees no warning, and Invoke-TestSeedStep judges a step by its Errors.
+        $steps = @($script:ModuleSource | Where-Object {
+                $_.Path -match "^Providers.$Provider.Public.New-(?!.*(Environment|ServiceApp)\.ps1$)" })
+        $steps | Should-BeCollection -Count $Step
+
+        $warning = @(
+            foreach ($source in $steps) {
+                $calls = $source.Ast.FindAll({
+                        param($node)
+                        $node -is [System.Management.Automation.Language.CommandAst] -and
+                        $node.GetCommandName() -eq 'Write-Warning'
+                    }, $true)
+                foreach ($call in $calls) { Split-Path -Path $source.Path -Leaf }
+            }
+        )
+
+        $warning | Should-BeCollection $Alone
+    }
+
     It 'accepts a failure that is said and refuses every other: <Source>' -ForEach @(
         @{ Source = '$r.Errors.Add($m); Write-Error $m'; Refused = $false }
         @{ Source = 'try { a } catch { $r.Errors.Add("a $b"); Write-Error "a $b" }'; Refused = $false }

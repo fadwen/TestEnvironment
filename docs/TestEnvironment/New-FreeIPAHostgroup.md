@@ -99,7 +99,8 @@ HelpMessage: ''
 
 ### -HostgroupName
 
-Creates only the named host groups, by their Name column. Defaults to all of them.
+Creates only the named host groups, by their Name column. Defaults to all of them. A parent that is
+not in the selection and does not already exist is skipped, with a warning and an entry in Errors.
 
 ```yaml
 Type: System.String[]

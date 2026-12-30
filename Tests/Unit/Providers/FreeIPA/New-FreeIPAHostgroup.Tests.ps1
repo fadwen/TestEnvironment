@@ -62,6 +62,19 @@ Describe 'New-FreeIPAHostgroup' -Tag 'Unit', 'Public' {
             }
         }
 
+        It 'says and keeps a parent that neither exists nor is selected' {
+            InModuleScope TestEnvironment {
+                $quiet = @{ WarningVariable = 'warnings'; WarningAction = 'SilentlyContinue' }
+                $r = New-FreeIPAHostgroup -HostgroupName web-servers -PassThru -Confirm:$false @quiet
+
+                $r.CreatedHostgroups | Should-Be 1
+                Should-NotInvoke Invoke-FreeIPARequest -ParameterFilter { $Method -eq 'hostgroup_add_member' }
+                $r.Errors | Should-BeCollection -Count 1
+                $r.Errors[0] | Should-BeLikeString "Host group 'zz-test-web-servers' names parent 'all-servers'*"
+                @($warnings | ForEach-Object { $_.Message }) | Should-BeCollection @($r.Errors)
+            }
+        }
+
         It 'modifies an existing host group' {
             InModuleScope TestEnvironment {
                 Mock Get-FreeIPASeededObject { @([PSCustomObject]@{ cn = @('zz-test-all-servers'); description = @('Every server [ZZ-TEST-seed]') }) }
