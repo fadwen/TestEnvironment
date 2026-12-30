@@ -64,9 +64,9 @@ function Get-FreeIPAHostAddressPlan {
     )
 
     $valuesOf = {
-        param($Key, $Attribute)
-        if ($RecordByName.ContainsKey($Key) -and $RecordByName[$Key].PSObject.Properties[$Attribute]) {
-            $RecordByName[$Key].$Attribute | Where-Object { $_ } | ForEach-Object { ([string]$_).TrimEnd('.') }
+        param($Record, $Attribute)
+        if ($Record -and $Record.PSObject.Properties[$Attribute]) {
+            $Record.$Attribute | Where-Object { $_ } | ForEach-Object { ([string]$_).TrimEnd('.') }
         }
     }
     $plan = [PSCustomObject]@{
@@ -77,7 +77,7 @@ function Get-FreeIPAHostAddressPlan {
     }
 
     $hostLabel = $Fqdn.Substring(0, $Fqdn.Length - $Zone.Forward.Length - 1)
-    $addresses = @(& $valuesOf "Forward/$hostLabel" 'arecord')
+    $addresses = @(& $valuesOf $RecordByName["Forward/$hostLabel"] 'arecord')
 
     # The reverse zone is for one /16, so a name in it is the last two octets, the last one first.
     $pointerName = $null
@@ -85,7 +85,7 @@ function Get-FreeIPAHostAddressPlan {
     if ($HasReverseZone -and $IPAddress.StartsWith("$($script:FreeIPASeedSubnet).", [StringComparison]::Ordinal)) {
         $octets = $IPAddress -split '\.'
         $pointerName = '{0}.{1}' -f $octets[3], $octets[2]
-        $targets = @(& $valuesOf "Reverse/$pointerName" 'ptrrecord')
+        $targets = @(& $valuesOf $RecordByName["Reverse/$pointerName"] 'ptrrecord')
     }
 
     $otherAddresses = @($addresses | Where-Object {

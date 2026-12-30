@@ -269,6 +269,10 @@ Describe 'The steps that fill groups' -Tag 'Unit', 'Public' {
                 }
             }
             Mock Get-FreeIPASeededObject { @() }
+            # The hosts step gives a host its address only where the seed has its zone.
+            Mock Get-FreeIPASeededObject -ParameterFilter { $Type -eq 'DnsZones' } {
+                [PSCustomObject]@{ zonekind = 'Forward' }
+            }
             Mock Set-FreeIPAPassword { }
             Mock Invoke-FreeIPABatch {
                 foreach ($sent in @($Command)) {
