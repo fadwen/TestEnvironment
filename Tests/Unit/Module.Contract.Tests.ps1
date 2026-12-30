@@ -3968,6 +3968,42 @@ Contoso.Files\Get-Content -Path $eleven
         $offending | Should-BeCollection @()
     }
 
+    It 'writes the errors of an Entra step in the last statement of the function' {
+        # Under -ErrorAction Stop an error ends the function where it is written, so one written in the loop
+        # cost every object after the failed one. Write-Error is accepted only as a terminating error.
+        # New-EntraServiceApp and the environment command are no steps.
+        $language = 'System.Management.Automation.Language'
+        $steps = @($script:ModuleSource | Where-Object {
+                $_.Path -match '^Providers.Entra.Public.(New|Set|Update)-Entra' -and
+                $_.Path -notmatch 'New-EntraServiceApp|New-EntraEnvironment'
+            })
+        $steps.Count | Should-Be 14
+
+        $offending = @(
+            foreach ($source in $steps) {
+                $function = $source.Ast.Find({ param($node) $node -is "$language.FunctionDefinitionAst" }, $true)
+                $last = $function.Body.EndBlock.Statements[-1].Extent
+                $writes = @($source.Ast.FindAll({
+                            param($node)
+                            $node -is "$language.InvokeMemberExpressionAst" -and
+                            $node.Member.Extent.Text -eq 'WriteError'
+                        }, $true))
+                if ($writes.Count -eq 0) { '{0}: writes no error' -f $source.Path }
+                foreach ($write in $writes) {
+                    if ($write.Extent.StartOffset -lt $last.StartOffset) {
+                        '{0}:{1}' -f $source.Path, $write.Extent.StartLineNumber
+                    }
+                }
+                $source.Ast.FindAll({ param($node) $node -is "$language.CommandAst" }, $true) |
+                    Where-Object {
+                        $_.GetCommandName() -eq 'Write-Error' -and $_.Extent.Text -notmatch '-ErrorAction Stop$'
+                    } | ForEach-Object { '{0}:{1}' -f $source.Path, $_.Extent.StartLineNumber }
+            }
+        )
+
+        $offending | Should-BeCollection @()
+    }
+
     It 'looks a vault up only through Get-TestSecretVault, or lists them all under Stop' {
         # Get-SecretVault -Name answers a vault that is not registered with an error, so a lookup
         # that silenced it read every failure - a store that could not be read included - as no

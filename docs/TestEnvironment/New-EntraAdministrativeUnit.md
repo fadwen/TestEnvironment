@@ -53,6 +53,10 @@ Restricted management units are deliberately not used. They would stop anything 
 own scoped administrators from modifying the members, including the credential this module
 authenticates with, which turns a lab environment into one that cannot tear itself down.
 
+Every error is written once the step's work and its result are done, so under -ErrorAction Stop the
+other units are still created. The first error then ends the command: a pipeline or -OutVariable has
+the result by then, while a variable assigned from the call is not assigned.
+
 ## EXAMPLES
 
 ### Example 1: Creates the four containers, before anything that goes in them

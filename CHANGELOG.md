@@ -451,6 +451,13 @@ All notable changes to this module are recorded here. Format follows
   another, so that it may fetch its keytab, and a link that was lost, or that the seed could not write, was
   not reported. `Repair-TestEnvironment` runs the hosts step for it. (#516)
 
+- **Four more Entra steps go on past an object that the tenant refuses under `-ErrorAction Stop`.** Those for
+  administrative units, named locations, directory roles and authentication strengths ended at the first one,
+  and the objects after it were not made. They now write their errors after the result, as the other Entra steps
+  do. An error has an ID of its own, such as `EntraRoleNotCreated`. A row that cannot be sent, such as a strength
+  whose name is too long, was reported without ending the command even under `Stop`, and now ends it once the
+  others are made. (#80)
+
 - **`Test-TestEnvironment` on Entra no longer counts an object that was deleted.** Entra goes on listing one, a user
   sometimes for minutes, so a verification in that time passed for people who were gone, and
   `Repair-TestEnvironment` had nothing to repair. The listed objects are now checked as the seed checks them, and

@@ -43,6 +43,10 @@
         $PSCmdlet.ThrowTerminatingError($_)
     }
 
+    # Written once the result is out. Under -ErrorAction Stop an error written where the failure is
+    # found would end the step there, with objects in the tenant and the rows after it not tried.
+    $passOn = [System.Collections.Generic.List[System.Management.Automation.ErrorRecord]]::new()
+
     $index = 0
 
     foreach ($definition in $definitions) {
@@ -106,7 +110,15 @@
         try {
             $location = Invoke-EntraRequest -Method POST -Path '/identity/conditionalAccess/namedLocations' -Body $body
         } catch {
-            Write-Error "Failed to create named location '${displayName}': $($_.Exception.Message)"
+            $errorArgs = @{
+                Message = ("Failed to create named location '${displayName}': " +
+                    (Get-TestErrorMessage -ErrorRecord $_))
+                ErrorId = 'EntraLocationNotCreated'
+                Category = [System.Management.Automation.ErrorCategory]::WriteError
+                TargetObject = $displayName
+                InnerException = $_.Exception
+            }
+            $passOn.Add((New-TestErrorRecord @errorArgs))
             continue
         }
 
@@ -127,4 +139,8 @@
     }
 
     Write-TestProgress -Activity 'Seeding named locations' -Completed -ShowProgress:$ShowProgress
+
+    foreach ($errorRecord in $passOn) {
+        $PSCmdlet.WriteError($errorRecord)
+    }
 }
