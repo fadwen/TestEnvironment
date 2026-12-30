@@ -13,6 +13,13 @@ function New-FreeIPAEnvironment {
         HBAC rules, and certificate mapping. Each step is attempted, recorded and followed by
         the next, so one failing step does not abandon the rest.
 
+        Every step is run and the failures are written as errors after the result, so -ErrorAction Stop
+        changes nothing about which steps run, and ends the command then. A pipeline or a variable named with
+        -OutVariable has received the result, and a variable assigned from the call has not. Under Stop
+        a step ends at the first object it cannot create and gives no result. Under
+        Continue a step also writes an error of its own for each object as it runs, so a failed object is
+        reported there and again after the result.
+
         A step that returns normally has not necessarily worked. Every component collects what
         it could not do into an Errors property rather than throwing on the first bad row, so
         the orchestrator reads that property and counts a step with errors as failed. Counting

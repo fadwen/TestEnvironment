@@ -32,6 +32,14 @@
         Every step is skippable and every step reports rather than throws, so one failure does
         not cost you the other eleven. The summary at the end says what actually happened.
 
+        Every step is run and the failures are written as errors after the result, so -ErrorAction Stop
+        changes nothing about which steps run, and ends the command then. A pipeline or a variable named with
+        -OutVariable has received the result, and a variable assigned from the call has not. Under Stop
+        a step ends at the first object it cannot create and gives no result, apart from the users step,
+        which goes on to the end and keeps the password it generated. Under Continue a step also writes an
+        error of its own for each object as it runs, so a failed object is reported there and again after
+        the result.
+
     .PARAMETER Skip
         Components to skip. Valid values: UserTypes, Schema, Users, Groups, GroupRules, Apps,
         LinkedObjects, NetworkZones, Policies, TrustedOrigins, EventHooks, ServiceApp.
@@ -48,8 +56,10 @@
         location, named TestAccountPW-<timestamp>.txt and restricted to the current user. Anyone
         who can open the file can read it. Without this switch it is written nowhere and exists
         only in the result that -PassThru returns, under Operations.Users.Results.GeneratedPassword.
-        A run that kept it nowhere warns. A later run leaves the password of a user that exists
-        alone.
+        Without -PassThru as well, a run that generated one warns. Under -ErrorAction Stop a variable
+        assigned from the call does not receive the result of a run in which a step failed, and there is
+        no warning for that: use this switch, or name the variable with -OutVariable. A later run leaves
+        the password of a user that exists alone.
 
     .PARAMETER SkipLifecycleStates
         Create every user active rather than honouring the suspended and staged states

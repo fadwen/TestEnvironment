@@ -551,8 +551,9 @@ help says so.
 A command that runs steps takes each one's result through `Invoke-TestResultCall` in `Core/`, which
 reads it from the pipeline rather than assigning the call and gives back the error beside it. A step
 that writes its result and then ends on its own error under `Stop` would otherwise never assign it,
-and the generated passwords of the service accounts and the users went with it. `New-ADEnvironment`,
-`New-OktaEnvironment` and `Repair-TestEnvironment` use it.
+and the generated passwords of the service accounts and the users went with it. `New-ADEnvironment` and
+`Repair-TestEnvironment` call it themselves. The orchestrators of Authentik, FreeIPA, Okta, OneLogin and
+PingOne reach it through `Invoke-TestSeedStep`.
 
 What a step still does once it has created something, or may hold a kept error, runs in a `try` of its own
 as well, whatever the preference is. A lookup that threw there ended the step before its result and before

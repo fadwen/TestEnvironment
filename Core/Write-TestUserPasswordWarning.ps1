@@ -7,8 +7,11 @@
         The one text for a run that generated a password for its users, wrote it to no file and
         does not return the result that holds it. The user step writes it when it was not given
         -PassThru or ends on an error before its result. The seed of a provider writes it when it
-        was not given -PassThru, and the Okta seed also when an error ends it: a seed always asks
-        the step for its result, so the step cannot know that the result goes no further.
+        was not given -PassThru: a seed always asks the step for its result, so the step cannot know that
+        the result goes no further. The Okta seed also writes it for a run that is stopped before its last
+        step. It does not for a step that failed: with -PassThru the result is written before the error
+        that ends the seed under Stop, and the seed cannot see that its caller assigned the call to a
+        variable, which does not receive the result then.
 
     .INPUTS
         None.

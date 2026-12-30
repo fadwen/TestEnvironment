@@ -84,7 +84,10 @@
         that -PassThru returns, under Operations.Users.Results.GeneratedPassword and
         Operations.ServiceAccounts.Results.PasswordData. The password of the users is never in
         the vault. The switch has to be on the run that creates the accounts: a later run skips
-        the accounts that exist. A run that kept the passwords nowhere warns, and says what to do.
+        the accounts that exist. A run that kept the passwords nowhere warns, and says what to do. Under
+        -ErrorAction Stop a variable assigned from the call does not receive the result of a run in which a
+        step failed, and there is no warning for that: use this switch, or name the variable with
+        -OutVariable.
 
     .PARAMETER Tier
         Seed only the Core users (the eleven people every provider holds) or only the Bulk users
