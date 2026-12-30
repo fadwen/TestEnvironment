@@ -20,7 +20,8 @@ function Test-PingOneEnvironment {
         the data never lists, and that is not a fault. The nesting is read one nested group at a time.
         When one of those reads fails a warning gives the reason, and what the data puts there is not
         called missing, unless PingOne answers that the user or the group is not there. The check then
-        fails for what the other reads show to be missing, and is of the kind Unread, with no part in the verdict, when they show nothing.
+        fails for what the other reads show to be missing, and is of the kind Unread, with no part in the
+        verdict, when they show nothing.
     .PARAMETER SkipMembership
         Do not read group memberships, which costs one call per seeded user that has any, or the nesting
         of the groups
