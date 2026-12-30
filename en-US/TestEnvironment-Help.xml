@@ -36,7 +36,7 @@ the seed hangs different states on the same person in different providers on pur
 
 The external identities of an Entra tenant are left out: they are neither compared nor counted, because
 no other provider seeds them. One is known by its type, or by the #EXT# in the login of a guest who was
-converted to a member.
+converted to a member. A user who was deleted and whom Entra still lists is left out as well.
 
 Both providers must be connected in this session. Connect-TestEnvironment keeps one active for the
 other commands, but every provider keeps its own connection, so connecting to a second does not drop
@@ -1391,6 +1391,9 @@ read in part keeps its rows and has `$null` for its count. The file formats are 
 for every provider, as UTF-8 and with every date as ISO 8601 text with its offset from UTC: JSON is the
 whole object, CSV is a folder with one file per section named &lt;Provider&gt;Lab&lt;Section&gt;.csv, and HTML is
 one page with a heading and a table per section. The console format stays each provider's own, because what a person wants to see differs by directory.
+
+Entra goes on listing an object for a while after it was deleted. The report leaves such an object out, as
+Test-TestEnvironment does.
 
 The provider's own parameters are mirrored onto this function at binding time, so provider-specific
 switches keep working through it with tab completion and validation intact, and a parameter the
@@ -11175,11 +11178,12 @@ office and MAC address, each in a host group for its kind and one for its office
 
 Every seeded host is a record with no keytab, and every one but the orphan has an address in the
 seed's own subnet, which FreeIPA writes into the seed's forward and reverse zones as an A and a
-PTR record when the zones exist; the realm's own zone is never written. A host lives in the seed's
-forward zone, so its name is zz-test-web01.zz-test-lab.ipa.example.com rather than a name under the
-realm's domain. It is added with force, so the realm's DNS is never
-consulted or written, and nothing ever enrols; an inventory has to tell a record from a machine, and
-has_keytab is how.
+PTR record; the realm's own zone is never written. Without the seed's forward zone, or with one of
+that name that is somebody else's, the hosts are created without addresses, with a warning. Without
+its reverse zone they get no reverse record. A host lives in the seed's forward zone, so its name is
+zz-test-web01.zz-test-lab.ipa.example.com rather than a name under the realm's domain. It is added
+with force, so FreeIPA does not look its name up, and nothing ever enrols; an inventory has to tell a
+record from a machine, and has_keytab is how.
 
 Every host carries the seed tag in its userclass, beside the class its row names, and the seed
 prefix on its name under the connected realm's domain. Membership is applied after every host
@@ -20913,6 +20917,11 @@ fewer guests than the data, and their memberships are not judged. A user is a gu
 #EXT# in the login, which a guest who was converted to a member keeps. Entra goes on listing an object for
 a while after it was deleted. Such an object is not counted, so it is missing. A named location, a policy, a
 role or a service principal is counted until Entra stops listing it, unless this session deleted it.
+
+That has two effects. What this session deleted is not counted for ten minutes, also when somebody has
+restored it from the recycle bin in the meantime. It is then reported missing, and Repair-TestEnvironment does
+not find it either, so start a new session after a restore. And when Entra lists an object that it does not
+give by its id, it is asked twice more, which can take 15 seconds for each type.
 
 On FreeIPA, Okta and Authentik that includes the manager of each user. Okta keeps a manager by login and
 by name, and both have to be the ones the seed wrote. On FreeIPA the managers of preserved users are not

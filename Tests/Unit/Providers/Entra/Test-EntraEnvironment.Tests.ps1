@@ -266,7 +266,9 @@ Describe 'Test-EntraEnvironment' -Tag 'Unit', 'Public' {
                 $old.id = 'g-deleted'
                 $script:Fixture.Groups.Add($old)
                 $script:MembersByGroupId['g-deleted'] = [System.Collections.Generic.List[object]]::new()
-                $user = $script:Fixture.Users | Where-Object { $_.id -eq "u-$($script:UserRows[-1].Key)" }
+                $memberId = $script:MembersByGroupId.Values | ForEach-Object { $_.id } |
+                    Where-Object { $_ -like 'u-*' }
+                $user = $script:Fixture.Users | Where-Object { $_.id -eq @($memberId)[0] }
                 $guest = $script:Fixture.Users | Where-Object { $_.id -like 'guest-*' } | Select-Object -First 1
                 $application = $script:Fixture.Applications[0]
                 $policy = $script:Fixture.ConditionalAccessPolicies[0]
@@ -278,11 +280,49 @@ Describe 'Test-EntraEnvironment' -Tag 'Unit', 'Public' {
                     Should-BeCollection @($user.userPrincipalName)
                 @(($checks | Where-Object { $_.Name -eq 'Applications' }).Missing) |
                     Should-BeCollection @($application.displayName)
-                foreach ($name in 'Groups', 'Group memberships') {
-                    ($checks | Where-Object { $_.Name -eq $name }).Passed | Should-BeTrue
+                ($checks | Where-Object { $_.Name -eq 'Groups' }).Passed | Should-BeTrue
+                # The groups still list the deleted user as a member.
+                $expected = foreach ($listed in $script:Fixture.Groups) {
+                    if ($script:MembersByGroupId[$listed.id].id -contains $user.id) {
+                        '{0} <- {1}' -f $listed.displayName, $user.userPrincipalName
+                    }
                 }
+                @(($checks | Where-Object { $_.Name -eq 'Group memberships' }).Missing) |
+                    Should-BeCollection @($expected) -IgnoreOrder
+                ($checks | Where-Object { $_.Name -eq 'Guest memberships' }).Passed | Should-BeTrue
                 ($checks | Where-Object { $_.Name -eq 'Guests' }).Found | Should-Be ($script:GuestRows.Count - 1)
                 ($checks | Where-Object { $_.Name -eq 'ConditionalAccessPolicies' }).Found | Should-Be 0
+            }
+        }
+
+        It 'does not count the memberships of a deleted <Kind> for the one that was made in its place' -ForEach @(
+            @{ Kind = 'user'; Type = 'Users'; Id = 'u-*' }
+            @{ Kind = 'group'; Type = 'Groups'; Id = 'g-*' }
+        ) {
+            InModuleScope TestEnvironment -Parameters @{ Type = $Type; Id = $Id } {
+                param($Type, $Id)
+                $memberId = @($script:MembersByGroupId.Values | ForEach-Object { $_.id } |
+                        Where-Object { $_ -like $Id })[0]
+                $old = $script:Fixture[$Type] | Where-Object { $_.id -eq $memberId }
+                # The new one has the login and the name of the old one, and is in no group yet.
+                $new = $old.PSObject.Copy()
+                $new.id = 'made-again'
+                $script:Fixture[$Type].Add($new)
+                $script:MembersByGroupId['made-again'] = $script:MembersByGroupId[$memberId]
+                $script:DeletedId = @($memberId)
+
+                $checks = (Test-EntraEnvironment -Quiet).Checks
+
+                $name = if ($Type -eq 'Users') { $new.userPrincipalName } else { $new.displayName }
+                $expected = foreach ($listed in $script:Fixture.Groups | Where-Object { $_.id -ne $memberId }) {
+                    if ($script:MembersByGroupId[$listed.id].id -contains $memberId) {
+                        '{0} <- {1}' -f $listed.displayName, $name
+                    }
+                }
+                @($expected).Count | Should-BeGreaterThan 0
+                ($checks | Where-Object { $_.Name -eq $Type }).Passed | Should-BeTrue
+                @(($checks | Where-Object { $_.Name -eq 'Group memberships' }).Missing) |
+                    Should-BeCollection @($expected) -IgnoreOrder
             }
         }
 

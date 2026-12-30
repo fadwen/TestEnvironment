@@ -11,7 +11,9 @@ function Get-FreeIPAHostAddressPlan {
 
         What is there and right is left as it is. When only the reverse record outlived the host, the
         address is sent with no_reverse. When only the address record did, nothing is sent, and the
-        reverse record is written by itself. A record that says something else is a problem, and the host
+        reverse record is written by itself. Where the seed has no reverse zone for the address, no
+        reverse record is written: without no_reverse FreeIPA looks for a zone of the realm that covers
+        the address, and writes into somebody else's. A record that says something else is a problem, and the host
         is not created: which of the two is wrong is not for the seed to decide.
 
         An address that a record of another name holds is not looked for here. The realm refuses it.
@@ -108,7 +110,7 @@ function Get-FreeIPAHostAddressPlan {
 
     if ($addresses.Count -eq 0) {
         $plan.Options['ip_address'] = $IPAddress
-        if ($targets.Count -gt 0) { $plan.Options['no_reverse'] = $true }
+        if (-not $pointerName -or $targets.Count -gt 0) { $plan.Options['no_reverse'] = $true }
     } elseif ($pointerName -and $targets.Count -eq 0) {
         $plan.Pointer = [PSCustomObject]@{ Zone = $Zone.Reverse; Name = $pointerName; Target = "$Fqdn."; Fqdn = $Fqdn }
     }

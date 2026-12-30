@@ -919,8 +919,8 @@ Users, groups and devices are deleted in batches, for the same reason they are c
 
 ### Soft delete, and why `-PurgeRecycleBin` exists
 
-Users, groups and applications go to the directory recycle bin for thirty days, and **they behave
-differently there**:
+Users, groups and applications with their service principals go to the directory recycle bin for thirty
+days, and **they behave differently there**:
 
 - A deleted **user** has its UPN rewritten to `<id-without-dashes><original-upn>`, freeing the
   original for reuse. Entra needs a while to catch up. A create with the UPN is refused at first;
@@ -931,16 +931,21 @@ So a re-seed collides on groups for thirty days, and on users only until Entra h
 
 A deleted object can still be listed for a while: for up to 10 seconds as a rule, and a user sometimes for
 minutes. A seed does not reuse one, and the verification, the report and the comparison do not count one. What a
-teardown of the same session deleted, they know. For what another session deleted, they ask the recycle bin and then for the other objects by id, which covers users, groups,
-devices, applications and administrative units. For about 10 seconds after a deletion those answers can be
-behind as well, and for some 20 the login of a deleted user is refused, so wait half a minute after a teardown
-before seeding again.
+teardown of the same session deleted, they know. For what another session deleted, they ask the recycle bin
+and then for the other objects by id, which covers users, groups, devices, applications and administrative
+units. For about 10 seconds after a deletion those answers can be behind as well, and for some 20 the login of
+a deleted user is refused, so wait half a minute after a teardown before seeding again.
 
-`-PurgeRecycleBin` removes the deleted users, groups and applications permanently, which is irreversible and is
-why it is not the default. Administrative units go to the recycle bin as well, but keep no name reserved. They
-stay there for the thirty days whether the switch is given or not, because Graph
-[cannot delete one permanently](https://learn.microsoft.com/graph/api/directory-deleteditems-delete).
-Devices, named locations and Conditional Access policies are not soft-deleted at all.
+`-PurgeRecycleBin` removes the deleted users, groups, applications and service principals permanently, which is
+irreversible and is why it is not the default. A service principal is purged by itself, because a purge of its
+application leaves it in the bin.
+
+Two more kinds are kept for thirty days whether the switch is given or not, and neither keeps a name reserved.
+Administrative units go to the same recycle bin, and Graph
+[cannot delete one permanently](https://learn.microsoft.com/graph/api/directory-deleteditems-delete). Named
+locations and Conditional Access policies have a recycle bin of their own in the Entra admin center, which the
+teardown does not empty. Devices, authentication strengths and custom role definitions are not soft-deleted at
+all.
 
 The purge only ever touches objects matching the prefix.
 

@@ -7,7 +7,8 @@
         Reads the seeded environment back out of the tenant and reports it. It reads what is
         actually there rather than what the seed data says should be there, which is the only
         way the report can tell you that a step failed, that somebody deleted a group by
-        hand, or that a dynamic group has not evaluated yet.
+        hand, or that a dynamic group has not evaluated yet. An object that was deleted and that
+        Entra still lists is left out, as it is in the verification.
 
         Group membership is reported both directly and transitively, because the difference
         is the whole point of the nesting chain. A group that reports four direct members and

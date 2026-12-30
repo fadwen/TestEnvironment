@@ -632,7 +632,9 @@ go through it as well. The steps of Okta, Authentik and FreeIPA use it for what 
 manager that is not there, and write an error for what was refused. There a contract test accepts an entry of the
 step's own only when its error is the next statement, or when the step writes its whole list as errors at its
 end, as `New-OktaUser` does. Another refuses a warning that such a step writes itself, because a caller that
-reads the result would not see it. The two that are left say that there is no DNS, which is not a failure.
+reads the result would not see it. The two that are left say that the realm has no DNS, and that the hosts get
+no address because the seed's zone is not there. A seed can skip DNS, and when the zone was refused, the step
+that makes the zones has that in its `Errors`.
 While `Invoke-TestSeedStep` runs a step it gives the failure to `Add-TestStepFailure` too, because a step that
 ends on an error writes no result, and what it had kept until then would be lost.
 Two contract tests hold every seed step and the teardown of the providers that use requests: each listing has
@@ -713,9 +715,11 @@ FreeIPA realm are different things. Every provider that stores a credential also
 directory through the same ownership discovery teardown uses (`Get-<Provider>SeededObject`,
 `Select-ADTestOwnedObject`), never through a name pattern of its own, so what verification calls
 present is exactly what teardown would remove. The one difference is an object that is gone and that
-Entra still lists: teardown asks for its deletion again, and verification does not count it. Expected names come from the seed data through the
-same rule the seed applies - the prefix, `Resolve-FreeIPASeedName`, `Resolve-PingOneSeedName`, the
-UPN suffix - and the per-provider tests build a directory from the seed files by those rules and
+Entra still lists: teardown asks for its deletion again, and verification does not count it. The same
+goes for a membership, which is matched by the id of the member there, because a group can still list a
+deleted user whose login a new one has. Expected names come from the seed data through the same rule the
+seed applies - the prefix, `Resolve-FreeIPASeedName`, `Resolve-PingOneSeedName`, the UPN suffix - and the
+per-provider tests build a directory from the seed files by those rules and
 require a pass, so a naming rule that drifts between seed and verifier fails there. Names are
 compared with `[string]::Equals(..., Ordinal)` and never `-eq`, which is the point of the feature:
 a decomposed and a precomposed name are equal to `-eq` and different on the wire. Memberships are
@@ -772,7 +776,7 @@ one is late, the memberships are read again with it. A map with the delay has al
 every judged check, so a new check has to say which step puts it back.
 
 `Compare-TestEnvironment` is the cross-provider half: each provider's `Get-<Provider>IdentitySnapshot`
-reduces the users teardown would find to a `TestIdentity` whose `Key` is the login with that
+reduces the users that verification counts to a `TestIdentity` whose `Key` is the login with that
 provider's additions stripped, and `Compare-TestIdentitySnapshot` matches by key, then by display
 name folded for case and Unicode normalisation, and judges only the codepoint equality of the
 matched names. A display name is never compared against a name composed from parts; PingOne stores

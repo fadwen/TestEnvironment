@@ -52,18 +52,23 @@ function Remove-TestEnvironment {
     [CmdletBinding()]
     param([switch]$Force)
     $script:Ran.Add('teardown')
+    $script:EntraDeletedObject['gone'] = [datetime]::UtcNow
     Write-Failure 'teardown'
 }
 $script:Ran = [System.Collections.Generic.List[string]]::new()
 function Get-Ran { $script:Ran }
 function Start-Sleep { param([int]$Seconds) $script:Slept.Add($Seconds) }
 function Get-Slept { $script:Slept }
+# How many deleted objects the session remembered at each read after the teardown.
+$script:Remembered = [System.Collections.Generic.List[int]]::new()
+function Get-Remembered { $script:Remembered }
 function Test-TestEnvironment {
     [CmdletBinding()]
     param([switch]$Wait, [switch]$SkipMembership, [switch]$Quiet)
     if ($Wait) { Write-Failure 'first' }
     $line = Get-Content -LiteralPath (Join-Path -Path $PSScriptRoot -ChildPath 'seed.txt')
     if (-not $Wait) {
+        $script:Remembered.Add($script:EntraDeletedObject.Count)
         $line = $script:Found[[Math]::Min($script:Reads, $script:Found.Count - 1)]
         $script:Reads++
     }
@@ -135,6 +140,7 @@ function Test-TestEnvironment {
                                 }) -join ' '
                         }
                         Slept = @(Get-Slept)
+                        Remembered = @(Get-Remembered)
                         Kinds = if ($null -ne $output.Removed) { @($output.Removed.Checks.Kind) }
                     }
                 }).AddArgument($script:CyclePath).AddArgument($Provider).AddArgument($Preference)
@@ -162,6 +168,13 @@ Describe 'Invoke-LiveCycle' -Tag 'Unit', 'Verify' {
             @($result.Kinds) | Should-BeCollection @('Identity', 'Identity', 'Count')
             @($result.Failures) | Should-BeCollection -Count 0
             @($result.Slept) | Should-BeCollection @(10, 20)
+        }
+
+        It 'asks the tenant what is left, and not what the session remembers of the teardown' {
+            $result = & $script:InvokeCycle 'Entra' @('0 0 1', '0 0 0')
+
+            $result.Ran | Should-ContainCollection @('teardown')
+            @($result.Remembered) | Should-BeCollection @(0, 0)
         }
 
         It 'does not wait when the first read finds nothing' {
