@@ -451,10 +451,12 @@ All notable changes to this module are recorded here. Format follows
   another, so that it may fetch its keytab, and a link that was lost, or that the seed could not write, was
   not reported. `Repair-TestEnvironment` runs the hosts step for it. (#516)
 
-- **The teardown of Entra says that `-PurgeRecycleBin` leaves the administrative units in the recycle bin.** The
-  switch promised to remove the deleted objects permanently. Graph cannot do that for an administrative unit, so
-  the four of a seed stay there for thirty days. They keep no name reserved. The question before the teardown, the
-  help and the README now name what is purged and what is not. (#520)
+- **`-PurgeRecycleBin` purges the service principals of Entra too, and the teardown says what stays.** The switch
+  left the service principals of the seeded applications in the recycle bin for thirty days. Graph cannot purge an
+  administrative unit, so the four of a seed do stay there, and named locations and Conditional Access policies
+  stay in the recycle bin that Entra has for them. None of these keeps a name reserved. The question before the
+  teardown, the help and the README called the last two not soft-deleted, and now name what is purged and what is
+  not. (#520)
 
 - **A FreeIPA host that was deleted without its DNS records can be put back.** `ipa host-del` leaves the records
   unless it is given `--updatedns`, and FreeIPA refuses a new host while a record holds its address. The hosts

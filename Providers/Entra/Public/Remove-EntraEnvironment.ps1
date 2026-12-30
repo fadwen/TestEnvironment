@@ -30,16 +30,20 @@
           leave a policy pointing at an object that no longer exists, which is a worse state
           to leave a live tenant in than either extreme.
 
-        Deletion is soft. Users, groups and applications go to the directory recycle bin for
-        thirty days, and they behave differently there: a deleted user has its UPN rewritten
-        to free the original for reuse, while a deleted group keeps its displayName and
-        mailNickname reserved. So a re-seed collides on groups for those thirty days unless
-        -PurgeRecycleBin is used, and on users only until Entra has caught up. Wait half a
-        minute after a teardown before seeding again. Administrative units go to the recycle bin
-        as well, and keep no name reserved. They stay there for the thirty days, also with
-        -PurgeRecycleBin, because Graph cannot delete one permanently. Devices, named locations, Conditional Access
-        policies, authentication strengths and custom role definitions are not soft-deleted at
-        all, and role eligibilities are withdrawn rather than deleted.
+        Deletion is mostly soft. Users, groups and applications with their service principals go to
+        the directory recycle bin for thirty days, and they behave differently there: a deleted user
+        has its UPN rewritten to free the original for reuse, while a deleted group keeps its
+        displayName and mailNickname reserved. So a re-seed collides on groups for those thirty days
+        unless -PurgeRecycleBin is used, and on users only until Entra has caught up. Wait half a
+        minute after a teardown before seeding again.
+
+        Two more kinds are kept for thirty days, also with -PurgeRecycleBin. Administrative units go
+        to the same recycle bin, and Graph cannot delete one permanently. Named locations and
+        Conditional Access policies have a recycle bin of their own in the Entra admin center, which
+        this command does not empty. None of them keeps a name reserved.
+
+        Devices, authentication strengths and custom role definitions are not soft-deleted at all,
+        and role eligibilities are withdrawn rather than deleted.
 
         -WhatIf beats -Force. If both are passed, nothing is deleted.
 
@@ -49,10 +53,10 @@
         Containment with AdministrativeUnits.
 
     .PARAMETER PurgeRecycleBin
-        Permanently removes the soft-deleted users, groups and applications afterwards, so a re-seed
-        does not collide with a reserved group name. This is irreversible - purged objects cannot be
-        restored. The administrative units stay in the recycle bin for thirty days, because Graph cannot
-        delete one permanently.
+        Permanently removes the soft-deleted users, groups, applications and service principals
+        afterwards, so a re-seed does not collide with a reserved group name. This is irreversible -
+        purged objects cannot be restored. The administrative units, the named locations and the
+        Conditional Access policies stay in their recycle bins for thirty days.
 
     .PARAMETER SkipPermissionCheck
         Attempt every layer without first judging whether the identity can remove it. By
@@ -97,7 +101,9 @@
     .EXAMPLE
         Remove-EntraEnvironment -Force -PurgeRecycleBin
 
-        DESCRIPTION: Removes everything and empties the recycle bin of it
+        DESCRIPTION: Removes everything, then purges the users, groups, applications and service
+        principals from the recycle bin. The administrative units, the named locations and the
+        Conditional Access policies stay in theirs for thirty days
         OUTPUT: None
         USE CASE: Tearing down before a re-seed, where a reserved group name would collide. Wait half a
         minute before that re-seed
@@ -184,17 +190,18 @@
         } else {
             "every object tagged '$($marker.Prefix)' in tenant $tenant"
         }
-        $prompt = ("This deletes $scope. Users, groups, applications and administrative units go to the " +
-            'recycle bin for 30 days; devices, named locations, Conditional Access policies, ' +
-            'authentication strengths and custom role definitions cannot be restored, and role ' +
-            'eligibilities are withdrawn.')
+        $prompt = ("This deletes $scope. Users, groups, applications with their service principals and " +
+            'administrative units go to the recycle bin for 30 days, and named locations and Conditional ' +
+            'Access policies to one of their own; devices, authentication strengths and custom role ' +
+            'definitions cannot be restored, and role eligibilities are withdrawn.')
         if ($RemoveServiceApp) {
             $prompt += (' -RemoveServiceApp also deletes the service app this module signs in ' +
                 'with, so the tenant cannot be reached until New-TestServiceApp is run again.')
         }
         if ($PurgeRecycleBin) {
-            $prompt += (' -PurgeRecycleBin then purges the users, groups and applications from ' +
-                'the recycle bin, which cannot be undone. The administrative units stay in it.')
+            $prompt += (' -PurgeRecycleBin then purges the users, groups, applications and service ' +
+                'principals from the recycle bin, which cannot be undone. The administrative units, ' +
+                'named locations and policies stay in theirs.')
         }
         $confirmed = Confirm-TestTeardown -Cmdlet $PSCmdlet -Question $prompt -Caption 'Remove Entra test environment'
         if (-not $confirmed) {
@@ -707,8 +714,9 @@
         }
 
         # No administrative units. The recycle bin lists them, and Graph answers a permanent deletion with
-        # a 404. Microsoft documents that they cannot be deleted before their thirty days are over.
-        foreach ($type in 'user', 'group', 'application') {
+        # a 404. Microsoft documents that they cannot be deleted before their thirty days are over. The
+        # service principals are asked for by themselves: a purge of the application leaves its principal.
+        foreach ($type in 'user', 'group', 'application', 'servicePrincipal') {
             $binned = @()
             try {
                 $binned = @((Invoke-EntraRequest -Method GET -Path "/directory/deletedItems/microsoft.graph.$type" -Connection $connection -Paginate))
