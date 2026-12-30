@@ -718,9 +718,11 @@ FreeIPA realm are different things. Every provider that stores a credential also
 directory through the same ownership discovery teardown uses (`Get-<Provider>SeededObject`,
 `Select-ADTestOwnedObject`), never through a name pattern of its own, so what verification calls
 present is exactly what teardown would remove. The one difference is an object that is gone and that
-Entra still lists: teardown asks for its deletion again, and verification does not count it. Expected names come from the seed data through the
-same rule the seed applies - the prefix, `Resolve-FreeIPASeedName`, `Resolve-PingOneSeedName`, the
-UPN suffix - and the per-provider tests build a directory from the seed files by those rules and
+Entra still lists: teardown asks for its deletion again, and verification does not count it. The same
+goes for a membership, which is matched by the id of the member there, because a group can still list a
+deleted user whose login a new one has. Expected names come from the seed data through the same rule the
+seed applies - the prefix, `Resolve-FreeIPASeedName`, `Resolve-PingOneSeedName`, the UPN suffix - and the
+per-provider tests build a directory from the seed files by those rules and
 require a pass, so a naming rule that drifts between seed and verifier fails there. Names are
 compared with `[string]::Equals(..., Ordinal)` and never `-eq`, which is the point of the feature:
 a decomposed and a precomposed name are equal to `-eq` and different on the wire. Memberships are
@@ -777,7 +779,7 @@ one is late, the memberships are read again with it. A map with the delay has al
 every judged check, so a new check has to say which step puts it back.
 
 `Compare-TestEnvironment` is the cross-provider half: each provider's `Get-<Provider>IdentitySnapshot`
-reduces the users teardown would find to a `TestIdentity` whose `Key` is the login with that
+reduces the users that verification counts to a `TestIdentity` whose `Key` is the login with that
 provider's additions stripped, and `Compare-TestIdentitySnapshot` matches by key, then by display
 name folded for case and Unicode normalisation, and judges only the codepoint equality of the
 matched names. A display name is never compared against a name composed from parts; PingOne stores

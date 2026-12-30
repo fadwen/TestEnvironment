@@ -51,7 +51,7 @@ the seed hangs different states on the same person in different providers on pur
 
 The external identities of an Entra tenant are left out: they are neither compared nor counted, because
 no other provider seeds them. One is known by its type, or by the #EXT# in the login of a guest who was
-converted to a member.
+converted to a member. A user who was deleted and whom Entra still lists is left out as well.
 
 Both providers must be connected in this session. Connect-TestEnvironment keeps one active for the
 other commands, but every provider keeps its own connection, so connecting to a second does not drop

@@ -931,10 +931,10 @@ So a re-seed collides on groups for thirty days, and on users only until Entra h
 
 A deleted object can still be listed for a while: for up to 10 seconds as a rule, and a user sometimes for
 minutes. A seed does not reuse one, and the verification, the report and the comparison do not count one. What a
-teardown of the same session deleted, they know. For what another session deleted, they ask the recycle bin and then for the other objects by id, which covers users, groups,
-devices, applications and administrative units. For about 10 seconds after a deletion those answers can be
-behind as well, and for some 20 the login of a deleted user is refused, so wait half a minute after a teardown
-before seeding again.
+teardown of the same session deleted, they know. For what another session deleted, they ask the recycle bin
+and then for the other objects by id, which covers users, groups, devices, applications and administrative
+units. For about 10 seconds after a deletion those answers can be behind as well, and for some 20 the login of
+a deleted user is refused, so wait half a minute after a teardown before seeding again.
 
 `-PurgeRecycleBin` removes the deleted users, groups, applications and service principals permanently, which is
 irreversible and is why it is not the default. A service principal is purged by itself, because a purge of its

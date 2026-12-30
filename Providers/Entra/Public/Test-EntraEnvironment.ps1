@@ -308,6 +308,11 @@ function Test-EntraEnvironment {
             }
         }
 
+        # The members of a group can name an object that was deleted and that the listings above have left out,
+        # under a login or a name that another object has by now. So a member counts by its id.
+        $foundId = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
+        foreach ($object in $allUsers + $groups) { $null = $foundId.Add([string]$object.id) }
+
         $foundPairs = [System.Collections.Generic.List[string]]::new()
         $foundGuestPairs = [System.Collections.Generic.List[string]]::new()
         if ($requests.Count -gt 0) {
@@ -325,7 +330,7 @@ function Test-EntraEnvironment {
                     continue
                 }
                 foreach ($member in @($result.Body.value)) {
-                    if ($null -eq $member) { continue }
+                    if ($null -eq $member -or -not $foundId.Contains([string]$member.id)) { continue }
                     $identifier = [string]$member.displayName
                     if ($member.userPrincipalName) { $identifier = [string]$member.userPrincipalName }
                     if (-not $identifier) { continue }

@@ -61,6 +61,11 @@ fewer guests than the data, and their memberships are not judged. A user is a gu
 a while after it was deleted. Such an object is not counted, so it is missing. A named location, a policy, a
 role or a service principal is counted until Entra stops listing it, unless this session deleted it.
 
+That has two effects. What this session deleted is not counted for ten minutes, also when somebody has
+restored it from the recycle bin in the meantime. It is then reported missing, and Repair-TestEnvironment does
+not find it either, so start a new session after a restore. And when Entra lists an object that it does not
+give by its id, it is asked twice more, which can take 15 seconds for each type.
+
 On FreeIPA, Okta and Authentik that includes the manager of each user. Okta keeps a manager by login and
 by name, and both have to be the ones the seed wrote. On FreeIPA the managers of preserved users are not
 judged, because the seed does not write to a preserved entry again. The host groups of FreeIPA are judged

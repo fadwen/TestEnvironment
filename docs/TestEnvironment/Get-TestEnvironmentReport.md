@@ -45,6 +45,9 @@ for every provider, as UTF-8 and with every date as ISO 8601 text with its offse
 whole object, CSV is a folder with one file per section named <Provider>Lab<Section>.csv, and HTML is
 one page with a heading and a table per section. The console format stays each provider's own, because what a person wants to see differs by directory.
 
+Entra goes on listing an object for a while after it was deleted. The report leaves such an object out, as
+Test-TestEnvironment does.
+
 The provider's own parameters are mirrored onto this function at binding time, so provider-specific
 switches keep working through it with tab completion and validation intact, and a parameter the
 provider does not have fails at binding rather than being quietly dropped.
