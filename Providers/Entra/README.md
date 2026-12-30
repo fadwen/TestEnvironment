@@ -937,7 +937,9 @@ behind as well, and for some 20 the login of a deleted user is refused, so wait 
 before seeding again.
 
 `-PurgeRecycleBin` removes the deleted users, groups and applications permanently, which is irreversible and is
-why it is not the default. Administrative units go to the recycle bin as well, but keep no name reserved.
+why it is not the default. Administrative units go to the recycle bin as well, but keep no name reserved. They
+stay there for the thirty days whether the switch is given or not, because Graph
+[cannot delete one permanently](https://learn.microsoft.com/graph/api/directory-deleteditems-delete).
 Devices, named locations and Conditional Access policies are not soft-deleted at all.
 
 The purge only ever touches objects matching the prefix.

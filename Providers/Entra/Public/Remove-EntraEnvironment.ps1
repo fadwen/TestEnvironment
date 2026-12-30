@@ -36,7 +36,8 @@
         mailNickname reserved. So a re-seed collides on groups for those thirty days unless
         -PurgeRecycleBin is used, and on users only until Entra has caught up. Wait half a
         minute after a teardown before seeding again. Administrative units go to the recycle bin
-        as well, and keep no name reserved. Devices, named locations, Conditional Access
+        as well, and keep no name reserved. They stay there for the thirty days, also with
+        -PurgeRecycleBin, because Graph cannot delete one permanently. Devices, named locations, Conditional Access
         policies, authentication strengths and custom role definitions are not soft-deleted at
         all, and role eligibilities are withdrawn rather than deleted.
 
@@ -48,8 +49,10 @@
         Containment with AdministrativeUnits.
 
     .PARAMETER PurgeRecycleBin
-        Permanently removes the soft-deleted objects afterwards, so a re-seed does not collide
-        with a reserved group name. This is irreversible - purged objects cannot be restored.
+        Permanently removes the soft-deleted users, groups and applications afterwards, so a re-seed
+        does not collide with a reserved group name. This is irreversible - purged objects cannot be
+        restored. The administrative units stay in the recycle bin for thirty days, because Graph cannot
+        delete one permanently.
 
     .PARAMETER SkipPermissionCheck
         Attempt every layer without first judging whether the identity can remove it. By
@@ -190,7 +193,8 @@
                 'with, so the tenant cannot be reached until New-TestServiceApp is run again.')
         }
         if ($PurgeRecycleBin) {
-            $prompt += ' -PurgeRecycleBin then purges the recycle bin, which cannot be undone.'
+            $prompt += (' -PurgeRecycleBin then purges the users, groups and applications from ' +
+                'the recycle bin, which cannot be undone. The administrative units stay in it.')
         }
         $confirmed = Confirm-TestTeardown -Cmdlet $PSCmdlet -Question $prompt -Caption 'Remove Entra test environment'
         if (-not $confirmed) {
@@ -702,6 +706,8 @@
             Start-Sleep -Seconds 20
         }
 
+        # No administrative units. The recycle bin lists them, and Graph answers a permanent deletion with
+        # a 404. Microsoft documents that they cannot be deleted before their thirty days are over.
         foreach ($type in 'user', 'group', 'application') {
             $binned = @()
             try {

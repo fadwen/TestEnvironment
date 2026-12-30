@@ -354,7 +354,10 @@ Describe 'Remove-EntraEnvironment' -Tag 'Unit', 'Destructive', 'Safety' {
 
                     $null = Remove-EntraEnvironment -PurgeRecycleBin
 
-                    Should-Invoke Confirm-TestTeardown -Times 1 -Exactly -ParameterFilter { $Question -like '*-PurgeRecycleBin*cannot be undone*' }
+                    Should-Invoke Confirm-TestTeardown -Times 1 -Exactly -ParameterFilter {
+                        $Question -like '*-PurgeRecycleBin*users, groups and applications*cannot be undone*' -and
+                        $Question -like '*administrative units stay in it*'
+                    }
                 }
             }
 
@@ -449,15 +452,15 @@ Describe 'Remove-EntraEnvironment' -Tag 'Unit', 'Destructive', 'Safety' {
                 }
             }
 
-            It 'reads every soft-deletable type when purging' {
+            It 'reads every type that can be purged, and not the administrative units' {
                 InModuleScope TestEnvironment {
                     Remove-EntraEnvironment -Force -PurgeRecycleBin | Out-Null
 
                     $read = @($script:Calls | Where-Object { $_.Method -eq 'GET' -and $_.Path -like '*deletedItems*' })
-                    @($read.Path) | Should-ContainCollection @(
+                    @($read.Path) | Should-BeCollection -IgnoreOrder @(
                         '/directory/deletedItems/microsoft.graph.user',
                         '/directory/deletedItems/microsoft.graph.group',
-                        '/directory/deletedItems/microsoft.graph.application') -IgnoreOrder
+                        '/directory/deletedItems/microsoft.graph.application')
                 }
             }
 
