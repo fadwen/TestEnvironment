@@ -90,7 +90,7 @@
         # Checked before sending, because the limit is not documented on the request and the
         # failure names a length rather than the prefix that caused it. 30 characters is the
         # whole displayName, so a longer -Prefix eats into the seed data's own names: with the
-        # default ENTRALAB- that leaves 21.
+        # default ZZ-TEST- that leaves 22.
         if ($displayName.Length -gt 30) {
             $errorArgs = @{
                 Message = ("Authentication strength name '$displayName' is $($displayName.Length) characters " +
@@ -124,7 +124,7 @@
                     (Get-TestErrorMessage -ErrorRecord $_))
                 ErrorId = 'EntraStrengthNotCreated'
                 Category = [System.Management.Automation.ErrorCategory]::WriteError
-                TargetObject = $displayName
+                TargetObject = $definition.Key
                 InnerException = $_.Exception
             }
             $passOn.Add((New-TestErrorRecord @errorArgs))

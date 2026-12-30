@@ -104,7 +104,7 @@
                 Message = "Failed to create custom role '${displayName}': $(Get-TestErrorMessage -ErrorRecord $_)"
                 ErrorId = 'EntraRoleNotCreated'
                 Category = [System.Management.Automation.ErrorCategory]::WriteError
-                TargetObject = $displayName
+                TargetObject = $definition.Key
                 InnerException = $_.Exception
             }
             $passOn.Add((New-TestErrorRecord @errorArgs))

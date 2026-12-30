@@ -3970,7 +3970,8 @@ Contoso.Files\Get-Content -Path $eleven
 
     It 'writes the errors of an Entra step in the last statement of the function' {
         # Under -ErrorAction Stop an error ends the function where it is written, so one written in the loop
-        # cost every object after the failed one. Write-Error is accepted only as a terminating error.
+        # cost every object after the failed one. Write-Error is accepted only as a terminating error. One of
+        # those in a loop costs the later objects as well, and the errors that were kept with them.
         # New-EntraServiceApp and the environment command are no steps.
         $language = 'System.Management.Automation.Language'
         $steps = @($script:ModuleSource | Where-Object {
@@ -3998,6 +3999,18 @@ Contoso.Files\Get-Content -Path $eleven
                     Where-Object {
                         $_.GetCommandName() -eq 'Write-Error' -and $_.Extent.Text -notmatch '-ErrorAction Stop$'
                     } | ForEach-Object { '{0}:{1}' -f $source.Path, $_.Extent.StartLineNumber }
+                $loops = @($function.FindAll({ param($node) $node -is "$language.LoopStatementAst" }, $true))
+                $ends = @($loops | ForEach-Object {
+                        $_.FindAll({
+                                param($node)
+                                $node -is "$language.ThrowStatementAst" -or
+                                ($node -is "$language.CommandAst" -and
+                                $node.GetCommandName() -eq 'Write-Error') -or
+                                ($node -is "$language.InvokeMemberExpressionAst" -and
+                                $node.Member.Extent.Text -eq 'ThrowTerminatingError')
+                            }, $true)
+                    })
+                $ends | ForEach-Object { '{0}:{1} in a loop' -f $source.Path, $_.Extent.StartLineNumber }
             }
         )
 

@@ -9,17 +9,17 @@
 BeforeDiscovery {
     $script:Step = @(
         @{ Step = 'New-EntraAdministrativeUnit'; Path = '/directory/administrativeUnits'; Data = $null
-            ErrorId = 'EntraUnitNotCreated'
+            ErrorId = 'EntraUnitNotCreated'; FirstKey = 'Users'
         }
         @{ Step = 'New-EntraNamedLocation'; Path = '/identity/conditionalAccess/namedLocations'
-            Data = 'EntraNamedLocations'; ErrorId = 'EntraLocationNotCreated'
+            Data = 'EntraNamedLocations'; ErrorId = 'EntraLocationNotCreated'; FirstKey = 'loc-corporate'
         }
         @{ Step = 'New-EntraDirectoryRole'; Path = '/roleManagement/directory/roleDefinitions'
-            Data = 'EntraDirectoryRoles'; ErrorId = 'EntraRoleNotCreated'
+            Data = 'EntraDirectoryRoles'; ErrorId = 'EntraRoleNotCreated'; FirstKey = 'role-groupreader'
         }
         @{ Step = 'New-EntraAuthenticationStrength'; Data = 'EntraAuthenticationStrengths'
             Path = '/identity/conditionalAccess/authenticationStrength/policies'
-            ErrorId = 'EntraStrengthNotCreated'
+            ErrorId = 'EntraStrengthNotCreated'; FirstKey = 'strength-phishres'
         }
     )
     $script:Preference = @(@{ Preference = 'Continue' }, @{ Preference = 'Stop' })
@@ -98,7 +98,8 @@ Describe 'An object that Graph refuses' -Tag 'Unit', 'Public' {
             $made.DisplayName | Should-BeCollection @($posted.Name | Select-Object -Skip 1)
             $written[-1] | Should-HaveType ([System.Management.Automation.ErrorRecord])
             $written[-1].FullyQualifiedErrorId | Should-Be "$ErrorId,$Step"
-            $written[-1].TargetObject | Should-Be $posted[0].Name
+            # The key is what the parameter that names the rows takes.
+            $written[-1].TargetObject | Should-Be $FirstKey
             "$($written[-1])" | Should-BeLikeString "*$($posted[0].Name)*Graph said no*"
         }
 
@@ -116,6 +117,17 @@ Describe 'An object that Graph refuses' -Tag 'Unit', 'Public' {
                 ErrorId = 'EntraStrengthNameTooLong'
                 Row = @{ Key = 'bad'; DisplayName = 'x' * 23; AllowedCombinations = 'fido2'; Purpose = '' }
                 Good = @{ Key = 'good'; DisplayName = 'x' * 22; AllowedCombinations = 'fido2'; Purpose = '' }
+            }
+            @{ Step = 'New-EntraNamedLocation'; Case = 'has a flag that is neither TRUE nor FALSE'
+                ErrorId = 'EntraLocationFlagInvalid'
+                Row = @{
+                    Key = 'bad'; DisplayName = 'Bad'; LocationType = 'Ip'; Value = '192.0.2.0/24'
+                    IsTrusted = 'yes'; IncludeUnknown = 'FALSE'; Purpose = ''
+                }
+                Good = @{
+                    Key = 'good'; DisplayName = 'Good'; LocationType = 'Country'; Value = 'US'
+                    IsTrusted = 'FALSE'; IncludeUnknown = 'TRUE'; Purpose = ''
+                }
             }
         ) {
             InModuleScope TestEnvironment -Parameters @{ Row = $Row; Good = $Good } {

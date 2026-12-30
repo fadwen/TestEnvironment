@@ -30,7 +30,7 @@ makes this environment contained rather than merely named.
 
 ADTestEnvironment puts everything under OU=TestData and can therefore say exactly what it created by
 asking the directory. Without a container, an Entra seeder can only ask "what is called
-ENTRALAB-something", which is a guess that happens to be usually right. With one, teardown asks the
+ZZ-TEST-something", which is a guess that happens to be usually right. With one, teardown asks the
 container for its members and gets an authoritative answer.
 
 Four units are created, one per object class, because **administrative units cannot nest** -

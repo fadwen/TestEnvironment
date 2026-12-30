@@ -61,7 +61,7 @@ contract test asserts both.
 
 The prefix goes in the local part of the invited address rather than the domain, and that is
 load-bearing. Entra derives a B2B UPN by replacing the @ in the address, so
-ENTRALAB-gmember@example.com becomes ENTRALAB-gmember_example.com#EXT#@tenant. onmicrosoft.com -
+ZZ-TEST-gmember@example.com becomes ZZ-TEST-gmember_example.com#EXT#@tenant.onmicrosoft.com -
 which still starts with the prefix, and is therefore still found by the same teardown query as every
 other seeded user.
 

@@ -91,7 +91,7 @@
                     (Get-TestErrorMessage -ErrorRecord $_))
                 ErrorId = 'EntraUnitNotCreated'
                 Category = [System.Management.Automation.ErrorCategory]::WriteError
-                TargetObject = $displayName
+                TargetObject = $definition.Key
                 InnerException = $_.Exception
             }
             $passOn.Add((New-TestErrorRecord @errorArgs))
