@@ -49,9 +49,9 @@ AfterAll {
     # so that the file the shuffle runs next does not meet them.
     InModuleScope TestEnvironment {
         Remove-Variable -Scope Script -ErrorAction SilentlyContinue -Name @(
-            'ADDataPath', 'Asked', 'Computers', 'ExpectedPairs', 'GroupRows', 'Groups', 'MembersByDn', 'Policies',
-            'RefusedDn', 'RuleMembers', 'RuleRows', 'ServerRecords', 'ServiceAccounts', 'UserRows', 'Users',
-            'ZoneTag'
+            'ADDataPath', 'Asked', 'Computers', 'ExpectedPairs', 'GroupRows', 'Groups', 'MembersByDn', 'NotThere',
+            'Policies', 'RefusedDn', 'RuleMembers', 'RuleRows', 'ServerRecords', 'ServiceAccounts', 'UserRows',
+            'Users', 'ZoneTag'
         )
     }
 
@@ -506,6 +506,36 @@ Describe 'Test-ADEnvironment' -Tag 'Unit', 'Public' {
                 $check.Passed | Should-BeFalse
                 $check.Expected | Should-Be ($script:ExpectedPairs - $script:MembersByDn[$script:RefusedDn].Count)
                 @($check.Missing) | Should-BeCollection @("ZZ-TEST-$other <- $dropped")
+            }
+        }
+
+        It 'counts what belongs in a <Kind> as missing when the directory answers that it is not there' -ForEach @(
+            @{ Kind = 'group'; Check = 'Group memberships'; Start = 'ZZ-TEST-{0} <- ' }
+            @{ Kind = 'zone'; Check = 'DNS records'; Start = '214.10.in-addr.arpa: ' }
+        ) {
+            InModuleScope TestEnvironment -Parameters @{ Check = $Check; Start = $Start } {
+                param($Check, $Start)
+                $gone = $script:RuleRows[0].GroupName
+                $script:RefusedDn = "CN=ZZ-TEST-$gone,OU=Groups,OU=ZZ-TEST-TestData,DC=contoso,DC=com"
+                $script:NotThere = [System.Management.Automation.ErrorRecord]::new(
+                    [System.Exception]::new('not there'), 'NotThere',
+                    [System.Management.Automation.ErrorCategory]::ObjectNotFound, $null)
+                Mock Get-ADGroupMember -ParameterFilter { $Identity -eq $script:RefusedDn } {
+                    throw $script:NotThere
+                }
+                Mock Get-DnsServerResourceRecord -ParameterFilter { $ZoneName -eq '214.10.in-addr.arpa' } {
+                    throw $script:NotThere
+                }
+
+                $result = Test-ADEnvironment -Quiet -WarningVariable warnings -WarningAction SilentlyContinue
+
+                @($result.Checks | Where-Object { $_.Passed -eq $false }).Name |
+                    Should-BeCollection @('DNS records', 'Group memberships')
+                $lost = @(($result.Checks | Where-Object { $_.Name -eq $Check }).Missing)
+                $lost.Count | Should-BeGreaterThan 0
+                $lost | Should-All { $_.StartsWith(($Start -f $gone), [StringComparison]::Ordinal) }
+                @($warnings | Where-Object { $_ -like '*was not found*counts as missing: not there' }) |
+                    Should-BeCollection -Count 2
             }
         }
 

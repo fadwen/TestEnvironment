@@ -74,7 +74,8 @@ nesting out on all three, and the member managers and the managers of the hosts 
 Active Directory, Entra and Okta are asked for the members of one group at a time, PingOne as above, and the
 DNS server of a domain for the records of one zone at a time. When one of those reads fails, what the data
 puts there is not called missing, and a warning gives the reason. The check fails for what the other reads
-show to be missing, and is Unread when they show nothing.
+show to be missing, and is Unread when they show nothing. An answer that the group, the zone or the person is
+not there is not such a failure: what the data puts there counts as missing, and the warning says that.
 
 Entra answers a read from one of several copies of the directory, and for some minutes one can be behind
 what a seed has just written. A verification made right after a seed can then fail for a tenant that is in
