@@ -415,6 +415,18 @@ All notable changes to this module are recorded here. Format follows
 
 ### Fixed
 
+- **`New-TestEnvironment` on Authentik, FreeIPA and Okta runs every step under `-ErrorAction Stop` and gives its
+  result.** The first failed step ended the command, so the steps after it did not run and nothing said what
+  the ones before had made. As on the other providers, the errors are now written after the result, and
+  `Repair-TestEnvironment` has that result in `SeedResult`. A step itself still ends at the first object that
+  it cannot create under `Stop`. An error now starts with the name that `-Skip` takes, `Step Users:`, and no
+  longer with the title of the step. Under `Continue` it comes after the result and no longer after the step,
+  and a warning says at once when a step ended. `Operations.<Step>.Results` of a step that ended without a
+  result holds that same text, `Step Hostgroups failed: <the error>`, where it held the bare error. On Okta,
+  a failed step under `-PassThru` no longer brings the warning that the generated password was not kept,
+  because the result that holds it is written first. A variable assigned from the call does not receive that
+  result under Stop: use `-OutVariable` or `-ExportPasswordFile`. (#80)
+
 - **`Test-TestEnvironment` on Active Directory, Entra and Okta no longer calls missing what it could not
   read.** One group whose members could not be read put every one of them in `Missing`, and
   `Repair-TestEnvironment` then ran a step for something that may have been in order. The same held for the
@@ -959,11 +971,10 @@ All notable changes to this module are recorded here. Format follows
 - **`Repair-TestEnvironment` keeps the seed's result when a step fails under `-ErrorAction Stop`.** The
   first error of the seed ended the command: the passwords of the service accounts an AD repair had
   just created were lost, the second verification did not run, and no result was written. The
-  verification now runs, the result is written, and the error follows. `SeedResult` holds the seed's
-  result on Active Directory and Entra; on Authentik, FreeIPA and Okta a step that fails under Stop
-  still ends the seed before it has one. A seed or a second verification that ends on an error no
-  longer ends the repair unless the caller asks for Stop: the error is non-terminating and comes
-  after the result, so a script without a `try` goes on. (#321)
+  verification now runs, the result is written with the seed's own in `SeedResult`, and the error
+  follows. A seed or a second verification that ends on an error no longer ends the repair unless the
+  caller asks for Stop: the error is non-terminating and comes after the result, so a script without a
+  `try` goes on. (#321)
 
 - **`Get-ADTestPasswordFromVault -ServiceAccountName` returns the password that was stored last.** It
   chose by the secret's name, and the names got a prefix, so a password from before that was chosen

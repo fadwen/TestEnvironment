@@ -13,6 +13,13 @@ function New-FreeIPAEnvironment {
         HBAC rules, and certificate mapping. Each step is attempted, recorded and followed by
         the next, so one failing step does not abandon the rest.
 
+        Every step is run and the failures are written as errors after the result, so -ErrorAction Stop
+        changes nothing about which steps run, and ends the command then. A pipeline or a variable named with
+        -OutVariable has received the result, and a variable assigned from the call has not. Under Stop
+        a step ends at the first object it cannot create and gives no result. Under
+        Continue a step also writes an error of its own for each object as it runs, so a failed object is
+        reported there and again after the result.
+
         A step that returns normally has not necessarily worked. Every component collects what
         it could not do into an Errors property rather than throwing on the first bad row, so
         the orchestrator reads that property and counts a step with errors as failed. Counting
@@ -265,6 +272,7 @@ function New-FreeIPAEnvironment {
             }
         )
 
+        $passOn = [System.Collections.Generic.List[System.Management.Automation.ErrorRecord]]::new()
         foreach ($step in $steps) {
             if ($step.Key -in $Skip) {
                 Write-TestMessage -Message "$($step.Title) - skipped as requested" -Type Warning
@@ -275,33 +283,24 @@ function New-FreeIPAEnvironment {
             $results.Operations[$step.Key].Attempted = $true
             $results.Summary.TotalOperations++
 
-            try {
-                $stepResult = & $step.Run
-                $results.Operations[$step.Key].Results = $stepResult
-
-                $stepErrors = @()
-                if ($stepResult -and ($stepResult.PSObject.Properties.Name -contains 'Errors')) {
-                    $stepErrors = @($stepResult.Errors)
-                }
-
-                if ($stepErrors.Count -gt 0) {
-                    $results.Operations[$step.Key].Success = $false
-                    $results.Summary.FailedOperations++
-                    foreach ($stepError in $stepErrors) {
-                        Write-Error "$($step.Title): $stepError"
-                    }
-                } else {
-                    $results.Operations[$step.Key].Success = $true
-                    $results.Summary.SuccessfulOperations++
-                }
-
-                if ($ShowProgress -and $stepResult) {
-                    Write-Verbose (& $step.Report $stepResult)
-                }
-            } catch {
-                $results.Operations[$step.Key].Results = $_.Exception.Message
+            # A step that fails is kept and not written as an error here: under an error preference of Stop
+            # that would end this command before the later steps ran and before the result was written.
+            $stepCall = Invoke-TestSeedStep -Name $step.Key -Run $step.Run -StepType 'FreeIPAEnvironmentStep'
+            $passOn.AddRange([System.Management.Automation.ErrorRecord[]]$stepCall.ErrorRecord)
+            $stepResult = $stepCall.Step.Result
+            $operation = $results.Operations[$step.Key]
+            $operation.Results = $stepResult
+            $operation.Success = $stepCall.Step.Success
+            if ($operation.Success) {
+                $results.Summary.SuccessfulOperations++
+            } else {
                 $results.Summary.FailedOperations++
-                Write-Error "$($step.Title) failed: $($_.Exception.Message)"
+                # What ended a step that gave no result stands in its place.
+                if ($null -eq $stepResult) { $operation.Results = $stepCall.Step.Errors[-1] }
+            }
+
+            if ($ShowProgress -and $stepResult) {
+                Write-Verbose (& $step.Report $stepResult)
             }
         }
 
@@ -322,7 +321,12 @@ function New-FreeIPAEnvironment {
             Write-TestMessage -Message 'Test environment creation complete.' -Type Success
         }
 
-        if ($PassThru) { return $results }
+        # The result goes out before the errors: under Stop the first of them ends this command.
+        if ($PassThru) { $results }
+
+        foreach ($record in $passOn) {
+            $PSCmdlet.WriteError($record)
+        }
     }
 
     end {

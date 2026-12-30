@@ -125,6 +125,39 @@ Describe 'New-AuthentikEnvironment' -Tag 'Unit', 'Public' {
             }
         }
 
+        It 'runs every step under <Preference>, and writes the result before the errors' -ForEach @(
+            @{ Preference = 'Stop' }
+            @{ Preference = 'Continue' }
+        ) {
+            InModuleScope TestEnvironment -Parameters @{ Preference = $Preference } {
+                param($Preference)
+                Mock New-AuthentikGroup { $script:StepOrder.Add('Groups'); [PSCustomObject]@{ Errors = @('one was refused') } }
+                Mock New-AuthentikUser { $script:StepOrder.Add('Users'); throw 'the listing was refused' }
+                $received = [System.Collections.Generic.List[object]]::new()
+                $caught = $null
+                try {
+                    $seedArgs = @{ PassThru = $true; Confirm = $false; WarningAction = 'SilentlyContinue' }
+                    New-AuthentikEnvironment @seedArgs -ErrorAction $Preference 2>&1 | ForEach-Object { $received.Add($_) }
+                } catch {
+                    $caught = $_
+                }
+
+                $script:StepOrder.Count | Should-Be 13
+                $received[0].Summary.FailedOperations | Should-Be 2
+                $received[0].Operations.Users.Results | Should-Be 'Step Users failed: the listing was refused'
+                $first = "Step Groups: one was refused"
+                $second = "Step Users failed: the listing was refused"
+                if ($Preference -eq 'Stop') {
+                    $received | Should-BeCollection -Count 1
+                    $caught.Exception.Message | Should-Be $first
+                } else {
+                    $caught | Should-BeNull
+                    @($received | Select-Object -Skip 1 | ForEach-Object { $_.Exception.Message }) |
+                        Should-BeCollection @($first, $second)
+                }
+            }
+        }
+
         It 'keeps going when a step throws' {
             InModuleScope TestEnvironment {
                 Mock New-AuthentikApplication { throw 'flows missing' }
