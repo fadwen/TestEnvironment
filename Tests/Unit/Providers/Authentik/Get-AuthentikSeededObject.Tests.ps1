@@ -5,7 +5,8 @@
     the prefix, and a name alone is not evidence: an administrator can name a group anything.
     These tests give the discovery helper objects that carry the prefix and lack the proof,
     and objects that carry the proof under a different name, and assert that neither is
-    claimed. The service account is the one seeded user that must be excluded by default.
+    claimed. The service account is the one seeded user that must be excluded by default. Each object
+    that is refused breaks one rule and no other, so a rule that is taken out has a test that fails.
 #>
 
 BeforeAll {
@@ -24,7 +25,7 @@ AfterAll {
     # so that the file the shuffle runs next does not meet them.
     InModuleScope TestEnvironment {
         Remove-Variable -Scope Script -ErrorAction SilentlyContinue -Name @(
-            'Tagged', 'Untagged'
+            'OtherSeed', 'Tagged', 'Untagged'
         )
     }
 }
@@ -39,6 +40,7 @@ Describe 'Get-AuthentikSeededObject' -Tag 'Unit', 'Private', 'Safety' {
             }
             $script:Tagged = [PSCustomObject]@{ labSeedTag = 'ZZ-TEST-seed' }
             $script:Untagged = [PSCustomObject]@{ other = 'x' }
+            $script:OtherSeed = [PSCustomObject]@{ labSeedTag = 'CONTOSO-seed' }
         }
     }
 
@@ -51,6 +53,13 @@ Describe 'Get-AuthentikSeededObject' -Tag 'Unit', 'Private', 'Safety' {
                         [PSCustomObject]@{ pk = 1; username = 'awhitfield'; path = 'zz-test'; attributes = $script:Tagged }
                         [PSCustomObject]@{ pk = 2; username = 'stranger'; path = 'zz-test'; attributes = $script:Untagged }
                         [PSCustomObject]@{ pk = 3; username = 'zz-test-automation'; path = 'zz-test'; attributes = $script:Tagged }
+                        [PSCustomObject]@{
+                            pk = 4
+                            username = 'other-seed'
+                            path = 'zz-test'
+                            attributes = $script:OtherSeed
+                        }
+                        [PSCustomObject]@{ pk = 5; username = 'no-attributes'; path = 'zz-test' }
                     )
                 }
 
@@ -78,7 +87,7 @@ Describe 'Get-AuthentikSeededObject' -Tag 'Unit', 'Private', 'Safety' {
                     @(
                         [PSCustomObject]@{ pk = 'g1'; name = 'ZZ-TEST-All Staff'; attributes = $script:Tagged }
                         [PSCustomObject]@{ pk = 'g2'; name = 'ZZ-TEST-Real Admins'; attributes = $script:Untagged }
-                        [PSCustomObject]@{ pk = 'g3'; name = 'Finance'; attributes = $script:Tagged }
+                        [PSCustomObject]@{ pk = 'g3'; name = 'Not ZZ-TEST-Finance'; attributes = $script:Tagged }
                     )
                 }
 
@@ -92,7 +101,7 @@ Describe 'Get-AuthentikSeededObject' -Tag 'Unit', 'Private', 'Safety' {
                     @(
                         [PSCustomObject]@{ slug = 'zz-test-wiki'; name = 'ZZ-TEST-Engineering Wiki'; meta_description = 'The wiki [ZZ-TEST-seed]' }
                         [PSCustomObject]@{ slug = 'zz-test-lookalike'; name = 'ZZ-TEST-Lookalike'; meta_description = 'Not ours' }
-                        [PSCustomObject]@{ slug = 'grafana'; name = 'Grafana'; meta_description = 'copied text [ZZ-TEST-seed]' }
+                        [PSCustomObject]@{ slug = 'not-zz-test-wiki'; meta_description = 'copied [ZZ-TEST-seed]' }
                     )
                 }
 
@@ -145,11 +154,16 @@ Describe 'Get-AuthentikSeededObject' -Tag 'Unit', 'Private', 'Safety' {
             InModuleScope TestEnvironment {
                 $seeded = [PSCustomObject]@{ path = 'zz-test'; attributes = $script:Tagged }
                 $stranger = [PSCustomObject]@{ path = 'users'; attributes = $script:Untagged }
+                $moved = [PSCustomObject]@{ path = 'users'; attributes = $script:Tagged }
+                $untagged = [PSCustomObject]@{ path = 'zz-test'; attributes = $script:Untagged }
                 $automation = [PSCustomObject]@{ path = 'zz-test'; username = 'zz-test-automation'; attributes = $script:Tagged }
                 Mock Invoke-AuthentikRequest {
                     @(
                         [PSCustomObject]@{ identifier = 'zz-test-ada-cli'; user_obj = $seeded }
                         [PSCustomObject]@{ identifier = 'zz-test-lookalike'; user_obj = $stranger }
+                        [PSCustomObject]@{ identifier = 'zz-test-owner-moved'; user_obj = $moved }
+                        [PSCustomObject]@{ identifier = 'zz-test-owner-untagged'; user_obj = $untagged }
+                        [PSCustomObject]@{ identifier = 'zz-test-no-owner'; user_obj = $null }
                         [PSCustomObject]@{ identifier = 'real-token'; user_obj = $seeded }
                         [PSCustomObject]@{ identifier = 'zz-test-automation-api'; user_obj = $automation }
                     )

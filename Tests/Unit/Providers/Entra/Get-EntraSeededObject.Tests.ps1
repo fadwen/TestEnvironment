@@ -370,6 +370,169 @@ Describe 'Get-EntraSeededObject' -Tag 'Unit', 'Safety' {
             }
         }
 
+        Context 'An answer that holds more than was asked for' {
+
+            # Each object that is refused here breaks one rule and no other, so a rule that is taken
+            # out has a test that fails.
+
+            It 'claims a user by its login or by its tag, and by neither when it is of another seed' {
+                InModuleScope TestEnvironment {
+                    $person = {
+                        param($Id, $Upn, $Tag)
+                        [PSCustomObject]@{
+                            id = $Id; displayName = 'ENTRALAB-Person'; userPrincipalName = $Upn
+                            onPremisesExtensionAttributes = [PSCustomObject]@{ extensionAttribute15 = $Tag }
+                        }
+                    }
+                    $script:Fallback = @(
+                        & $person 'login' 'ENTRALAB-ada@contoso.onmicrosoft.com' $null
+                        & $person 'guest' 'ENTRALAB-kim_example.com#EXT#@tenant.onmicrosoft.com' $null
+                        & $person 'tag' 'renamed@contoso.onmicrosoft.com' 'ENTRALAB-seed'
+                        & $person 'real' 'someone@contoso.onmicrosoft.com' $null
+                        & $person 'real guest' 'lee_example.com#EXT#@tenant.onmicrosoft.com' $null
+                        & $person 'other seed' 'pat@contoso.onmicrosoft.com' 'CONTOSO-seed'
+                    )
+
+                    $result = @(Get-EntraSeededObject -Type Users -Connection $script:TestConnection)
+
+                    $result.id | Should-BeCollection @('login', 'guest', 'tag') -IgnoreOrder
+                }
+            }
+
+            It 'claims an administrative unit only with the prefix and the tag of this seed' {
+                InModuleScope TestEnvironment {
+                    $script:Units = @(
+                        @('ours', 'ENTRALAB-Users', '[ENTRALAB-seed]'),
+                        @('name', 'Not ENTRALAB-Users', '[ENTRALAB-seed]'),
+                        @('seed', 'ENTRALAB-Groups', '[CONTOSO-seed]') | ForEach-Object {
+                            [PSCustomObject]@{ id = $_[0]; displayName = $_[1]; description = $_[2] }
+                        }
+                    )
+                    $listArgs = @{ Type = 'AdministrativeUnits'; WarningAction = 'SilentlyContinue' }
+
+                    $result = @(Get-EntraSeededObject @listArgs -Connection $script:TestConnection)
+
+                    $result.id | Should-BeCollection @('ours')
+                }
+            }
+
+            It 'reads the members of the unit for <Type> and of no other' -ForEach @(
+                @{ Type = 'Groups'; Unit = 'au-groups' }
+                @{ Type = 'Devices'; Unit = 'au-devices' }
+                @{ Type = 'Applications'; Unit = 'au-applications' }
+            ) {
+                InModuleScope TestEnvironment -Parameters @{ Type = $Type; Unit = $Unit } {
+                    param($Type, $Unit)
+                    $null = Get-EntraSeededObject -Type $Type -Connection $script:TestConnection
+
+                    Should-Invoke Invoke-EntraRequest -Times 1 -Exactly -ParameterFilter {
+                        $Path -like '*/members/*'
+                    }
+                    Should-Invoke Invoke-EntraRequest -Times 1 -Exactly -ParameterFilter {
+                        $Path -like "/directory/administrativeUnits/$Unit/members/*"
+                    }
+                }
+            }
+
+            It 'claims <Type> only with the tag of this seed' -ForEach @(
+                @{ Type = 'Groups' }
+                @{ Type = 'Applications' }
+                @{ Type = 'ServicePrincipals' }
+            ) {
+                InModuleScope TestEnvironment -Parameters @{ Type = $Type } {
+                    param($Type)
+                    $script:Fallback = @('ENTRALAB-seed', 'CONTOSO-seed' | ForEach-Object {
+                            [PSCustomObject]@{
+                                id = $_; displayName = 'ENTRALAB-Portal'; description = "[$_]"; tags = @('Lab', $_)
+                            }
+                        })
+                    $listArgs = @{ Type = $Type; WarningAction = 'SilentlyContinue' }
+
+                    $result = @(Get-EntraSeededObject @listArgs -Connection $script:TestConnection)
+
+                    $result.id | Should-BeCollection @('ENTRALAB-seed')
+                }
+            }
+
+            It 'asks for <Type> by the prefix, since no rule here reads the name of one' -ForEach @(
+                @{ Type = 'Groups'; Collection = '/groups' }
+                @{ Type = 'Applications'; Collection = '/applications' }
+                @{ Type = 'ServicePrincipals'; Collection = '/servicePrincipals' }
+                @{ Type = 'Devices'; Collection = '/devices' }
+            ) {
+                InModuleScope TestEnvironment -Parameters @{ Type = $Type; Collection = $Collection } {
+                    param($Type, $Collection)
+                    $null = Get-EntraSeededObject -Type $Type -Connection $script:TestConnection
+
+                    Should-Invoke Invoke-EntraRequest -Times 1 -Exactly -ParameterFilter { $Path -eq $Collection }
+                    Should-Invoke Invoke-EntraRequest -Times 1 -Exactly -ParameterFilter {
+                        $Path -eq $Collection -and $Query['$filter'] -eq "startswith(displayName,'ENTRALAB-')"
+                    }
+                }
+            }
+
+            It 'claims <Type> only with the prefix at the start of the name, and never a built-in one' -ForEach @(
+                @{ Type = 'NamedLocations'; Expected = @('ours', 'built in') }
+                @{ Type = 'ConditionalAccessPolicies'; Expected = @('ours', 'built in') }
+                @{ Type = 'AuthenticationStrengths'; Expected = @('ours') }
+                @{ Type = 'DirectoryRoles'; Expected = @('ours') }
+            ) {
+                # Entra ships no location and no policy, so there is nothing to tell apart there.
+                InModuleScope TestEnvironment -Parameters @{ Type = $Type; Expected = $Expected } {
+                    param($Type, $Expected)
+                    $script:Fallback = @(
+                        @('ours', 'ENTRALAB-One', 'custom'),
+                        @('name', 'Not ENTRALAB-One', 'custom'),
+                        @('built in', 'ENTRALAB-Two', 'builtIn') | ForEach-Object {
+                            [PSCustomObject]@{
+                                id = $_[0]
+                                displayName = $_[1]
+                                policyType = $_[2]
+                                isBuiltIn = $_[2] -eq 'builtIn'
+                            }
+                        }
+                    )
+                    $listArgs = @{ Type = $Type; WarningAction = 'SilentlyContinue' }
+
+                    $result = @(Get-EntraSeededObject @listArgs -Connection $script:TestConnection)
+
+                    $result.id | Should-BeCollection $Expected -IgnoreOrder
+                }
+            }
+
+            It 'claims an eligibility only when its role is seeded' {
+                InModuleScope TestEnvironment {
+                    Mock Invoke-EntraRequest -ParameterFilter { $Path -like '*/roleDefinitions' } {
+                        [PSCustomObject]@{ id = 'seeded'; displayName = 'ENTRALAB-Reader'; isBuiltIn = $false }
+                        [PSCustomObject]@{ id = 'real'; displayName = 'Global Administrator'; isBuiltIn = $true }
+                    }
+                    Mock Invoke-EntraRequest -ParameterFilter { $Path -like '*/roleEligibilitySchedules' } {
+                        [PSCustomObject]@{ id = 's1'; roleDefinitionId = 'seeded'; directoryScopeId = '/' }
+                        [PSCustomObject]@{ id = 's2'; roleDefinitionId = 'real'; directoryScopeId = '/' }
+                    }
+
+                    $result = @(Get-EntraSeededObject -Type RoleEligibilities -Connection $script:TestConnection)
+
+                    $result.id | Should-BeCollection @('s1')
+                }
+            }
+
+            It 'fails when the eligibilities may not be read, so that nobody takes them for none' {
+                InModuleScope TestEnvironment {
+                    Mock Invoke-EntraRequest -ParameterFilter { $Path -like '*/roleDefinitions' } {
+                        [PSCustomObject]@{ id = 'seeded'; displayName = 'ENTRALAB-Reader'; isBuiltIn = $false }
+                    }
+                    Mock Invoke-EntraRequest -ParameterFilter { $Path -like '*/roleEligibilitySchedules' } {
+                        throw 'HTTP 403: Denied'
+                    }
+                    $listArgs = @{ Type = 'RoleEligibilities'; Connection = $script:TestConnection }
+
+                    { Get-EntraSeededObject @listArgs -ErrorAction Continue } |
+                        Should-Throw -ExceptionMessage '*HTTP 403: Denied*'
+                }
+            }
+        }
+
         Context 'Query construction' {
 
             It 'asks for the extra properties of <Type> on both routes, beside its own' -ForEach @(

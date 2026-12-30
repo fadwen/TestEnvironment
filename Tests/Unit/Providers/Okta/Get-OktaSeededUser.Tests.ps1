@@ -29,7 +29,12 @@ Describe 'Get-OktaSeededUser' -Tag 'Unit', 'Private', 'Destructive', 'Safety' {
             # InModuleScope block does not survive into the block the mock body runs in, so a
             # helper here fails at call time rather than at definition time.
             Mock Invoke-OktaRequest {
-                if ($Query -and $Query.filter) { return @() }
+                if ($Query -and $Query.filter) {
+                    return @([PSCustomObject]@{ id = 'u8'; status = 'DEPROVISIONED'; profile = [PSCustomObject]@{
+                                login = 'left@oktalab.example.com'; labSeedTag = 'OKTALAB-seed'
+                            }
+                        })
+                }
 
                 @(
                     # Tagged and under the lab domain: unambiguously ours.
@@ -60,6 +65,11 @@ Describe 'Get-OktaSeededUser' -Tag 'Unit', 'Private', 'Destructive', 'Safety' {
                     # The nastiest one: the seed domain appears as a substring of another.
                     [PSCustomObject]@{ id = 'u6'; status = 'ACTIVE'; profile = [PSCustomObject]@{
                             login = 'trap@notoktalab.example.com.evil.test'
+                        }
+                    }
+                    # A domain that ends with the seed domain and is another one.
+                    [PSCustomObject]@{ id = 'u7'; status = 'ACTIVE'; profile = [PSCustomObject]@{
+                            login = 'trap@notoktalab.example.com'
                         }
                     }
                 )
@@ -112,6 +122,14 @@ Describe 'Get-OktaSeededUser' -Tag 'Unit', 'Private', 'Destructive', 'Safety' {
             InModuleScope TestEnvironment {
                 $found = Get-OktaSeededUser -Prefix 'OKTALAB' -EmailDomain 'oktalab.example.com'
                 @($found.id) | Should-NotContainCollection 'u6'
+                @($found.id) | Should-NotContainCollection 'u7'
+            }
+        }
+
+        It 'returns a deactivated user, which the first listing leaves out' {
+            InModuleScope TestEnvironment {
+                $found = Get-OktaSeededUser -Prefix 'OKTALAB' -EmailDomain 'oktalab.example.com'
+                @($found.id) | Should-ContainCollection 'u8'
             }
         }
 

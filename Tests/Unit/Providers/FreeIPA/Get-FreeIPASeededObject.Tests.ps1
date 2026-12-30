@@ -6,7 +6,9 @@
     our prefix but without the marker is not ours; a user without the tag is not ours
     whatever it is called; the service account is ours but is the credential in use. Each is
     pinned, along with the server-side filters that keep a three-hundred-user realm from
-    being read in full to find ten.
+    being read in full to find ten. The realm filters by the same evidence, and the second context
+    has it answer with more than it was asked for: each object there breaks one rule and no other,
+    so a rule that is taken out has a test that fails.
 #>
 
 BeforeAll {
@@ -220,6 +222,166 @@ Describe 'Get-FreeIPASeededObject' -Tag 'Unit', 'Private', 'Safety' {
                 $script:Queries[0].Options.ContainsKey('all') | Should-BeFalse
                 $null = @(Get-FreeIPASeededObject -Type Groups -Detail -Connection $script:TestConnection)
                 $script:Queries[1].Options.all | Should-BeTrue
+            }
+        }
+    }
+
+    Context 'An answer that holds more than was asked for' {
+
+        It 'claims <Type> only with the prefix at the start of the name and the marker' -ForEach @(
+            @{ Type = 'Groups'; Command = 'group_find' }
+            @{ Type = 'Hostgroups'; Command = 'hostgroup_find' }
+            @{ Type = 'Netgroups'; Command = 'netgroup_find' }
+            @{ Type = 'HbacServices'; Command = 'hbacsvc_find' }
+            @{ Type = 'HbacServiceGroups'; Command = 'hbacsvcgroup_find' }
+            @{ Type = 'HbacRules'; Command = 'hbacrule_find' }
+            @{ Type = 'SudoCommandGroups'; Command = 'sudocmdgroup_find' }
+            @{ Type = 'SudoRules'; Command = 'sudorule_find' }
+            @{ Type = 'Privileges'; Command = 'privilege_find' }
+            @{ Type = 'Roles'; Command = 'role_find' }
+            @{ Type = 'IdViews'; Command = 'idview_find' }
+            @{ Type = 'SelinuxUserMaps'; Command = 'selinuxusermap_find' }
+            @{ Type = 'CertMapRules'; Command = 'certmaprule_find' }
+            @{ Type = 'CaAcls'; Command = 'caacl_find' }
+            @{ Type = 'RadiusProxies'; Command = 'radiusproxy_find' }
+        ) {
+            InModuleScope TestEnvironment -Parameters @{ Type = $Type; Command = $Command } {
+                param($Type, $Command)
+                Mock Invoke-FreeIPARequest {
+                    [PSCustomObject]@{ cn = @('zz-test-ours'); description = @('x [ZZ-TEST-seed]') }
+                    [PSCustomObject]@{ cn = @('zz-test-unmarked'); description = @('x') }
+                    [PSCustomObject]@{ cn = @('zz-test-undescribed') }
+                    [PSCustomObject]@{ cn = @('not-zz-test-ours'); description = @('x [ZZ-TEST-seed]') }
+                }
+
+                $found = @(Get-FreeIPASeededObject -Type $Type -Connection $script:TestConnection)
+
+                $found.cn | Should-BeCollection @('zz-test-ours')
+                Should-Invoke Invoke-FreeIPARequest -Times 1 -Exactly -ExclusiveFilter { $Method -eq $Command }
+            }
+        }
+
+        It 'claims <Type>, which can carry no marker, only with the prefix at the start of the name' -ForEach @(
+            @{ Type = 'Permissions'; Command = 'permission_find' }
+            @{ Type = 'ServiceDelegationRules'; Command = 'servicedelegationrule_find' }
+            @{ Type = 'ServiceDelegationTargets'; Command = 'servicedelegationtarget_find' }
+            @{ Type = 'AutomountLocations'; Command = 'automountlocation_find' }
+            @{ Type = 'IdentityProviders'; Command = 'idp_find' }
+        ) {
+            InModuleScope TestEnvironment -Parameters @{ Type = $Type; Command = $Command } {
+                param($Type, $Command)
+                Mock Invoke-FreeIPARequest {
+                    [PSCustomObject]@{ cn = @('zz-test-ours') }
+                    [PSCustomObject]@{ cn = @('not-zz-test-ours') }
+                }
+
+                $found = @(Get-FreeIPASeededObject -Type $Type -Connection $script:TestConnection)
+
+                $found.cn | Should-BeCollection @('zz-test-ours')
+                Should-Invoke Invoke-FreeIPARequest -Times 1 -Exactly -ExclusiveFilter { $Method -eq $Command }
+            }
+        }
+
+        It 'claims <Type> only with the tag of this seed' -ForEach @(
+            @{ Type = 'Users' }
+            @{ Type = 'StagedUsers' }
+            @{ Type = 'PreservedUsers' }
+        ) {
+            InModuleScope TestEnvironment -Parameters @{ Type = $Type } {
+                param($Type)
+                Mock Invoke-FreeIPARequest {
+                    [PSCustomObject]@{ uid = @('ours'); userclass = @('employee', 'ZZ-TEST-seed') }
+                    [PSCustomObject]@{ uid = @('other-seed'); userclass = @('CONTOSO-seed') }
+                    [PSCustomObject]@{ uid = @('no-class') }
+                }
+
+                $found = @(Get-FreeIPASeededObject -Type $Type -Connection $script:TestConnection)
+
+                $found.uid | Should-BeCollection @('ours')
+            }
+        }
+
+        It 'claims a host only with the tag, whatever its name' {
+            InModuleScope TestEnvironment {
+                Mock Invoke-FreeIPARequest {
+                    [PSCustomObject]@{ fqdn = @('zz-test-ours.example.com'); userclass = @('ZZ-TEST-seed') }
+                    [PSCustomObject]@{ fqdn = @('zz-test-untagged.example.com'); userclass = @('server') }
+                    [PSCustomObject]@{ fqdn = @('not-zz-test-ours.example.com'); userclass = @('ZZ-TEST-seed') }
+                }
+
+                $found = @(Get-FreeIPASeededObject -Type Hosts -Connection $script:TestConnection)
+
+                $found.fqdn | Should-BeCollection @('zz-test-ours.example.com')
+            }
+        }
+
+        It 'claims a token only with the prefix and the marker' {
+            InModuleScope TestEnvironment {
+                Mock Invoke-FreeIPARequest {
+                    $marked = @('x [ZZ-TEST-seed]')
+                    [PSCustomObject]@{ ipatokenuniqueid = @('zz-test-ours'); description = $marked }
+                    [PSCustomObject]@{ ipatokenuniqueid = @('zz-test-unmarked'); description = @('x') }
+                    [PSCustomObject]@{ ipatokenuniqueid = @('phone-of-somebody'); description = $marked }
+                }
+
+                $found = @(Get-FreeIPASeededObject -Type OtpTokens -Connection $script:TestConnection)
+
+                $found.ipatokenuniqueid | Should-BeCollection @('zz-test-ours')
+            }
+        }
+
+        It 'claims an automember rule only with the prefix and the marker, for groups and for host groups' {
+            InModuleScope TestEnvironment {
+                Mock Invoke-FreeIPARequest {
+                    [PSCustomObject]@{ cn = @("zz-test-$($Options.type)"); description = @('x [ZZ-TEST-seed]') }
+                    [PSCustomObject]@{ cn = @('zz-test-unmarked'); description = @('x') }
+                    [PSCustomObject]@{ cn = @('not-zz-test-ours'); description = @('x [ZZ-TEST-seed]') }
+                }
+
+                $found = @(Get-FreeIPASeededObject -Type AutomemberRules -Connection $script:TestConnection)
+
+                $found.cn | Should-BeCollection @('zz-test-group', 'zz-test-hostgroup')
+            }
+        }
+
+        It 'claims neither a zone of the name of the seed with another contact, nor the records in it' {
+            InModuleScope TestEnvironment {
+                Mock Invoke-FreeIPARequest {
+                    if ($Method -ne 'dnszone_find') {
+                        return [PSCustomObject]@{ idnsname = @([PSCustomObject]@{ __dns_name__ = 'www' }) }
+                    }
+                    'zz-test-lab.ipa.example.com.', '213.10.in-addr.arpa.' | ForEach-Object {
+                        [PSCustomObject]@{
+                            idnsname = @([PSCustomObject]@{ __dns_name__ = $_ })
+                            idnssoarname = @([PSCustomObject]@{ __dns_name__ = 'hostmaster.example.com.' })
+                        }
+                    }
+                }
+
+                foreach ($type in 'DnsZones', 'DnsRecords') {
+                    @(Get-FreeIPASeededObject -Type $type -Connection $script:TestConnection) |
+                        Should-BeCollection -Count 0
+                }
+            }
+        }
+
+        It 'claims the certificate of the automation account, which the listing of users leaves out' {
+            InModuleScope TestEnvironment {
+                Mock Invoke-FreeIPARequest {
+                    if ($Method -eq 'user_find') {
+                        [PSCustomObject]@{
+                            uid = @('zz-test-automation')
+                            userclass = @('ZZ-TEST-seed')
+                            usercertificate = @('MIIE')
+                        }
+                    } elseif ($Method -eq 'cert_find') {
+                        [PSCustomObject]@{ serial_number = '21' }
+                    }
+                }
+
+                $found = @(Get-FreeIPASeededObject -Type Certificates -Connection $script:TestConnection)
+
+                $found.serial_number | Should-BeCollection @('21')
             }
         }
     }

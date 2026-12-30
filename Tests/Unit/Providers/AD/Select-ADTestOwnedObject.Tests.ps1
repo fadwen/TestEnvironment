@@ -40,7 +40,11 @@ Describe 'Select-ADTestOwnedObject' -Tag 'Unit', 'Private', 'Safety' {
             # What Get-ADGroup -Properties adminDescription emits: one object per group.
             $script:Read = @(
                 [PSCustomObject]@{ Name = 'ZZ-TEST-Sales'; DistinguishedName = 'CN=ZZ-TEST-Sales,OU=Groups'; adminDescription = $tag }
-                [PSCustomObject]@{ Name = 'Moved In By Hand'; DistinguishedName = 'CN=Moved In By Hand,OU=Groups'; adminDescription = $null }
+                [PSCustomObject]@{
+                    Name = 'ZZ-TEST-By Hand'
+                    DistinguishedName = 'CN=ZZ-TEST-By Hand,OU=Groups'
+                    adminDescription = $null
+                }
                 [PSCustomObject]@{ Name = 'ZZ-TEST-Finance'; DistinguishedName = 'CN=ZZ-TEST-Finance,OU=Groups'; adminDescription = $tag }
                 [PSCustomObject]@{ Name = 'Other Tag'; DistinguishedName = 'CN=Other Tag,OU=Groups'; adminDescription = 'CONTOSO-seed' }
             )
@@ -71,10 +75,10 @@ Describe 'Select-ADTestOwnedObject' -Tag 'Unit', 'Private', 'Safety' {
                 $null = Select-ADTestOwnedObject -InputObject $script:Read -Kind group -WarningVariable parameterWarnings -WarningAction SilentlyContinue
 
                 @($pipedWarnings) | Should-BeCollection -Count 2
-                "$(@($pipedWarnings)[0])" | Should-BeLikeString "*group 'Moved In By Hand'*"
+                "$(@($pipedWarnings)[0])" | Should-BeLikeString "*group 'ZZ-TEST-By Hand'*"
                 "$(@($pipedWarnings)[1])" | Should-BeLikeString "*group 'Other Tag'*"
                 @($parameterWarnings) | Should-BeCollection -Count 2
-                "$(@($parameterWarnings)[0])" | Should-BeLikeString "*group 'Moved In By Hand'*"
+                "$(@($parameterWarnings)[0])" | Should-BeLikeString "*group 'ZZ-TEST-By Hand'*"
                 "$(@($parameterWarnings)[1])" | Should-BeLikeString "*group 'Other Tag'*"
             }
         }
