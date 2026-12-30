@@ -35,8 +35,8 @@ Describe 'Get-FreeIPAHostAddressPlan' -Tag 'Unit', 'Private' {
             }
         }
 
-        $ours = [PSCustomObject]@{ ptrrecord = @('ZZ-test-web01.zz-test-lab.ipa.example.com.') }
-        $address = [PSCustomObject]@{ arecord = @('10.213.1.20') }
+        $script:OwnPointer = [PSCustomObject]@{ ptrrecord = @('ZZ-test-web01.zz-test-lab.ipa.example.com.') }
+        $script:OwnAddress = [PSCustomObject]@{ arecord = @('10.213.1.20') }
     }
 
     Context 'Core Functionality' {
@@ -54,7 +54,10 @@ Describe 'Get-FreeIPAHostAddressPlan' -Tag 'Unit', 'Private' {
         }
 
         It 'sends nothing when both records are there and right' {
-            $plan = Get-TestAddressPlan -Record @{ 'Forward/zz-test-web01' = $address; 'Reverse/20.1' = $ours }
+            $plan = Get-TestAddressPlan -Record @{
+                'Forward/zz-test-web01' = $script:OwnAddress
+                'Reverse/20.1' = $script:OwnPointer
+            }
 
             $plan.Options.Count | Should-Be 0
             $plan.Pointer | Should-BeNull
@@ -62,7 +65,7 @@ Describe 'Get-FreeIPAHostAddressPlan' -Tag 'Unit', 'Private' {
         }
 
         It 'sends the address without the reverse record when only that one is there' {
-            $plan = Get-TestAddressPlan -Record @{ 'Reverse/20.1' = $ours }
+            $plan = Get-TestAddressPlan -Record @{ 'Reverse/20.1' = $script:OwnPointer }
 
             $plan.Options['ip_address'] | Should-Be '10.213.1.20'
             $plan.Options['no_reverse'] | Should-BeTrue
@@ -70,7 +73,7 @@ Describe 'Get-FreeIPAHostAddressPlan' -Tag 'Unit', 'Private' {
         }
 
         It 'names the reverse record to write when only the address record is there' {
-            $plan = Get-TestAddressPlan -Record @{ 'Forward/zz-test-web01' = $address }
+            $plan = Get-TestAddressPlan -Record @{ 'Forward/zz-test-web01' = $script:OwnAddress }
 
             $plan.Options.Count | Should-Be 0
             $plan.Pointer.Zone | Should-Be '213.10.in-addr.arpa.'

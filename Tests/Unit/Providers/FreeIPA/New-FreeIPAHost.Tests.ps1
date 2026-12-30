@@ -192,10 +192,16 @@ Describe 'New-FreeIPAHost' -Tag 'Unit', 'Public', 'Safety' {
 
         It 'modifies a host that exists without forcing' {
             InModuleScope TestEnvironment {
-                Mock Get-FreeIPASeededObject { @([PSCustomObject]@{ fqdn = @('zz-test-web01.zz-test-lab.ipa.example.com'); userclass = @('ZZ-TEST-seed', 'server') }) }
+                Mock Get-FreeIPASeededObject -ParameterFilter { $Type -eq 'Hosts' } { @([PSCustomObject]@{ fqdn = @('zz-test-web01.zz-test-lab.ipa.example.com'); userclass = @('ZZ-TEST-seed', 'server') }) }
                 $r = New-FreeIPAHost -HostName web01 -PassThru -Confirm:$false
                 $r.UpdatedHosts | Should-Be 1
-                @($script:Calls | Where-Object { $_.Method -eq 'host_mod' -and -not $_.Options.ContainsKey('force') -and $_.IgnoreError -contains 'EmptyModlist' }).Count | Should-Be 1
+                $changes = @($script:Calls | Where-Object { $_.Method -eq 'host_mod' })
+                $changes | Should-BeCollection -Count 1
+                $changes[0].IgnoreError | Should-ContainCollection 'EmptyModlist'
+                # Its records are not looked at, and an address is given to a new host alone.
+                $changes[0].Options.Keys | Should-NotContainCollection @('force')
+                $changes[0].Options.Keys | Should-NotContainCollection @('ip_address')
+                Should-NotInvoke Get-FreeIPASeededObject -ParameterFilter { $Type -like 'Dns*' }
                 Should-NotInvoke Invoke-FreeIPARequest -ParameterFilter { $Method -eq 'host_add' }
             }
         }
