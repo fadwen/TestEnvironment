@@ -147,6 +147,18 @@ Describe 'Test-OktaSeededObject' -Tag 'Unit', 'Private', 'Safety' {
                     $args[0].conditions.expression.value = 'user.title == "CEO"'
                 }
             }
+            @{ Type = 'GroupRules'; Case = 'it fills no group and its expression is not in the seed data'
+                Change = {
+                    $args[0].actions.assignUserToGroups.groupIds = @()
+                    $args[0].conditions.expression.value = 'user.title == "CEO"'
+                }
+            }
+            @{ Type = 'GroupRules'; Case = 'its group is gone and the seed data has no such rule'
+                Change = {
+                    $args[0].actions.assignUserToGroups.groupIds = @('g9')
+                    $args[0].name = 'ZZ-TEST-Rule-Payroll'
+                }
+            }
             @{ Type = 'GroupRules'; Case = 'the name lacks -Rule-'
                 Change = { $args[0].name = 'ZZ-TEST-Contractors' }
             }
@@ -179,6 +191,14 @@ Describe 'Test-OktaSeededObject' -Tag 'Unit', 'Private', 'Safety' {
             InModuleScope TestEnvironment -Parameters @{ Item = $rule } {
                 param($Item)
                 Test-OktaSeededObject -Type GroupRules -InputObject $Item -Connection $script:Tenant
+            } | Should-BeTrue
+        }
+
+        It 'proves a trusted origin that Okta gives back with a slash at its end' {
+            InModuleScope TestEnvironment -Parameters @{ Item = (Get-TestOktaObject -Type TrustedOrigins) } {
+                param($Item)
+                $Item.origin = $Item.origin.TrimEnd('/') + '/'
+                Test-OktaSeededObject -Type TrustedOrigins -InputObject $Item -Connection $script:Tenant
             } | Should-BeTrue
         }
 
