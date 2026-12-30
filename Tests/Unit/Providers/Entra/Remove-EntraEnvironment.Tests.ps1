@@ -28,7 +28,7 @@ AfterAll {
     # so that the file the shuffle runs next does not meet them.
     InModuleScope TestEnvironment {
         Remove-Variable -Scope Script -ErrorAction SilentlyContinue -Name @(
-            'Calls', 'ConfirmAtRead', 'Verdict'
+            'BinnedType', 'Calls', 'ConfirmAtRead', 'Verdict'
         )
         $script:EntraDeletedObject.Clear()
     }
