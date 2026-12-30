@@ -45,6 +45,11 @@ Every host carries the seed tag in its userclass, beside the class its row names
 prefix on its name under the connected realm's domain. Membership is applied after every host
 exists, one call per host group; a managed-by relationship is applied last, once both hosts exist.
 
+A host that was deleted without its DNS records can be created again. FreeIPA refuses a host whose
+address a record already holds, so the step reads the records in the zones of the seed and sends only
+what is missing. A record that gives the host another address, or its address another name, is an
+error, and that host is not created.
+
 ## EXAMPLES
 
 ### Example 1: Creates every seeded host and places it in its host groups

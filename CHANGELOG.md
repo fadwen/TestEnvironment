@@ -451,6 +451,16 @@ All notable changes to this module are recorded here. Format follows
   another, so that it may fetch its keytab, and a link that was lost, or that the seed could not write, was
   not reported. `Repair-TestEnvironment` runs the hosts step for it. (#516)
 
+- **A FreeIPA host that was deleted without its DNS records can be put back.** `ipa host-del` leaves the records
+  unless it is given `--updatedns`, and FreeIPA refuses a new host while a record holds its address. The hosts
+  step, and `Repair-TestEnvironment` with it, failed every time until the lab was torn down. It now reads the
+  records in the zones of the seed first and sends only what is missing. A record that gives the host another
+  address, or its address another name, still keeps the host from being created, and the error names it. (#519)
+
+- **The hosts step on FreeIPA writes no address into a zone that is not the seed's.** A zone of the seed's name
+  with another contact was refused by the DNS step and left alone, and the hosts step then wrote its records into
+  it. The hosts are created without addresses there, with a warning. (#519)
+
 - **The FreeIPA and Authentik seeds report a parent or a manager that is not there as a failure.** A group or
   host group whose parent does not exist was created without it, and a host whose managing host does not exist
   was left unmanaged. The step only warned, so its `Errors` were empty and the seed counted it as a success. The

@@ -231,7 +231,8 @@ zone: its hosts live in a zone of their own under the realm's domain, with a rev
 private /16, and a zone is the seed's only by the SOA contact it wrote - a zone of the seed's
 name with any other contact is refused, never modified, never adopted. That is why a seeded host
 is `zz-test-web01.zz-test-lab.<domain>`; `Get-FreeIPASeedZone` is the one place the zones are
-derived. A RADIUS proxy carries the marker in its description; an external identity provider has
+derived. The realm refuses a host whose address a record already holds, also the seed's own that a
+deleted host left behind, so `Get-FreeIPAHostAddressPlan` decides from those records what is sent. A RADIUS proxy carries the marker in its description; an external identity provider has
 no description and is owned by its prefix alone, like a permission. Their secrets are generated,
 sent once and never kept: nothing in the module can read one back, and a re-run never rotates
 one. A seed file references a stock object solely through a `builtin:` marker from a

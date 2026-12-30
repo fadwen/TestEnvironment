@@ -25,7 +25,7 @@ AfterAll {
     # so that the file the shuffle runs next does not meet them.
     InModuleScope TestEnvironment {
         Remove-Variable -Scope Script -ErrorAction SilentlyContinue -Name @(
-            'Calls', 'ZoneExists'
+            'Calls', 'Records', 'Refused', 'Zones'
         )
     }
 }
@@ -36,21 +36,30 @@ Describe 'New-FreeIPAHost' -Tag 'Unit', 'Public', 'Safety' {
     BeforeEach {
         InModuleScope TestEnvironment {
             Mock Get-FreeIPAConnection { @{ BaseUrl = 'https://ipa.example.com'; Prefix = 'ZZ-TEST-'; SeedTag = 'ZZ-TEST-seed'; SeedMarker = '[ZZ-TEST-seed]'; Domain = 'ipa.example.com' } }
-            Mock Get-FreeIPASeededObject { @() }
+            # The seed's zones, and the records in them, which a test can add to.
+            $script:Zones = @('Forward', 'Reverse')
+            $script:Records = @()
+            Mock Get-FreeIPASeededObject {
+                if ($Type -eq 'DnsZones') { $script:Zones | ForEach-Object { [PSCustomObject]@{ zonekind = $_ } } }
+                if ($Type -eq 'DnsRecords') { $script:Records }
+            }
+            $script:Refused = @()
             $script:Calls = [System.Collections.Generic.List[object]]::new()
             # The batch carries what were single calls; the shim records each command as one so
             # the assertions below stay about the commands, and answers each with its own entry.
             Mock Invoke-FreeIPABatch {
                 foreach ($c in @($Command)) {
                     $script:Calls.Add(@{ Method = $c.Method; Arguments = @($c.Arguments); Options = $c.Options; IgnoreError = @($c.IgnoreError) })
+                    if ($c.Method -in $script:Refused) {
+                        [PSCustomObject]@{ Command = $c; Success = $false; ErrorMessage = 'the realm said no' }
+                        continue
+                    }
                     [PSCustomObject]@{ Command = $c; Success = $true; Ignored = $false; Result = [PSCustomObject]@{ result = [PSCustomObject]@{ uid = @($c.Arguments[0]) } }; ErrorName = $null; ErrorMessage = $null }
                 }
             }
-            $script:ZoneExists = $true
             Mock Invoke-FreeIPARequest {
                 $script:Calls.Add(@{ Method = $Method; Arguments = @($Arguments); Options = $Options })
                 if ($Method -like '*_add_member' -or $Method -eq 'host_add_managedby') { return [PSCustomObject]@{ completed = 1; failed = $null } }
-                if ($Method -eq 'dnszone_show') { if ($script:ZoneExists) { return [PSCustomObject]@{ result = [PSCustomObject]@{ idnsname = @($Arguments[0]) } } } else { return $null } }
                 [PSCustomObject]@{ result = [PSCustomObject]@{ fqdn = @($Arguments[0]) } }
             }
         }
@@ -70,11 +79,11 @@ Describe 'New-FreeIPAHost' -Tag 'Unit', 'Public', 'Safety' {
                     $add.Options.force | Should-BeTrue
                     $add.Options.description | Should-MatchString '\[ZZ-TEST-seed\]'
                 }
-                # The zone is looked up once, by the seed's name, and the address goes to FreeIPA
-                # for it to write the A and PTR records; the host with no address gets none.
-                $zoneLookups = @($script:Calls | Where-Object { $_.Method -eq 'dnszone_show' })
-                $zoneLookups.Count | Should-Be 1
-                $zoneLookups[0].Arguments | Should-BeCollection @('zz-test-lab.ipa.example.com')
+                # The zones and their records are read once for all hosts, and the address goes to
+                # FreeIPA for it to write the A and PTR records; the host with no address gets none.
+                foreach ($listed in 'DnsZones', 'DnsRecords') {
+                    Should-Invoke Get-FreeIPASeededObject -Times 1 -Exactly -ParameterFilter { $Type -eq $listed }
+                }
                 $web = ($adds | Where-Object { $_.Arguments[0] -like 'zz-test-web01.*' }).Options
                 $web.ip_address | Should-Be '10.213.0.11'
                 ($adds | Where-Object { $_.Arguments[0] -like 'zz-test-orphan01.*' }).Options.ContainsKey('ip_address') | Should-BeFalse
@@ -117,13 +126,67 @@ Describe 'New-FreeIPAHost' -Tag 'Unit', 'Public', 'Safety' {
 
         It 'creates the hosts without addresses, with one warning, when the seed zone is not there' {
             InModuleScope TestEnvironment {
-                $script:ZoneExists = $false
+                $script:Zones = @('Reverse')
                 $r = New-FreeIPAHost -HostName web01, db01 -PassThru -Confirm:$false -WarningVariable warnings -WarningAction SilentlyContinue
                 $r.CreatedHosts | Should-Be 2
                 @($script:Calls | Where-Object { $_.Method -eq 'host_add' -and $_.Options.ContainsKey('ip_address') }).Count | Should-Be 0
                 @($warnings | Where-Object { $_ -like '*without addresses*' }).Count | Should-Be 1
                 # A seed that skipped DNS is not one that failed.
                 $r.Errors | Should-BeCollection -Count 0
+            }
+        }
+
+        It 'puts back a host when <Case>' -ForEach @(
+            @{ Case = 'both of its records outlived it'
+                Forward = '10.213.0.11'; Reverse = 'zz-test-web01.zz-test-lab.ipa.example.com.'
+                Address = $null; NoReverse = $false; Pointer = 0
+            }
+            @{ Case = 'only its address record did'
+                Forward = '10.213.0.11'; Reverse = $null; Address = $null; NoReverse = $false; Pointer = 1
+            }
+            @{ Case = 'only its reverse record did'
+                Forward = $null; Reverse = 'zz-test-web01.zz-test-lab.ipa.example.com.'
+                Address = '10.213.0.11'; NoReverse = $true; Pointer = 0
+            }
+        ) {
+            # The realm refuses ip_address, and the host with it, when a record already holds the address.
+            $values = @{
+                Forward = $Forward; Reverse = $Reverse; Address = $Address
+                NoReverse = $NoReverse; Pointer = $Pointer
+            }
+            InModuleScope TestEnvironment -Parameters $values {
+                param($Forward, $Reverse, $Address, $NoReverse, $Pointer)
+                $script:Records = @(
+                    if ($Forward) {
+                        [PSCustomObject]@{
+                            zonename = 'zz-test-lab.ipa.example.com.'; arecord = @($Forward)
+                            idnsname = @([PSCustomObject]@{ __dns_name__ = 'zz-test-web01' })
+                        }
+                    }
+                    if ($Reverse) {
+                        [PSCustomObject]@{
+                            zonename = '213.10.in-addr.arpa.'; ptrrecord = @($Reverse)
+                            idnsname = @([PSCustomObject]@{ __dns_name__ = '11.0' })
+                        }
+                    }
+                )
+
+                $r = New-FreeIPAHost -HostName web01 -PassThru -Confirm:$false
+
+                $r.CreatedHosts | Should-Be 1
+                $r.Errors | Should-BeCollection -Count 0
+                $add = @($script:Calls | Where-Object { $_.Method -eq 'host_add' })
+                $add | Should-BeCollection -Count 1
+                $add[0].Options['ip_address'] | Should-Be $Address
+                $add[0].Options.ContainsKey('no_reverse') | Should-Be $NoReverse
+                $pointers = @($script:Calls | Where-Object { $_.Method -like 'dnsrecord*' })
+                $pointers | Should-BeCollection -Count $Pointer
+                foreach ($written in $pointers) {
+                    $written.Method | Should-Be 'dnsrecord_add'
+                    $written.Arguments | Should-BeCollection @('213.10.in-addr.arpa.', '11.0')
+                    $written.Options.ptrrecord |
+                        Should-BeCollection @('zz-test-web01.zz-test-lab.ipa.example.com.')
+                }
             }
         }
 
@@ -144,14 +207,81 @@ Describe 'New-FreeIPAHost' -Tag 'Unit', 'Public', 'Safety' {
             }
         }
 
-        It 'never writes DNS itself, only reads the seed zone, and never touches a keytab through any method it calls' {
+        It 'writes no DNS itself on a new seed, and never touches a keytab through any method it calls' {
             InModuleScope TestEnvironment {
                 $null = New-FreeIPAHost -Tier Core -Confirm:$false
                 $methods = @($script:Calls | ForEach-Object { $_.Method } | Sort-Object -Unique)
                 # The A and PTR records are FreeIPA's to write from the address on host_add, into
                 # the seed's zone; no dnsrecord or dnszone write ever leaves here.
-                @($methods | Where-Object { $_ -like 'dns*' }) | Should-BeCollection @('dnszone_show')
+                @($methods | Where-Object { $_ -like 'dns*' }) | Should-BeCollection -Count 0
                 @($methods | Where-Object { $_ -like '*keytab*' -or $_ -like '*enroll*' }) | Should-BeCollection -Count 0
+            }
+        }
+    }
+
+    Context 'Error Handling' {
+
+        It 'does not create a host whose record holds another address, and creates the others' {
+            InModuleScope TestEnvironment {
+                $script:Records = @([PSCustomObject]@{
+                        zonename = 'zz-test-lab.ipa.example.com.'; arecord = @('10.213.9.9')
+                        idnsname = @([PSCustomObject]@{ __dns_name__ = 'zz-test-web01' })
+                    })
+                $createArgs = @{ HostName = 'web01', 'bastion01'; PassThru = $true; Confirm = $false }
+
+                $output = @(New-FreeIPAHost @createArgs -ErrorAction Continue 2>&1)
+                $errors = @($output | Where-Object { $_ -is [System.Management.Automation.ErrorRecord] })
+                $r = $output | Where-Object { $_ -isnot [System.Management.Automation.ErrorRecord] }
+
+                $errors | Should-BeCollection -Count 1
+                $r.Errors | Should-BeCollection -Count 1
+                $r.Errors[0] | Should-BeLikeString "*'zz-test-web01.*already gives it the address 10.213.9.9*"
+                $r.CreatedHosts | Should-Be 1
+                $adds = @($script:Calls | Where-Object { $_.Method -eq 'host_add' })
+                $adds.Arguments | Should-BeCollection @('zz-test-bastion01.zz-test-lab.ipa.example.com')
+            }
+        }
+
+        It 'reports a reverse record that the realm refuses, and keeps the host' {
+            InModuleScope TestEnvironment {
+                $script:Refused = @('dnsrecord_add')
+                $script:Records = @([PSCustomObject]@{
+                        zonename = 'zz-test-lab.ipa.example.com.'; arecord = @('10.213.0.11')
+                        idnsname = @([PSCustomObject]@{ __dns_name__ = 'zz-test-web01' })
+                    })
+
+                $output = @(New-FreeIPAHost -HostName web01 -PassThru -Confirm:$false -ErrorAction Continue 2>&1)
+                $r = $output | Where-Object { $_ -isnot [System.Management.Automation.ErrorRecord] }
+
+                $output | Should-BeCollection -Count 2
+                $r.CreatedHosts | Should-Be 1
+                $r.Errors[0] | Should-BeLikeString "Could not create the reverse record of 'zz-test-web01.*said no"
+            }
+        }
+
+        It 'writes no reverse record for a host that the realm refused' {
+            InModuleScope TestEnvironment {
+                $script:Refused = @('host_add')
+                $script:Records = @([PSCustomObject]@{
+                        zonename = 'zz-test-lab.ipa.example.com.'; arecord = @('10.213.0.11')
+                        idnsname = @([PSCustomObject]@{ __dns_name__ = 'zz-test-web01' })
+                    })
+
+                $null = New-FreeIPAHost -HostName web01 -Confirm:$false -ErrorAction Continue 2>&1
+
+                @($script:Calls | ForEach-Object { $_.Method }) | Should-BeCollection @('host_add')
+            }
+        }
+
+        It 'creates nothing when the records of the seed cannot be read' {
+            InModuleScope TestEnvironment {
+                Mock Get-FreeIPASeededObject -ParameterFilter { $Type -eq 'DnsRecords' } {
+                    throw 'the realm said no'
+                }
+
+                { New-FreeIPAHost -HostName web01 -Confirm:$false } | Should-Throw -ExceptionMessage '*said no*'
+
+                $script:Calls | Should-BeCollection -Count 0
             }
         }
     }
