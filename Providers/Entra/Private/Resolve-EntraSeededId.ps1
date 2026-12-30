@@ -21,6 +21,9 @@
         A lookup that Graph refuses, or cannot answer, is not a miss. It ends the function with
         Graph's error and is not cached, so the next caller asks again.
 
+        A user or a group that was deleted a moment ago can still be found. It is left out through
+        Select-EntraLiveObject, and when there was no other the miss is not cached.
+
     .PARAMETER Key
         The seed data key, for example 'jnino' or 'dept-engineering'
 
@@ -76,7 +79,7 @@
     $cacheKey = "$Kind::$Key"
     if ($Cache -and $Cache.ContainsKey($cacheKey)) { return $Cache[$cacheKey] }
 
-    $id = $null
+    $listed = @()
 
     if ($Kind -eq 'User') {
         $upn = '{0}{1}@{2}' -f $marker.Prefix, $Key, $marker.UpnSuffix
@@ -89,8 +92,7 @@
                 Query = @{ '$select' = 'id' }
                 Connection = $activeConnection
             }
-            $user = Invoke-EntraRequest @requestArgs
-            $id = $user.id
+            $listed = @(Invoke-EntraRequest @requestArgs | Where-Object { $null -ne $_ })
         } catch {
             if (-not (Test-EntraNotFoundError -ErrorRecord $_)) {
                 $PSCmdlet.ThrowTerminatingError($_)
@@ -120,25 +122,27 @@
                 Query = @{ '$filter' = "displayName eq '$literal'"; '$select' = 'id,displayName' }
             }
             try {
-                $found = @(Invoke-EntraRequest @requestArgs)
+                $listed = @(Invoke-EntraRequest @requestArgs)
             } catch {
                 # A filter that matches nothing is answered with an empty list, so every error is a
                 # failed lookup.
                 $PSCmdlet.ThrowTerminatingError($_)
             }
-
-            if ($found.Count -gt 1) {
-                Write-Warning ("Found $($found.Count) groups called '$displayName'. Using the first; the " +
-                    "duplicates were not created by this module or were created by an interrupted run.")
-            }
-            if ($found.Count -ge 1) {
-                $id = $found[0].id
-            } else {
-                Write-Verbose "No seeded group named '$displayName'"
-            }
+            if ($listed.Count -eq 0) { Write-Verbose "No seeded group named '$displayName'" }
         }
     }
 
-    if ($Cache) { $Cache[$cacheKey] = $id }
+    # An object that was deleted a moment ago can still be found, a group beside a new one of the same name.
+    $liveArgs = @{ InputObject = $listed; Type = "${Kind}s"; Connection = $activeConnection }
+    $found = @(Select-EntraLiveObject @liveArgs)
+    if ($found.Count -gt 1) {
+        Write-Warning ("Found $($found.Count) groups called '$displayName'. Using the first; the " +
+            "duplicates were not created by this module or were created by an interrupted run.")
+    }
+    $id = if ($found.Count -gt 0) { $found[0].id } else { $null }
+
+    # When a deleted object was all there was, a new one can be there that no read shows yet, so the next
+    # row asks again.
+    if ($Cache -and ($null -ne $id -or $listed.Count -eq 0)) { $Cache[$cacheKey] = $id }
     return $id
 }

@@ -47,8 +47,9 @@
     # this step reuses is one teardown would remove. A UPN is case-insensitive in Entra.
     $upnComparer = [System.StringComparer]::OrdinalIgnoreCase
     $existingByUpn = [System.Collections.Generic.Dictionary[string, object]]::new($upnComparer)
+    $listArgs = @{ Type = 'Users'; SkipDeleted = $true; Connection = $connection; ErrorAction = 'Stop' }
     try {
-        foreach ($user in @(Get-EntraSeededObject -Type Users -Connection $connection -ErrorAction Stop)) {
+        foreach ($user in @(Get-EntraSeededObject @listArgs)) {
             $upnProperty = $user.PSObject.Properties['userPrincipalName']
             if ($null -ne $upnProperty -and $upnProperty.Value) {
                 $existingByUpn[[string]$upnProperty.Value] = $user

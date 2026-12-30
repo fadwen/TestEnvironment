@@ -42,7 +42,7 @@
     # re-run creates a second registration - and a second service principal - for each one. A refused
     # listing would do the same if it were taken for an empty one, so it ends the step.
     $existingByName = @{}
-    $listArgs = @{ Type = 'Applications'; Connection = $connection; ErrorAction = 'Stop' }
+    $listArgs = @{ Type = 'Applications'; SkipDeleted = $true; Connection = $connection; ErrorAction = 'Stop' }
     try {
         foreach ($application in @(Get-EntraSeededObject @listArgs)) {
             $existingByName[$application.displayName] = $application

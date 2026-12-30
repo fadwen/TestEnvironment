@@ -34,8 +34,9 @@ function New-EntraRoleEligibility {
     # Resolved once. Both collections are small, and asking per row would cost a call each. A refused
     # listing ends the step, because an empty one means that the role or the unit was not seeded.
     try {
-        $roleDefinitions = @(Get-EntraSeededObject -Type DirectoryRoles -Connection $connection -ErrorAction Stop)
-        $units = @(Get-EntraSeededObject -Type AdministrativeUnits -Connection $connection -ErrorAction Stop)
+        $listArgs = @{ SkipDeleted = $true; Connection = $connection; ErrorAction = 'Stop' }
+        $roleDefinitions = @(Get-EntraSeededObject @listArgs -Type DirectoryRoles)
+        $units = @(Get-EntraSeededObject @listArgs -Type AdministrativeUnits)
     } catch {
         $PSCmdlet.ThrowTerminatingError($_)
     }
@@ -57,7 +58,9 @@ function New-EntraRoleEligibility {
             Path = '/roleManagement/directory/roleEligibilitySchedules'
             Query = @{ '$select' = 'id,principalId,roleDefinitionId,directoryScopeId' }
         }
-        $existing = @(Invoke-EntraRequest @requestArgs)
+        # One that a teardown of this session withdrew can still be listed.
+        $liveArgs = @{ InputObject = @(Invoke-EntraRequest @requestArgs); Type = 'RoleEligibilities' }
+        $existing = @(Select-EntraLiveObject @liveArgs -Connection $connection)
     } catch {
         Write-Verbose "Could not read the existing eligibility schedules: $($_.Exception.Message)"
     }

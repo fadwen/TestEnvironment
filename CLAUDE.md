@@ -578,6 +578,29 @@ write after its result. The steps of Authentik, FreeIPA and Okta still write an 
 fails, apart from `New-OktaUser`, so under `Stop` such a step ends there and gives the orchestrator no
 result, and the steps after it run. That work is #80; this paragraph goes when it lands.
 
+### Entra lists an object after it was deleted, so a seed step does not take the listing's word
+
+A seed right after a teardown once reused deleted applications: the listing still had them, and the step ended
+without an error with a result that named objects that were gone. A seed step therefore lists with
+`-SkipDeleted`. The key resolver and the steps that read a collection by themselves, for guests, eligibilities
+and authentication strengths, pass the answer through `Select-EntraLiveObject`. A contract test holds both
+kinds of read to it. It leaves out service principals, which are looked up by the `appId` of an application that
+was checked. Teardown does not pass the switch: a deleted object costs it a request, and one that is wrongly
+left out would stay behind. The verifier and the report do not either, because they find objects the way
+teardown does. That has a price: right after a deletion both can count an object that is gone (#528).
+
+Both halves of it are needed. `$script:EntraDeletedObject` holds the ids that a teardown of this session
+deleted, because for some 10 seconds every kind of read can still have a deleted object. Measured on the lab
+tenant, a unit, a role and a named location too, and the units are what a teardown deletes last and a seed
+lists first. Only `$recordDeleted` writes to it: a licence taken off a group is recorded as removed under the
+id of the group. An eligibility that was withdrawn is remembered too. After 10 minutes an id no longer counts, because the object can have been restored.
+
+What another process deleted is asked for in three ways, which looks like two too many. Each is behind the
+others on some copy of the directory, and a read by id answers 404 for an object that was made a moment ago as
+well as for one that is gone, so a 404 is asked about again and never believed at once. The recycle bin is read
+with a filter on the date of the deletion, because that of a tenant in use holds thousands of objects. A read
+that is refused leaves the object in.
+
 ### A lookup that failed is not a lookup that found nothing
 
 Where the answer to a lookup decides what is removed, kept, reused or reported, the lookup is

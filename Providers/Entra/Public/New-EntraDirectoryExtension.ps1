@@ -57,8 +57,9 @@
     # it removes every attribute and every value at once, which is what makes teardown of a
     # schema change a single operation rather than ten.
     $schemaAppName = '{0}Schema' -f $marker.Prefix
+    $listArgs = @{ Type = 'Applications'; SkipDeleted = $true; Connection = $connection; ErrorAction = 'Stop' }
     try {
-        $seededApps = @(Get-EntraSeededObject -Type Applications -Connection $connection -ErrorAction Stop)
+        $seededApps = @(Get-EntraSeededObject @listArgs)
     } catch {
         $PSCmdlet.ThrowTerminatingError($_)
     }
@@ -475,8 +476,9 @@
             if ($applicable.Count -eq 0) { continue }
 
             $type = switch ($target) { 'User' { 'Users' } 'Group' { 'Groups' } 'Device' { 'Devices' } }
+            $typeArgs = @{ Type = $type; SkipDeleted = $true; Connection = $connection; ErrorAction = 'Stop' }
             try {
-                $found = @(Get-EntraSeededObject -Type $type -Connection $connection -ErrorAction Stop)
+                $found = @(Get-EntraSeededObject @typeArgs)
             } catch {
                 # The other types still get their values, and the errors kept so far are still written.
                 $message = "No seeded $($target.ToLower()) received extension values: $($_.Exception.Message)"

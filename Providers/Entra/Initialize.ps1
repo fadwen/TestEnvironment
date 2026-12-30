@@ -84,3 +84,8 @@ $script:EntraCoreExtensionUserCount = 9
 # function asking whether there is one reads $null, rather than failing under strict mode on
 # a variable nothing has set. A disconnect sets it back to $null and never removes it.
 $script:EntraConnection = $null
+
+# The objects that a teardown of this session has deleted, by id, with the time. For some seconds after a
+# deletion every read can still answer as if the object were there, and a seed then reuses it.
+$script:EntraDeletedObject = [System.Collections.Generic.Dictionary[string, datetime]]::new(
+    [System.StringComparer]::OrdinalIgnoreCase)

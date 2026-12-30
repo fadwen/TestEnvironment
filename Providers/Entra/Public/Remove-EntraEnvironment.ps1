@@ -34,10 +34,11 @@
         thirty days, and they behave differently there: a deleted user has its UPN rewritten
         to free the original for reuse, while a deleted group keeps its displayName and
         mailNickname reserved. So a re-seed collides on groups for those thirty days unless
-        -PurgeRecycleBin is used, and on users only until Entra has caught up. Wait a few
-        minutes after a teardown before seeding again. Devices, named locations, Conditional
-        Access policies, authentication strengths and custom role definitions are not
-        soft-deleted at all, and role eligibilities are withdrawn rather than deleted.
+        -PurgeRecycleBin is used, and on users only until Entra has caught up. Wait half a
+        minute after a teardown before seeding again. Administrative units go to the recycle bin
+        as well, and keep no name reserved. Devices, named locations, Conditional Access
+        policies, authentication strengths and custom role definitions are not soft-deleted at
+        all, and role eligibilities are withdrawn rather than deleted.
 
         -WhatIf beats -Force. If both are passed, nothing is deleted.
 
@@ -95,8 +96,8 @@
 
         DESCRIPTION: Removes everything and empties the recycle bin of it
         OUTPUT: None
-        USE CASE: Tearing down before a re-seed, where a reserved group name would collide. Wait a few
-        minutes before that re-seed
+        USE CASE: Tearing down before a re-seed, where a reserved group name would collide. Wait half a
+        minute before that re-seed
 
     .EXAMPLE
         Remove-EntraEnvironment -Keep Users, Groups -Force
@@ -180,10 +181,10 @@
         } else {
             "every object tagged '$($marker.Prefix)' in tenant $tenant"
         }
-        $prompt = ("This deletes $scope. Users, groups and applications go to the recycle bin for " +
-            '30 days; devices, named locations, Conditional Access policies, authentication ' +
-            'strengths and custom role definitions cannot be restored, and role eligibilities ' +
-            'are withdrawn.')
+        $prompt = ("This deletes $scope. Users, groups, applications and administrative units go to the " +
+            'recycle bin for 30 days; devices, named locations, Conditional Access policies, ' +
+            'authentication strengths and custom role definitions cannot be restored, and role ' +
+            'eligibilities are withdrawn.')
         if ($RemoveServiceApp) {
             $prompt += (' -RemoveServiceApp also deletes the service app this module signs in ' +
                 'with, so the tenant cannot be reached until New-TestServiceApp is run again.')
@@ -217,6 +218,16 @@
         if ($Outcome -eq 'Removed') { $removed.Add($entry) } else { $skipped.Add($entry) }
     }
 
+    # Records an object that is gone, or an eligibility that was withdrawn. Entra goes on listing it for a
+    # while, and a seed in this session must not reuse it. A licence taken off a group is recorded as
+    # removed under the id of the group, which is still there, so the id is kept here and not by the block
+    # above.
+    $recordDeleted = {
+        param($Type, $Name, $Id)
+        & $record $Type $Name $Id 'Removed' $null
+        $script:EntraDeletedObject[[string]$Id] = [datetime]::UtcNow
+    }
+
     # A generic delete used by most layers. Every delete retries a 404, because an object
     # touched moments earlier in this same teardown may not be addressable on every replica.
     # ErrorMatch adds a second retry condition for the layers where a dependency is torn down
@@ -232,7 +243,7 @@
             }
             if ($ErrorMatch) { $deleteArgs.RetryOnErrorMatch = $ErrorMatch }
             Invoke-EntraRequest @deleteArgs | Out-Null
-            & $record $Type $Name $Id 'Removed' $null
+            & $recordDeleted $Type $Name $Id
             Write-Verbose "Deleted $Type '$Name'"
         } catch {
             & $record $Type $Name $Id 'Failed' $_.Exception.Message
@@ -291,7 +302,7 @@
         foreach ($result in $results) {
             $name = $nameById[$result.Reference]
             if ($result.Success) {
-                & $record $Type $name $result.Reference 'Removed' $null
+                & $recordDeleted $Type $name $result.Reference
                 continue
             }
 
@@ -321,7 +332,7 @@
             foreach ($result in $retried) {
                 $name = $nameById[$result.Reference]
                 if ($result.Success) {
-                    & $record $Type $name $result.Reference 'Removed' $null
+                    & $recordDeleted $Type $name $result.Reference
                 } else {
                     & $record $Type $name $result.Reference 'Failed' $result.Error
                     Write-Warning "Could not delete $Type '${name}' after a retry: $($result.Error)"
@@ -448,7 +459,7 @@
                     }
                 }
                 Invoke-EntraRequest @requestArgs | Out-Null
-                & $record 'RoleEligibility' $eligibility.displayName $eligibility.id 'Removed' $null
+                & $recordDeleted 'RoleEligibility' $eligibility.displayName $eligibility.id
                 Write-Verbose "Withdrew eligibility '$($eligibility.displayName)'"
             } catch {
                 & $record 'RoleEligibility' $eligibility.displayName $eligibility.id 'Failed' $_.Exception.Message

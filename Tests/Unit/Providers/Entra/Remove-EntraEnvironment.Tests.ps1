@@ -30,6 +30,7 @@ AfterAll {
         Remove-Variable -Scope Script -ErrorAction SilentlyContinue -Name @(
             'Calls', 'ConfirmAtRead', 'Verdict'
         )
+        $script:EntraDeletedObject.Clear()
     }
 
     Restore-TestModuleConnection -Saved $script:SavedModuleConnection
@@ -54,6 +55,7 @@ Describe 'Remove-EntraEnvironment' -Tag 'Unit', 'Destructive', 'Safety' {
 
             # Every request the function makes, in order. Nothing reaches a tenant.
             $script:Calls = [System.Collections.Generic.List[object]]::new()
+            $script:EntraDeletedObject.Clear()
 
             Mock Start-Sleep { }
 
@@ -111,6 +113,40 @@ Describe 'Remove-EntraEnvironment' -Tag 'Unit', 'Destructive', 'Safety' {
     }
 
     Context 'Core Functionality' {
+
+        It 'remembers what it deleted, one by one and in batches, so that a seed does not reuse it' {
+            InModuleScope TestEnvironment {
+                $null = Remove-EntraEnvironment -Force
+
+                foreach ($id in 'u1', 'g1', 'd1', 'a1', 'l1', 'p1', 'au1') {
+                    $script:EntraDeletedObject.ContainsKey($id) | Should-BeTrue -Because "$id was deleted"
+                }
+                @($script:EntraDeletedObject.Values) | Should-All { $_ -gt [datetime]::UtcNow.AddMinutes(-5) }
+            }
+        }
+
+        It 'remembers no object that it did not delete, because of <Case>' -ForEach @(
+            @{ Case = '-WhatIf'; Refused = $false }
+            @{ Case = 'a refusal'; Refused = $true }
+        ) {
+            InModuleScope TestEnvironment -Parameters @{ Refused = $Refused } {
+                param($Refused)
+                if ($Refused) {
+                    Mock Invoke-EntraRequest -ParameterFilter { $Method -eq 'DELETE' } { throw 'HTTP 403' }
+                    Mock Invoke-EntraBatch {
+                        foreach ($item in $Request) {
+                            [PSCustomObject]@{
+                                Reference = $item.Reference; Success = $false; Status = 403; Error = 'HTTP 403'
+                            }
+                        }
+                    }
+                }
+
+                $null = Remove-EntraEnvironment -Force -WhatIf:(-not $Refused) -WarningAction SilentlyContinue
+
+                $script:EntraDeletedObject.Count | Should-Be 0
+            }
+        }
 
         Context 'Restraint' {
 
@@ -331,6 +367,7 @@ Describe 'Remove-EntraEnvironment' -Tag 'Unit', 'Destructive', 'Safety' {
 
                     Should-Invoke Confirm-TestTeardown -Times 1 -Exactly -ParameterFilter {
                         $Question -like '*except the kept layers (Groups, Users)*' -and
+                        $Question -like '*applications and administrative units go to the recycle bin*' -and
                         $Question -like '*authentication strengths and custom role definitions cannot be restored*' -and
                         $Question -like '*-RemoveServiceApp*New-TestServiceApp*'
                     }

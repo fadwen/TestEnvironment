@@ -52,9 +52,9 @@
         $locationsByKey = @{}
         # A refused listing ends the step here and below, before anything is created. Taken for an empty one,
         # it would cost a policy its conditions or create a second copy of it.
-        $listArgs = @{ Type = 'NamedLocations'; Connection = $connection; ErrorAction = 'Stop' }
+        $listArgs = @{ Type = 'NamedLocations'; SkipDeleted = $true; Connection = $connection }
         try {
-            $seededLocations = @(Get-EntraSeededObject @listArgs)
+            $seededLocations = @(Get-EntraSeededObject @listArgs -ErrorAction Stop)
         } catch {
             $PSCmdlet.ThrowTerminatingError($_)
         }
@@ -75,8 +75,9 @@
     # nothing at all. Built once here for the same reason the location map is.
     $applicationDefinitions = @(Get-EntraSeedData -Name 'EntraApplications')
     $applicationsByKey = @{}
+    $listArgs = @{ Type = 'Applications'; SkipDeleted = $true; Connection = $connection; ErrorAction = 'Stop' }
     try {
-        $seededApps = @(Get-EntraSeededObject -Type Applications -Connection $connection -ErrorAction Stop)
+        $seededApps = @(Get-EntraSeededObject @listArgs)
     } catch {
         $PSCmdlet.ThrowTerminatingError($_)
     }
@@ -114,7 +115,13 @@
             Path = '/identity/conditionalAccess/authenticationStrength/policies'
             Connection = $connection
         }
-        foreach ($strength in (Invoke-EntraRequest @requestArgs).value) {
+        # Not through Get-EntraSeededObject, which leaves out the built-in ones.
+        $liveArgs = @{
+            InputObject = @((Invoke-EntraRequest @requestArgs).value | Where-Object { $null -ne $_ })
+            Type = 'AuthenticationStrengths'
+            Connection = $connection
+        }
+        foreach ($strength in @(Select-EntraLiveObject @liveArgs)) {
             $strengthsByName[$strength.displayName] = $strength.id
         }
     } catch {
@@ -125,7 +132,12 @@
     # creates a second copy of every policy - and a duplicated Conditional Access policy is a
     # worse thing to leave behind than a duplicated group.
     $existingByName = @{}
-    $listArgs = @{ Type = 'ConditionalAccessPolicies'; Connection = $connection; ErrorAction = 'Stop' }
+    $listArgs = @{
+        Type = 'ConditionalAccessPolicies'
+        SkipDeleted = $true
+        Connection = $connection
+        ErrorAction = 'Stop'
+    }
     try {
         foreach ($policy in @(Get-EntraSeededObject @listArgs)) {
             $existingByName[$policy.displayName] = $policy
@@ -379,8 +391,10 @@
                 # a baseline can only catch that if the policy points at an object this module
                 # controls. The built-in is the fallback so the policy is still meaningful when
                 # the strengths step was skipped.
+                $seededStrength = @(Get-EntraSeedData -Name 'EntraAuthenticationStrengths') |
+                    Where-Object { $_.Key -eq 'strength-phishres' }
                 $strengthName = @(
-                    '{0}Phishing Resistant Lab' -f $marker.Prefix
+                    '{0}{1}' -f $marker.Prefix, $seededStrength.DisplayName
                     'Phishing-resistant MFA'
                 ) | Where-Object { $strengthsByName.ContainsKey($_) } | Select-Object -First 1
 

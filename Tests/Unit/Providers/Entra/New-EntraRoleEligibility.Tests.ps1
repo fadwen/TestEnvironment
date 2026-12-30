@@ -33,7 +33,7 @@ AfterAll {
     # so that the file the shuffle runs next does not meet them.
     InModuleScope TestEnvironment {
         Remove-Variable -Scope Script -ErrorAction SilentlyContinue -Name @(
-            'SentRequests'
+            'SentRequests', 'Withdrawn'
         )
     }
 
@@ -250,6 +250,43 @@ Describe 'New-EntraRoleEligibility' -Tag 'Unit', 'Safety' {
                     New-EntraRoleEligibility | Out-Null
 
                     @($script:SentRequests | Where-Object { $_.Method -eq 'POST' }).Count | Should-Be 0
+                }
+            }
+
+            It 'makes the eligibilities again that a teardown of this session withdrew and Entra still lists' {
+                InModuleScope TestEnvironment {
+                    $script:Withdrawn = [PSCustomObject]@{
+                        id = 'sched-1'; displayName = 'Eligibility'
+                        roleDefinitionId = 'role-gr'; directoryScopeId = '/'; principalId = 'principal-talvarez'
+                    }
+                    Mock Get-EntraSeededObject -ParameterFilter { $Type -eq 'RoleEligibilities' } {
+                        $script:Withdrawn
+                    }
+                    Mock Get-EntraTeardownCapability { $null }
+                    Mock Invoke-EntraRequest -ParameterFilter { $Path -like '*/roleEligibilitySchedules' } {
+                        $script:Withdrawn
+                    }
+                    $teardownArgs = @{
+                        Keep = @(
+                            'ConditionalAccessPolicies', 'AuthenticationStrengths', 'NamedLocations'
+                            'DirectoryRoles', 'Licenses', 'Applications', 'Devices', 'Groups', 'Users'
+                            'AdministrativeUnits'
+                        )
+                        Force = $true; PassThru = $true; InformationAction = 'SilentlyContinue'
+                    }
+                    $script:EntraDeletedObject.Clear()
+                    try {
+                        $gone = Remove-EntraEnvironment @teardownArgs
+                        $made = @(New-EntraRoleEligibility -PassThru)
+                    } finally {
+                        $script:EntraDeletedObject.Clear()
+                    }
+
+                    @($gone.Removed).Id | Should-BeCollection @('sched-1')
+                    $posts = @($script:SentRequests | Where-Object { $_.Method -eq 'POST' })
+                    $actions = @($posts | ForEach-Object { $_.Body.action })
+                    $actions | Should-BeCollection @('adminRemove', 'adminAssign', 'adminAssign', 'adminAssign')
+                    @($made.Id) | Should-NotContainCollection @('sched-1')
                 }
             }
         }

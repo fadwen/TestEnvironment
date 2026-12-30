@@ -32,7 +32,8 @@
     }
 
     try {
-        $existing = @(Get-EntraSeededObject -Type DirectoryRoles -Connection $connection -ErrorAction Stop)
+        $listArgs = @{ Type = 'DirectoryRoles'; SkipDeleted = $true; Connection = $connection }
+        $existing = @(Get-EntraSeededObject @listArgs -ErrorAction Stop)
     } catch {
         $PSCmdlet.ThrowTerminatingError($_)
     }
