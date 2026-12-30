@@ -19,7 +19,9 @@ function Test-OktaEnvironment {
         a warning names it, because teardown would leave it too.
 
         Memberships are judged on what is missing only: a group rule adds members the data never
-        lists, and that is not a fault.
+        lists, and that is not a fault. A group whose members cannot be read is not judged, and a
+        warning gives the reason. The check then fails for what the other groups lack, and is Unread
+        when they lack nothing. A group that Okta answers is not there has no members, and they count as missing.
 
         An org whose active-user limit stopped the seed short reports the users it could not create
         as missing. That is the truth of the org, and the report says so rather than adjusting the
@@ -166,13 +168,15 @@ function Test-OktaEnvironment {
 
         $expectedPairs = [System.Collections.Generic.List[string]]::new()
         $foundPairs = [System.Collections.Generic.List[string]]::new()
+        $unknownPairs = [System.Collections.Generic.List[string]]::new()
         foreach ($row in $groupRows) {
             $members = @($row.Members -split ';' | Where-Object { $_ })
             if ($members.Count -eq 0) { continue }
             $groupName = & $named $row.DisplayName
-            foreach ($member in $members) {
-                $expectedPairs.Add(('{0} <- {1}' -f $groupName, (& $loginOf $member)))
-            }
+            $groupPairs = [string[]]@(foreach ($member in $members) {
+                    '{0} <- {1}' -f $groupName, (& $loginOf $member)
+                })
+            $expectedPairs.AddRange($groupPairs)
 
             $group = $groupByName[$groupName]
             if (-not $group) { continue }
@@ -185,12 +189,17 @@ function Test-OktaEnvironment {
                     }
                 }
             } catch {
-                Write-Warning ("Could not read the members of '$groupName': " +
-                    "$(Get-TestErrorMessage -ErrorRecord $_). They are counted as missing.")
+                $warning = @{
+                    What = "the members of '$groupName'"
+                    Reason = Get-TestErrorMessage -ErrorRecord $_
+                    NotFound = $_.Exception.Message -match 'HTTP 404'
+                }
+                if (-not $warning.NotFound) { $unknownPairs.AddRange($groupPairs) }
+                Write-TestPartialReadWarning @warning
             }
         }
-        $pairs = @{ Expected = $expectedPairs; Found = $foundPairs; IgnoreCase = $true; MissingOnly = $true }
-        $checks.Add((New-TestEnvironmentCheck -Name 'Group memberships' @pairs))
+        $pairs = @{ Expected = $expectedPairs; Found = $foundPairs; Unknown = $unknownPairs; IgnoreCase = $true }
+        $checks.Add((New-TestEnvironmentPartialCheck -Name 'Group memberships' @pairs))
     }
 
     $verification = @{ Provider = 'Okta'; Target = $connection.OrgUrl; Check = $checks.ToArray(); Quiet = $Quiet }

@@ -19,8 +19,8 @@ function Test-ADEnvironment {
         object can be there and belong to nobody.
 
         The DNS zones are the seed's when their directory object carries the tag. Every record the
-        data describes should be in them, judged on what is missing only. A zone whose records cannot
-        be read is reported in a warning and its records count as missing. Where the DnsServer module
+        data describes should be in them, judged on what is missing only. The records of a zone that cannot
+        be read are not judged, and a warning gives the reason. Where the DnsServer module
         is not available the seed writes no DNS either, so a warning says that and the checks of DNS are Unread.
 
         It also counts the tagged contacts under the seed OU without judging them, because the seed
@@ -30,7 +30,12 @@ function Test-ADEnvironment {
         Group memberships are rules in the data rather than lists, so the expectation is computed
         the way the seed computes it - Resolve-ADTestGroupMember over the seeded directory - and
         then compared with what the group holds. Nesting from the MemberOfGroup column is checked
-        the same way. Memberships are judged on what is missing only.
+        the same way. Memberships are judged on what is missing only. A group whose members cannot be
+        read is not judged, and a warning gives the reason.
+
+        The check of the records or the memberships still fails for what the other reads show to be
+        missing, and is Unread when they show nothing. A zone or a group that the directory answers is not
+        there was read: what belongs in it is missing, and the warning says so.
 
         The accounts, computers, groups and contacts are searched for under the seed OU only. When
         the seed OU is not there, none of them is seeded, and each of those checks reports the whole
@@ -266,6 +271,7 @@ function Test-ADEnvironment {
         }
         $foundZones = [System.Collections.Generic.List[string]]::new()
         $foundRecords = [System.Collections.Generic.List[string]]::new()
+        $unreadZones = [System.Collections.Generic.List[string]]::new()
         foreach ($zoneName in $zone.Forward, $zone.Reverse) {
             $zoneLookup = @{ ZoneName = $zoneName; DomainDN = $domain.DomainDN; ForestDN = $domain.ForestDN }
             $zoneObject = Get-ADTestDnsZoneObject @zoneLookup
@@ -281,16 +287,27 @@ function Test-ADEnvironment {
                     $foundRecords.Add((& $recordText $zoneName $record))
                 }
             } catch {
-                Write-Warning ("Could not read the records of the DNS zone '$zoneName': " +
-                    "$(Get-TestErrorMessage -ErrorRecord $_). They are counted as missing.")
+                $warning = @{
+                    What = "the records of the DNS zone '$zoneName'"
+                    Reason = Get-TestErrorMessage -ErrorRecord $_
+                    NotFound = Test-ADTestNotFoundError -ErrorRecord $_
+                }
+                if (-not $warning.NotFound) { $unreadZones.Add($zoneName) }
+                Write-TestPartialReadWarning @warning
             }
         }
         $zoneSet = @{ Expected = @($zone.Forward, $zone.Reverse); Found = $foundZones; IgnoreCase = $true }
         $checks.Add((New-TestEnvironmentCheck -Name 'DNS zones' @zoneSet))
 
-        $expected = @(Get-ADTestSeedDnsRecord -Zone $zone | ForEach-Object { & $recordText $zone[$_.Kind] $_ })
-        $pairs = @{ Expected = $expected; Found = $foundRecords; IgnoreCase = $true; MissingOnly = $true }
-        $checks.Add((New-TestEnvironmentCheck -Name 'DNS records' @pairs))
+        $seedRecords = @(Get-ADTestSeedDnsRecord -Zone $zone)
+        $records = @{
+            Expected = @($seedRecords | ForEach-Object { & $recordText $zone[$_.Kind] $_ })
+            Found = $foundRecords
+            Unknown = @($seedRecords | Where-Object { $unreadZones.Contains($zone[$_.Kind]) } |
+                    ForEach-Object { & $recordText $zone[$_.Kind] $_ })
+            IgnoreCase = $true
+        }
+        $checks.Add((New-TestEnvironmentPartialCheck -Name 'DNS records' @records))
     }
 
     # --- Memberships -----------------------------------------------------------------------
@@ -300,7 +317,17 @@ function Test-ADEnvironment {
             if ($group.Name) { $groupByName[([string]$group.Name).ToLowerInvariant()] = $group }
         }
 
-        $expectedPairs = [System.Collections.Generic.List[string]]::new()
+        # A group is a parent in the rows of others as well, so its pairs are found again by its name.
+        $expectedByGroup = [System.Collections.Generic.Dictionary[string, object]]::new(
+            [System.StringComparer]::OrdinalIgnoreCase)
+        $expect = {
+            param($GroupName, $MemberDn)
+            if (-not $expectedByGroup.ContainsKey($GroupName)) {
+                $expectedByGroup[$GroupName] = [System.Collections.Generic.List[string]]::new()
+            }
+            $expectedByGroup[$GroupName].Add(('{0} <- {1}' -f $GroupName, $MemberDn))
+        }
+        $unreadGroups = [System.Collections.Generic.List[string]]::new()
         $foundPairs = [System.Collections.Generic.List[string]]::new()
         $read = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
         $collect = {
@@ -315,8 +342,13 @@ function Test-ADEnvironment {
                     }
                 }
             } catch {
-                Write-Warning ("Could not read the members of '$GroupName': " +
-                    "$(Get-TestErrorMessage -ErrorRecord $_). They are counted as missing.")
+                $warning = @{
+                    What = "the members of '$GroupName'"
+                    Reason = Get-TestErrorMessage -ErrorRecord $_
+                    NotFound = Test-ADTestNotFoundError -ErrorRecord $_
+                }
+                if (-not $warning.NotFound) { $unreadGroups.Add($GroupName) }
+                Write-TestPartialReadWarning @warning
             }
         }
 
@@ -326,7 +358,7 @@ function Test-ADEnvironment {
             # The rule, evaluated over the seeded directory exactly as the seed evaluated it.
             $ruleMembers = @(Resolve-ADTestGroupMember -Rule $row -SeedRoot $seedRoot)
             foreach ($member in $ruleMembers) {
-                $expectedPairs.Add(('{0} <- {1}' -f $groupName, [string]$member.DistinguishedName))
+                & $expect $groupName ([string]$member.DistinguishedName)
             }
             if ($ruleMembers.Count -gt 0) { & $collect $groupName }
 
@@ -341,12 +373,17 @@ function Test-ADEnvironment {
                 } else {
                     "CN=$groupName,OU=Groups,$seedRoot"
                 }
-                $expectedPairs.Add(('{0} <- {1}' -f $parentGroupName, $childDn))
+                & $expect $parentGroupName $childDn
                 & $collect $parentGroupName
             }
         }
-        $pairs = @{ Expected = $expectedPairs; Found = $foundPairs; IgnoreCase = $true; MissingOnly = $true }
-        $checks.Add((New-TestEnvironmentCheck -Name 'Group memberships' @pairs))
+        $pairs = @{
+            Expected = @($expectedByGroup.Values | ForEach-Object { $_ })
+            Found = $foundPairs
+            Unknown = @($unreadGroups | ForEach-Object { $expectedByGroup[$_] })
+            IgnoreCase = $true
+        }
+        $checks.Add((New-TestEnvironmentPartialCheck -Name 'Group memberships' @pairs))
     }
 
     $verification = @{

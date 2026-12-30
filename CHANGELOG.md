@@ -415,6 +415,14 @@ All notable changes to this module are recorded here. Format follows
 
 ### Fixed
 
+- **`Test-TestEnvironment` on Active Directory, Entra and Okta no longer calls missing what it could not
+  read.** One group whose members could not be read put every one of them in `Missing`, and
+  `Repair-TestEnvironment` then ran a step for something that may have been in order. The same held for the
+  records of a DNS zone. They are left out now: the check fails for what the other reads show to be missing,
+  and is Unread when they show nothing. What belongs in a group or a zone that the directory answers is not
+  there still counts as missing, so `-Wait` reads it again. PingOne makes the same difference now, for the
+  groups of a person and the parents of a group. (#514)
+
 - **`Test-TestEnvironment` checks which host manages a host on FreeIPA.** The seed lets one host be managed by
   another, so that it may fetch its keytab, and a link that was lost, or that the seed could not write, was
   not reported. `Repair-TestEnvironment` runs the hosts step for it. (#516)
