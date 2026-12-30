@@ -635,7 +635,9 @@ go through it as well. The steps of Okta, Authentik and FreeIPA use it for what 
 manager that is not there, and write an error for what was refused. There a contract test accepts an entry of the
 step's own only when its error is the next statement, or when the step writes its whole list as errors at its
 end, as `New-OktaUser` does. Another refuses a warning that such a step writes itself, because a caller that
-reads the result would not see it. The two that are left say that there is no DNS, which is not a failure.
+reads the result would not see it. The two that are left say that the realm has no DNS, and that the hosts get
+no address because the seed's zone is not there. A seed can skip DNS, and when the zone was refused, the step
+that makes the zones has that in its `Errors`.
 While `Invoke-TestSeedStep` runs a step it gives the failure to `Add-TestStepFailure` too, because a step that
 ends on an error writes no result, and what it had kept until then would be lost.
 Two contract tests hold every seed step and the teardown of the providers that use requests: each listing has

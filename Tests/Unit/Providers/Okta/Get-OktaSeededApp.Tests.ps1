@@ -59,11 +59,12 @@ Describe 'Get-OktaSeededApp' -Tag 'Unit', 'Private', 'Destructive', 'Safety' {
                             }
                         }
                     }
-                    # The substring trap, the same one the user lookup guards against.
+                    # The substring trap, the same one the user lookup guards against: the domain
+                    # ends the host, and not at a dot.
                     [PSCustomObject]@{ id = 'a6'; label = 'OKTALAB-Impostor'
                         profile = $null
                         settings = [PSCustomObject]@{ app = [PSCustomObject]@{
-                                url = 'https://notoktalab.example.com.evil.test/'
+                                url = 'https://notoktalab.example.com/'
                             }
                         }
                     }
@@ -126,6 +127,66 @@ Describe 'Get-OktaSeededApp' -Tag 'Unit', 'Private', 'Destructive', 'Safety' {
             InModuleScope TestEnvironment {
                 @((Get-OktaSeededApp -Prefix 'OKTALAB' -EmailDomain 'oktalab.example.com' -IncludeServiceApp).id) |
                     Should-NotContainCollection 'a4'
+            }
+        }
+
+        # Each app that is refused here breaks one rule and no other, and each one that is claimed
+        # has one proof, so a rule that is taken out has a test that fails.
+        It '<Answer> an app that <Case>' -ForEach @(
+            @{
+                Answer = 'claims'; Case = 'has the tag and no URL'
+                Label = 'OKTALAB-Wiki'; Tag = 'OKTALAB-seed'; Url = $null
+            }
+            @{
+                Answer = 'claims'; Case = 'has the seed domain itself in its URL'
+                Label = 'OKTALAB-Wiki'; Tag = $null; Url = 'https://oktalab.example.com/'
+            }
+            @{
+                Answer = 'refuses'; Case = 'has the tag and the prefix further on in its label'
+                Label = 'Not OKTALAB-Wiki'; Tag = 'OKTALAB-seed'; Url = $null
+            }
+            @{
+                Answer = 'refuses'; Case = 'has the tag and the prefix without its separator'
+                Label = 'OKTALABORATORY'; Tag = 'OKTALAB-seed'; Url = $null
+            }
+            @{
+                Answer = 'refuses'; Case = 'has the tag of another seed'
+                Label = 'OKTALAB-Wiki'; Tag = 'CONTOSO-seed'; Url = $null
+            }
+            @{
+                Answer = 'refuses'; Case = 'has the seed domain further on in its URL'
+                Label = 'OKTALAB-Wiki'; Tag = $null; Url = 'https://x.oktalab.example.com.evil.test/'
+            }
+        ) {
+            $case = @{ Answer = $Answer; Label = $Label; Tag = $Tag; Url = $Url }
+            InModuleScope TestEnvironment -Parameters $case {
+                param($Answer, $Label, $Tag, $Url)
+                $settings = [PSCustomObject]@{ app = [PSCustomObject]@{ url = $Url } }
+                $app = [PSCustomObject]@{ id = 'x1'; label = $Label; profile = $null; settings = $settings }
+                if ($Tag) {
+                    $app.profile = [PSCustomObject]@{ labSeedTag = $Tag }
+                }
+                Mock Invoke-OktaRequest { $app }
+
+                $found = @(Get-OktaSeededApp -Prefix 'OKTALAB' -EmailDomain 'oktalab.example.com')
+
+                $found.Count | Should-Be $(if ($Answer -eq 'claims') { 1 } else { 0 })
+            }
+        }
+
+        It 'takes for the service app only a label that starts with the prefix and a space' {
+            InModuleScope TestEnvironment {
+                $ours = 'OKTALAB Test Environment Automation'
+                Mock Invoke-OktaRequest {
+                    $ours, 'Not OKTALAB Automation', 'OKTALABORATORY' | ForEach-Object {
+                        [PSCustomObject]@{ id = $_; label = $_; profile = $null; settings = $null }
+                    }
+                }
+
+                $appArgs = @{ Prefix = 'OKTALAB'; EmailDomain = 'oktalab.example.com'; IncludeServiceApp = $true }
+                $found = @(Get-OktaSeededApp @appArgs)
+
+                $found.id | Should-BeCollection @($ours)
             }
         }
     }
