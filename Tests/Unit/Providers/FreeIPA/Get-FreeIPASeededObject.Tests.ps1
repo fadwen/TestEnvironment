@@ -224,9 +224,6 @@ Describe 'Get-FreeIPASeededObject' -Tag 'Unit', 'Private', 'Safety' {
                 $script:Queries[1].Options.all | Should-BeTrue
             }
         }
-    }
-
-    Context 'An answer that holds more than was asked for' {
 
         It 'claims <Type> only with the prefix at the start of the name and the marker' -ForEach @(
             @{ Type = 'Groups'; Command = 'group_find' }
