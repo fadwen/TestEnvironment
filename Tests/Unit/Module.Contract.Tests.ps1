@@ -4197,6 +4197,15 @@ Contoso.Files\Get-Content -Path $eleven
             Source = 'if ($a) { return }; $r.Errors.Add($m); $b = { return 1 }; SAY ALL'
             Refused = $false
         }
+        # What stands above the entry in a loop runs after it on the next pass.
+        @{ Source = 'foreach ($x in $y) { if ($x.Stop) { return }; $r.Errors.Add($m) }; SAY ALL'; Refused = $true }
+        @{ Source = 'while ($a) { foreach ($x in $y) { exit }; $r.Errors.Add($m) }; SAY ALL'; Refused = $true }
+        @{ Source = 'while ($a) { $c.ThrowTerminatingError($x); $r.Errors.Add($m) }; SAY ALL'; Refused = $true }
+        @{ Source = 'while ($a) { return }; foreach ($x in $y) { $r.Errors.Add($m) }; SAY ALL'; Refused = $false }
+        # An error that the step catches does not end it, but one that its catch raises does.
+        @{ Source = 'while ($a) { try { throw "a" } catch { $r.Errors.Add($m) } }; SAY ALL'; Refused = $false }
+        @{ Source = 'while ($a) { try { a } catch { throw }; $r.Errors.Add($m) }; SAY ALL'; Refused = $true }
+        @{ Source = 'foreach ($x in $y) { try { return } catch { $r.Errors.Add($m) } }; SAY ALL'; Refused = $true }
         # The block runs where it is called, which can be after the loop.
         @{
             Source = '$k = { $r.Errors.Add($m) }; SAY ALL; & $k'
