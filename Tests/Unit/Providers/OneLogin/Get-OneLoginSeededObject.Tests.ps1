@@ -7,14 +7,16 @@
     A OneLogin account is as likely to be somebody's production directory as a lab, so the rule
     that nothing is deleted for merely matching a name carries more weight here than anywhere. A
     role, a group, a policy, a mapping and a hook have nothing but a name - a hook not even that - so
-    each is proved by what it holds or names. These pin every refusal: a prefixed role holding one
+    each is proved by what it holds or names. These pin the refusals: a prefixed role holding one
     real person, an empty prefixed role, a role with an administrator, a group with somebody else's
     policy or the account's default one, an empty prefixed group, a policy used by a real group or not
-    made for users, the default policy, a mapping without the seed-tag condition, one that adds no role
-    or does more than that, a mapping, rule or hook naming a real role, a rule or hook with a condition
-    on something other than a role, a hook without the marker, an app
+    made for users, the default policy, a mapping without the seed-tag condition or with one that is wrong
+    in its field, its operator or its value alone, one that adds no role or does more than that, a mapping,
+    rule or hook naming a real role, a rule or hook with a condition on something other than a role, a
+    mapping or rule without the prefix, a hook without the marker or with it further down in its code, an app
     or API server with the prefix and no tag, a sign-up profile with the prefix and no tag, a user
-    with the prefix and no tag, a custom field the data does not declare. And one acceptance that
+    with the prefix and no tag, a custom field that the data does not declare in that case or that lacks
+    the prefix of the seed's fields. And one acceptance that
     keeps teardown able to finish what it started: a role that no longer exists grants nothing, so
     naming one does not make a mapping, rule or hook somebody else's.
 
@@ -321,6 +323,19 @@ Describe 'Get-OneLoginSeededObject' -Tag 'Unit', 'Private', 'Safety' {
                         Should-MatchString 'No group uses it'
                 }
             }
+
+            It 'lets the seed reuse a policy that no group uses under -AllowEmpty, and nothing more' {
+                InModuleScope TestEnvironment {
+                    $claimArgs = @{
+                        Type = 'Policies'; OwnedUserId = '10'; OwnedGroupId = '1', '2', '4', '5'
+                        Connection = $script:TestConnection
+                    }
+
+                    $claimed = @(Get-OneLoginSeededObject @claimArgs -AllowEmpty)
+
+                    ($claimed.id | Sort-Object) | Should-BeCollection @(901, 903)
+                }
+            }
         }
 
         Context 'Mappings, app rules and hooks are proved by the roles they name' {
@@ -391,6 +406,45 @@ Describe 'Get-OneLoginSeededObject' -Tag 'Unit', 'Private', 'Safety' {
                 }
             }
 
+            It 'refuses a mapping whose condition has the wrong <Part>, with the other two right' -ForEach @(
+                @{ Part = 'field'; Source = 'department'; Operator = '='; Value = 'ZZ-TEST-seed' }
+                # This one acts on everybody except the seeded people.
+                @{ Part = 'operator'; Source = 'custom_attribute_zztest_seed_tag'; Operator = '!='; Value = 'ZZ-TEST-seed' }
+                @{ Part = 'value'; Source = 'custom_attribute_zztest_seed_tag'; Operator = '='; Value = 'zz-test-SEED' }
+            ) {
+                $condition = [PSCustomObject]@{ source = $Source; operator = $Operator; value = $Value }
+                InModuleScope TestEnvironment -Parameters @{ Condition = $condition } {
+                    param($Condition)
+                    $script:Gate = $Condition
+                    Mock Invoke-OneLoginRequest -ParameterFilter { $Path -eq 'mappings' -and -not $Query } { , @() }
+                    $claimArgs = @{ Type = 'Mappings'; OwnedRoleId = '7', '8'; Connection = $script:TestConnection }
+
+                    @(Get-OneLoginSeededObject @claimArgs) | Should-BeCollection -Count 0
+                    $unproven = @(Get-OneLoginSeededObject @claimArgs -Unproven)
+
+                    $unproven.Id | Should-BeCollection @('4')
+                    $unproven[0].Reason | Should-MatchString 'seed tag'
+                }
+            }
+
+            It 'neither claims nor names a mapping without the prefix, however it is gated' {
+                InModuleScope TestEnvironment {
+                    Mock Invoke-OneLoginRequest -ParameterFilter { $Path -eq 'mappings' -and -not $Query } {
+                        $mapping = @{ name = 'Made by a person'; match = 'all'; conditions = @($script:Gate) }
+                        $proved = @{ action = 'add_role'; value = @('7') }
+                        $foreign = @{ action = 'add_role'; value = @('555') }
+                        , @(
+                            [PSCustomObject]($mapping + @{ id = 10; actions = @([PSCustomObject]$proved) })
+                            [PSCustomObject]($mapping + @{ id = 11; actions = @([PSCustomObject]$foreign) })
+                        )
+                    }
+                    $claimArgs = @{ Type = 'Mappings'; OwnedRoleId = '7', '8'; Connection = $script:TestConnection }
+
+                    @(Get-OneLoginSeededObject @claimArgs).id | Should-BeCollection @(4)
+                    @(Get-OneLoginSeededObject @claimArgs -Unproven) | Should-BeCollection -Count 0
+                }
+            }
+
             It 'accepts a role that no longer exists, so a teardown that stopped halfway can finish' {
                 # Found live: a mapping whose role an earlier teardown had deleted could never be claimed
                 # again. A deleted role grants nothing; only an existing role that is somebody else's
@@ -417,9 +471,14 @@ Describe 'Get-OneLoginSeededObject' -Tag 'Unit', 'Private', 'Safety' {
                         [PSCustomObject]@{ id = 3; name = 'ZZ-TEST-Everyone'; conditions = @() }
                         # The value is that of a seeded role, so only the source refuses it.
                         [PSCustomObject]@{ id = 4; name = 'ZZ-TEST-Not a role'; conditions = @([PSCustomObject]@{ source = 'department'; operator = '='; value = '7' }) }
+                        # A person's own rule on a seeded app and a seeded role, and one without conditions.
+                        [PSCustomObject]@{ id = 5; name = 'Real rule'; conditions = @([PSCustomObject]@{ source = 'has_role'; operator = 'ri'; value = '7' }) }
+                        [PSCustomObject]@{ id = 6; name = 'Real rule for all'; conditions = @() }
+                        # Its role went in a teardown that stopped halfway.
+                        [PSCustomObject]@{ id = 7; name = 'ZZ-TEST-Orphan'; conditions = @([PSCustomObject]@{ source = 'has_role'; operator = 'ri'; value = '4040' }) }
                     }
                     $claimed = @(Get-OneLoginSeededObject -Type AppRules -OwnedAppId '50' -OwnedRoleId '7' -Connection $script:TestConnection)
-                    $claimed.id | Should-BeCollection @(1)
+                    $claimed.id | Should-BeCollection @(1, 7)
                     $claimed[0].AppId | Should-Be '50'
                     (@(Get-OneLoginSeededObject -Type AppRules -Unproven -OwnedAppId '50' -OwnedRoleId '7' -Connection $script:TestConnection).Id | Sort-Object) |
                         Should-BeCollection @('2', '3', '4')
@@ -430,9 +489,12 @@ Describe 'Get-OneLoginSeededObject' -Tag 'Unit', 'Private', 'Safety' {
                 InModuleScope TestEnvironment {
                     $marked = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes("// Seeded by TestEnvironment. Safe to delete. [ZZ-TEST-seed]`nexports.handler = async () => ({})"))
                     $plain = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes("exports.handler = async () => ({})"))
+                    # Somebody else's code that quotes the line of the seed.
+                    $quoted = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes(
+                            "// Copied from the lab:`n// Seeded by TestEnvironment. Safe to delete. [ZZ-TEST-seed]`n"))
                     # The listing leaves the code out, as OneLogin's does.
-                    Mock Invoke-OneLoginRequest -ParameterFilter { $Path -eq 'hooks' } { , @('a', 'b', 'c', 'd', 'e' | ForEach-Object { [PSCustomObject]@{ id = $_; type = 'pre-authentication' } }) }
-                    $script:Code = @{ a = $marked; b = $marked; c = $marked; d = $plain; e = $marked }
+                    Mock Invoke-OneLoginRequest -ParameterFilter { $Path -eq 'hooks' } { , @('a', 'b', 'c', 'd', 'e', 'f', 'g' | ForEach-Object { [PSCustomObject]@{ id = $_; type = 'pre-authentication' } }) }
+                    $script:Code = @{ a = $marked; b = $marked; c = $marked; d = $plain; e = $marked; f = $quoted; g = $marked }
                     $script:Conditions = @{
                         a = @([PSCustomObject]@{ source = 'roles'; operator = '~'; value = '7' })
                         b = @()
@@ -440,13 +502,16 @@ Describe 'Get-OneLoginSeededObject' -Tag 'Unit', 'Private', 'Safety' {
                         d = @([PSCustomObject]@{ source = 'roles'; operator = '~'; value = '7' })
                         # The value is that of a seeded role, so only the source refuses it.
                         e = @([PSCustomObject]@{ source = 'department'; operator = '='; value = '7' })
+                        f = @([PSCustomObject]@{ source = 'roles'; operator = '~'; value = '7' })
+                        # Its role went in a teardown that stopped halfway.
+                        g = @([PSCustomObject]@{ source = 'roles'; operator = '~'; value = '4040' })
                     }
                     Mock Invoke-OneLoginRequest -ParameterFilter { $Path -like 'hooks/*' } {
                         $id = $Path -replace '^hooks/', ''
                         [PSCustomObject]@{ id = $id; type = 'pre-authentication'; disabled = $true; function = $script:Code[$id]; conditions = $script:Conditions[$id] }
                     }
-                    @(Get-OneLoginSeededObject -Type Hooks -OwnedRoleId '7' -Connection $script:TestConnection).id | Should-BeCollection @('a')
-                    # A hook without the marker is not a candidate at all, and is never named.
+                    @(Get-OneLoginSeededObject -Type Hooks -OwnedRoleId '7' -Connection $script:TestConnection).id | Should-BeCollection @('a', 'g')
+                    # A hook without the marker at the top is not a candidate at all, and is never named.
                     (@(Get-OneLoginSeededObject -Type Hooks -Unproven -OwnedRoleId '7' -Connection $script:TestConnection).Id | Sort-Object) | Should-BeCollection @('b', 'c', 'e')
                 }
             }
@@ -466,6 +531,24 @@ Describe 'Get-OneLoginSeededObject' -Tag 'Unit', 'Private', 'Safety' {
                         )
                     }
                     @(Get-OneLoginSeededObject -Type Attributes -Connection $script:TestConnection).id | Sort-Object | Should-BeCollection @(1, 2)
+                }
+            }
+
+            It 'refuses a field declared in another case, and a declared one without the prefix' {
+                InModuleScope TestEnvironment {
+                    # Each is refused by one of the two rules alone. The real data declares no field without
+                    # the prefix.
+                    Mock Import-Csv { 'zztest_seed_tag', 'cost_center' | ForEach-Object { [PSCustomObject]@{ Shortname = $_ } } }
+                    Mock Invoke-OneLoginRequest -ParameterFilter { $Path -eq 'users/custom_attributes' } {
+                        , @(
+                            [PSCustomObject]@{ id = 1; shortname = 'zztest_seed_tag' }
+                            [PSCustomObject]@{ id = 6; shortname = 'zztest_SEED_TAG' }
+                            [PSCustomObject]@{ id = 7; shortname = 'cost_center' }
+                        )
+                    }
+
+                    @(Get-OneLoginSeededObject -Type Attributes -Connection $script:TestConnection).id |
+                        Should-BeCollection @(1)
                 }
             }
         }
