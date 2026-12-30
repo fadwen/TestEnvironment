@@ -110,7 +110,8 @@ function New-FreeIPAHost {
 
     # A new host with an address gets its A record, and its PTR, from FreeIPA on creation - but only
     # into the seed's own zones, and only if the forward one exists. Without it (DNS skipped, or a
-    # realm with no DNS) every host is a record without an address. The zones are read here, after
+    # realm with no DNS) every host is a record without an address, and without the reverse one a host
+    # has no reverse record. The zones are read here, after
     # every row was decided and before the first write, so -WhatIf reads nothing and a refused read
     # leaves nothing half done.
     $reversePointers = [System.Collections.Generic.List[object]]::new()
@@ -127,7 +128,8 @@ function New-FreeIPAHost {
         }
 
         if ($zoneKinds -notcontains 'Forward') {
-            # A warning alone, because a seed without its zone is one that skipped DNS.
+            # A warning alone: a seed can skip DNS, and when the zone was refused, the step that
+            # makes the zones has that in its Errors.
             Write-Warning ("DNS zone $($zone.Forward) is not there, or is not the seed's, so the hosts are " +
                 'created without addresses.')
         } else {

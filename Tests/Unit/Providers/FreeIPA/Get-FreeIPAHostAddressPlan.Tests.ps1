@@ -91,6 +91,13 @@ Describe 'Get-FreeIPAHostAddressPlan' -Tag 'Unit', 'Private' {
 
             $plan.Pointer | Should-BeNull
             $plan.Problem | Should-BeNull
+
+            # A new address goes without one too, or FreeIPA writes it into a zone it finds itself.
+            $new = Get-TestAddressPlan -Address $Address -Record @{} -HasReverseZone $Zone
+
+            $new.Options['ip_address'] | Should-Be $Address
+            $new.Options['no_reverse'] | Should-BeTrue
+            $new.Pointer | Should-BeNull
         }
     }
 

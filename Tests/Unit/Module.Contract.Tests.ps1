@@ -4239,7 +4239,7 @@ Contoso.Files\Get-Content -Path $eleven
 
     It 'keeps what a seed step of <Provider> warns about in its Errors' -ForEach @(
         @{ Provider = 'Authentik'; Step = 13; Alone = @() }
-        # A realm without DNS, or a seed that skipped it: nothing was refused and nothing is missing.
+        # A realm without DNS, and hosts without a zone: a zone that was refused is in the Errors of the first.
         @{ Provider = 'FreeIPA'; Step = 20; Alone = @('New-FreeIPADnsZone.ps1', 'New-FreeIPAHost.ps1') }
         @{ Provider = 'Okta'; Step = 11; Alone = @() }
     ) {
