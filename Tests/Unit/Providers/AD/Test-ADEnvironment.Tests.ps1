@@ -533,7 +533,8 @@ Describe 'Test-ADEnvironment' -Tag 'Unit', 'Public' {
                     Should-BeCollection @('DNS records', 'Group memberships')
                 $lost = @(($result.Checks | Where-Object { $_.Name -eq $Check }).Missing)
                 $lost.Count | Should-BeGreaterThan 0
-                $lost | Should-All { $_.StartsWith(($Start -f $gone), [StringComparison]::Ordinal) }
+                $lostStart = $Start -f $gone
+                $lost | Should-All { $_.StartsWith($lostStart, [StringComparison]::Ordinal) }
                 @($warnings | Where-Object { $_ -like '*was not found*counts as missing: not there' }) |
                     Should-BeCollection -Count 2
             }
