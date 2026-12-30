@@ -194,7 +194,8 @@ Describe 'New-FreeIPAHost' -Tag 'Unit', 'Public', 'Safety' {
             InModuleScope TestEnvironment {
                 Mock Get-FreeIPASeededObject -ParameterFilter { $Type -eq 'Hosts' } {
                     [PSCustomObject]@{
-                        fqdn = @('zz-test-web01.zz-test-lab.ipa.example.com'); userclass = @('ZZ-TEST-seed', 'server')
+                        fqdn = @('zz-test-web01.zz-test-lab.ipa.example.com')
+                        userclass = @('ZZ-TEST-seed', 'server')
                     }
                 }
                 $r = New-FreeIPAHost -HostName web01 -PassThru -Confirm:$false
