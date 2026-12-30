@@ -64,8 +64,7 @@ function New-AuthentikToken {
             if (-not $userByName.ContainsKey($row.User)) {
                 $message = ("Token '$tokenIdentifier' belongs to user '$($row.User)', which does not exist. " +
                     'Skipped.')
-                $result.Errors.Add($message)
-                Write-Warning $message
+                Add-TestStepFailure -ErrorList $result.Errors -Message $message
                 continue
             }
 

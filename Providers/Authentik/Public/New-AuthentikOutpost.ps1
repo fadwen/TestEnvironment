@@ -81,8 +81,7 @@ function New-AuthentikOutpost {
                 if (-not $providerBySlug.ContainsKey($slug)) {
                     $message = ("Outpost '$name' names application '$slug', which does not exist or has no " +
                         'provider. Skipped.')
-                    $result.Errors.Add($message)
-                    Write-Warning $message
+                    Add-TestStepFailure -ErrorList $result.Errors -Message $message
                     continue
                 }
                 $provider = $providerBySlug[$slug]
@@ -90,8 +89,7 @@ function New-AuthentikOutpost {
                     $provider.Component -ne $componentOfType[$row.Type]) {
                     $message = ("Outpost '$name' is a $($row.Type) outpost and cannot carry the provider of " +
                         "'$slug'. Skipped.")
-                    $result.Errors.Add($message)
-                    Write-Warning $message
+                    Add-TestStepFailure -ErrorList $result.Errors -Message $message
                     continue
                 }
                 $providers.Add($provider.Pk)

@@ -604,8 +604,12 @@ anything. A refused read about one object, such as the scopes of one resource, l
 goes into the `Errors` of the result and into a warning or an error, because `Errors` leaves a step only with
 `-PassThru`. The steps of OneLogin and PingOne keep every failure through `Add-TestStepFailure` in `Core/`,
 which does both, and a contract test refuses an entry added to the list by itself. The teardowns of the two
-go through it as well. While `Invoke-TestSeedStep` runs a step it gives the failure to that function too,
-because a step that ends on an error writes no result, and what it had kept until then would be lost.
+go through it as well. The steps of Okta and Authentik use it for a row that they skip and write an error for
+what was refused; those of FreeIPA write an error for each entry. There a contract test accepts an entry of the
+step's own only when its error is the next statement, or when the step writes its whole list as errors at its
+end, as `New-OktaUser` does. Four rows that are skipped with a warning alone never reach `Errors` (#527).
+While `Invoke-TestSeedStep` runs a step it gives the failure to `Add-TestStepFailure` too, because a step that
+ends on an error writes no result, and what it had kept until then would be lost.
 Two contract tests hold every seed step and the teardown of the providers that use requests: each listing has
 both the `try` and the `Stop`, and each request is in a `try`. AD has no such test.
 `Providers\RefusedRead.Tests.ps1` runs each step, and the teardown, with every read it makes refused in turn,

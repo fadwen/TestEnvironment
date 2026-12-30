@@ -98,8 +98,7 @@ function New-AuthentikUser {
                 foreach ($key in @($row.Groups -split ';' | Where-Object { $_ })) {
                     if ($groupPkByKey.ContainsKey($key)) { $groups.Add($groupPkByKey[$key]) } else {
                         $message = "User '$($row.Username)' lists group '$key', which does not exist. Skipped."
-                        $result.Errors.Add($message)
-                        Write-Warning $message
+                        Add-TestStepFailure -ErrorList $result.Errors -Message $message
                     }
                 }
             }

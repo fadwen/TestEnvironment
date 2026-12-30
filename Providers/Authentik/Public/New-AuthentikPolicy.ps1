@@ -83,8 +83,7 @@ function New-AuthentikPolicy {
 
         if (-not $typePath.ContainsKey($type)) {
             $message = "Policy '$name' has type '$type', which the seed cannot create. Skipped."
-            $result.Errors.Add($message)
-            Write-Warning $message
+            Add-TestStepFailure -ErrorList $result.Errors -Message $message
             continue
         }
 
@@ -134,8 +133,7 @@ function New-AuthentikPolicy {
                 if (-not $targetBySlug.ContainsKey($targetSlug)) {
                     $message = ("Policy '$name' targets application '$targetSlug', which does not exist. " +
                         'Created unbound.')
-                    $result.Errors.Add($message)
-                    Write-Warning $message
+                    Add-TestStepFailure -ErrorList $result.Errors -Message $message
                 } else {
                     $target = $targetBySlug[$targetSlug]
                     $requestArgs = @{

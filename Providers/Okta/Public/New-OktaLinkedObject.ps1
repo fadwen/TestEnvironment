@@ -67,8 +67,7 @@ function New-OktaLinkedObject {
                 # every link made with it, on every user.
                 $message = ("Linked object '$primaryName' or '$associatedName' already exists and " +
                     'was not created by the seed. It was left as it is and no links were made.')
-                $result.Errors.Add($message)
-                Write-Warning $message
+                Add-TestStepFailure -ErrorList $result.Errors -Message $message
                 continue
             }
 
@@ -109,7 +108,8 @@ function New-OktaLinkedObject {
                 foreach ($pair in @($row.Links -split ';' | Where-Object { $_ })) {
                     $parts = $pair -split '>'
                     if ($parts.Count -ne 2) {
-                        $result.Errors.Add("Malformed link '$pair'; expected primary>associated.")
+                        $message = "Malformed link '$pair'; expected primary>associated. Skipped."
+                        Add-TestStepFailure -ErrorList $result.Errors -Message $message
                         continue
                     }
 
@@ -119,8 +119,7 @@ function New-OktaLinkedObject {
                     if (-not $userIdByLogin.ContainsKey($primaryLogin) -or
                         -not $userIdByLogin.ContainsKey($associatedLogin)) {
                         $message = "Link '$pair' names a user that does not exist. Skipped."
-                        $result.Errors.Add($message)
-                        Write-Warning $message
+                        Add-TestStepFailure -ErrorList $result.Errors -Message $message
                         continue
                     }
 

@@ -167,6 +167,24 @@ Describe 'New-OktaLinkedObject' -Tag 'Unit', 'Public', 'Safety' {
             }
         }
 
+        It 'says a malformed link to a caller without -PassThru, and makes the links after it' {
+            InModuleScope TestEnvironment {
+                Mock Import-Csv {
+                    [PSCustomObject]@{
+                        PrimaryName = 'labMentor'; PrimaryTitle = 'Mentor'; PrimaryDescription = 'Mentor'
+                        AssociatedName = 'labMentee'; AssociatedTitle = 'Mentee'; AssociatedDescription = 'Mentee'
+                        Links = 'jnino-zmueller;jnino>zmueller'
+                    }
+                }
+
+                $null = New-OktaLinkedObject -Confirm:$false -WarningVariable said -WarningAction SilentlyContinue
+
+                $said | Should-BeCollection -Count 1
+                [string]$said[0] | Should-BeLikeString "Malformed link 'jnino-zmueller'*"
+                Should-Invoke Invoke-OktaRequest -Times 1 -Exactly -ParameterFilter { $Method -eq 'PUT' }
+            }
+        }
+
         It 'refuses a definition of its name that <Case>, and links nobody with it' -ForEach @(
             @{ Case = 'has no marker'; Primary = 'oktalabLabMentor'; Associated = 'oktalabLabMentee'; Marker = '' }
             @{ Case = 'pairs the name with another'; Primary = 'oktalabLabMentor'; Associated = 'oktalabOther'

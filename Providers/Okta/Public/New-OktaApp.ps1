@@ -160,8 +160,7 @@
                 foreach ($groupKey in @($row.Groups -split ';' | Where-Object { $_ })) {
                     if (-not $groupIdByKey.ContainsKey($groupKey)) {
                         $message = "App '$label' lists group '$groupKey', which does not exist. Skipped."
-                        $result.Errors.Add($message)
-                        Write-Warning $message
+                        Add-TestStepFailure -ErrorList $result.Errors -Message $message
                         continue
                     }
 
@@ -194,8 +193,7 @@
 
                     if (-not $userIdByLogin.ContainsKey($login)) {
                         $message = "App '$label' lists user '$login', which does not exist. Skipped."
-                        $result.Errors.Add($message)
-                        Write-Warning $message
+                        Add-TestStepFailure -ErrorList $result.Errors -Message $message
                         continue
                     }
 
