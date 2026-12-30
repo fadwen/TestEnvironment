@@ -1846,7 +1846,9 @@ function Get-TestUnsaidFailure {
     It is accepted when the next statement writes the same text with Write-Error, or when the step writes
     everything that its Errors holds as errors at its end: a foreach in the body of the function, over a
     variable that was taken from the whole list. The entry then has to come before the list is taken, and
-    nothing in the body may end the function between the entry and the loop.
+    nothing in the body may end the function between the entry and the loop. What stands above the entry in a
+    loop that holds both runs after it on a later pass, so it counts as well. An error that the step catches
+    does not end it.
 
     .PARAMETER Ast
     The parsed source to read.
@@ -1911,7 +1913,17 @@ function Get-TestUnsaidFailure {
                 $node -is "$language.ExitStatementAst" -or
                 ($node -is "$language.InvokeMemberExpressionAst" -and
                 $node.Member.Extent.Text -eq 'ThrowTerminatingError')
-            }, $true) | Where-Object { -not (& $isInOwnBlock $_) } | ForEach-Object { $_.Extent.StartOffset })
+            }, $true) | Where-Object {
+            $isExit = $_ -is "$language.ReturnStatementAst" -or $_ -is "$language.ExitStatementAst"
+            -not (& $isInOwnBlock $_) -and ($isExit -or -not (Test-TestCaughtNode -Node $_ -Root $Ast))
+        })
+    $loopsOf = {
+        param($node)
+        while ($null -ne $node) {
+            if ($node -is "$language.LoopStatementAst") { $node }
+            $node = $node.Parent
+        }
+    }
 
     $listNames = @(Get-TestErrorListName -Ast $Ast) + @($assignments | Where-Object {
             $_.Right.Extent.Text -match '^\$\S+\.Errors$' } | ForEach-Object { $_.Left.Extent.Text })
@@ -1927,10 +1939,14 @@ function Get-TestUnsaidFailure {
         $isCall = $entry -is "$language.InvokeMemberExpressionAst"
         $list = if ($isCall) { $entry.Expression.Extent.Text } else { $entry.Left.Extent.Text }
         $at = $entry.Extent.StartOffset
+        $entryLoops = @(& $loopsOf $entry)
         $isWritten = @($saidLists | Where-Object {
                 $said = $_
                 $said.List -eq $list -and $at -lt $said.TakenAt -and
-                @($ends | Where-Object { $_ -gt $at -and $_ -lt $said.WrittenAt }).Count -eq 0
+                @($ends | Where-Object {
+                        ($_.Extent.StartOffset -gt $at -and $_.Extent.StartOffset -lt $said.WrittenAt) -or
+                        @(& $loopsOf $_ | Where-Object { $entryLoops -contains $_ }).Count -gt 0
+                    }).Count -eq 0
             }).Count -gt 0
         if ($isWritten -and -not (& $isInOwnBlock $entry)) { continue }
 
