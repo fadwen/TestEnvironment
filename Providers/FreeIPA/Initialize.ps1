@@ -48,6 +48,7 @@ $script:FreeIPARepairStep = @{
         'Hostgroup managers' = 'Hostgroups'
         'Hosts' = 'Hosts'
         'Hostgroup memberships' = 'Hosts'
+        'Host managers' = 'Hosts'
     }
     Always = @()
     # The parameters for passwords that a repair passes on to the seed, because a step it can run uses

@@ -9,9 +9,9 @@ function Test-FreeIPAEnvironment {
         module owns should be there that the data does not describe, every user's display name
         should match the data by codepoint, every user should have the manager the data names, every
         group a user row lists and every host group a host row lists should hold its member, every
-        group and host group should be nested in the parents its row names, and every group and host
+        group and host group should be nested in the parents its row names, every group and host
         group should have the member managers its row names, the users and groups who may change its
-        members.
+        members, and every host whose row names another host as its manager should be managed by it.
 
         The managers of active, disabled and staged users are judged. Those of preserved users are
         not: a preserved entry is an audit trail that the seed never writes to again.
@@ -29,7 +29,7 @@ function Test-FreeIPAEnvironment {
         with a warning that gives the reason, and takes no part in the verdict.
     .PARAMETER SkipMembership
         Do not compare group and hostgroup memberships, nor the nesting and the member managers of
-        either
+        either, nor which host manages a host
     .PARAMETER Quiet
         Return the result without writing to the console
     .INPUTS
@@ -132,8 +132,8 @@ function Test-FreeIPAEnvironment {
     $checks.Add((New-TestEnvironmentCheck -Name 'User managers' @pairs))
 
     # --- Groups, host groups and hosts -----------------------------------------------------
-    # The realm leaves the parents and the member managers of a group and the host groups of a host out of a
-    # listing unless every attribute is asked for. Only the checks under Memberships read those.
+    # The realm leaves the parents and the member managers of a group, and the host groups and the managers of a
+    # host, out of a listing unless every attribute is asked for. Only the checks under Memberships read those.
     $linkArgs = @{ Detail = -not $SkipMembership; Connection = $connection }
     $groupRows = & $read 'FreeIPAGroups.csv'
     $groups = @(Get-FreeIPASeededObject -Type Groups @linkArgs)
@@ -254,6 +254,22 @@ function Test-FreeIPAEnvironment {
             MissingOnly = $true
         }
         $checks.Add((New-TestEnvironmentCheck -Name 'Hostgroup managers' @pairs))
+
+        # A host always manages itself as well, which the data does not say, so that is left out.
+        $pairs = @{
+            Expected = @($hostRows | Where-Object { $_.ManagedBy } |
+                    ForEach-Object { '{0} <- {1}' -f (& $hostOf $_.Name), (& $hostOf $_.ManagedBy) })
+            Found = @(foreach ($seededHost in $hosts) {
+                    $property = $seededHost.PSObject.Properties['managedby_host']
+                    $fqdn = [string](& $first $seededHost.fqdn)
+                    foreach ($manager in @(if ($null -ne $property) { $property.Value })) {
+                        if ([string]$manager -ne $fqdn) { '{0} <- {1}' -f $fqdn, [string]$manager }
+                    }
+                })
+            IgnoreCase = $true
+            MissingOnly = $true
+        }
+        $checks.Add((New-TestEnvironmentCheck -Name 'Host managers' @pairs))
     }
 
     # --- Everything else, counted ----------------------------------------------------------

@@ -99,9 +99,13 @@ Describe 'Test-FreeIPAEnvironment' -Tag 'Unit', 'Public' {
                 Hostgroups = [System.Collections.Generic.List[object]]@($hostgroupRows | ForEach-Object {
                         & $group $_ 'memberof_hostgroup'
                     })
+                # The realm answers the managers of a host by name, and every host is one of its own.
                 Hosts = @($hostRows | ForEach-Object {
                         [PSCustomObject]@{
                             fqdn = @('zz-test-{0}.zz-test-lab.ipa.example.com' -f $_.Name.ToLowerInvariant())
+                            managedby_host = @($_.Name, $_.ManagedBy | Where-Object { $_ } | ForEach-Object {
+                                    'zz-test-{0}.zz-test-lab.ipa.example.com' -f $_.ToLowerInvariant()
+                                })
                             memberof_hostgroup = @($_.Hostgroups -split ';' | Where-Object { $_ } | ForEach-Object { 'zz-test-{0}' -f $_.ToLowerInvariant() })
                         }
                     })
@@ -154,10 +158,15 @@ Describe 'Test-FreeIPAEnvironment' -Tag 'Unit', 'Public' {
                     $nesting.Expected | Should-BeGreaterThan 0
                 }
 
-                $managed = @{ 'Group manager users' = 2; 'Group manager groups' = 1; 'Hostgroup managers' = 2 }
+                $managed = @{
+                    'Group manager users' = 2; 'Group manager groups' = 1; 'Hostgroup managers' = 2
+                    'Host managers' = 1
+                }
                 foreach ($name in $managed.Keys) {
                     ($result.Checks | Where-Object { $_.Name -eq $name }).Expected | Should-Be $managed[$name]
                 }
+                # That every host manages itself is not counted.
+                ($result.Checks | Where-Object { $_.Name -eq 'Host managers' }).Found | Should-Be 1
 
                 # And managers, which a plain listing of the staged users leaves out.
                 Should-Invoke Get-FreeIPASeededObject -Times 1 -Exactly -ParameterFilter {
@@ -219,6 +228,28 @@ Describe 'Test-FreeIPAEnvironment' -Tag 'Unit', 'Public' {
                 $failed = @($result.Checks | Where-Object { $_.Passed -eq $false })
                 $failed.Name | Should-BeCollection @("$Name nesting")
                 @($failed[0].Missing) | Should-BeCollection @("zz-test-$Lost <- zz-test-$Child")
+                @($failed[0].Unexpected) | Should-BeCollection -Count 0
+            }
+        }
+
+        It 'names a host that <Case>, and forgives another manager' -ForEach @(
+            @{ Case = 'another host no longer manages'; Attribute = $true }
+            @{ Case = 'the realm answers without managers'; Attribute = $false }
+        ) {
+            InModuleScope TestEnvironment -Parameters @{ Attribute = $Attribute } {
+                param($Attribute)
+                Set-StrictMode -Version Latest
+                $domain = 'zz-test-lab.ipa.example.com'
+                $entry = $script:Fixture.Hosts | Where-Object { $_.fqdn[0] -eq "zz-test-db01.$domain" }
+                @($entry.managedby_host) | Should-BeCollection @("zz-test-db01.$domain", "zz-test-web01.$domain")
+                $entry.managedby_host = @("zz-test-db01.$domain", 'somebody-elses.example.com')
+                if (-not $Attribute) { $entry.PSObject.Properties.Remove('managedby_host') }
+
+                $result = Test-FreeIPAEnvironment -Quiet
+
+                $failed = @($result.Checks | Where-Object { $_.Passed -eq $false })
+                $failed.Name | Should-BeCollection @('Host managers')
+                @($failed[0].Missing) | Should-BeCollection @("zz-test-db01.$domain <- zz-test-web01.$domain")
                 @($failed[0].Unexpected) | Should-BeCollection -Count 0
             }
         }
@@ -351,7 +382,7 @@ Describe 'Test-FreeIPAEnvironment' -Tag 'Unit', 'Public' {
         It 'compares no memberships, nesting or managers under -SkipMembership and prints nothing under -Quiet' {
             InModuleScope TestEnvironment {
                 $result = Test-FreeIPAEnvironment -SkipMembership -Quiet
-                @($result.Checks | Where-Object { $_.Name -match 'memberships|nesting|group manager' }) |
+                @($result.Checks | Where-Object { $_.Name -match 'memberships|nesting|(group|host) manager' }) |
                     Should-BeCollection -Count 0
                 # Nor are they read: each kind is listed once, without the attributes that hold them.
                 foreach ($name in 'Groups', 'Hostgroups', 'Hosts') {

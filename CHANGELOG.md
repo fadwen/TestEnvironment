@@ -415,6 +415,10 @@ All notable changes to this module are recorded here. Format follows
 
 ### Fixed
 
+- **`Test-TestEnvironment` checks which host manages a host on FreeIPA.** The seed lets one host be managed by
+  another, so that it may fetch its keytab, and a link that was lost, or that the seed could not write, was
+  not reported. `Repair-TestEnvironment` runs the hosts step for it. (#516)
+
 - **`New-OktaLinkedObject` says that it skipped a malformed link.** An entry of `Links` that is not in the form
   `primary>associated` was only in the `Errors` of the result, which leaves the command with `-PassThru`
   alone. It is a warning now, like a link that names a user who does not exist. The data that ships with the

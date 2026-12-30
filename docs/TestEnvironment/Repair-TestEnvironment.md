@@ -55,7 +55,8 @@ repair that puts the group back applies the policy to it again.
 
 On FreeIPA a deleted user or group is also gone from the member managers of the groups and host groups it
 managed. The repair that puts it back runs the steps that write those, so it manages them again. With
--SkipMembership the host groups stay without it, because the managers are not read.
+-SkipMembership the host groups stay without it, because the managers are not read. A deleted host is gone
+from the hosts it managed as well, and the step that puts it back writes that again with it.
 
 Otherwise a repair on FreeIPA that puts a group or a host group back does not repair what named it. The
 HBAC and sudo rules, netgroups, CA ACLs and the other types that Test-TestEnvironment only counts lose a
