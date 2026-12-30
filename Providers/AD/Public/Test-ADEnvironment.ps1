@@ -34,7 +34,8 @@ function Test-ADEnvironment {
         read is not judged, and a warning gives the reason.
 
         The check of the records or the memberships still fails for what the other reads show to be
-        missing, and is Unread when they show nothing.
+        missing, and is Unread when they show nothing. A zone or a group that the directory answers is not
+        there was read: what belongs in it is missing, and the warning says so.
 
         The accounts, computers, groups and contacts are searched for under the seed OU only. When
         the seed OU is not there, none of them is seeded, and each of those checks reports the whole
@@ -286,9 +287,13 @@ function Test-ADEnvironment {
                     $foundRecords.Add((& $recordText $zoneName $record))
                 }
             } catch {
-                $unreadZones.Add($zoneName)
-                Write-Warning ("Could not read the records of the DNS zone '$zoneName', so they are not " +
-                    "judged: $(Get-TestErrorMessage -ErrorRecord $_)")
+                $warning = @{
+                    What = "the records of the DNS zone '$zoneName'"
+                    Reason = Get-TestErrorMessage -ErrorRecord $_
+                    NotFound = Test-ADTestNotFoundError -ErrorRecord $_
+                }
+                if (-not $warning.NotFound) { $unreadZones.Add($zoneName) }
+                Write-TestPartialReadWarning @warning
             }
         }
         $zoneSet = @{ Expected = @($zone.Forward, $zone.Reverse); Found = $foundZones; IgnoreCase = $true }
@@ -337,9 +342,13 @@ function Test-ADEnvironment {
                     }
                 }
             } catch {
-                $unreadGroups.Add($GroupName)
-                Write-Warning ("Could not read the members of '$GroupName', so they are not judged: " +
-                    (Get-TestErrorMessage -ErrorRecord $_))
+                $warning = @{
+                    What = "the members of '$GroupName'"
+                    Reason = Get-TestErrorMessage -ErrorRecord $_
+                    NotFound = Test-ADTestNotFoundError -ErrorRecord $_
+                }
+                if (-not $warning.NotFound) { $unreadGroups.Add($GroupName) }
+                Write-TestPartialReadWarning @warning
             }
         }
 

@@ -4125,15 +4125,7 @@ Contoso.Files\Get-Content -Path $eleven
         $offending = @(
             foreach ($source in $steps) {
                 # The list is the one that the result takes its Errors from, whatever its name is.
-                $listName = @($source.Ast.FindAll({
-                            param($node) $node -is [System.Management.Automation.Language.HashtableAst]
-                        }, $true) | ForEach-Object { $_.KeyValuePairs } |
-                        Where-Object { $_.Item1.Extent.Text -eq 'Errors' } | ForEach-Object {
-                            $_.Item2.Find({
-                                    param($node)
-                                    $node -is [System.Management.Automation.Language.VariableExpressionAst]
-                                }, $true)
-                        } | ForEach-Object { $_.Extent.Text } | Select-Object -Unique)
+                $listName = @(Get-TestErrorListName -Ast $source.Ast)
                 if ($listName.Count -ne 1) {
                     "$($source.Path) takes its Errors from $($listName.Count) lists"
                     continue
@@ -4162,7 +4154,7 @@ Contoso.Files\Get-Content -Path $eleven
         @{ Provider = 'Okta'; Step = 11 }
     ) {
         # As above. These steps write an error for what was refused, so an entry of their own is accepted
-        # when the error follows it.
+        # when the error follows it, or when the step writes its whole list as errors at its end.
         $steps = @($script:ModuleSource | Where-Object {
                 $_.Path -match "^Providers.$Provider.Public.New-(?!.*(Environment|ServiceApp)\.ps1$)" })
         $steps | Should-BeCollection -Count $Step
@@ -4208,8 +4200,51 @@ Contoso.Files\Get-Content -Path $eleven
             Source = '$r.Errors.Add($m); $e = $r.Errors.ToArray(); foreach ($i in $e) { Write-Verbose $i }'
             Refused = $true
         }
+        # The list was taken before the entry was in it.
+        @{
+            Source = '$e = $r.Errors.ToArray(); $r.Errors.Add($m); foreach ($i in $e) { Write-Error $i }'
+            Refused = $true
+        }
+        @{
+            Source = '$r.Errors.Add($m); $e = $r.Errors.ToArray(); $e = @(); foreach ($i in $e) { Write-Error $i }'
+            Refused = $true
+        }
+        # Nothing gets as far as the loop.
+        @{
+            Source = '$r.Errors.Add($m); if ($a) { return }; SAY ALL'
+            Refused = $true
+        }
+        @{
+            Source = '$r.Errors.Add($m); try { a } catch { throw }; SAY ALL'
+            Refused = $true
+        }
+        @{
+            Source = '$r.Errors.Add($m); $PSCmdlet.ThrowTerminatingError($x); SAY ALL'
+            Refused = $true
+        }
+        @{
+            Source = 'if ($a) { return }; $r.Errors.Add($m); $b = { return 1 }; SAY ALL'
+            Refused = $false
+        }
+        # The block runs where it is called, which can be after the loop.
+        @{
+            Source = '$k = { $r.Errors.Add($m) }; SAY ALL; & $k'
+            Refused = $true
+        }
+        # A list of the step's own, whatever its name is, and another name for the same list.
+        @{ Source = '$errors.Add($m); @{ Errors = $errors }'; Refused = $true }
+        @{ Source = '$kept.Add($m); @{ Errors = $kept.ToArray() }'; Refused = $true }
+        @{ Source = '$kept += $m; @{ Errors = $kept }'; Refused = $true }
+        @{ Source = '$list = $r.Errors; $list.Add($m)'; Refused = $true }
+        @{ Source = '$errors.Add($m); Write-Error $m; @{ Errors = $errors }'; Refused = $false }
+        @{
+            Source = '$k.Add($m); $e = $k.ToArray(); foreach ($i in $e) { Write-Error $i }; @{ Errors = $k }'
+            Refused = $false
+        }
+        @{ Source = '$other.Add($m); @{ Errors = $errors }'; Refused = $false }
     ) {
-        $ast = [System.Management.Automation.Language.Parser]::ParseInput($Source, [ref]$null, [ref]$null)
+        $text = $Source.Replace('SAY ALL', '$e = $r.Errors.ToArray(); foreach ($i in $e) { Write-Error $i }')
+        $ast = [System.Management.Automation.Language.Parser]::ParseInput($text, [ref]$null, [ref]$null)
 
         @(Get-TestUnsaidFailure -Ast $ast) | Should-BeCollection -Count ([int]$Refused)
     }

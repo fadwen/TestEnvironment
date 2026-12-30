@@ -19,8 +19,9 @@ function Test-PingOneEnvironment {
         judged on what is missing only: a dynamic group's filter and a nested group add members
         the data never lists, and that is not a fault. The nesting is read one nested group at a time.
         When one of those reads fails a warning gives the reason, and what the data puts there is not
-        called missing. The check then fails for what the other reads show to be missing, and is of the
-        kind Unread, with no part in the verdict, when they show nothing.
+        called missing, unless PingOne answers that the user or the group is not there. The check then
+        fails for what the other reads show to be missing, and is of the kind Unread, with no part in the
+        verdict, when they show nothing.
     .PARAMETER SkipMembership
         Do not read group memberships, which costs one call per seeded user that has any, or the nesting
         of the groups
@@ -170,9 +171,13 @@ function Test-PingOneEnvironment {
                     if ($groupName) { $foundPairs.Add(('{0} <- {1}' -f $groupName, [string]$user.username)) }
                 }
             } catch {
-                $unknownPairs.AddRange([string[]]@($userPairs))
-                Write-Warning ("Could not read the groups of '$username', so they are not judged: " +
-                    (Get-TestErrorMessage -ErrorRecord $_))
+                $warning = @{
+                    What = "the groups of '$username'"
+                    Reason = Get-TestErrorMessage -ErrorRecord $_
+                    NotFound = $_.Exception.Message -match 'HTTP 404'
+                }
+                if (-not $warning.NotFound) { $unknownPairs.AddRange([string[]]@($userPairs)) }
+                Write-TestPartialReadWarning @warning
             }
         }
         $pairs = @{ Expected = $expectedPairs; Found = $foundPairs; Unknown = $unknownPairs; IgnoreCase = $true }
@@ -196,9 +201,13 @@ function Test-PingOneEnvironment {
                     if ($parentName) { $foundPairs.Add(('{0} <- {1}' -f $parentName, $childName)) }
                 }
             } catch {
-                $unknownPairs.Add($pair)
-                Write-Warning ("Could not read the parents of group '$childName', so its nesting is not " +
-                    "judged: $(Get-TestErrorMessage -ErrorRecord $_)")
+                $warning = @{
+                    What = "the parents of group '$childName'"
+                    Reason = Get-TestErrorMessage -ErrorRecord $_
+                    NotFound = $_.Exception.Message -match 'HTTP 404'
+                }
+                if (-not $warning.NotFound) { $unknownPairs.Add($pair) }
+                Write-TestPartialReadWarning @warning
             }
         }
         $pairs = @{ Expected = $expectedPairs; Found = $foundPairs; Unknown = $unknownPairs }

@@ -428,13 +428,19 @@ All notable changes to this module are recorded here. Format follows
   `Repair-TestEnvironment` has that result in `SeedResult`. A step itself still ends at the first object that
   it cannot create under `Stop`. An error now starts with the name that `-Skip` takes, `Step Users:`, and no
   longer with the title of the step. Under `Continue` it comes after the result and no longer after the step,
-  and a warning says at once when a step ended. (#80)
+  and a warning says at once when a step ended. `Operations.<Step>.Results` of a step that ended without a
+  result holds that same text, `Step Hostgroups failed: <the error>`, where it held the bare error. On Okta,
+  a failed step under `-PassThru` no longer brings the warning that the generated password was not kept,
+  because the result that holds it is written first. A variable assigned from the call does not receive that
+  result under Stop: use `-OutVariable` or `-ExportPasswordFile`. (#80)
 
 - **`Test-TestEnvironment` on Active Directory, Entra and Okta no longer calls missing what it could not
   read.** One group whose members could not be read put every one of them in `Missing`, and
   `Repair-TestEnvironment` then ran a step for something that may have been in order. The same held for the
   records of a DNS zone. They are left out now: the check fails for what the other reads show to be missing,
-  and is Unread when they show nothing. (#514)
+  and is Unread when they show nothing. What belongs in a group or a zone that the directory answers is not
+  there still counts as missing, so `-Wait` reads it again. PingOne makes the same difference now, for the
+  groups of a person and the parents of a group. (#514)
 
 - **`Test-TestEnvironment` checks which host manages a host on FreeIPA.** The seed lets one host be managed by
   another, so that it may fetch its keytab, and a link that was lost, or that the seed could not write, was
@@ -972,11 +978,10 @@ All notable changes to this module are recorded here. Format follows
 - **`Repair-TestEnvironment` keeps the seed's result when a step fails under `-ErrorAction Stop`.** The
   first error of the seed ended the command: the passwords of the service accounts an AD repair had
   just created were lost, the second verification did not run, and no result was written. The
-  verification now runs, the result is written, and the error follows. `SeedResult` holds the seed's
-  result on Active Directory and Entra; on Authentik, FreeIPA and Okta a step that fails under Stop
-  still ends the seed before it has one. A seed or a second verification that ends on an error no
-  longer ends the repair unless the caller asks for Stop: the error is non-terminating and comes
-  after the result, so a script without a `try` goes on. (#321)
+  verification now runs, the result is written with the seed's own in `SeedResult`, and the error
+  follows. A seed or a second verification that ends on an error no longer ends the repair unless the
+  caller asks for Stop: the error is non-terminating and comes after the result, so a script without a
+  `try` goes on. (#321)
 
 - **`Get-ADTestPasswordFromVault -ServiceAccountName` returns the password that was stored last.** It
   chose by the secret's name, and the names got a prefix, so a password from before that was chosen

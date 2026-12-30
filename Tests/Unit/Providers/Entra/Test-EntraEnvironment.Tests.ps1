@@ -32,7 +32,7 @@ AfterAll {
     InModuleScope TestEnvironment {
         Remove-Variable -Scope Script -ErrorAction SilentlyContinue -Name @(
             'Asked', 'AskedOfUsers', 'CoreNames', 'ExpectedPairs', 'ExtensionNames', 'Fixture', 'GuestRows',
-            'GuestOnlyRows', 'ManagerOf', 'MembersByGroupId', 'OtherGroup', 'RefusedGroup',
+            'GuestOnlyRows', 'ManagerOf', 'MembersByGroupId', 'OtherGroup', 'Reads', 'RefusedGroup',
             'StaticGroups', 'UserRows'
         )
     }
@@ -573,6 +573,50 @@ Describe 'Test-EntraEnvironment' -Tag 'Unit', 'Public' {
                 @($check.Missing) | Should-BeCollection @("$script:OtherGroup <- $($user.userPrincipalName)")
                 $check = $result.Checks | Where-Object { $_.Name -eq 'Guest memberships' }
                 @($check.Missing) | Should-BeCollection @("$script:OtherGroup <- $($guest.userPrincipalName)")
+            }
+        }
+
+        It 'counts the members of a group that Entra does not find as missing, and -Wait reads them again' {
+            InModuleScope TestEnvironment {
+                $group = $script:Fixture.Groups | Where-Object { $_.id -eq 'g-dept-engineering' }
+                $script:RefusedGroup = $group.displayName
+                $script:Reads = 0
+                Mock Start-Sleep { }
+                Mock Invoke-EntraBatch {
+                    $script:Reads++
+                    foreach ($item in @($Request)) {
+                        # The copy of the directory that answers the first read does not have the group yet.
+                        $isGone = $script:Reads -eq 1 -and $item.Reference -eq $script:RefusedGroup
+                        $null = $item.Url -match '^/groups/(.+?)/members'
+                        [PSCustomObject]@{
+                            Reference = $item.Reference; Success = -not $isGone; Error = 'Resource not found'
+                            Status = if ($isGone) { 404 } else { 200 }
+                            Body = [PSCustomObject]@{ value = $script:MembersByGroupId[$matches[1]].ToArray() }
+                        }
+                    }
+                }
+                $quiet = @{ WarningVariable = 'warnings'; WarningAction = 'SilentlyContinue' }
+
+                $result = Test-EntraEnvironment -Quiet @quiet
+
+                $failed = @($result.Checks | Where-Object { $_.Passed -eq $false })
+                $failed.Name | Should-BeCollection @('Group memberships', 'Guest memberships')
+                $start = "$script:RefusedGroup <- "
+                $failed.Missing | Should-All { $_.StartsWith($start, [StringComparison]::Ordinal) }
+                @($warnings) | Should-BeCollection -Count 1
+                "$($warnings[0])" | Should-BeLikeString '*was not found*counts as missing: Resource not found'
+
+                $script:Reads = 0
+                $script:ActiveProvider = 'Entra'
+                try {
+                    $waited = Test-TestEnvironment -Wait -Quiet @quiet
+                } finally {
+                    $script:ActiveProvider = $null
+                }
+
+                $waited.Passed | Should-BeTrue
+                $script:Reads | Should-Be 2
+                @($waited.Checks | Where-Object { $_.Kind -eq 'Unread' }) | Should-BeCollection -Count 0
             }
         }
 
