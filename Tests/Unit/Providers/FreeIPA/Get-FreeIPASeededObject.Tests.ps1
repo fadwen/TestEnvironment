@@ -247,6 +247,7 @@ Describe 'Get-FreeIPASeededObject' -Tag 'Unit', 'Private', 'Safety' {
         ) {
             InModuleScope TestEnvironment -Parameters @{ Type = $Type; Command = $Command } {
                 param($Type, $Command)
+                $expectedMethod = $Command
                 Mock Invoke-FreeIPARequest {
                     [PSCustomObject]@{ cn = @('zz-test-ours'); description = @('x [ZZ-TEST-seed]') }
                     [PSCustomObject]@{ cn = @('zz-test-unmarked'); description = @('x') }
@@ -257,7 +258,9 @@ Describe 'Get-FreeIPASeededObject' -Tag 'Unit', 'Private', 'Safety' {
                 $found = @(Get-FreeIPASeededObject -Type $Type -Connection $script:TestConnection)
 
                 $found.cn | Should-BeCollection @('zz-test-ours')
-                Should-Invoke Invoke-FreeIPARequest -Times 1 -Exactly -ExclusiveFilter { $Method -eq $Command }
+                Should-Invoke Invoke-FreeIPARequest -Times 1 -Exactly -ExclusiveFilter {
+                    $Method -eq $expectedMethod
+                }
             }
         }
 
@@ -270,6 +273,7 @@ Describe 'Get-FreeIPASeededObject' -Tag 'Unit', 'Private', 'Safety' {
         ) {
             InModuleScope TestEnvironment -Parameters @{ Type = $Type; Command = $Command } {
                 param($Type, $Command)
+                $expectedMethod = $Command
                 Mock Invoke-FreeIPARequest {
                     [PSCustomObject]@{ cn = @('zz-test-ours') }
                     [PSCustomObject]@{ cn = @('not-zz-test-ours') }
@@ -278,7 +282,9 @@ Describe 'Get-FreeIPASeededObject' -Tag 'Unit', 'Private', 'Safety' {
                 $found = @(Get-FreeIPASeededObject -Type $Type -Connection $script:TestConnection)
 
                 $found.cn | Should-BeCollection @('zz-test-ours')
-                Should-Invoke Invoke-FreeIPARequest -Times 1 -Exactly -ExclusiveFilter { $Method -eq $Command }
+                Should-Invoke Invoke-FreeIPARequest -Times 1 -Exactly -ExclusiveFilter {
+                    $Method -eq $expectedMethod
+                }
             }
         }
 

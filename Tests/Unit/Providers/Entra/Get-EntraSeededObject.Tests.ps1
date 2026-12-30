@@ -423,13 +423,14 @@ Describe 'Get-EntraSeededObject' -Tag 'Unit', 'Safety' {
             ) {
                 InModuleScope TestEnvironment -Parameters @{ Type = $Type; Unit = $Unit } {
                     param($Type, $Unit)
+                    $memberPath = "/directory/administrativeUnits/$Unit/members/*"
                     $null = Get-EntraSeededObject -Type $Type -Connection $script:TestConnection
 
                     Should-Invoke Invoke-EntraRequest -Times 1 -Exactly -ParameterFilter {
                         $Path -like '*/members/*'
                     }
                     Should-Invoke Invoke-EntraRequest -Times 1 -Exactly -ParameterFilter {
-                        $Path -like "/directory/administrativeUnits/$Unit/members/*"
+                        $Path -like $memberPath
                     }
                 }
             }
@@ -462,11 +463,12 @@ Describe 'Get-EntraSeededObject' -Tag 'Unit', 'Safety' {
             ) {
                 InModuleScope TestEnvironment -Parameters @{ Type = $Type; Collection = $Collection } {
                     param($Type, $Collection)
+                    $listPath = $Collection
                     $null = Get-EntraSeededObject -Type $Type -Connection $script:TestConnection
 
-                    Should-Invoke Invoke-EntraRequest -Times 1 -Exactly -ParameterFilter { $Path -eq $Collection }
+                    Should-Invoke Invoke-EntraRequest -Times 1 -Exactly -ParameterFilter { $Path -eq $listPath }
                     Should-Invoke Invoke-EntraRequest -Times 1 -Exactly -ParameterFilter {
-                        $Path -eq $Collection -and $Query['$filter'] -eq "startswith(displayName,'ENTRALAB-')"
+                        $Path -eq $listPath -and $Query['$filter'] -eq "startswith(displayName,'ENTRALAB-')"
                     }
                 }
             }
