@@ -73,7 +73,8 @@ function New-FreeIPAHost {
             Set-Variable -Name zoneReady -Scope 1 -Value $script:__zoneReady
             Remove-Variable -Name __zoneReady -Scope Script
             if (-not $zoneReady) {
-                # A warning alone, because a seed without its zone is one that skipped DNS.
+                # A warning alone: a seed can skip DNS, and when the zone was refused, the step that
+                # makes the zones has that in its Errors.
                 Write-Warning ("DNS zone $($zone.Forward) is not there, so the hosts are created without " +
                     'addresses.')
             }

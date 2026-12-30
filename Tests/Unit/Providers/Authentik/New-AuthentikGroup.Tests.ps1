@@ -129,6 +129,39 @@ Describe 'New-AuthentikGroup' -Tag 'Unit', 'Public' {
             }
         }
 
+        It 'names no missing parent for a group that was refused' {
+            InModuleScope TestEnvironment {
+                Mock Invoke-AuthentikRequest { throw 'HTTP 403' }
+
+                $createArgs = @{ GroupName = 'testprintoperators'; PassThru = $true; Confirm = $false }
+                $output = @(New-AuthentikGroup @createArgs -ErrorAction Continue 2>&1)
+                $refusals = @($output | Where-Object { $_ -is [System.Management.Automation.ErrorRecord] })
+                $r = $output | Where-Object { $_ -isnot [System.Management.Automation.ErrorRecord] }
+
+                $refusals | Should-BeCollection -Count 1
+                $r.CreatedGroups | Should-Be 0
+                $r.Errors | Should-BeCollection -Count 1
+                $r.Errors[0] | Should-BeLikeString "Failed to create group '*': HTTP 403"
+            }
+        }
+
+        It 'says of a group that exists that it was left without its parent' {
+            InModuleScope TestEnvironment {
+                Mock Get-AuthentikSeededObject {
+                    [PSCustomObject]@{
+                        pk = 'pk-existing'; attributes = [PSCustomObject]@{ labKey = 'testserveroperators' }
+                    }
+                }
+
+                $updateArgs = @{ GroupName = 'testserveroperators'; PassThru = $true; Confirm = $false }
+                $r = New-AuthentikGroup @updateArgs -WarningAction SilentlyContinue
+
+                $r.UpdatedGroups | Should-Be 1
+                $r.Errors | Should-BeCollection -Count 1
+                $r.Errors[0] | Should-BeLikeString "*'testdomainadmins', which does not exist. Left without it."
+            }
+        }
+
         It 'never makes a superuser group' -Tag 'Safety' {
             InModuleScope TestEnvironment {
                 $null = New-AuthentikGroup -Confirm:$false

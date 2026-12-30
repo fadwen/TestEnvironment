@@ -122,7 +122,7 @@ Describe 'New-FreeIPAHost' -Tag 'Unit', 'Public', 'Safety' {
                 $r.CreatedHosts | Should-Be 2
                 @($script:Calls | Where-Object { $_.Method -eq 'host_add' -and $_.Options.ContainsKey('ip_address') }).Count | Should-Be 0
                 @($warnings | Where-Object { $_ -like '*without addresses*' }).Count | Should-Be 1
-                # A seed that skipped DNS is not one that failed.
+                # A seed can skip DNS, and a zone that was refused is in the Errors of the DNS step.
                 $r.Errors | Should-BeCollection -Count 0
             }
         }
