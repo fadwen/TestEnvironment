@@ -216,7 +216,7 @@ Describe 'The steps that fill groups' -Tag 'Unit', 'Public' {
             }
             @{
                 Step = 'New-FreeIPAHostgroup'
-                Arguments = @{ HostgroupName = 'web-servers' }
+                Arguments = @{ HostgroupName = 'all-servers', 'web-servers' }
                 Method = 'hostgroup_add_member_manager'
                 Count = 'ManagersApplied'
                 Refused = 'Could not add a member manager to host group ''zz-test-*'': '
