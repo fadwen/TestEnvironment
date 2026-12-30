@@ -6,9 +6,9 @@
     our prefix but without the marker is not ours; a user without the tag is not ours
     whatever it is called; the service account is ours but is the credential in use. Each is
     pinned, along with the server-side filters that keep a three-hundred-user realm from
-    being read in full to find ten. The realm filters by the same evidence, and the second context
-    has it answer with more than it was asked for: each object there breaks one rule and no other,
-    so a rule that is taken out has a test that fails.
+    being read in full to find ten. The realm filters by the same evidence, and the cases that
+    begin with 'claims' have it answer with more than it was asked for: each object they refuse
+    breaks one rule and no other, so a rule that is taken out has a test that fails.
 #>
 
 BeforeAll {
@@ -304,7 +304,7 @@ Describe 'Get-FreeIPASeededObject' -Tag 'Unit', 'Private', 'Safety' {
             }
         }
 
-        It 'claims a host only with the tag, whatever its name' {
+        It 'claims a host only with the prefix at the start of the name and the tag' {
             InModuleScope TestEnvironment {
                 Mock Invoke-FreeIPARequest {
                     [PSCustomObject]@{ fqdn = @('zz-test-ours.example.com'); userclass = @('ZZ-TEST-seed') }
@@ -315,6 +315,28 @@ Describe 'Get-FreeIPASeededObject' -Tag 'Unit', 'Private', 'Safety' {
                 $found = @(Get-FreeIPASeededObject -Type Hosts -Connection $script:TestConnection)
 
                 $found.fqdn | Should-BeCollection @('zz-test-ours.example.com')
+            }
+        }
+
+        It 'reads the name of a service before its aliases, and an alias where it has no name' {
+            # An administrator can give a service of their own an alias on a seeded host.
+            InModuleScope TestEnvironment {
+                Mock Invoke-FreeIPARequest {
+                    if ($Method -eq 'host_find') {
+                        [PSCustomObject]@{ fqdn = @('zz-test-web01.example.com'); userclass = @('ZZ-TEST-seed') }
+                    } elseif ($Method -eq 'service_find') {
+                        $alias = @('HTTP/zz-test-web01.example.com@EXAMPLE.COM')
+                        [PSCustomObject]@{
+                            id = 'foreign'; krbcanonicalname = @('HTTP/real.example.com@EXAMPLE.COM')
+                            krbprincipalname = $alias
+                        }
+                        [PSCustomObject]@{ id = 'ours'; krbprincipalname = $alias }
+                    }
+                }
+
+                $found = @(Get-FreeIPASeededObject -Type Services -Connection $script:TestConnection)
+
+                $found.id | Should-BeCollection @('ours')
             }
         }
 

@@ -34,6 +34,14 @@ Describe 'Test-OktaSeededLinkedObject' -Tag 'Unit', 'Private', 'Safety' {
                 Primary = 'zztestLabMentor'; PrimaryText = 'Mentor [ZZ-TEST-seed]'
                 Associated = 'zztestLabMentee'; AssociatedText = 'Mentee'
             }
+            @{ Case = 'has the marker in the middle of a description'; Expected = $false
+                Primary = 'zztestLabMentor'; PrimaryText = 'Mentor [ZZ-TEST-seed]'
+                Associated = 'zztestLabMentee'; AssociatedText = 'Mentee [ZZ-TEST-seed], as in the lab'
+            }
+            @{ Case = 'has the prefix further on in a name'; Expected = $false
+                Primary = 'notzztestLabMentor'; PrimaryText = 'Mentor [ZZ-TEST-seed]'
+                Associated = 'zztestLabMentee'; AssociatedText = 'Mentee [ZZ-TEST-seed]'
+            }
             @{ Case = 'has an unprefixed associated half'; Expected = $false
                 Primary = 'zztestLabMentor'; PrimaryText = 'Mentor [ZZ-TEST-seed]'
                 Associated = 'mentee'; AssociatedText = 'Mentee [ZZ-TEST-seed]'
