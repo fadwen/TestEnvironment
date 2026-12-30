@@ -391,6 +391,8 @@ Describe 'Get-EntraSeededObject' -Tag 'Unit', 'Safety' {
                         & $person 'real' 'someone@contoso.onmicrosoft.com' $null
                         & $person 'real guest' 'lee_example.com#EXT#@tenant.onmicrosoft.com' $null
                         & $person 'other seed' 'pat@contoso.onmicrosoft.com' 'CONTOSO-seed'
+                        & $person 'prefix further on' 'not-ENTRALAB-ada@contoso.onmicrosoft.com' $null
+                        & $person 'domain further on' 'ENTRALAB-ada@contoso.onmicrosoft.com.evil.test' $null
                     )
 
                     $result = @(Get-EntraSeededObject -Type Users -Connection $script:TestConnection)

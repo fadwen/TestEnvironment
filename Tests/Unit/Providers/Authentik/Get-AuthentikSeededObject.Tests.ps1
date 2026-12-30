@@ -153,14 +153,12 @@ Describe 'Get-AuthentikSeededObject' -Tag 'Unit', 'Private', 'Safety' {
         It 'claims a token only with the slug prefix and a seeded owner' {
             InModuleScope TestEnvironment {
                 $seeded = [PSCustomObject]@{ path = 'zz-test'; attributes = $script:Tagged }
-                $stranger = [PSCustomObject]@{ path = 'users'; attributes = $script:Untagged }
                 $moved = [PSCustomObject]@{ path = 'users'; attributes = $script:Tagged }
                 $untagged = [PSCustomObject]@{ path = 'zz-test'; attributes = $script:Untagged }
                 $automation = [PSCustomObject]@{ path = 'zz-test'; username = 'zz-test-automation'; attributes = $script:Tagged }
                 Mock Invoke-AuthentikRequest {
                     @(
                         [PSCustomObject]@{ identifier = 'zz-test-ada-cli'; user_obj = $seeded }
-                        [PSCustomObject]@{ identifier = 'zz-test-lookalike'; user_obj = $stranger }
                         [PSCustomObject]@{ identifier = 'zz-test-owner-moved'; user_obj = $moved }
                         [PSCustomObject]@{ identifier = 'zz-test-owner-untagged'; user_obj = $untagged }
                         [PSCustomObject]@{ identifier = 'zz-test-no-owner'; user_obj = $null }

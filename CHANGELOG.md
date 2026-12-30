@@ -454,12 +454,16 @@ All notable changes to this module are recorded here. Format follows
 - **`Test-TestEnvironment` on Entra no longer counts an object that was deleted.** Entra goes on listing one, a user
   sometimes for minutes, so a verification in that time passed for people who were gone, and
   `Repair-TestEnvironment` had nothing to repair. The listed objects are now checked as the seed checks them, and
-  `Get-TestEnvironmentReport` and `Compare-TestEnvironment` do the same. (#528)
+  `Get-TestEnvironmentReport` and `Compare-TestEnvironment` do the same. A membership counts only when its member
+  is one of the objects that were found: the members of a group can still name a deleted user whose login a new
+  one has. (#528)
 
-- **The teardown of Entra says that `-PurgeRecycleBin` leaves the administrative units in the recycle bin.** The
-  switch promised to remove the deleted objects permanently. Graph cannot do that for an administrative unit, so
-  the four of a seed stay there for thirty days. They keep no name reserved. The question before the teardown, the
-  help and the README now name what is purged and what is not. (#520)
+- **`-PurgeRecycleBin` purges the service principals of Entra too, and the teardown says what stays.** The switch
+  left the service principals of the seeded applications in the recycle bin for thirty days. Graph cannot purge an
+  administrative unit, so the four of a seed do stay there, and named locations and Conditional Access policies
+  stay in the recycle bin that Entra has for them. None of these keeps a name reserved. The question before the
+  teardown, the help and the README called the last two not soft-deleted, and now name what is purged and what is
+  not. (#520)
 
 - **A FreeIPA host that was deleted without its DNS records can be put back.** `ipa host-del` leaves the records
   unless it is given `--updatedns`, and FreeIPA refuses a new host while a record holds its address. The hosts
@@ -469,7 +473,13 @@ All notable changes to this module are recorded here. Format follows
 
 - **The hosts step on FreeIPA writes no address into a zone that is not the seed's.** A zone of the seed's name
   with another contact was refused by the DNS step and left alone, and the hosts step then wrote its records into
-  it. The hosts are created without addresses there, with a warning. (#519)
+  it. The hosts are created without addresses there, with a warning. When the reverse zone is the one that is
+  somebody else's or is missing, the hosts keep their addresses and get no reverse record. FreeIPA would have
+  written it into any zone of the realm that covers the address. (#519)
+
+- **The report and the teardown work on a FreeIPA realm that was installed without DNS.** Such a realm refuses the
+  search for zones. The report ended with that error, the teardown counted it as a failure of its own, and
+  `Test-TestEnvironment` could not count the zones. The answer now means that there are no zones. (#538)
 
 - **The FreeIPA and Authentik seeds report a parent or a manager that is not there as a failure.** A group or
   host group whose parent does not exist was created without it, and a host whose managing host does not exist

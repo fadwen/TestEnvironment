@@ -167,10 +167,9 @@ connect needs no path. Without either, the operating system's trust store decide
   does. An external group that can hold only trusted-domain SIDs, wrapped in the POSIX group a
   trust would grant a GID through. A user with no private group whose primary GID is a shared
   group. A user with a shell and a home that are not the defaults, and two public keys.
-- **Records that are not machines.** Every seeded host is added with force, so the realm's DNS is
-  never consulted or written, and none ever enrols. An inventory has to tell a machine from a
-  record, and `has_keytab` is how; one record has no description, no operating system, no group
-  and no rule.
+- **Records that are not machines.** Every seeded host is added with force, so FreeIPA does not look
+  its name up, and none ever enrols. An inventory has to tell a machine from a record, and
+  `has_keytab` is how; one record has no description, no operating system, no group and no rule.
 
 ### Two tiers
 
@@ -230,7 +229,7 @@ names are allowed and refuse every other reference to a stock object, because a 
 - **Subordinate ID ranges.** FreeIPA can generate one per user, and by design it can never
   delete one. Seeding them would leave the realm changed after teardown.
 - **Vaults.** They need a KRA, which a realm may not have installed.
-- **DNS records.** A host is added with `--force` so the realm's DNS is never written to.
+- **Records in the realm's own zone.** The hosts and their records live in the two zones of the seed.
 - **Trust members.** The external group exists, and holds nothing, because its members are SIDs
   from a trusted domain the lab does not have.
 - **Enrolment.** No seeded host ever has a keytab. The seed makes records, not machines.
