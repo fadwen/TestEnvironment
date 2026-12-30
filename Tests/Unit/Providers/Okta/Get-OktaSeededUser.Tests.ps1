@@ -64,7 +64,7 @@ Describe 'Get-OktaSeededUser' -Tag 'Unit', 'Private', 'Destructive', 'Safety' {
                     }
                     # The nastiest one: the seed domain appears as a substring of another.
                     [PSCustomObject]@{ id = 'u6'; status = 'ACTIVE'; profile = [PSCustomObject]@{
-                            login = 'trap@notoktalab.example.com.evil.test'
+                            login = 'trap@oktalab.example.com.evil.test'
                         }
                     }
                     # A domain that ends with the seed domain and is another one.
@@ -117,7 +117,7 @@ Describe 'Get-OktaSeededUser' -Tag 'Unit', 'Private', 'Destructive', 'Safety' {
         }
 
         It 'matches the domain as a suffix rather than as a substring' {
-            # notoktalab.example.com.evil.test contains the seed domain. A -like or -match check
+            # oktalab.example.com.evil.test contains the seed domain. A -like or -match check
             # would delete it.
             InModuleScope TestEnvironment {
                 $found = Get-OktaSeededUser -Prefix 'OKTALAB' -EmailDomain 'oktalab.example.com'
