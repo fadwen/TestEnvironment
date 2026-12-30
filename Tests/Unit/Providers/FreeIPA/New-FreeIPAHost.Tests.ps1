@@ -5,8 +5,8 @@
     otherwise are pinned: the add is forced, so its name is not looked up, and nothing here ever
     touches a keytab. Its address goes into the zones of the seed alone, and only what is not
     there yet. Beyond that: the fully qualified name under the realm's domain, the tag and the
-    class in userclass, the list attributes sent as lists, membership one call per host group after every host exists, and the managed-by
-    relationship applied only once both hosts exist.
+    class in userclass, the list attributes sent as lists, membership one call per host group
+    after every host exists, and the managed-by relationship applied only once both hosts exist.
 #>
 
 BeforeAll {
