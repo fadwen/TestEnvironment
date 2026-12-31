@@ -4314,25 +4314,28 @@ Contoso.Files\Get-Content -Path $eleven
                 'New-ADTestServiceAccount.ps1'
             )
         }
-        # A secret that can no longer be read, and grants that OneLogin accepted and has not shown yet. Both
-        # are in a property of the result.
-        @{ Provider = 'OneLogin'; Step = 12; Alone = @('New-OneLoginApp.ps1', 'New-OneLoginUser.ps1') }
+        # A secret that can no longer be read, the users whose manager was not selected, and grants that
+        # OneLogin accepted and has not shown yet. Each is in a property of the result.
+        @{ Provider = 'OneLogin'; Step = 12; Alone = @('New-OneLoginApp.ps1') + @('New-OneLoginUser.ps1') * 2 }
         @{ Provider = 'PingOne'; Step = 6; Alone = @() }
         # A step of Entra has no Errors and reports through its error records. Alone are the devices that Graph
-        # lets nobody create, an eligibility without the licence for it, and of the extensions: an application
-        # that cannot be read yet, a listing that could not confirm them, and one the caller declined.
+        # lets nobody create, an eligibility without the licence for it, a tenant without a free licence, and
+        # of the extensions: an application that cannot be read yet, a listing that could not confirm them, and
+        # one the caller declined.
         @{
-            Provider = 'Entra'; Step = 12
+            Provider = 'Entra'; Step = 14
             Alone = @(
                 'New-EntraDevice.ps1'
                 @('New-EntraDirectoryExtension.ps1') * 3
                 'New-EntraRoleEligibility.ps1'
+                'Set-EntraLicense.ps1'
             )
         }
     ) {
         # A caller that reads the result sees no warning, and Invoke-TestSeedStep judges a step by its Errors.
         $steps = @($script:ModuleSource | Where-Object {
-                $_.Path -match "^Providers.$Provider.Public.New-(?!.*(Environment|ServiceApp)\.ps1$)" })
+                $_.Path -match "^Providers.$Provider.Public.(New|Set|Update)-" -and
+                $_.Path -notmatch '(Environment|ServiceApp)\.ps1$' })
         $steps | Should-BeCollection -Count $Step
 
         $warning = @(

@@ -35,19 +35,13 @@
             Write-TestInformation "=========================================" -ForegroundColor Cyan
 
             $domain = Get-ADTestDomain
-            Write-Verbose "Detected domain: $($domain.DomainName) (DN: $($domain.DomainDN))"
+            Write-Verbose "Detected domain: $($domain.DNSName) (DN: $($domain.DomainDN))"
 
-            $departments = @()
             $csvPath = Join-Path -Path (Get-ADTestDataPath) -ChildPath 'ADUsers.csv'
-            if (Test-Path -LiteralPath $csvPath) {
-                $departments = @(Import-Csv -LiteralPath $csvPath -ErrorAction Stop |
-                        ForEach-Object { $_.Department } |
-                        Where-Object { -not [string]::IsNullOrWhiteSpace($_) } |
-                        Sort-Object -Unique)
-            } else {
-                Write-TestMessage -Message ("ADUsers.csv not found - department OUs will be created during " +
-                    "user creation") -Type Warning
-            }
+            $departments = @(Import-Csv -LiteralPath $csvPath -ErrorAction Stop |
+                    ForEach-Object { $_.Department } |
+                    Where-Object { -not [string]::IsNullOrWhiteSpace($_) } |
+                    Sort-Object -Unique)
         } catch {
             $errorArgs = @{
                 Message = "Failed to create organizational structure: $($_.Exception.Message)"
@@ -115,7 +109,11 @@
             }
         )
 
-        # The labels of the units that are not there, by failure or because their parent is not.
+        $firstDepartment = $units | Where-Object { $_.Under -eq 'Users' } | Select-Object -First 1
+        if ($firstDepartment) { $firstDepartment['Announce'] = 'Creating department sub-OUs...' }
+
+        # The labels of the units that are not there: refused, declined, or in one that is not there. A unit
+        # that could not be looked up is not among them. It may exist, and then the units in it can be made.
         $absent = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
         foreach ($unit in $units) {
             if ($absent.Contains($unit.Under)) {
@@ -125,25 +123,38 @@
             if ($unit.ContainsKey('Announce')) { Write-TestMessage -Message $unit.Announce -Type Info }
 
             $result = New-ADTestOU -Name $unit.Name -Path $unit.Path -Description $unit.Description
+            $message = "$($unit.Label): $($result.Message)"
+            $errorId = $null
             switch ($result.Action) {
                 'Created' { $created.Add($unit.Label) }
                 'Skipped' { $skipped.Add($unit.Label) }
+                'WhatIf' {
+                    # Outside a preview the caller declined it.
+                    if (-not $WhatIfPreference) { $null = $absent.Add($unit.Label) }
+                }
                 'Failed' {
                     $null = $absent.Add($unit.Label)
-                    $message = "$($unit.Label): $($result.Message)"
+                    $errorId = 'ADTestOUNotCreated'
+                    $category = [System.Management.Automation.ErrorCategory]::WriteError
                     if (@($units | Where-Object { $_.Under -eq $unit.Label }).Count -gt 0) {
                         $message = $message.TrimEnd('.') + '. The units in it were not tried.'
                     }
-                    $failed.Add($message)
-                    $errorArgs = @{
-                        Message = $message
-                        ErrorId = 'ADTestOUNotCreated'
-                        Category = [System.Management.Automation.ErrorCategory]::WriteError
-                        TargetObject = $result.DistinguishedName
-                        InnerException = $result.Exception
-                    }
-                    $passOn.Add((New-TestErrorRecord @errorArgs))
                 }
+                'LookupFailed' {
+                    $errorId = 'ADTestOULookupFailed'
+                    $category = [System.Management.Automation.ErrorCategory]::ReadError
+                }
+            }
+            if ($errorId) {
+                $failed.Add($message)
+                $errorArgs = @{
+                    Message = $message
+                    ErrorId = $errorId
+                    Category = $category
+                    TargetObject = $result.DistinguishedName
+                    InnerException = $result.Exception
+                }
+                $passOn.Add((New-TestErrorRecord @errorArgs))
             }
         }
 

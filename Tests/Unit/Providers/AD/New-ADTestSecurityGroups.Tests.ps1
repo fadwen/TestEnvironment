@@ -26,7 +26,8 @@ AfterAll {
     # so that the file the shuffle runs next does not meet them.
     InModuleScope TestEnvironment {
         Remove-Variable -Scope Script -ErrorAction SilentlyContinue -Name @(
-            'Added', 'Root', 'Rows', 'TestCreated', 'TestLostLookup', 'TestNotFound'
+            'Added', 'Root', 'Rows', 'TestCreated', 'TestLostLookup', 'TestNotFound',
+            'TestRefused'
         )
     }
 }
@@ -245,8 +246,33 @@ Describe 'New-ADTestSecurityGroups' -Tag 'Unit', 'Public', 'Safety' {
                     $r = New-ADTestSecurityGroups @runArgs -WarningAction SilentlyContinue
 
                     $r.CreatedGroups | Should-Be 0
-                    @($r.Errors | Where-Object { $_ -like 'OU not found:*' }) | Should-BeCollection -Count 3
+                    # One entry for each group, and none for its nesting or its members. The counts are of
+                    # the groups that were made and that exist.
+                    $r.Errors | Should-BeCollection -Count 3
+                    $r.Errors | Should-All { $_ -like 'OU not found:*' }
+                    $r.SkippedGroups | Should-Be 0
                     Should-NotInvoke New-ADGroup
+                }
+            }
+
+            It 'does not report the nesting of a group again whose <Side> was refused' -ForEach @(
+                @{ Side = 'child'; Refused = 'ZZ-TEST-Sales Management' }
+                @{ Side = 'parent'; Refused = 'ZZ-TEST-Sales' }
+            ) {
+                InModuleScope TestEnvironment -Parameters @{ Refused = $Refused } {
+                    param($Refused)
+                    $script:TestRefused = $Refused
+                    Mock New-ADGroup {
+                        if ($Name -eq $script:TestRefused) { throw 'Access is denied' }
+                        $script:TestCreated.Add($Name)
+                    }
+
+                    $output = New-ADTestSecurityGroups -PassThru -Confirm:$false -ErrorAction Continue 2>&1
+                    $r = $output | Where-Object { $_ -isnot [System.Management.Automation.ErrorRecord] }
+
+                    $r.CreatedGroups | Should-Be 2
+                    $r.Errors | Should-BeCollection -Count 1
+                    $r.Errors[0] | Should-BeLikeString 'Group creation error for *: Access is denied'
                 }
             }
 
@@ -289,6 +315,7 @@ Describe 'New-ADTestSecurityGroups' -Tag 'Unit', 'Public', 'Safety' {
                     }
 
                     Should-NotInvoke New-ADGroup
+                    $received[0].Errors | Should-BeCollection -Count 1
                     $received[0].Errors[0] | Should-BeLikeString 'Group creation error for *The server is busy'
                     $received[1].FullyQualifiedErrorId | Should-BeLikeString 'ADTestSecurityGroupNotCreated*'
                 }
@@ -307,7 +334,7 @@ Describe 'New-ADTestSecurityGroups' -Tag 'Unit', 'Public', 'Safety' {
                     @($r.OwnersNotFound) | Should-BeCollection @('Sales Management')
                     @($r.Errors) | Should-BeCollection @()
                     @($said) | Should-BeCollection -Count 1
-                    "$($said[0])" | Should-BeLikeString "1 group(s) were created without*'Sales Management'."
+                    "$($said[0])" | Should-BeLikeString "1 group(s) were created without*: Sales Management."
                 }
             }
         }

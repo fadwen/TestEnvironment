@@ -181,7 +181,7 @@ This command does not accept pipeline input.
 
 ### AuthentikInvitationResult
 
-Only when -PassThru is supplied: TotalInvitations, CreatedInvitations, UpdatedInvitations, one AuthentikInvitation per invitation under Invitations with its primary key, CSV key, name, expiry, whether it is single use and the seeded flow it is tied to, and Errors. Nothing is written to the pipeline otherwise.
+Only when -PassThru is supplied: TotalInvitations, CreatedInvitations, UpdatedInvitations, one AuthentikInvitation per invitation under Invitations with its primary key, CSV key, name, expiry, whether it is single use and the flow it is tied to, and Errors. The flow is the name from the CSV; for an invitation that existed and keeps another flow it is the primary key that Authentik has, and it is empty for one that any flow redeems. An update never takes a flow away from an invitation. Nothing is written to the pipeline otherwise.
 
 ## NOTES
 

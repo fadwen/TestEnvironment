@@ -638,10 +638,14 @@ steps that write a warning themselves, because a caller that reads the result wo
 two say that the realm has no DNS, and that the hosts get no address because the seed's zone is not there. A
 seed can skip DNS, and when the zone was refused, the step that makes the zones has that in its `Errors`. On AD
 an owner who is not seeded is no failure, because `-Tier Core` leaves most owners out: the steps for groups,
-service accounts and devices name the objects in `OwnersNotFound`. An Entra step has no `Errors`. What the data
+service accounts and devices name the objects in `OwnersNotFound`. OneLogin does the same for a manager whom
+`-Tier` or `-Username` left out, in `ManagersNotFound`.
+An Entra step has no `Errors`. What the data
 names and the tenant does not hold is an error record there, through `Add-EntraMissingReference`, which only
 warns in a preview, because a preview has seeded nothing. A policy or an eligibility is then not made at all: one
 without its excluded group means something else, and no later run puts it right, because what exists is reused.
+A missing administrative unit is an error of `Update-EntraContainment` alone, which runs last: the steps before it
+only warn, through `Add-EntraSeedContainment`, because it places their objects again.
 While `Invoke-TestSeedStep` runs a step it gives the failure to `Add-TestStepFailure` too, because a step that
 ends on an error writes no result, and what it had kept until then would be lost.
 Two contract tests hold every seed step and the teardown of the providers that use requests: each listing has
@@ -775,7 +779,8 @@ invitation. The error can come from another step than the one that owns the chec
 created also has no manager, membership or value. One about a tag or a unit is not among them, because it
 says nothing about the check. Nor is `EntraUserUpnTaken`, although it names a user the step did not create:
 the UPN is held by a user that Graph does not list yet, most likely one of the seed's own, so the check can
-pass on its own.
+pass on its own. The groups step reads the same listing a moment later, so `EntraGroupMemberNotFound` and
+`EntraGuestGroupNotFound` are not among them either.
 `MembershipCheck` names what `-SkipMembership` leaves out. `MembershipOf` names, for a membership check
 that judges only the objects found, the check that finds them: `Guest memberships` and `Guests`. When that
 one is late, the memberships are read again with it. A map with the delay has all four.

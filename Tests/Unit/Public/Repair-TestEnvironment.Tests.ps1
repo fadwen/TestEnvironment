@@ -766,7 +766,13 @@ Describe 'Repair-TestEnvironment' -Tag 'Unit', 'Public' {
                     Lost = @{ Expected = 'g <- a'; Found = @() }
                     There = @{ Expected = 'g <- a'; Found = 'g <- a' }
                 }
-                foreach ($id in 'EntraGuestLookupFailed', 'EntraGuestGroupLookupFailed') {
+                # The step read a listing that did not have the user or the group yet.
+                @{ Name = 'Group memberships'; ErrorId = 'EntraGroupMemberNotFound'
+                    Lost = @{ Expected = 'g <- a'; Found = @() }
+                    There = @{ Expected = 'g <- a'; Found = 'g <- a' }
+                }
+                $guestId = 'EntraGuestLookupFailed', 'EntraGuestGroupLookupFailed', 'EntraGuestGroupNotFound'
+                foreach ($id in $guestId) {
                     @{ Name = 'Guest memberships'; ErrorId = $id; Lost = @{ Expected = 'g <- a'; Found = @() }
                         There = @{ Expected = 'g <- a'; Found = 'g <- a' }
                     }

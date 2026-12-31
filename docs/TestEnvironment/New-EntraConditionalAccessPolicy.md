@@ -59,7 +59,8 @@ A policy is not created, and that is an error, when a group, a user, an applicat
 row does not exist or could not be looked up. Without its excluded user the policy would mean something
 else, and a later run would reuse it as it is. The same goes for a policy that needs an authentication
 strength when the tenant has neither the seeded one nor the built-in one, or when Graph refuses to list
-them. Under -WhatIf what does not exist is a warning, because a preview has seeded nothing.
+them. Under -WhatIf what does not exist is a warning, because a preview has seeded nothing. A session
+control that this module does not know, or whose value it cannot use, costs its policy as well.
 
 Every error is written once the step's work and its result are done, so under -ErrorAction Stop the
 other policies are still created. The first error then ends the command: a pipeline or -OutVariable has

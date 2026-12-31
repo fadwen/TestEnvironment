@@ -66,6 +66,7 @@ function New-AuthentikInvitation {
 
     foreach ($row in $rows) {
         $name = '{0}-{1}' -f $marker.SlugPrefix, $row.Name
+        $action = if ($existingByName.ContainsKey($name)) { 'update' } else { 'create' }
 
         if (-not $PSCmdlet.ShouldProcess($name, 'Create Authentik invitation')) { continue }
 
@@ -80,10 +81,13 @@ function New-AuthentikInvitation {
                 single_use = ($row.SingleUse -eq 'TRUE')
                 fixed_data = $fixedData
             }
-            $flowSlug = $null
+            # Named in an update only when the seeded flow is there. A PATCH without it leaves the invitation
+            # with the flow it has, which is the narrower outcome: an invitation is a credential, and one
+            # that somebody tied to a flow is not opened to every flow by a run of the seed.
+            $flow = $null
             if ($row.Flow -and $flowPkByKey.ContainsKey($row.Flow)) {
                 $body.flow = $flowPkByKey[$row.Flow]
-                $flowSlug = $row.Flow
+                $flow = $row.Flow
             }
 
             $invitation = $null
@@ -109,6 +113,10 @@ function New-AuthentikInvitation {
                 Write-Verbose "Created invitation $name"
             }
 
+            # Read from the answer, for the result and for the message below alike.
+            $keptFlow = $invitation.PSObject.Properties['flow']
+            if (-not $flow -and $null -ne $keptFlow -and $keptFlow.Value) { $flow = [string]$keptFlow.Value }
+
             $invitations.Add([PSCustomObject]@{
                     PSTypeName = 'AuthentikInvitation'
                     Id = [string]$invitation.pk
@@ -116,11 +124,11 @@ function New-AuthentikInvitation {
                     Name = $name
                     Expires = $expires.UtcDateTime
                     SingleUse = ($row.SingleUse -eq 'TRUE')
-                    Flow = $flowSlug
+                    Flow = $flow
                 })
         } catch {
             $errorArgs = @{
-                Message = "Failed to create invitation '$name': $($_.Exception.Message)"
+                Message = "Failed to $action invitation '$name': $($_.Exception.Message)"
                 ErrorId = 'AuthentikInvitationNotCreated'
                 TargetObject = $name
                 InnerException = $_.Exception
@@ -129,12 +137,9 @@ function New-AuthentikInvitation {
             continue
         }
 
-        # Said once the invitation stands, because what is left depends on the answer. An update names no
-        # flow, so an invitation that was tied to one keeps it.
-        if ($row.Flow -and -not $flowSlug) {
-            $outcome = 'It can be redeemed through any flow.'
-            $flowProperty = $invitation.PSObject.Properties['flow']
-            if ($null -ne $flowProperty -and $flowProperty.Value) { $outcome = 'It keeps the flow it had.' }
+        # Said once the invitation stands, because what is left depends on the answer.
+        if ($row.Flow -and -not $flowPkByKey.ContainsKey($row.Flow)) {
+            $outcome = if ($flow) { 'It keeps the flow it had.' } else { 'It can be redeemed through any flow.' }
             $message = "Invitation '$name' is tied to flow '$($row.Flow)', which does not exist. $outcome"
             Add-TestStepFailure -ErrorList $result.Errors -Message $message
         }

@@ -27,7 +27,7 @@ AfterAll {
     # so that the file the shuffle runs next does not meet them.
     InModuleScope TestEnvironment {
         Remove-Variable -Scope Script -ErrorAction SilentlyContinue -Name @(
-            'BindingBodies', 'PolicyBodies', 'PolicyPaths'
+            'BindingBodies', 'PolicyBodies', 'PolicyPaths', 'TestExisting', 'TestBoundTo'
         )
     }
 }
@@ -194,16 +194,101 @@ Describe 'New-AuthentikPolicy' -Tag 'Unit', 'Public', 'Safety' {
             }
         }
 
-        It 'reports a missing target and leaves the policy unbound' {
-            InModuleScope TestEnvironment {
-                Mock Get-AuthentikSeededObject { @() }
+        It 'reports a missing target, and that a policy bound to <BoundTo> object(s) <Outcome>' -ForEach @(
+            @{ BoundTo = 0; Existing = @(); Bound = $false; Outcome = 'is not bound to anything.' }
+            @{
+                BoundTo = 1
+                Existing = [PSCustomObject]@{
+                    pk = 'pol-1'
+                    name = 'ZZ-TEST-Deny Contractors'
+                    meta_model_name = 'authentik_policies_expression.expressionpolicy'
+                }
+                Bound = $true
+                Outcome = 'keeps the bindings it had.'
+            }
+        ) {
+            $caseArgs = @{ BoundTo = $BoundTo; Existing = $Existing; Bound = $Bound; Outcome = $Outcome }
+            InModuleScope TestEnvironment -Parameters $caseArgs {
+                param($BoundTo, $Existing, $Bound, $Outcome)
+                $script:TestExisting = $Existing
+                $script:TestBoundTo = $BoundTo
+                Mock Get-AuthentikSeededObject { if ($Type -eq 'Policies') { $script:TestExisting } }
+                Mock Invoke-AuthentikRequest { [PSCustomObject]@{ pk = 'pol-1'; bound_to = $script:TestBoundTo } }
 
-                $r = New-AuthentikPolicy -PolicyName 'Deny Contractors' -PassThru -Confirm:$false -WarningAction SilentlyContinue
+                $policyArgs = @{ PolicyName = 'Deny Contractors'; PassThru = $true; Confirm = $false }
+                $r = New-AuthentikPolicy @policyArgs -WarningAction SilentlyContinue
 
-                $r.CreatedPolicies | Should-Be 1
                 $r.BindingsCreated | Should-Be 0
-                @($r.Errors).Count | Should-Be 1
+                $r.Errors | Should-BeCollection -Count 1
+                $r.Errors[0] | Should-BeLikeString "*'zz-test-payroll', which does not exist. It $Outcome"
+                $r.Policies | Should-BeCollection -Count 1
+                $r.Policies[0].Bound | Should-Be $Bound
+            }
+        }
+
+        It 'keeps a policy in the result when its binding is refused after the <Action>' -ForEach @(
+            @{ Action = 'create'; Existing = @() }
+            @{
+                Action = 'update'
+                Existing = [PSCustomObject]@{
+                    pk = 'pol-1'
+                    name = 'ZZ-TEST-Deny Contractors'
+                    meta_model_name = 'authentik_policies_expression.expressionpolicy'
+                }
+            }
+        ) {
+            InModuleScope TestEnvironment -Parameters @{ Action = $Action; Existing = $Existing } {
+                param($Action, $Existing)
+                $script:TestExisting = $Existing
+                Mock Get-AuthentikSeededObject {
+                    if ($Type -eq 'Policies') { return $script:TestExisting }
+                    [PSCustomObject]@{ slug = 'zz-test-payroll'; pbm_uuid = 'pbm-payroll' }
+                }
+                Mock Invoke-AuthentikRequest {
+                    if ($Path -ne '/policies/bindings/') { return [PSCustomObject]@{ pk = 'pol-1'; bound_to = 0 } }
+                    if ($Method -eq 'POST') { throw 'HTTP 400' }
+                }
+
+                $policyArgs = @{ PolicyName = 'Deny Contractors'; PassThru = $true; Confirm = $false }
+                $output = New-AuthentikPolicy @policyArgs -ErrorAction Continue 2>&1
+                $written = @($output | Where-Object { $_ -is [System.Management.Automation.ErrorRecord] })
+                $r = $output | Where-Object { $_.PSObject.TypeNames[0] -eq 'AuthentikPolicyResult' }
+
+                $written | Should-BeCollection -Count 1
+                $r.Errors | Should-BeCollection -Count 1
+                $expected = "Policy 'ZZ-TEST-Deny Contractors' was ${Action}d, but could not be bound to " +
+                "'zz-test-payroll': HTTP 400"
+                $r.Errors[0] | Should-Be $expected
+                $r.CreatedPolicies + $r.UpdatedPolicies | Should-Be 1
+                $r.Policies | Should-BeCollection -Count 1
                 $r.Policies[0].Bound | Should-BeFalse
+                $r.Policies[0].Target | Should-BeNull
+            }
+        }
+
+        It 'says of a refused <Action> that the policy was not <Action>d' -ForEach @(
+            @{ Action = 'create'; Existing = @() }
+            @{
+                Action = 'update'
+                Existing = [PSCustomObject]@{
+                    pk = 'pol-1'
+                    name = 'ZZ-TEST-Deny Contractors'
+                    meta_model_name = 'authentik_policies_expression.expressionpolicy'
+                }
+            }
+        ) {
+            InModuleScope TestEnvironment -Parameters @{ Action = $Action; Existing = $Existing } {
+                param($Action, $Existing)
+                $script:TestExisting = $Existing
+                Mock Get-AuthentikSeededObject { if ($Type -eq 'Policies') { $script:TestExisting } }
+                Mock Invoke-AuthentikRequest { throw 'HTTP 400' }
+
+                $policyArgs = @{ PolicyName = 'Deny Contractors'; PassThru = $true; Confirm = $false }
+                $output = New-AuthentikPolicy @policyArgs -ErrorAction Continue 2>&1
+                $r = $output | Where-Object { $_.PSObject.TypeNames[0] -eq 'AuthentikPolicyResult' }
+
+                $r.Errors | Should-BeCollection @("Failed to $Action policy 'ZZ-TEST-Deny Contractors': HTTP 400")
+                $r.Policies | Should-BeCollection -Count 0
             }
         }
     }
