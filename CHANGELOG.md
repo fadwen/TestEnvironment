@@ -415,10 +415,13 @@ All notable changes to this module are recorded here. Format follows
 
 ### Fixed
 
-- **`New-AuthentikInvitation` says that a flow is missing once the invitation stands, and what that leaves.** It said
-  "Created for any flow" before it sent the request, so an invitation that Authentik refused was reported as
-  one that anybody can redeem, and so was one that exists and keeps the flow it had. A refused invitation now
-  has one entry in `Errors`, the refusal. (#539)
+- **`New-AuthentikInvitation` and `New-AuthentikPolicy` say what is left once Authentik has answered.** The
+  invitation step said "Created for any flow" of a missing flow before it sent the request, also when the
+  invitation was refused, and when it existed and kept the flow it had. A refused invitation now has one entry
+  in `Errors`, the refusal, and `Flow` in the result shows a flow that was kept. The policy step said "Created
+  unbound" of a policy that can be bound already, and "Failed to create policy" of one that was made and whose
+  binding was refused; such a policy is now in the result, with an error about the binding. A refused update is
+  "Failed to update" in both. (#539)
 
 - **A seed of Entra no longer reuses an object that was deleted a moment ago.** Entra goes on listing an object
   for some seconds after it was deleted, and a user sometimes for minutes. A `New-TestEnvironment` soon after a
