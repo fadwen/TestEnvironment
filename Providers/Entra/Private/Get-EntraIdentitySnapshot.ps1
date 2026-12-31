@@ -3,10 +3,13 @@ function Get-EntraIdentitySnapshot {
     .SYNOPSIS
         Reads the tenant's seeded members as identities for Compare-TestEnvironment
     .DESCRIPTION
-        The users teardown would find, without the external identities: the login of an invited one is
-        minted by Entra, and none of them is in another provider. The key is the UPN's local part with
-        the seed prefix stripped, so ZZ-TEST-jnino@lab.example.com is jnino, which is what every
-        other provider that keeps the shared logins calls the same person.
+        The seeded users of the tenant, found as Test-EntraEnvironment finds them: one that was deleted
+        and that Entra still lists is left out. The external identities are left out as well, because the
+        login of an invited one is minted by Entra, and none of them is in another provider.
+
+        The key is the UPN's local part with the seed prefix stripped, so
+        ZZ-TEST-jnino@lab.example.com is jnino, which is what every other provider that keeps the
+        shared logins calls the same person.
     .INPUTS
         None.
 
@@ -21,7 +24,7 @@ function Get-EntraIdentitySnapshot {
 
     $connection = Get-EntraConnection
     $marker = Get-EntraSeedMarker -Connection $connection
-    $identities = foreach ($user in @(Get-EntraSeededObject -Type Users -Connection $connection)) {
+    $identities = foreach ($user in @(Get-EntraSeededObject -Type Users -SkipDeleted -Connection $connection)) {
         if (Test-EntraExternalUser -User $user) { continue }
         $login = [string]$user.userPrincipalName
         $identityArgs = @{

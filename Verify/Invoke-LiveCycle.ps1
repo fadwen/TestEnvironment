@@ -10,11 +10,14 @@
     Entra can go on listing an object for some minutes after it was deleted. For a provider whose repair
     map has a LateReadDelay, which is Entra alone, what is still found after the teardown is therefore
     looked for again after each of those pauses, until nothing is left, and only what no read has found
-    empty is a failure. The other providers are read once. A type that was counted after the seed and in no
-    read after the teardown is a failure as well, and so is a last read that ended in an error, because
-    neither says that nothing is left. A type that could be read neither after the seed nor after the
-    teardown is no failure, because a licence or a permission can be the reason. The summary names it, so
-    that nobody takes the cycle for proof that nothing of it is left.
+    empty is a failure. The session remembers what it has deleted, and the script makes it forget that first,
+    so that the answer comes from the tenant. The other providers are read once.
+
+    A type that was counted after the seed and in no read after the teardown is a failure as well, and so is
+    a last read that ended in an error, because neither says that nothing is left. A type
+    that could be read neither after the seed nor after the teardown is no failure, because a licence or a
+    permission can be the reason. The summary names it, so that nobody takes the cycle for proof that nothing
+    of it is left.
 
     An error of the seed, of either verification or of the teardown is a failure too, and the cycle goes on
     after it whatever the error preference of the session is: what the seed did make is removed, and the
@@ -141,6 +144,10 @@ if (-not $SkipTeardown) {
         $null = & $run 'tearing down' { Remove-TestEnvironment -Force -ErrorAction Continue }
 
         & $step 'Verifying the teardown'
+        # An Entra session remembers what it has deleted and does not count that. The answer here has to come
+        # from the tenant, so what the teardown has noted is forgotten.
+        & $module { param($name) if ($name -eq 'Entra') { $script:EntraDeletedObject.Clear() } } $Provider
+
         # The answer that counts for each check, by its name. After teardown every identity check must find
         # nothing. The observational counts must be zero too: a leftover named location or role eligibility
         # is a leftover. A type that could not be read is open as well, unless it could not be read after the

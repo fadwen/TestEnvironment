@@ -451,6 +451,13 @@ All notable changes to this module are recorded here. Format follows
   another, so that it may fetch its keytab, and a link that was lost, or that the seed could not write, was
   not reported. `Repair-TestEnvironment` runs the hosts step for it. (#516)
 
+- **`Test-TestEnvironment` on Entra no longer counts an object that was deleted.** Entra goes on listing one, a user
+  sometimes for minutes, so a verification in that time passed for people who were gone, and
+  `Repair-TestEnvironment` had nothing to repair. The listed objects are now checked as the seed checks them, and
+  `Get-TestEnvironmentReport` and `Compare-TestEnvironment` do the same. A membership counts only when its member
+  is one of the objects that were found: the members of a group can still name a deleted user whose login a new
+  one has. (#528)
+
 - **`-PurgeRecycleBin` purges the service principals of Entra too, and the teardown says what stays.** The switch
   left the service principals of the seeded applications in the recycle bin for thirty days. Graph cannot purge an
   administrative unit, so the four of a seed do stay there, and named locations and Conditional Access policies

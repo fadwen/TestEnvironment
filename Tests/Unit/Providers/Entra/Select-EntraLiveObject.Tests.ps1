@@ -210,7 +210,8 @@ Describe 'Select-EntraLiveObject' -Tag 'Unit', 'Private', 'Safety' {
 
                 $live | Should-BeCollection -Count 3
                 $warnings | Should-BeCollection -Count 1
-                "$($warnings[0])" | Should-BeLikeString '*deleted in the last hour*may be reused: HTTP 403'
+                "$($warnings[0])" |
+                    Should-BeLikeString '*deleted in the last hour*may be taken for an existing one: HTTP 403'
             }
         }
 

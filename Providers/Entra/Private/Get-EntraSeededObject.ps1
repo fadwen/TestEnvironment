@@ -47,10 +47,9 @@
 
     .PARAMETER SkipDeleted
         Leaves out the objects that Entra still lists although they were deleted, through
-        Select-EntraLiveObject. A seed step passes it, because it reuses what it finds. Teardown does not:
-        a deleted object costs it a request, and an object that is wrongly left out stays behind. The
-        verifier and the report find objects the way teardown does, so they do not pass it either. The cost
-        is that right after a deletion both can count an object that is gone.
+        Select-EntraLiveObject. A seed step passes it, because it reuses what it finds, and so do the
+        verifier, the report and the comparison, because they say what exists. Teardown alone does not:
+        a deleted object costs it a request, and an object that is wrongly left out stays behind.
 
     .PARAMETER Connection
         Connection to use instead of the module's active one

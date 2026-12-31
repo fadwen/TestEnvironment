@@ -31,8 +31,8 @@ AfterAll {
     # so that the file the shuffle runs next does not meet them.
     InModuleScope TestEnvironment {
         Remove-Variable -Scope Script -ErrorAction SilentlyContinue -Name @(
-            'Asked', 'AskedOfUsers', 'CoreNames', 'ExpectedPairs', 'ExtensionNames', 'Fixture', 'GuestRows',
-            'GuestOnlyRows', 'ManagerOf', 'MembersByGroupId', 'OtherGroup', 'Reads', 'RefusedGroup',
+            'Asked', 'AskedOfUsers', 'CoreNames', 'DeletedId', 'ExpectedPairs', 'ExtensionNames', 'Fixture',
+            'GuestRows', 'GuestOnlyRows', 'ManagerOf', 'MembersByGroupId', 'OtherGroup', 'Reads', 'RefusedGroup',
             'StaticGroups', 'UserRows'
         )
     }
@@ -140,9 +140,13 @@ Describe 'Test-EntraEnvironment' -Tag 'Unit', 'Public' {
                     @($_.Members -split ';' | Where-Object { $_ }) + @($_.MemberGroups -split ';' | Where-Object { $_ })
                 }).Count
 
+            # What was deleted is still in the listing, except for a caller that asks to leave it out.
+            $script:DeletedId = @()
             Mock Get-EntraSeededObject {
-                if ($script:Fixture.ContainsKey($Type)) { return @($script:Fixture[$Type]) }
-                @()
+                if ($script:Fixture.ContainsKey($Type)) {
+                    @($script:Fixture[$Type]) |
+                        Where-Object { -not ($SkipDeleted -and $_.id -in $script:DeletedId) }
+                }
             }
             Mock Invoke-EntraBatch {
                 foreach ($item in @($Request)) {
@@ -250,6 +254,75 @@ Describe 'Test-EntraEnvironment' -Tag 'Unit', 'Public' {
                     'ZZ-TEST-{0}@lab.example.com <- ZZ-TEST-{1}@lab.example.com' -f $_.Key, $_.Manager
                 }
                 @($managers.Missing) | Should-BeCollection @($expected) -IgnoreOrder
+            }
+        }
+
+        It 'names what was deleted and is still listed, and reads nothing of it' {
+            InModuleScope TestEnvironment {
+                # The deleted group is listed after the one that was made in its place, and it is empty.
+                $group = $script:Fixture.Groups |
+                    Where-Object { $script:MembersByGroupId[$_.id].Count -gt 0 } | Select-Object -First 1
+                $old = $group.PSObject.Copy()
+                $old.id = 'g-deleted'
+                $script:Fixture.Groups.Add($old)
+                $script:MembersByGroupId['g-deleted'] = [System.Collections.Generic.List[object]]::new()
+                $memberId = $script:MembersByGroupId.Values | ForEach-Object { $_.id } |
+                    Where-Object { $_ -like 'u-*' }
+                $user = $script:Fixture.Users | Where-Object { $_.id -eq @($memberId)[0] }
+                $guest = $script:Fixture.Users | Where-Object { $_.id -like 'guest-*' } | Select-Object -First 1
+                $application = $script:Fixture.Applications[0]
+                $policy = $script:Fixture.ConditionalAccessPolicies[0]
+                $script:DeletedId = @('g-deleted', $user.id, $guest.id, $application.id, $policy.id)
+
+                $checks = (Test-EntraEnvironment -Quiet).Checks
+
+                @(($checks | Where-Object { $_.Name -eq 'Users' }).Missing) |
+                    Should-BeCollection @($user.userPrincipalName)
+                @(($checks | Where-Object { $_.Name -eq 'Applications' }).Missing) |
+                    Should-BeCollection @($application.displayName)
+                ($checks | Where-Object { $_.Name -eq 'Groups' }).Passed | Should-BeTrue
+                # The groups still list the deleted user as a member.
+                $expected = foreach ($listed in $script:Fixture.Groups) {
+                    if ($script:MembersByGroupId[$listed.id].id -contains $user.id) {
+                        '{0} <- {1}' -f $listed.displayName, $user.userPrincipalName
+                    }
+                }
+                @(($checks | Where-Object { $_.Name -eq 'Group memberships' }).Missing) |
+                    Should-BeCollection @($expected) -IgnoreOrder
+                ($checks | Where-Object { $_.Name -eq 'Guest memberships' }).Passed | Should-BeTrue
+                ($checks | Where-Object { $_.Name -eq 'Guests' }).Found | Should-Be ($script:GuestRows.Count - 1)
+                ($checks | Where-Object { $_.Name -eq 'ConditionalAccessPolicies' }).Found | Should-Be 0
+            }
+        }
+
+        It 'does not count the memberships of a deleted <Kind> for the one that was made in its place' -ForEach @(
+            @{ Kind = 'user'; Type = 'Users'; Id = 'u-*' }
+            @{ Kind = 'group'; Type = 'Groups'; Id = 'g-*' }
+        ) {
+            InModuleScope TestEnvironment -Parameters @{ Type = $Type; Id = $Id } {
+                param($Type, $Id)
+                $memberId = @($script:MembersByGroupId.Values | ForEach-Object { $_.id } |
+                        Where-Object { $_ -like $Id })[0]
+                $old = $script:Fixture[$Type] | Where-Object { $_.id -eq $memberId }
+                # The new one has the login and the name of the old one, and is in no group yet.
+                $new = $old.PSObject.Copy()
+                $new.id = 'made-again'
+                $script:Fixture[$Type].Add($new)
+                $script:MembersByGroupId['made-again'] = $script:MembersByGroupId[$memberId]
+                $script:DeletedId = @($memberId)
+
+                $checks = (Test-EntraEnvironment -Quiet).Checks
+
+                $name = if ($Type -eq 'Users') { $new.userPrincipalName } else { $new.displayName }
+                $expected = foreach ($listed in $script:Fixture.Groups | Where-Object { $_.id -ne $memberId }) {
+                    if ($script:MembersByGroupId[$listed.id].id -contains $memberId) {
+                        '{0} <- {1}' -f $listed.displayName, $name
+                    }
+                }
+                @($expected).Count | Should-BeGreaterThan 0
+                ($checks | Where-Object { $_.Name -eq $Type }).Passed | Should-BeTrue
+                @(($checks | Where-Object { $_.Name -eq 'Group memberships' }).Missing) |
+                    Should-BeCollection @($expected) -IgnoreOrder
             }
         }
 
