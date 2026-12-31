@@ -430,11 +430,13 @@
         }
 
         if ($notFound.Count -gt 0) {
+            $outcome = ('It was not created, because without that it would mean something else, and a later ' +
+                'run would reuse it as it is.')
+            if ($WhatIfPreference) { $outcome = 'The policy is created only when all of it exists.' }
             $missingArgs = @{
                 ErrorList = $passOn
-                Message = ("Policy '$($definition.Key)' names what does not exist: $($notFound -join ', '). It " +
-                    'was not created, because without that it would mean something else, and a later run ' +
-                    'would reuse it as it is.')
+                Message = ("Policy '$($definition.Key)' names what does not exist: " +
+                    "$($notFound -join ', '). $outcome")
                 ErrorId = 'EntraPolicyReferenceNotFound'
                 TargetObject = $definition.Key
             }

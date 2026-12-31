@@ -275,12 +275,18 @@ Describe 'New-EntraConditionalAccessPolicy' -Tag 'Unit', 'Safety' {
                 Mock Start-Sleep { }
 
                 $warnArgs = @{ WarningVariable = 'warnings'; WarningAction = 'SilentlyContinue' }
-                $output = @(New-EntraConditionalAccessPolicy -WhatIf -ErrorAction Continue @warnArgs 2>&1)
+                $runArgs = @{ WhatIf = $true; Verbose = $true; ErrorAction = 'Continue' }
+                $output = @(New-EntraConditionalAccessPolicy @runArgs @warnArgs 4>&1 2>&1)
 
-                $output | Should-BeCollection -Count 0
+                # The preview comes to the question for each policy, right after it says the body.
+                $said = @($output | Where-Object { $_ -is [System.Management.Automation.VerboseRecord] })
+                @($said | Where-Object { "$_" -like "Policy '*' body: *" }) | Should-BeCollection -Count 11
+                $output | Should-BeCollection -Count $said.Count
                 $script:SentBodies | Should-BeCollection -Count 0
                 $warnings | Should-BeCollection -Count 11
-                $warnings | Should-All { "$_" -like "Policy '*' names what does not exist: *" }
+                $warnings | Should-All {
+                    "$_" -like "Policy '*' names what does not exist: *. The policy is created only when *"
+                }
             }
         }
 
