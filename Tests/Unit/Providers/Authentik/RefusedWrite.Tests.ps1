@@ -325,7 +325,12 @@ Describe 'A write that Authentik refused' -Tag 'Unit', 'Safety' {
             # An object that stands is in the result, and nothing but what was refused is left out of the rest.
             $made = { param($of) @($of.PSObject.Properties | Where-Object { $_.Value -is [array] })[0].Value }
             @(& $made $result).Count | Should-Be (@(& $made $whole).Count - $Lost)
-            if ($Lost -eq 0 -and $Refused -notlike 'GET *') { $script:LabWrite.Count | Should-Be $wholeWrites }
+            if ($Refused -like 'GET *') {
+                # A stage that could be bound already is not bound a second time.
+                $script:LabWrite.Count | Should-BeLessThan $wholeWrites
+            } elseif ($Lost -eq 0) {
+                $script:LabWrite.Count | Should-Be $wholeWrites
+            }
         }
     }
 

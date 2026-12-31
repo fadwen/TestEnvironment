@@ -134,6 +134,25 @@ Describe 'New-AuthentikRole' -Tag 'Unit', 'Public' {
 
     Context 'Error Handling' {
 
+        It 'still gives the role to the groups after one that Authentik refused' {
+            InModuleScope TestEnvironment {
+                $csv = '"Name","DisplayName","Permissions","Groups","Purpose"', '"R","R","","Lab-Admins;Team-Platform",""'
+                Set-Content -LiteralPath (Join-Path -Path $TestDrive -ChildPath 'AuthentikRoles.csv') -Value $csv
+                Mock Get-AuthentikDataPath { $TestDrive }
+                Mock Invoke-AuthentikRequest { throw 'HTTP 403 from Authentik' } -ParameterFilter {
+                    $Path -eq '/core/groups/g-admins/'
+                }
+
+                $output = @(New-AuthentikRole -PassThru -Confirm:$false -ErrorAction Continue 2>&1)
+
+                $output | Should-BeCollection -Count 2
+                $output[0].Roles[0].Groups | Should-BeCollection @('Team-Platform')
+                $output[0].GroupsAssigned | Should-Be 1
+                $output[1].FullyQualifiedErrorId | Should-Be 'AuthentikRoleGroupNotAssigned,New-AuthentikRole'
+                @($script:GroupPatches.Keys) | Should-BeCollection @('/core/groups/g-platform/')
+            }
+        }
+
         It 'reports a group that does not exist and still creates the role' {
             InModuleScope TestEnvironment {
                 Mock Get-AuthentikSeededObject { @() }
