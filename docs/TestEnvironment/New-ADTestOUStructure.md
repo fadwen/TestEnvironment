@@ -31,10 +31,14 @@ preview mode.
 
 A unit that cannot be created does not stop the run: every other unit is still tried, apart from those
 in the failed one. The same goes for a unit that you decline under -Confirm. A unit that could not be
-looked up may exist, so the units in it are tried. The names of the departments are read first, from
-ADUsers.csv in the module, and no unit is made when that file is missing or cannot be read. The error for it is written last, after the result -PassThru returns, so under
--ErrorAction Stop it ends the command only once the rest of the work is done. A pipeline or -OutVariable
-has the result by then, while a variable assigned from the call is not assigned.
+looked up may exist, so the units in it are tried. The error for each unit that failed is written last,
+after the result -PassThru returns, so under -ErrorAction Stop it ends the command only once the rest of
+the work is done. A pipeline or -OutVariable has the result by then, while a variable assigned from the
+call is not assigned.
+
+The names of the departments are read first, from ADUsers.csv in the module. When that file is missing or
+cannot be read, the command ends with an error, makes no unit and returns no result. The same goes for a
+domain that cannot be read.
 
 ## EXAMPLES
 
