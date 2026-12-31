@@ -26,7 +26,7 @@ AfterAll {
     # so that the file the shuffle runs next does not meet them.
     InModuleScope TestEnvironment {
         Remove-Variable -Scope Script -ErrorAction SilentlyContinue -Name @(
-            'Added', 'Root', 'Rows', 'TestCreated', 'TestLostLookup'
+            'Added', 'Root', 'Rows', 'TestCreated', 'TestLostLookup', 'TestNotFound'
         )
     }
 }
