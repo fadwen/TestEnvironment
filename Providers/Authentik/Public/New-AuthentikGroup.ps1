@@ -92,6 +92,7 @@ function New-AuthentikGroup {
         }
         Write-TestProgress @progressArgs
 
+        $action = if ($pkByKey.ContainsKey($row.Name)) { 'update' } else { 'create' }
         if (-not $PSCmdlet.ShouldProcess($name, 'Create Authentik group')) { continue }
 
         $missingParents = [System.Collections.Generic.List[string]]::new()
@@ -148,7 +149,7 @@ function New-AuthentikGroup {
                 })
         } catch {
             $errorArgs = @{
-                Message = "Failed to create group '$name': $($_.Exception.Message)"
+                Message = "Failed to $action group '$name': $($_.Exception.Message)"
                 ErrorId = 'AuthentikGroupNotCreated'
                 TargetObject = $name
                 InnerException = $_.Exception

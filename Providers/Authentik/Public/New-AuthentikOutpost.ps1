@@ -73,6 +73,7 @@ function New-AuthentikOutpost {
     foreach ($row in $rows) {
         $name = '{0}{1}' -f $marker.Prefix, $row.Name
 
+        $action = if ($existingByName.ContainsKey($name)) { 'update' } else { 'create' }
         if (-not $PSCmdlet.ShouldProcess($name, "Create Authentik $($row.Type) outpost")) { continue }
 
         try {
@@ -139,7 +140,7 @@ function New-AuthentikOutpost {
                 })
         } catch {
             $errorArgs = @{
-                Message = "Failed to create outpost '$name': $($_.Exception.Message)"
+                Message = "Failed to $action outpost '$name': $($_.Exception.Message)"
                 ErrorId = 'AuthentikOutpostNotCreated'
                 TargetObject = $name
                 InnerException = $_.Exception

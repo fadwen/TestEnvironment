@@ -206,6 +206,11 @@ This command does not accept pipeline input.
 
 Only when -PassThru is supplied: TotalMappings, CreatedMappings, UpdatedMappings, ProvidersUpdated, one AuthentikScopeMapping per mapping under Mappings with its primary key, CSV key, name, scope name and the applications it was attached to, and Errors. Nothing is written to the pipeline otherwise.
 
+Each request that Authentik refused is an entry in Errors and, after the result, an error with one of these ids:
+
+- AuthentikScopeMappingNotCreated: the mapping could not be created, or not updated when it existed. It is not in the result.
+- AuthentikScopeMappingNotAttached: the mapping stands and is in the result, and the provider of an application does not use it.
+
 ## NOTES
 
 Author: Jeffrey Stuhr

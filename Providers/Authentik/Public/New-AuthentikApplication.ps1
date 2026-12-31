@@ -72,6 +72,8 @@ function New-AuthentikApplication {
 
         if (-not $PSCmdlet.ShouldProcess($name, 'Create Authentik application')) { continue }
 
+        $action = if ($existingBySlug.ContainsKey($slug)) { 'update' } else { 'create' }
+        $newProvider = $null
         try {
             $providerPk = $null
             $providerType = if ($SkipProvider) { 'None' } else { $row.ProviderType }
@@ -214,6 +216,7 @@ function New-AuthentikApplication {
                     }
                     $providerPk = [int]$provider.pk
                     $result.ProvidersCreated++
+                    $newProvider = $providerName
                     Write-Verbose "Created $providerType provider $providerName"
                 }
             }
@@ -265,8 +268,13 @@ function New-AuthentikApplication {
                     Hidden = ($row.Hidden -eq 'TRUE')
                 })
         } catch {
+            $message = "Failed to $action application '$name': $($_.Exception.Message)"
+            if ($newProvider) {
+                $message = $message.TrimEnd('.') + (". Its provider '$newProvider' was created and no " +
+                    'application uses it. A new run takes it.')
+            }
             $errorArgs = @{
-                Message = "Failed to create application '$name': $($_.Exception.Message)"
+                Message = $message
                 ErrorId = 'AuthentikApplicationNotCreated'
                 TargetObject = $name
                 InnerException = $_.Exception

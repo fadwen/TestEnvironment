@@ -287,6 +287,12 @@ This command does not accept pipeline input.
 
 Only when -PassThru is supplied: TotalUsers, CreatedUsers, UpdatedUsers, PasswordsSet, one AuthentikUser per user under Users with its primary key, username, email, type and memberships, and Errors. Nothing is written to the pipeline otherwise.
 
+Each request that Authentik refused is an entry in Errors and, after the result, an error with one of these ids:
+
+- AuthentikUserNotCreated: the user could not be created, or not updated when it existed. It is not in the result.
+- AuthentikUserPasswordNotSet: the user was created and is in the result, without the password of -AccountPassword. No later run sets it.
+- AuthentikUserWorkersFailed: the workers that send the requests ended early. The result names the users that they had answered for, and others may have been created. A new run finds those.
+
 ## NOTES
 
 Author: Jeffrey Stuhr

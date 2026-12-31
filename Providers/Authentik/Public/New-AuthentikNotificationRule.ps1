@@ -61,6 +61,8 @@ function New-AuthentikNotificationRule {
 
         if (-not $PSCmdlet.ShouldProcess($name, 'Create Authentik notification rule')) { continue }
 
+        $action = if ($existingRuleByName.ContainsKey($name)) { 'update' } else { 'create' }
+        $newTransport = $null
         try {
             $transportPk = $null
             if ($existingTransportByName.ContainsKey($transportName)) {
@@ -76,6 +78,7 @@ function New-AuthentikNotificationRule {
                 $transportPk = [string]$transport.pk
                 $existingTransportByName[$transportName] = $transport
                 $result.TransportsCreated++
+                $newTransport = $transportName
                 Write-Verbose "Created transport $transportName"
             }
 
@@ -118,8 +121,13 @@ function New-AuthentikNotificationRule {
                     SendOnce = ($row.SendOnce -eq 'TRUE')
                 })
         } catch {
+            $message = "Failed to $action notification rule '$name': $($_.Exception.Message)"
+            if ($newTransport) {
+                $message = $message.TrimEnd('.') + (". Its transport '$newTransport' was created and no " +
+                    'rule uses it. A new run takes it.')
+            }
             $errorArgs = @{
-                Message = "Failed to create notification rule '$name': $($_.Exception.Message)"
+                Message = $message
                 ErrorId = 'AuthentikNotificationRuleNotCreated'
                 TargetObject = $name
                 InnerException = $_.Exception

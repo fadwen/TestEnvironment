@@ -125,6 +125,7 @@ function New-AuthentikFlow {
 
         if (-not $PSCmdlet.ShouldProcess($name, "Create Authentik $($row.Type) stage")) { continue }
 
+        $action = if ($existingStageByName.ContainsKey($name)) { 'update' } else { 'create' }
         try {
             $body = @{ name = $name }
             $settings = ConvertFrom-AuthentikSetting -Text $row.Settings
@@ -167,7 +168,7 @@ function New-AuthentikFlow {
             $stagePkByKey[$row.Name] = [string]$stage.pk
         } catch {
             $errorArgs = @{
-                Message = "Failed to create stage '$name': $($_.Exception.Message)"
+                Message = "Failed to $action stage '$name': $($_.Exception.Message)"
                 ErrorId = 'AuthentikStageNotCreated'
                 TargetObject = $name
                 InnerException = $_.Exception
@@ -187,6 +188,7 @@ function New-AuthentikFlow {
             continue
         }
 
+        $action = if ($existingFlowBySlug.ContainsKey($slug)) { 'update' } else { 'create' }
         try {
             $body = @{
                 name = $name
@@ -220,11 +222,37 @@ function New-AuthentikFlow {
                 $result.CreatedFlows++
                 Write-Verbose "Created flow $slug"
             }
+        } catch {
+            $errorArgs = @{
+                Message = "Failed to $action flow '$slug': $($_.Exception.Message)"
+                ErrorId = 'AuthentikFlowNotCreated'
+                TargetObject = $slug
+                InnerException = $_.Exception
+            }
+            Add-TestStepError -ErrorList $result.Errors -RecordList $passOn @errorArgs
+            continue
+        }
 
-            # Stage bindings, in the CSV's order, ten apart so one can be slotted in by hand. The
-            # order comes from the CSV position, not from what was created, so a stage that
-            # failed on one run and exists on the next lands where the CSV puts it, and an
-            # existing binding that has drifted is moved rather than duplicated.
+        # The flow stands from here on, so it is in the result whatever becomes of its stages and providers.
+        $seededFlow = [PSCustomObject]@{
+            PSTypeName = 'AuthentikFlow'
+            Id = [string]$flow.pk
+            Key = $row.Name
+            Name = $name
+            Slug = $slug
+            Designation = $row.Designation
+            Stages = @()
+            Applications = @()
+        }
+        $flows.Add($seededFlow)
+
+        # Stage bindings, in the CSV's order, ten apart so one can be slotted in by hand. The
+        # order comes from the CSV position, not from what was created, so a stage that
+        # failed on one run and exists on the next lands where the CSV puts it, and an
+        # existing binding that has drifted is moved rather than duplicated.
+        $stageKeys = @($row.Stages -split ';' | Where-Object { $_ })
+        $existingBindings = @()
+        try {
             $requestArgs = @{
                 Method = 'GET'
                 Path = '/flows/bindings/'
@@ -233,18 +261,30 @@ function New-AuthentikFlow {
                 Paginate = $true
             }
             $existingBindings = @(Invoke-AuthentikRequest @requestArgs)
-            $boundStages = [System.Collections.Generic.List[string]]::new()
-            $stageKeys = @($row.Stages -split ';' | Where-Object { $_ })
-            for ($index = 0; $index -lt $stageKeys.Count; $index++) {
-                $stageKey = $stageKeys[$index]
-                $order = $index * 10
-                if (-not $stagePkByKey.ContainsKey($stageKey)) {
-                    $message = "Flow '$slug' binds stage '$stageKey', which does not exist. Skipped."
-                    Add-TestStepFailure -ErrorList $result.Errors -Message $message
-                    continue
-                }
-                $stagePk = $stagePkByKey[$stageKey]
-                $existingBinding = @($existingBindings | Where-Object { [string]$_.stage -eq $stagePk })
+        } catch {
+            # Without them a stage that is bound already would be bound a second time.
+            $stageKeys = @()
+            $errorArgs = @{
+                Message = ("Flow '$slug' was ${action}d, but its stage bindings could not be read, so no " +
+                    "stage was bound: $($_.Exception.Message)")
+                ErrorId = 'AuthentikFlowStageNotBound'
+                TargetObject = $slug
+                InnerException = $_.Exception
+            }
+            Add-TestStepError -ErrorList $result.Errors -RecordList $passOn @errorArgs
+        }
+        $boundStages = [System.Collections.Generic.List[string]]::new()
+        for ($index = 0; $index -lt $stageKeys.Count; $index++) {
+            $stageKey = $stageKeys[$index]
+            $order = $index * 10
+            if (-not $stagePkByKey.ContainsKey($stageKey)) {
+                $message = "Flow '$slug' binds stage '$stageKey', which does not exist. Skipped."
+                Add-TestStepFailure -ErrorList $result.Errors -Message $message
+                continue
+            }
+            $stagePk = $stagePkByKey[$stageKey]
+            $existingBinding = @($existingBindings | Where-Object { [string]$_.stage -eq $stagePk })
+            try {
                 if ($existingBinding.Count -eq 0) {
                     $requestArgs = @{ Method = 'POST'; Path = '/flows/bindings/'; Connection = $connection }
                     $null = Invoke-AuthentikRequest @requestArgs -Body @{
@@ -263,77 +303,84 @@ function New-AuthentikFlow {
                     $null = Invoke-AuthentikRequest @requestArgs
                 }
                 $boundStages.Add($stageKey)
-            }
-
-            # Attach to the providers behind the named applications, at the field the flow's
-            # designation dictates. Only a seeded application ever resolves here, so the seed
-            # can only ever change a provider it created.
-            $attached = [System.Collections.Generic.List[string]]::new()
-            if (-not $SkipProvider -and $flowFieldByDesignation.ContainsKey($row.Designation)) {
-                $field = $flowFieldByDesignation[$row.Designation]
-                foreach ($applicationKey in @($row.Applications -split ';' | Where-Object { $_ })) {
-                    $applicationSlug = '{0}-{1}' -f $marker.SlugPrefix, $applicationKey
-                    $application = $applicationBySlug[$applicationSlug]
-                    $component = if ($application -and $application.provider_obj) {
-                        [string]$application.provider_obj.component
-                    } else {
-                        ''
-                    }
-                    if (-not $application -or -not $application.provider -or
-                        -not $providerPathByComponent.ContainsKey($component)) {
-                        $message = ("Flow '$slug' names application '$applicationSlug', which does not exist or " +
-                            'has no provider the seed can edit. Skipped.')
-                        Add-TestStepFailure -ErrorList $result.Errors -Message $message
-                        continue
-                    }
-                    $providerType = $providerPathByComponent[$component]
-                    $patch = @{ $field = [string]$flow.pk }
-                    if ($providerFieldsToResend.ContainsKey($providerType)) {
-                        $requestArgs = @{
-                            Method = 'GET'
-                            Path = "/providers/$providerType/$($application.provider)/"
-                            Connection = $connection
-                        }
-                        $current = Invoke-AuthentikRequest @requestArgs
-                        foreach ($resend in $providerFieldsToResend[$providerType]) {
-                            if ($current.PSObject.Properties[$resend]) { $patch[$resend] = $current.$resend }
-                        }
-                    }
-                    $requestArgs = @{
-                        Method = 'PATCH'
-                        Path = "/providers/$providerType/$($application.provider)/"
-                        Body = $patch
-                        Connection = $connection
-                    }
-                    $null = Invoke-AuthentikRequest @requestArgs
-                    $result.ProvidersUpdated++
-                    $attached.Add($applicationSlug)
+            } catch {
+                $errorArgs = @{
+                    Message = ("Flow '$slug' was ${action}d, but stage '$stageKey' could not be bound to it " +
+                        "at order ${order}: $($_.Exception.Message)")
+                    ErrorId = 'AuthentikFlowStageNotBound'
+                    TargetObject = $slug
+                    InnerException = $_.Exception
                 }
-            } elseif (-not $SkipProvider -and $row.Applications) {
+                Add-TestStepError -ErrorList $result.Errors -RecordList $passOn @errorArgs
+            }
+        }
+        $seededFlow.Stages = $boundStages.ToArray()
+
+        # Attach to the providers behind the named applications, at the field the flow's
+        # designation dictates. Only a seeded application ever resolves here, so the seed
+        # can only ever change a provider it created.
+        if ($SkipProvider) { continue }
+        if (-not $flowFieldByDesignation.ContainsKey($row.Designation)) {
+            if ($row.Applications) {
                 $message = ("Flow '$slug' is a $($row.Designation) flow, which no provider holds a field for. " +
                     'Not attached.')
                 Add-TestStepFailure -ErrorList $result.Errors -Message $message
             }
-
-            $flows.Add([PSCustomObject]@{
-                    PSTypeName = 'AuthentikFlow'
-                    Id = [string]$flow.pk
-                    Key = $row.Name
-                    Name = $name
-                    Slug = $slug
-                    Designation = $row.Designation
-                    Stages = $boundStages.ToArray()
-                    Applications = $attached.ToArray()
-                })
-        } catch {
-            $errorArgs = @{
-                Message = "Failed to create flow '$slug': $($_.Exception.Message)"
-                ErrorId = 'AuthentikFlowNotCreated'
-                TargetObject = $slug
-                InnerException = $_.Exception
-            }
-            Add-TestStepError -ErrorList $result.Errors -RecordList $passOn @errorArgs
+            continue
         }
+
+        $attached = [System.Collections.Generic.List[string]]::new()
+        $field = $flowFieldByDesignation[$row.Designation]
+        foreach ($applicationKey in @($row.Applications -split ';' | Where-Object { $_ })) {
+            $applicationSlug = '{0}-{1}' -f $marker.SlugPrefix, $applicationKey
+            $application = $applicationBySlug[$applicationSlug]
+            $component = if ($application -and $application.provider_obj) {
+                [string]$application.provider_obj.component
+            } else {
+                ''
+            }
+            if (-not $application -or -not $application.provider -or
+                -not $providerPathByComponent.ContainsKey($component)) {
+                $message = ("Flow '$slug' names application '$applicationSlug', which does not exist or " +
+                    'has no provider the seed can edit. Skipped.')
+                Add-TestStepFailure -ErrorList $result.Errors -Message $message
+                continue
+            }
+            $providerType = $providerPathByComponent[$component]
+            try {
+                $patch = @{ $field = [string]$flow.pk }
+                if ($providerFieldsToResend.ContainsKey($providerType)) {
+                    $requestArgs = @{
+                        Method = 'GET'
+                        Path = "/providers/$providerType/$($application.provider)/"
+                        Connection = $connection
+                    }
+                    $current = Invoke-AuthentikRequest @requestArgs
+                    foreach ($resend in $providerFieldsToResend[$providerType]) {
+                        if ($current.PSObject.Properties[$resend]) { $patch[$resend] = $current.$resend }
+                    }
+                }
+                $requestArgs = @{
+                    Method = 'PATCH'
+                    Path = "/providers/$providerType/$($application.provider)/"
+                    Body = $patch
+                    Connection = $connection
+                }
+                $null = Invoke-AuthentikRequest @requestArgs
+                $result.ProvidersUpdated++
+                $attached.Add($applicationSlug)
+            } catch {
+                $errorArgs = @{
+                    Message = ("Flow '$slug' was ${action}d, but could not be set on the provider of " +
+                        "'${applicationSlug}': " + $_.Exception.Message)
+                    ErrorId = 'AuthentikFlowProviderNotUpdated'
+                    TargetObject = $slug
+                    InnerException = $_.Exception
+                }
+                Add-TestStepError -ErrorList $result.Errors -RecordList $passOn @errorArgs
+            }
+        }
+        $seededFlow.Applications = $attached.ToArray()
     }
 
     $result.Flows = $flows.ToArray()

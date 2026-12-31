@@ -58,6 +58,7 @@ function New-AuthentikToken {
     foreach ($row in $rows) {
         $tokenIdentifier = '{0}-{1}' -f $marker.SlugPrefix, $row.Identifier
 
+        $action = if ($existingByIdentifier.ContainsKey($tokenIdentifier)) { 'update' } else { 'create' }
         if (-not $PSCmdlet.ShouldProcess("$tokenIdentifier for $($row.User)", 'Create Authentik token')) {
             continue
         }
@@ -118,7 +119,7 @@ function New-AuthentikToken {
                 })
         } catch {
             $errorArgs = @{
-                Message = "Failed to create token '$tokenIdentifier': $($_.Exception.Message)"
+                Message = "Failed to $action token '$tokenIdentifier': $($_.Exception.Message)"
                 ErrorId = 'AuthentikTokenNotCreated'
                 TargetObject = $tokenIdentifier
                 InnerException = $_.Exception

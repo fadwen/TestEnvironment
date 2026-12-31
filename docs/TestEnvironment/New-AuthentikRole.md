@@ -205,6 +205,12 @@ This command does not accept pipeline input.
 
 Only when -PassThru is supplied: TotalRoles, CreatedRoles, UpdatedRoles, PermissionsAssigned, GroupsAssigned, one AuthentikRole per role under Roles with its primary key, CSV key, name, permissions and the groups it was assigned to, and Errors. Nothing is written to the pipeline otherwise.
 
+Each request that Authentik refused is an entry in Errors and, after the result, an error with one of these ids:
+
+- AuthentikRoleNotCreated: the role could not be created. It is not in the result.
+- AuthentikRolePermissionNotAssigned: the role stands and is in the result, without its permissions.
+- AuthentikRoleGroupNotAssigned: the role stands and is in the result, and one of its groups does not have it.
+
 ## NOTES
 
 Author: Jeffrey Stuhr

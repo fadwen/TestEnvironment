@@ -213,6 +213,11 @@ This command does not accept pipeline input.
 
 Only when -PassThru is supplied: TotalPolicies, CreatedPolicies, UpdatedPolicies, BindingsCreated, one AuthentikPolicy per policy under Policies with its primary key, name, the slug of the application this run bound it to, whether it is bound to anything, its order and whether the binding is enabled, and Errors. A policy whose binding was refused is under Policies too, because it exists. Nothing is written to the pipeline otherwise.
 
+Each request that Authentik refused is an entry in Errors and, after the result, an error with one of these ids:
+
+- AuthentikPolicyNotCreated: the policy could not be created, or not updated when it existed. It is not in the result.
+- AuthentikPolicyNotBound: the policy stands and is in the result, and is not bound to its application by this run.
+
 ## NOTES
 
 Author: Jeffrey Stuhr

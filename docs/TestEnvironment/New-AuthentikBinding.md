@@ -188,6 +188,10 @@ This command does not accept pipeline input.
 
 Only when -PassThru is supplied: TotalBindings, CreatedBindings, ExistingBindings, one AuthentikBinding per binding under Bindings with its primary key, target, subject, order and enabled flag, and Errors. Nothing is written to the pipeline otherwise.
 
+Each request that Authentik refused is an entry in Errors and, after the result, an error with one of these ids:
+
+- AuthentikBindingNotCreated: the binding could not be created, or the bindings of its target could not be read. It is not in the result.
+
 ## NOTES
 
 Author: Jeffrey Stuhr

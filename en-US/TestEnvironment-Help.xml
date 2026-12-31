@@ -4084,7 +4084,11 @@ from the call is not assigned.</maml:para>
           <maml:name>AuthentikApplicationResult</maml:name>
         </dev:type>
         <maml:description>
-          <maml:para>Only when -PassThru is supplied: TotalApplications, CreatedApplications, UpdatedApplications, ProvidersCreated, one AuthentikApplication per application under Applications with its primary key, policy-binding UUID, slug, provider type and provider primary key, and Errors. Nothing is written to the pipeline otherwise.</maml:para>
+          <maml:para>Only when -PassThru is supplied: TotalApplications, CreatedApplications, UpdatedApplications, ProvidersCreated, one AuthentikApplication per application under Applications with its primary key, policy-binding UUID, slug, provider type and provider primary key, and Errors. Nothing is written to the pipeline otherwise.
+
+Each request that Authentik refused is an entry in Errors and, after the result, an error with one of these ids:
+
+- AuthentikApplicationNotCreated: the application could not be created, or not updated when it existed. It is not in the result. A provider that this run had made for it is named in the message, and a new run takes it.</maml:para>
         </maml:description>
       </command:returnValue>
     </command:returnValues>
@@ -4285,7 +4289,11 @@ entitlement:expenses/Approver. Defaults to all of them.</maml:para>
           <maml:name>AuthentikBindingResult</maml:name>
         </dev:type>
         <maml:description>
-          <maml:para>Only when -PassThru is supplied: TotalBindings, CreatedBindings, ExistingBindings, one AuthentikBinding per binding under Bindings with its primary key, target, subject, order and enabled flag, and Errors. Nothing is written to the pipeline otherwise.</maml:para>
+          <maml:para>Only when -PassThru is supplied: TotalBindings, CreatedBindings, ExistingBindings, one AuthentikBinding per binding under Bindings with its primary key, target, subject, order and enabled flag, and Errors. Nothing is written to the pipeline otherwise.
+
+Each request that Authentik refused is an entry in Errors and, after the result, an error with one of these ids:
+
+- AuthentikBindingNotCreated: the binding could not be created, or the bindings of its target could not be read. It is not in the result.</maml:para>
         </maml:description>
       </command:returnValue>
     </command:returnValues>
@@ -4488,7 +4496,11 @@ all of them.</maml:para>
           <maml:name>AuthentikEntitlementResult</maml:name>
         </dev:type>
         <maml:description>
-          <maml:para>Only when -PassThru is supplied: TotalEntitlements, CreatedEntitlements, UpdatedEntitlements, one AuthentikEntitlement per entitlement under Entitlements with its policy-binding UUID, CSV key, name and application slug, and Errors. Nothing is written to the pipeline otherwise.</maml:para>
+          <maml:para>Only when -PassThru is supplied: TotalEntitlements, CreatedEntitlements, UpdatedEntitlements, one AuthentikEntitlement per entitlement under Entitlements with its policy-binding UUID, CSV key, name and application slug, and Errors. Nothing is written to the pipeline otherwise.
+
+Each request that Authentik refused is an entry in Errors and, after the result, an error with one of these ids:
+
+- AuthentikEntitlementNotCreated: the entitlement could not be created, or not updated when it existed. It is not in the result.</maml:para>
         </maml:description>
       </command:returnValue>
     </command:returnValues>
@@ -4712,7 +4724,14 @@ them.</maml:para>
           <maml:name>AuthentikFlowResult</maml:name>
         </dev:type>
         <maml:description>
-          <maml:para>Only when -PassThru is supplied: TotalFlows, CreatedFlows, UpdatedFlows, StagesCreated, StagesUpdated, BindingsCreated, ProvidersUpdated, one AuthentikFlow per flow under Flows with its primary key, CSV key, name, slug, designation, the stages it binds in order and the applications whose providers it was attached to, and Errors. Nothing is written to the pipeline otherwise.</maml:para>
+          <maml:para>Only when -PassThru is supplied: TotalFlows, CreatedFlows, UpdatedFlows, StagesCreated, StagesUpdated, BindingsCreated, ProvidersUpdated, one AuthentikFlow per flow under Flows with its primary key, CSV key, name, slug, designation, the stages it binds in order and the applications whose providers it was attached to, and Errors. Nothing is written to the pipeline otherwise.
+
+Each request that Authentik refused is an entry in Errors and, after the result, an error with one of these ids:
+
+- AuthentikStageNotCreated: the stage could not be created, or not updated when it existed. A flow that binds it is made without it and has an entry of its own.
+- AuthentikFlowNotCreated: the flow could not be created, or not updated when it existed. It is not in the result.
+- AuthentikFlowStageNotBound: the flow stands and is in the result, and a stage is not bound to it, or not at its place.
+- AuthentikFlowProviderNotUpdated: the flow stands and is in the result, and the provider of an application does not use it.</maml:para>
         </maml:description>
       </command:returnValue>
     </command:returnValues>
@@ -4952,7 +4971,11 @@ the AD provider). Defaults to both.</maml:para>
           <maml:name>AuthentikGroupResult</maml:name>
         </dev:type>
         <maml:description>
-          <maml:para>Only when -PassThru is supplied: TotalGroups, CreatedGroups, UpdatedGroups, one AuthentikGroup per group under Groups with its primary key, CSV key, name and parent, and Errors. Nothing is written to the pipeline otherwise.</maml:para>
+          <maml:para>Only when -PassThru is supplied: TotalGroups, CreatedGroups, UpdatedGroups, one AuthentikGroup per group under Groups with its primary key, CSV key, name and parent, and Errors. Nothing is written to the pipeline otherwise.
+
+Each request that Authentik refused is an entry in Errors and, after the result, an error with one of these ids:
+
+- AuthentikGroupNotCreated: the group could not be created, or not updated when it existed. It is not in the result.</maml:para>
         </maml:description>
       </command:returnValue>
     </command:returnValues>
@@ -5162,7 +5185,11 @@ from the call is not assigned.</maml:para>
           <maml:name>AuthentikInvitationResult</maml:name>
         </dev:type>
         <maml:description>
-          <maml:para>Only when -PassThru is supplied: TotalInvitations, CreatedInvitations, UpdatedInvitations, one AuthentikInvitation per invitation under Invitations with its primary key, CSV key, name, expiry, whether it is single use and the flow it is tied to, and Errors. The flow is the name from the CSV; for an invitation that existed and keeps another flow it is the primary key that Authentik has, and it is empty for one that any flow redeems. An update never takes a flow away from an invitation. Nothing is written to the pipeline otherwise.</maml:para>
+          <maml:para>Only when -PassThru is supplied: TotalInvitations, CreatedInvitations, UpdatedInvitations, one AuthentikInvitation per invitation under Invitations with its primary key, CSV key, name, expiry, whether it is single use and the flow it is tied to, and Errors. The flow is the name from the CSV; for an invitation that existed and keeps another flow it is the primary key that Authentik has, and it is empty for one that any flow redeems. An update never takes a flow away from an invitation. Nothing is written to the pipeline otherwise.
+
+Each request that Authentik refused is an entry in Errors and, after the result, an error with one of these ids:
+
+- AuthentikInvitationNotCreated: the invitation could not be created, or not updated when it existed. It is not in the result.</maml:para>
         </maml:description>
       </command:returnValue>
     </command:returnValues>
@@ -5353,7 +5380,11 @@ from the call is not assigned.</maml:para>
           <maml:name>AuthentikNotificationRuleResult</maml:name>
         </dev:type>
         <maml:description>
-          <maml:para>Only when -PassThru is supplied: TotalRules, CreatedRules, UpdatedRules, TransportsCreated, one AuthentikNotificationRule per rule under Rules with its primary key, name, severity and transport, and Errors. Nothing is written to the pipeline otherwise.</maml:para>
+          <maml:para>Only when -PassThru is supplied: TotalRules, CreatedRules, UpdatedRules, TransportsCreated, one AuthentikNotificationRule per rule under Rules with its primary key, name, severity and transport, and Errors. Nothing is written to the pipeline otherwise.
+
+Each request that Authentik refused is an entry in Errors and, after the result, an error with one of these ids:
+
+- AuthentikNotificationRuleNotCreated: the rule could not be created, or not updated when it existed. It is not in the result. A transport that this run had made for it is named in the message, and a new run takes it.</maml:para>
         </maml:description>
       </command:returnValue>
     </command:returnValues>
@@ -5544,7 +5575,11 @@ from the call is not assigned.</maml:para>
           <maml:name>AuthentikOutpostResult</maml:name>
         </dev:type>
         <maml:description>
-          <maml:para>Only when -PassThru is supplied: TotalOutposts, CreatedOutposts, UpdatedOutposts, one AuthentikOutpost per outpost under Outposts with its primary key, CSV key, name, type, the applications whose providers it carries and a Deployed flag that is always false, and Errors. Nothing is written to the pipeline otherwise.</maml:para>
+          <maml:para>Only when -PassThru is supplied: TotalOutposts, CreatedOutposts, UpdatedOutposts, one AuthentikOutpost per outpost under Outposts with its primary key, CSV key, name, type, the applications whose providers it carries and a Deployed flag that is always false, and Errors. Nothing is written to the pipeline otherwise.
+
+Each request that Authentik refused is an entry in Errors and, after the result, an error with one of these ids:
+
+- AuthentikOutpostNotCreated: the outpost could not be created, or not updated when it existed. It is not in the result.</maml:para>
         </maml:description>
       </command:returnValue>
     </command:returnValues>
@@ -5765,7 +5800,12 @@ from the call is not assigned.</maml:para>
           <maml:name>AuthentikPolicyResult</maml:name>
         </dev:type>
         <maml:description>
-          <maml:para>Only when -PassThru is supplied: TotalPolicies, CreatedPolicies, UpdatedPolicies, BindingsCreated, one AuthentikPolicy per policy under Policies with its primary key, name, the slug of the application this run bound it to, whether it is bound to anything, its order and whether the binding is enabled, and Errors. A policy whose binding was refused is under Policies too, because it exists. Nothing is written to the pipeline otherwise.</maml:para>
+          <maml:para>Only when -PassThru is supplied: TotalPolicies, CreatedPolicies, UpdatedPolicies, BindingsCreated, one AuthentikPolicy per policy under Policies with its primary key, name, the slug of the application this run bound it to, whether it is bound to anything, its order and whether the binding is enabled, and Errors. A policy whose binding was refused is under Policies too, because it exists. Nothing is written to the pipeline otherwise.
+
+Each request that Authentik refused is an entry in Errors and, after the result, an error with one of these ids:
+
+- AuthentikPolicyNotCreated: the policy could not be created, or not updated when it existed. It is not in the result.
+- AuthentikPolicyNotBound: the policy stands and is in the result, and is not bound to its application by this run.</maml:para>
         </maml:description>
       </command:returnValue>
     </command:returnValues>
@@ -5978,7 +6018,13 @@ from the call is not assigned.</maml:para>
           <maml:name>AuthentikRoleResult</maml:name>
         </dev:type>
         <maml:description>
-          <maml:para>Only when -PassThru is supplied: TotalRoles, CreatedRoles, UpdatedRoles, PermissionsAssigned, GroupsAssigned, one AuthentikRole per role under Roles with its primary key, CSV key, name, permissions and the groups it was assigned to, and Errors. Nothing is written to the pipeline otherwise.</maml:para>
+          <maml:para>Only when -PassThru is supplied: TotalRoles, CreatedRoles, UpdatedRoles, PermissionsAssigned, GroupsAssigned, one AuthentikRole per role under Roles with its primary key, CSV key, name, permissions and the groups it was assigned to, and Errors. Nothing is written to the pipeline otherwise.
+
+Each request that Authentik refused is an entry in Errors and, after the result, an error with one of these ids:
+
+- AuthentikRoleNotCreated: the role could not be created. It is not in the result.
+- AuthentikRolePermissionNotAssigned: the role stands and is in the result, without its permissions.
+- AuthentikRoleGroupNotAssigned: the role stands and is in the result, and one of its groups does not have it.</maml:para>
         </maml:description>
       </command:returnValue>
     </command:returnValues>
@@ -6191,7 +6237,12 @@ from the call is not assigned.</maml:para>
           <maml:name>AuthentikScopeMappingResult</maml:name>
         </dev:type>
         <maml:description>
-          <maml:para>Only when -PassThru is supplied: TotalMappings, CreatedMappings, UpdatedMappings, ProvidersUpdated, one AuthentikScopeMapping per mapping under Mappings with its primary key, CSV key, name, scope name and the applications it was attached to, and Errors. Nothing is written to the pipeline otherwise.</maml:para>
+          <maml:para>Only when -PassThru is supplied: TotalMappings, CreatedMappings, UpdatedMappings, ProvidersUpdated, one AuthentikScopeMapping per mapping under Mappings with its primary key, CSV key, name, scope name and the applications it was attached to, and Errors. Nothing is written to the pipeline otherwise.
+
+Each request that Authentik refused is an entry in Errors and, after the result, an error with one of these ids:
+
+- AuthentikScopeMappingNotCreated: the mapping could not be created, or not updated when it existed. It is not in the result.
+- AuthentikScopeMappingNotAttached: the mapping stands and is in the result, and the provider of an application does not use it.</maml:para>
         </maml:description>
       </command:returnValue>
     </command:returnValues>
@@ -6392,7 +6443,11 @@ from the call is not assigned.</maml:para>
           <maml:name>AuthentikTokenResult</maml:name>
         </dev:type>
         <maml:description>
-          <maml:para>Only when -PassThru is supplied: TotalTokens, CreatedTokens, UpdatedTokens, one AuthentikToken per token under Tokens with its identifier, CSV key, user, intent, expiry and whether it has already expired, and Errors. No entry carries the secret. Nothing is written to the pipeline otherwise.</maml:para>
+          <maml:para>Only when -PassThru is supplied: TotalTokens, CreatedTokens, UpdatedTokens, one AuthentikToken per token under Tokens with its identifier, CSV key, user, intent, expiry and whether it has already expired, and Errors. No entry carries the secret. Nothing is written to the pipeline otherwise.
+
+Each request that Authentik refused is an entry in Errors and, after the result, an error with one of these ids:
+
+- AuthentikTokenNotCreated: the token could not be created, or not updated when it existed. It is not in the result.</maml:para>
         </maml:description>
       </command:returnValue>
     </command:returnValues>
@@ -6664,7 +6719,13 @@ the AD provider). Defaults to both.</maml:para>
           <maml:name>AuthentikUserResult</maml:name>
         </dev:type>
         <maml:description>
-          <maml:para>Only when -PassThru is supplied: TotalUsers, CreatedUsers, UpdatedUsers, PasswordsSet, one AuthentikUser per user under Users with its primary key, username, email, type and memberships, and Errors. Nothing is written to the pipeline otherwise.</maml:para>
+          <maml:para>Only when -PassThru is supplied: TotalUsers, CreatedUsers, UpdatedUsers, PasswordsSet, one AuthentikUser per user under Users with its primary key, username, email, type and memberships, and Errors. Nothing is written to the pipeline otherwise.
+
+Each request that Authentik refused is an entry in Errors and, after the result, an error with one of these ids:
+
+- AuthentikUserNotCreated: the user could not be created, or not updated when it existed. It is not in the result.
+- AuthentikUserPasswordNotSet: the user was created and is in the result, without the password of -AccountPassword. No later run sets it.
+- AuthentikUserWorkersFailed: the workers that send the requests ended early. The result names the users that they had answered for, and others may have been created. A new run finds those.</maml:para>
         </maml:description>
       </command:returnValue>
     </command:returnValues>

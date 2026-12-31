@@ -251,8 +251,45 @@ Describe 'New-AuthentikUser' -Tag 'Unit', 'Public' {
 
                 $output | Should-BeCollection -Count 2
                 $output[0].CreatedUsers | Should-Be 0
-                $output[0].Errors | Should-BeCollection @('The users could not be created: no runspace')
+                $output[0].Errors | Should-BeCollection -Count 1
+                $output[0].Errors[0] |
+                    Should-BeLikeString 'The workers that create the users ended early: no runspace. *'
                 $output[1].FullyQualifiedErrorId | Should-Be 'AuthentikUserWorkersFailed,New-AuthentikUser'
+            }
+        }
+
+        It 'names the users that were made before the workers ended, under <Preference>' -ForEach @(
+            @{ Preference = 'Stop' }
+            @{ Preference = 'Continue' }
+        ) {
+            InModuleScope TestEnvironment -Parameters @{ Preference = $Preference } {
+                param($Preference)
+                Mock Invoke-TestParallel {
+                    foreach ($item in @($InputObject)[0..1]) {
+                        [PSCustomObject]@{
+                            Input = $item; Output = @(& $ScriptBlock $item $Parameter); Error = $null
+                            Success = $true
+                        }
+                    }
+                    throw 'pool broke'
+                }
+                $runArgs = @{
+                    UserName = 'awhitfield', 'jnino', 'praghunathan'; SkipGroups = $true; PassThru = $true
+                    Confirm = $false; ErrorAction = $Preference
+                }
+                $received = [System.Collections.Generic.List[object]]::new()
+                try {
+                    New-AuthentikUser @runArgs 2>&1 | ForEach-Object { $received.Add($_) }
+                } catch {
+                    $received.Add($_)
+                }
+
+                $received | Should-BeCollection -Count 2
+                $received[0].CreatedUsers | Should-Be 2
+                $received[0].Users | Should-BeCollection -Count 2
+                $received[0].Errors | Should-BeCollection -Count 1
+                $received[1].FullyQualifiedErrorId | Should-Be 'AuthentikUserWorkersFailed,New-AuthentikUser'
+                "$($received[1])" | Should-BeLikeString '*ended early: pool broke. Users may have been created*'
             }
         }
 

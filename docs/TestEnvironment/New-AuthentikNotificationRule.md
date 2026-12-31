@@ -178,6 +178,10 @@ This command does not accept pipeline input.
 
 Only when -PassThru is supplied: TotalRules, CreatedRules, UpdatedRules, TransportsCreated, one AuthentikNotificationRule per rule under Rules with its primary key, name, severity and transport, and Errors. Nothing is written to the pipeline otherwise.
 
+Each request that Authentik refused is an entry in Errors and, after the result, an error with one of these ids:
+
+- AuthentikNotificationRuleNotCreated: the rule could not be created, or not updated when it existed. It is not in the result. A transport that this run had made for it is named in the message, and a new run takes it.
+
 ## NOTES
 
 Author: Jeffrey Stuhr

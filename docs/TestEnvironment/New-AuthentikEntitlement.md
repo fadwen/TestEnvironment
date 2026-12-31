@@ -182,6 +182,10 @@ This command does not accept pipeline input.
 
 Only when -PassThru is supplied: TotalEntitlements, CreatedEntitlements, UpdatedEntitlements, one AuthentikEntitlement per entitlement under Entitlements with its policy-binding UUID, CSV key, name and application slug, and Errors. Nothing is written to the pipeline otherwise.
 
+Each request that Authentik refused is an entry in Errors and, after the result, an error with one of these ids:
+
+- AuthentikEntitlementNotCreated: the entitlement could not be created, or not updated when it existed. It is not in the result.
+
 ## NOTES
 
 Author: Jeffrey Stuhr

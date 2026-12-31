@@ -158,51 +158,54 @@ function New-AuthentikUser {
     }
     # In a try of its own, because a pool that cannot start must not cost the step its result and the errors
     # that it holds by now.
-    $answers = @()
+    # Taken from the pipeline, because an assignment gets nothing from a call that ends in an error, also
+    # not the answers that it had written.
+    $answers = [System.Collections.Generic.List[object]]::new()
     try {
-        $answers = @(Invoke-TestParallel @parallelArgs -ScriptBlock {
-                param($Item, $Parameter)
-                $user = if ($Item.ExistingPk) {
-                    $requestArgs = @{
-                        Method = 'PATCH'
-                        Path = "/core/users/$($Item.ExistingPk)/"
-                        Body = $Item.Body
-                        Connection = $Parameter.Connection
-                    }
-                    Invoke-AuthentikRequest @requestArgs
-                } else {
-                    $requestArgs = @{
-                        Method = 'POST'
-                        Path = '/core/users/'
-                        Body = $Item.Body
-                        Connection = $Parameter.Connection
-                    }
-                    Invoke-AuthentikRequest @requestArgs
+        Invoke-TestParallel @parallelArgs -ScriptBlock {
+            param($Item, $Parameter)
+            $user = if ($Item.ExistingPk) {
+                $requestArgs = @{
+                    Method = 'PATCH'
+                    Path = "/core/users/$($Item.ExistingPk)/"
+                    Body = $Item.Body
+                    Connection = $Parameter.Connection
                 }
-                $passwordSet = $false
-                $passwordError = $null
-                # Only for a user that this run creates. One that was there keeps its password, and stays
-                # without one when it has none, which is how the seed left it on an instance people use.
-                if ($Parameter.Password -and -not $Item.ExistingPk) {
-                    $requestArgs = @{
-                        Method = 'POST'
-                        Path = "/core/users/$($user.pk)/set_password/"
-                        Body = @{ password = $Parameter.Password }
-                        Connection = $Parameter.Connection
-                    }
-                    try {
-                        $null = Invoke-AuthentikRequest @requestArgs
-                        $passwordSet = $true
-                    } catch {
-                        # Kept apart from a user that was not created: no later run sets this password.
-                        $passwordError = $_.Exception.Message
-                    }
+                Invoke-AuthentikRequest @requestArgs
+            } else {
+                $requestArgs = @{
+                    Method = 'POST'
+                    Path = '/core/users/'
+                    Body = $Item.Body
+                    Connection = $Parameter.Connection
                 }
-                [PSCustomObject]@{ Pk = [int]$user.pk; PasswordSet = $passwordSet; PasswordError = $passwordError }
-            })
+                Invoke-AuthentikRequest @requestArgs
+            }
+            $passwordSet = $false
+            $passwordError = $null
+            # Only for a user that this run creates. One that was there keeps its password, and stays
+            # without one when it has none, which is how the seed left it on an instance people use.
+            if ($Parameter.Password -and -not $Item.ExistingPk) {
+                $requestArgs = @{
+                    Method = 'POST'
+                    Path = "/core/users/$($user.pk)/set_password/"
+                    Body = @{ password = $Parameter.Password }
+                    Connection = $Parameter.Connection
+                }
+                try {
+                    $null = Invoke-AuthentikRequest @requestArgs
+                    $passwordSet = $true
+                } catch {
+                    # Kept apart from a user that was not created: no later run sets this password.
+                    $passwordError = $_.Exception.Message
+                }
+            }
+            [PSCustomObject]@{ Pk = [int]$user.pk; PasswordSet = $passwordSet; PasswordError = $passwordError }
+        } | ForEach-Object { $answers.Add($_) }
     } catch {
         $errorArgs = @{
-            Message = "The users could not be created: $($_.Exception.Message)"
+            Message = ("The workers that create the users ended early: $($_.Exception.Message). Users may have " +
+                'been created that the result does not name. A new run finds those.')
             ErrorId = 'AuthentikUserWorkersFailed'
             InnerException = $_.Exception
         }
@@ -210,9 +213,10 @@ function New-AuthentikUser {
     }
     foreach ($answer in $answers) {
         $plan = $answer.Input
+        $action = if ($plan.ExistingPk) { 'update' } else { 'create' }
         if (-not $answer.Success) {
             $errorArgs = @{
-                Message = "Failed to create user '$($plan.Row.Username)': $($answer.Error)"
+                Message = "Failed to $action user '$($plan.Row.Username)': $($answer.Error)"
                 ErrorId = 'AuthentikUserNotCreated'
                 TargetObject = $plan.Row.Username
             }

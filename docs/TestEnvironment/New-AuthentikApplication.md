@@ -220,6 +220,10 @@ This command does not accept pipeline input.
 
 Only when -PassThru is supplied: TotalApplications, CreatedApplications, UpdatedApplications, ProvidersCreated, one AuthentikApplication per application under Applications with its primary key, policy-binding UUID, slug, provider type and provider primary key, and Errors. Nothing is written to the pipeline otherwise.
 
+Each request that Authentik refused is an entry in Errors and, after the result, an error with one of these ids:
+
+- AuthentikApplicationNotCreated: the application could not be created, or not updated when it existed. It is not in the result. A provider that this run had made for it is named in the message, and a new run takes it.
+
 ## NOTES
 
 Author: Jeffrey Stuhr

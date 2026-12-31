@@ -212,6 +212,13 @@ This command does not accept pipeline input.
 
 Only when -PassThru is supplied: TotalFlows, CreatedFlows, UpdatedFlows, StagesCreated, StagesUpdated, BindingsCreated, ProvidersUpdated, one AuthentikFlow per flow under Flows with its primary key, CSV key, name, slug, designation, the stages it binds in order and the applications whose providers it was attached to, and Errors. Nothing is written to the pipeline otherwise.
 
+Each request that Authentik refused is an entry in Errors and, after the result, an error with one of these ids:
+
+- AuthentikStageNotCreated: the stage could not be created, or not updated when it existed. A flow that binds it is made without it and has an entry of its own.
+- AuthentikFlowNotCreated: the flow could not be created, or not updated when it existed. It is not in the result.
+- AuthentikFlowStageNotBound: the flow stands and is in the result, and a stage is not bound to it, or not at its place.
+- AuthentikFlowProviderNotUpdated: the flow stands and is in the result, and the provider of an application does not use it.
+
 ## NOTES
 
 Author: Jeffrey Stuhr

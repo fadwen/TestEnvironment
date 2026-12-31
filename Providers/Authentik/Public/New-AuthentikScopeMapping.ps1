@@ -68,6 +68,7 @@ function New-AuthentikScopeMapping {
 
         if (-not $PSCmdlet.ShouldProcess($name, 'Create Authentik scope mapping')) { continue }
 
+        $action = if ($existingByName.ContainsKey($name)) { 'update' } else { 'create' }
         try {
             $body = @{
                 name = $name
@@ -98,68 +99,81 @@ function New-AuthentikScopeMapping {
                 $result.CreatedMappings++
                 Write-Verbose "Created scope mapping $name"
             }
-
-            $attached = [System.Collections.Generic.List[string]]::new()
-            if (-not $SkipProvider) {
-                foreach ($applicationKey in @($row.Applications -split ';' | Where-Object { $_ })) {
-                    $slug = '{0}-{1}' -f $marker.SlugPrefix, $applicationKey
-                    if (-not $providerBySlug.ContainsKey($slug)) {
-                        $message = ("Scope mapping '$name' names application '$slug', which does not exist or " +
-                            'has no provider. Skipped.')
-                        Add-TestStepFailure -ErrorList $result.Errors -Message $message
-                        continue
-                    }
-
-                    # Only an OAuth2 provider has scope mappings. Reading it first keeps the
-                    # standard openid, email and profile scopes it was created with.
-                    $providerPk = $providerBySlug[$slug]
-                    $provider = $null
-                    try {
-                        $requestArgs = @{
-                            Method = 'GET'
-                            Path = "/providers/oauth2/$providerPk/"
-                            Connection = $connection
-                        }
-                        $provider = Invoke-AuthentikRequest @requestArgs
-                    } catch {
-                        $message = ("Scope mapping '$name' names application '$slug', whose provider is not " +
-                            'OAuth2. Skipped.')
-                        Add-TestStepFailure -ErrorList $result.Errors -Message $message
-                        continue
-                    }
-
-                    $current = @($provider.property_mappings | ForEach-Object { [string]$_ })
-                    if ($current -notcontains [string]$mapping.pk) {
-                        $requestArgs = @{
-                            Method = 'PATCH'
-                            Path = "/providers/oauth2/$providerPk/"
-                            Body = @{ property_mappings = @($current + [string]$mapping.pk) }
-                            Connection = $connection
-                        }
-                        $null = Invoke-AuthentikRequest @requestArgs
-                        $result.ProvidersUpdated++
-                    }
-                    $attached.Add($slug)
-                }
-            }
-
-            $mappings.Add([PSCustomObject]@{
-                    PSTypeName = 'AuthentikScopeMapping'
-                    Id = [string]$mapping.pk
-                    Key = $row.Name
-                    Name = $name
-                    ScopeName = $row.ScopeName
-                    Applications = $attached.ToArray()
-                })
         } catch {
             $errorArgs = @{
-                Message = "Failed to create scope mapping '$name': $($_.Exception.Message)"
+                Message = "Failed to $action scope mapping '$name': $($_.Exception.Message)"
                 ErrorId = 'AuthentikScopeMappingNotCreated'
                 TargetObject = $name
                 InnerException = $_.Exception
             }
             Add-TestStepError -ErrorList $result.Errors -RecordList $passOn @errorArgs
+            continue
         }
+
+        # The mapping stands from here on, so it is in the result whatever becomes of the providers.
+        $seededMapping = [PSCustomObject]@{
+            PSTypeName = 'AuthentikScopeMapping'
+            Id = [string]$mapping.pk
+            Key = $row.Name
+            Name = $name
+            ScopeName = $row.ScopeName
+            Applications = @()
+        }
+        $mappings.Add($seededMapping)
+        if ($SkipProvider) { continue }
+
+        $attached = [System.Collections.Generic.List[string]]::new()
+        foreach ($applicationKey in @($row.Applications -split ';' | Where-Object { $_ })) {
+            $slug = '{0}-{1}' -f $marker.SlugPrefix, $applicationKey
+            if (-not $providerBySlug.ContainsKey($slug)) {
+                $message = ("Scope mapping '$name' names application '$slug', which does not exist or " +
+                    'has no provider. Skipped.')
+                Add-TestStepFailure -ErrorList $result.Errors -Message $message
+                continue
+            }
+
+            try {
+                # Only an OAuth2 provider has scope mappings, and any other is not found at this path. Reading
+                # it first keeps the standard openid, email and profile scopes it was created with.
+                $providerPk = $providerBySlug[$slug]
+                $requestArgs = @{
+                    Method = 'GET'
+                    Path = "/providers/oauth2/$providerPk/"
+                    Connection = $connection
+                    IgnoreStatus = 404
+                }
+                $provider = Invoke-AuthentikRequest @requestArgs
+                if ($null -eq $provider) {
+                    $message = ("Scope mapping '$name' names application '$slug', whose provider is not " +
+                        'OAuth2. Skipped.')
+                    Add-TestStepFailure -ErrorList $result.Errors -Message $message
+                    continue
+                }
+
+                $current = @($provider.property_mappings | ForEach-Object { [string]$_ })
+                if ($current -notcontains [string]$mapping.pk) {
+                    $requestArgs = @{
+                        Method = 'PATCH'
+                        Path = "/providers/oauth2/$providerPk/"
+                        Body = @{ property_mappings = @($current + [string]$mapping.pk) }
+                        Connection = $connection
+                    }
+                    $null = Invoke-AuthentikRequest @requestArgs
+                    $result.ProvidersUpdated++
+                }
+                $attached.Add($slug)
+            } catch {
+                $errorArgs = @{
+                    Message = ("Scope mapping '$name' was ${action}d, but could not be attached to the provider " +
+                        "of '${slug}': $($_.Exception.Message)")
+                    ErrorId = 'AuthentikScopeMappingNotAttached'
+                    TargetObject = $name
+                    InnerException = $_.Exception
+                }
+                Add-TestStepError -ErrorList $result.Errors -RecordList $passOn @errorArgs
+            }
+        }
+        $seededMapping.Applications = $attached.ToArray()
     }
 
     $result.Mappings = $mappings.ToArray()

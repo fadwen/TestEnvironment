@@ -567,13 +567,16 @@ ends with one error, which the step adds to `$passOn`.
 Not all of the module is under this rule yet. A contract test holds every AD seed command to writing
 its result outside the `try`, a second one holds every step of Entra and Authentik to writing its errors in
 the last statement of the function, and nothing enforces the rest. The AD steps that `New-ADEnvironment`
-runs, the steps and the orchestrator of Entra, and the steps of Authentik follow the rule. `New-ADTestOU`, which makes one
-unit, writes no error at all: it answers with a failure record, and its caller reports that.
+runs, the steps and the orchestrator of Entra, and the steps of Authentik follow the rule. `New-ADTestOU`,
+which makes one unit, writes no error at all: it answers with a failure record, and its caller reports that.
 The Authentik, FreeIPA, Okta, OneLogin and PingOne orchestrators run each step through
 `Invoke-TestSeedStep` in `Core/`, which keeps a step's failures as error records for the orchestrator to
 write after its result. A step of Authentik keeps what was refused through `Add-TestStepError` in `Core/`,
 which adds it to the `Errors` of the result and to the list that the step writes last.
-`Authentik\RefusedWrite.Tests.ps1` refuses the first write of each step under both preferences. The steps of
+An Authentik object is in the result as soon as it stands, and each later request about it has a `try`, a
+message and an error id of its own, because "not created" of an object that exists sends a person to look for
+the wrong thing. `Authentik\RefusedWrite.Tests.ps1` refuses the first write of each step, each kind of later
+write, and each update. The steps of
 FreeIPA and Okta still write an error where the object fails, apart from `New-OktaUser`, so under `Stop` such a
 step ends there and gives the orchestrator no result, and the steps after it run. That work is #80; this
 paragraph goes when it lands.

@@ -242,6 +242,10 @@ This command does not accept pipeline input.
 
 Only when -PassThru is supplied: TotalGroups, CreatedGroups, UpdatedGroups, one AuthentikGroup per group under Groups with its primary key, CSV key, name and parent, and Errors. Nothing is written to the pipeline otherwise.
 
+Each request that Authentik refused is an entry in Errors and, after the result, an error with one of these ids:
+
+- AuthentikGroupNotCreated: the group could not be created, or not updated when it existed. It is not in the result.
+
 ## NOTES
 
 Author: Jeffrey Stuhr

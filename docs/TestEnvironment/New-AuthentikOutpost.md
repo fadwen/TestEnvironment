@@ -182,6 +182,10 @@ This command does not accept pipeline input.
 
 Only when -PassThru is supplied: TotalOutposts, CreatedOutposts, UpdatedOutposts, one AuthentikOutpost per outpost under Outposts with its primary key, CSV key, name, type, the applications whose providers it carries and a Deployed flag that is always false, and Errors. Nothing is written to the pipeline otherwise.
 
+Each request that Authentik refused is an entry in Errors and, after the result, an error with one of these ids:
+
+- AuthentikOutpostNotCreated: the outpost could not be created, or not updated when it existed. It is not in the result.
+
 ## NOTES
 
 Author: Jeffrey Stuhr

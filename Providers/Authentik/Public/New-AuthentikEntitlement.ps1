@@ -63,6 +63,7 @@ function New-AuthentikEntitlement {
         $name = '{0}{1}' -f $marker.Prefix, $row.Name
         $slug = '{0}-{1}' -f $marker.SlugPrefix, $row.Application
 
+        $action = if ($existingByKey.ContainsKey($key)) { 'update' } else { 'create' }
         if (-not $PSCmdlet.ShouldProcess("$name on $slug", 'Create Authentik application entitlement')) {
             continue
         }
@@ -117,7 +118,7 @@ function New-AuthentikEntitlement {
                 })
         } catch {
             $errorArgs = @{
-                Message = "Failed to create entitlement '$key': $($_.Exception.Message)"
+                Message = "Failed to $action entitlement '$key': $($_.Exception.Message)"
                 ErrorId = 'AuthentikEntitlementNotCreated'
                 TargetObject = $key
                 InnerException = $_.Exception
