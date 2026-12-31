@@ -213,7 +213,16 @@ function Get-FreeIPASeededObject {
             # of the two names the seed derives; a reverse zone's name cannot carry a prefix.
             $zone = Get-FreeIPASeedZone -Marker $marker -Connection $activeConnection
             $options['idnssoarname'] = $zone.Contact
-            $zones = @(Invoke-FreeIPARequest -Method 'dnszone_find' -Options $options -Find -Connection $activeConnection)
+            # A realm without DNS refuses the search with NotFound, 'DNS is not configured', where one
+            # without a zone answers an empty list. It has no zones either way. Any other refusal is one.
+            $zoneArgs = @{
+                Method = 'dnszone_find'
+                Options = $options
+                Find = $true
+                IgnoreError = 'NotFound'
+                Connection = $activeConnection
+            }
+            $zones = @(Invoke-FreeIPARequest @zoneArgs | Where-Object { $_ })
             $ours = @(($zone.Forward.TrimEnd('.') + '.'), $zone.Reverse)
             return @($zones | Where-Object {
                     (ConvertFrom-FreeIPADnsName -Value $_.idnssoarname) -eq $zone.Contact -and $ours -contains (ConvertFrom-FreeIPADnsName -Value $_.idnsname)

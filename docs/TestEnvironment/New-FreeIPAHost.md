@@ -35,15 +35,21 @@ office and MAC address, each in a host group for its kind and one for its office
 
 Every seeded host is a record with no keytab, and every one but the orphan has an address in the
 seed's own subnet, which FreeIPA writes into the seed's forward and reverse zones as an A and a
-PTR record when the zones exist; the realm's own zone is never written. A host lives in the seed's
-forward zone, so its name is zz-test-web01.zz-test-lab.ipa.example.com rather than a name under the
-realm's domain. It is added with force, so the realm's DNS is never
-consulted or written, and nothing ever enrols; an inventory has to tell a record from a machine, and
-has_keytab is how.
+PTR record; the realm's own zone is never written. Without the seed's forward zone, or with one of
+that name that is somebody else's, the hosts are created without addresses, with a warning. Without
+its reverse zone they get no reverse record. A host lives in the seed's forward zone, so its name is
+zz-test-web01.zz-test-lab.ipa.example.com rather than a name under the realm's domain. It is added
+with force, so FreeIPA does not look its name up, and nothing ever enrols; an inventory has to tell a
+record from a machine, and has_keytab is how.
 
 Every host carries the seed tag in its userclass, beside the class its row names, and the seed
 prefix on its name under the connected realm's domain. Membership is applied after every host
 exists, one call per host group; a managed-by relationship is applied last, once both hosts exist.
+
+A host that was deleted without its DNS records can be created again. FreeIPA refuses a host whose
+address a record already holds, so the step reads the records in the zones of the seed and sends only
+what is missing. A record that gives the host another address, or its address another name, is an
+error, and that host is not created.
 
 ## EXAMPLES
 

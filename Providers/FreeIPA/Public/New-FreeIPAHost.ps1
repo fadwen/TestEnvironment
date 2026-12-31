@@ -60,28 +60,6 @@ function New-FreeIPAHost {
 
     $split = { param($value) @([string]$value -split ';' | Where-Object { $_ }) }
 
-    # A host with an address gets its A record, and its PTR, from FreeIPA on creation - but
-    # only into the seed's own zone, and only if that zone exists. Without it (DNS skipped,
-    # or a realm with no DNS) every host is a record without an address, as before. The
-    # zone is looked up once, at the first host that needs it, so -WhatIf reads nothing.
-    $zone = Get-FreeIPASeedZone -Marker $marker -Connection $connection
-    $zoneReady = $null
-    $zoneIsReady = {
-        if ($null -eq $zoneReady) {
-            $shownZone = Invoke-FreeIPARequest -Method 'dnszone_show' -Arguments $zone.Forward -Connection $connection -IgnoreError 'NotFound'
-            $script:__zoneReady = [bool]($shownZone -and $shownZone.result)
-            Set-Variable -Name zoneReady -Scope 1 -Value $script:__zoneReady
-            Remove-Variable -Name __zoneReady -Scope Script
-            if (-not $zoneReady) {
-                # A warning alone: a seed can skip DNS, and when the zone was refused, the step that
-                # makes the zones has that in its Errors.
-                Write-Warning ("DNS zone $($zone.Forward) is not there, so the hosts are created without " +
-                    'addresses.')
-            }
-        }
-        $zoneReady
-    }
-
     $hosts = [System.Collections.Generic.List[object]]::new()
     $created = @{}
     $membersOf = @{}
@@ -118,11 +96,8 @@ function New-FreeIPAHost {
                 $plan.Method = 'host_mod'
                 $plan.IgnoreError = @('EmptyModlist')
             } else {
-                # Force, so the realm's DNS is not consulted for a name it does not know. With
-                # an address, FreeIPA writes the A record into the seed's zone and the PTR
-                # into the seed's reverse zone; the realm's own zone is never touched.
+                # Force, so the realm's DNS is not consulted for a name it does not know.
                 $options['force'] = $true
-                if ($row.IPAddress -and (& $zoneIsReady)) { $options['ip_address'] = $row.IPAddress }
             }
             $plans.Add($plan)
         } catch {
@@ -132,6 +107,56 @@ function New-FreeIPAHost {
         }
     }
     Write-TestProgress -Activity 'Seeding hosts' -Completed -ShowProgress:$ShowProgress
+
+    # A new host with an address gets its A record, and its PTR, from FreeIPA on creation - but only
+    # into the seed's own zones, and only if the forward one exists. Without it (DNS skipped, or a
+    # realm with no DNS) every host is a record without an address, and without the reverse one a host
+    # has no reverse record. The zones are read here, after
+    # every row was decided and before the first write, so -WhatIf reads nothing and a refused read
+    # leaves nothing half done.
+    $reversePointers = [System.Collections.Generic.List[object]]::new()
+    $addressed = @($plans | Where-Object { $_.Method -eq 'host_add' -and $_.Row.IPAddress })
+    if ($addressed.Count -gt 0) {
+        $zone = Get-FreeIPASeedZone -Marker $marker -Connection $connection
+        try {
+            $zoneKinds = @(Get-FreeIPASeededObject -Type DnsZones @listArgs | ForEach-Object { $_.zonekind })
+            $records = @(if ($zoneKinds -contains 'Forward') {
+                    Get-FreeIPASeededObject -Type DnsRecords @listArgs
+                })
+        } catch {
+            $PSCmdlet.ThrowTerminatingError($_)
+        }
+
+        if ($zoneKinds -notcontains 'Forward') {
+            # A warning alone: a seed can skip DNS, and when the zone was refused, the step that
+            # makes the zones has that in its Errors.
+            Write-Warning ("DNS zone $($zone.Forward) is not there, or is not the seed's, so the hosts are " +
+                'created without addresses.')
+        } else {
+            $recordByName = [hashtable]::new([System.StringComparer]::OrdinalIgnoreCase)
+            foreach ($record in $records) {
+                $kind = if ($record.zonename -eq $zone.Reverse) { 'Reverse' } else { 'Forward' }
+                $recordByName["$kind/$(ConvertFrom-FreeIPADnsName -Value $record.idnsname)"] = $record
+            }
+            $recordArgs = @{
+                Zone = $zone
+                RecordByName = $recordByName
+                HasReverseZone = $zoneKinds -contains 'Reverse'
+            }
+            foreach ($plan in $addressed) {
+                $address = Get-FreeIPAHostAddressPlan -Fqdn $plan.Fqdn -IPAddress $plan.Row.IPAddress @recordArgs
+                if ($address.Problem) {
+                    $null = $plans.Remove($plan)
+                    $message = "Failed to create host '$($plan.Fqdn)': $($address.Problem)"
+                    $result.Errors.Add($message)
+                    Write-Error $message
+                    continue
+                }
+                foreach ($key in $address.Options.Keys) { $plan.Options[$key] = $address.Options[$key] }
+                if ($address.Pointer) { $reversePointers.Add($address.Pointer) }
+            }
+        }
+    }
 
     # A host the realm refused fails alone and takes no further part.
     $failed = @{}
@@ -169,6 +194,26 @@ function New-FreeIPAHost {
                 Hostgroups = @(& $split $row.Hostgroups)
             })
     }
+
+    # The address record of a host outlived it and its reverse record did not. FreeIPA writes the two
+    # together or not at all, so the missing one is written by itself.
+    $pointerCommands = @($reversePointers | Where-Object { -not $failed.ContainsKey($_.Fqdn) } | ForEach-Object {
+            @{
+                Method = 'dnsrecord_add'
+                Arguments = @($_.Zone, $_.Name)
+                Options = @{ ptrrecord = [object[]]@($_.Target) }
+                Tag = $_.Fqdn
+            }
+        })
+    if ($pointerCommands.Count -gt 0) {
+        foreach ($answer in @(Invoke-FreeIPABatch -Command $pointerCommands -Connection $connection)) {
+            if ($answer.Success) { continue }
+            $message = "Could not create the reverse record of '$($answer.Command.Tag)': $($answer.ErrorMessage)"
+            $result.Errors.Add($message)
+            Write-Error $message
+        }
+    }
+
     # Membership, one call per host group, in chunks a single request comfortably carries.
     foreach ($groupKey in ($membersOf.Keys | Sort-Object)) {
         $groupName = Resolve-FreeIPASeedName -Key $groupKey -Marker $marker -Connection $connection
