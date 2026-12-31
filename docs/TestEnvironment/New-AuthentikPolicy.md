@@ -206,7 +206,7 @@ This command does not accept pipeline input.
 
 ### AuthentikPolicyResult
 
-Only when -PassThru is supplied: TotalPolicies, CreatedPolicies, UpdatedPolicies, BindingsCreated, one AuthentikPolicy per policy under Policies with its primary key, name, the slug of the application this run bound it to, whether it is bound to anything, its order and whether the binding is enabled, and Errors. A policy whose binding was refused is under Policies too, because it exists. Nothing is written to the pipeline otherwise.
+Only when -PassThru is supplied: TotalPolicies, CreatedPolicies, UpdatedPolicies, BindingsCreated, one AuthentikPolicy per policy under Policies with its primary key, name, type, the slug of the application that its row names once it is bound to that, whether it is bound to anything, the order and the enabled flag that its row gives the binding, and Errors. A policy whose binding was refused is under Policies too, because it exists. Nothing is written to the pipeline otherwise.
 
 ## NOTES
 

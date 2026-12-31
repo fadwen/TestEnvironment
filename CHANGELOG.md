@@ -454,8 +454,13 @@ All notable changes to this module are recorded here. Format follows
 
 - **`New-ADTestServiceAccount` no longer deletes a complete account after a failed lookup.** When it could not
   read whether an account exists, or the directory refused the creation because it does, the cleanup of a
-  half-created account found the one of an earlier seed and removed it, with the password that a vault or a
-  file held for it. It now cleans up only what the run itself tried to create. (#530)
+  half-created account found the one of an earlier seed and removed it, although a vault or a file still held
+  its password. It now cleans up only what the run itself tried to create. (#530)
+
+- **`New-ADTestServiceAccount` sets a constrained delegation that an earlier run could not.** The account was kept
+  when the domain refused its delegation, and the next run skipped it as one that exists, without an error, so
+  the delegation was never set. A run now adds what an existing seeded account lacks and leaves what it has,
+  and `DelegationsUpdated` in the result counts those accounts. (#530)
 
 - **`New-AuthentikInvitation` and `New-AuthentikPolicy` say what is left once Authentik has answered.** The
   invitation step said "Created for any flow" of a missing flow before it sent the request, also when the
