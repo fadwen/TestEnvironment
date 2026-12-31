@@ -145,6 +145,8 @@ function New-AuthentikFlow {
                     throw ("A stage named '$name' already exists as a $existingType stage; the seed defines it " +
                         "as $($row.Type). Remove it first.")
                 }
+                # Known from here on, because a refused update leaves a stage that a flow can bind.
+                $stagePkByKey[$row.Name] = [string]$existing.pk
                 $requestArgs = @{
                     Method = 'PATCH'
                     Path = "/stages/$($stagePath[$row.Type])/$($existing.pk)/"
@@ -278,7 +280,8 @@ function New-AuthentikFlow {
             $stageKey = $stageKeys[$index]
             $order = $index * 10
             if (-not $stagePkByKey.ContainsKey($stageKey)) {
-                $message = "Flow '$slug' binds stage '$stageKey', which does not exist. Skipped."
+                $message = ("Flow '$slug' binds stage '$stageKey', which was not created or has another type. " +
+                    'Skipped.')
                 Add-TestStepFailure -ErrorList $result.Errors -Message $message
                 continue
             }

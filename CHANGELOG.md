@@ -426,8 +426,10 @@ All notable changes to this module are recorded here. Format follows
   reported as not created and was missing from the result. It is in the result now, the error says what it
   lacks and has an id of its own, such as `AuthentikRoleGroupNotAssigned`, and what comes after the refused
   request is still tried. A refused update is "Failed to update", and an application or a notification rule
-  that failed names the provider or transport that was made for it. `New-AuthentikScopeMapping` took a provider
-  that could not be read for one that is not OAuth2; that is an error of its own now. (#548)
+  that failed names the provider or transport that was made for it. `New-AuthentikFlow` said that a stage
+  whose update was refused does not exist and made a new flow without it; it now binds the stage as it is.
+  `New-AuthentikScopeMapping` took a provider that could not be read for one that is not OAuth2; that is an
+  error of its own now. (#548)
 
 - **`New-ADTestOUStructure` tries every unit under `-ErrorAction Stop`.** It ended at the first unit it could
   not create and returned no result, so the units after it were missing and the later steps of the seed ran

@@ -348,7 +348,9 @@ Describe 'A write that Authentik refused' -Tag 'Unit', 'Safety' {
             $runArgs = @{ PassThru = $true; Confirm = $false; WarningAction = 'SilentlyContinue' }
             $output = @(& $Step @runArgs -ErrorAction Continue 2>&1)
 
+            # One entry: what exists is there for whatever refers to it.
             $output | Should-BeCollection -Count 2
+            $output[0].Errors | Should-BeCollection -Count 1
             $output[0].Errors[0] | Should-BeLikeString 'Failed to update *: HTTP 403 from Authentik*'
             $output[1].FullyQualifiedErrorId | Should-Be "$Id,$Step"
         }

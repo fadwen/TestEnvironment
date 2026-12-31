@@ -26,7 +26,7 @@ AfterAll {
     # so that the file the shuffle runs next does not meet them.
     InModuleScope TestEnvironment {
         Remove-Variable -Scope Script -ErrorAction SilentlyContinue -Name @(
-            'Requests', 'Stages'
+            'Requests', 'Stages', 'TestStageModel'
         )
     }
 }
@@ -145,6 +145,46 @@ Describe 'New-AuthentikFlow' -Tag 'Unit', 'Public', 'Safety' {
                 @($bindings | ForEach-Object { $_.Body.stage }) | Should-BeCollection @('stage-ZZ-TEST-Identify', 'stage-ZZ-TEST-Password', 'stage-ZZ-TEST-Second Factor', 'stage-ZZ-TEST-Log In')
                 $r.Flows[0].Stages | Should-BeCollection @('Identify', 'Password', 'Second-Factor', 'Log-In')
                 $r.Flows[0].Slug | Should-Be 'zz-test-partner-authentication'
+            }
+        }
+
+        It '<Outcome> a stage that exists <Case>' -ForEach @(
+            @{
+                Case = 'and could not be updated'; Outcome = 'binds'; Model = 'identification.identificationstage'
+                Bound = 'Identify', 'Password', 'Second-Factor', 'Log-In'
+                Said = @("Failed to update stage 'ZZ-TEST-Identify': HTTP 403")
+            }
+            @{
+                Case = 'with another type'; Outcome = 'does not bind'; Model = 'password.passwordstage'
+                Bound = 'Password', 'Second-Factor', 'Log-In'
+                Said = @(
+                    "Failed to update stage 'ZZ-TEST-Identify': A stage named 'ZZ-TEST-Identify' already exists *"
+                    "Flow '*' binds stage 'Identify', which was not created or has another type. Skipped."
+                )
+            }
+        ) {
+            InModuleScope TestEnvironment -Parameters @{ Model = $Model; Bound = $Bound; Said = $Said } {
+                param($Model, $Bound, $Said)
+                $script:TestStageModel = "authentik_stages_$Model"
+                Mock Get-AuthentikSeededObject {
+                    [PSCustomObject]@{
+                        pk = 'stage-there'; name = 'ZZ-TEST-Identify'; meta_model_name = $script:TestStageModel
+                    }
+                } -ParameterFilter { $Type -eq 'Stages' }
+                Mock Invoke-AuthentikRequest { throw 'HTTP 403' } -ParameterFilter {
+                    $Method -eq 'PATCH' -and $Path -like '/stages/*'
+                }
+
+                $flowArgs = @{ FlowName = 'Partner-Authentication'; SkipProvider = $true; PassThru = $true }
+                $flowArgs += @{ Confirm = $false; WarningAction = 'SilentlyContinue' }
+                $output = @(New-AuthentikFlow @flowArgs -ErrorAction Continue 2>&1)
+
+                $r = $output[0]
+                $r.Flows[0].Stages | Should-BeCollection $Bound
+                $r.Errors | Should-BeCollection -Count $Said.Count
+                for ($index = 0; $index -lt $Said.Count; $index++) {
+                    $r.Errors[$index] | Should-BeLikeString $Said[$index]
+                }
             }
         }
 
