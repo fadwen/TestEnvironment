@@ -204,8 +204,8 @@ function New-AuthentikUser {
         } | ForEach-Object { $answers.Add($_) }
     } catch {
         $errorArgs = @{
-            Message = ("The workers that create the users ended early: $($_.Exception.Message). Users may have " +
-                'been created that the result does not name. A new run finds those.')
+            Message = ("The workers that create the users ended early: $(Get-TestErrorMessage -ErrorRecord $_). " +
+                'Users may have been created that the result does not name. A new run finds those.')
             ErrorId = 'AuthentikUserWorkersFailed'
             InnerException = $_.Exception
         }
