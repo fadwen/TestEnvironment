@@ -4838,7 +4838,8 @@ a group by the name the CSV uses rather than the prefixed name Authentik shows.<
         <maml:name>GroupName</maml:name>
         <maml:description>
           <maml:para>Creates only the named groups, by their Name column. Defaults to all of them. A parent that is not
-in the selection and does not already exist leaves the child unparented, with a warning.</maml:para>
+in the selection and does not already exist leaves the child unparented, with a warning and an entry
+in Errors.</maml:para>
         </maml:description>
         <command:parameterValue required="true" variableLength="true">System.String[]</command:parameterValue>
         <dev:type>
@@ -10789,7 +10790,7 @@ FreeIPA cannot change one.</maml:para>
         <maml:name>GroupName</maml:name>
         <maml:description>
           <maml:para>Creates only the named groups, by their Name column. Defaults to all of them. A parent that is not
-in the selection and does not already exist is skipped with a warning.</maml:para>
+in the selection and does not already exist is skipped, with a warning and an entry in Errors.</maml:para>
         </maml:description>
         <command:parameterValue required="true" variableLength="true">System.String[]</command:parameterValue>
         <dev:type>
@@ -11236,7 +11237,9 @@ exists, one call per host group; a managed-by relationship is applied last, once
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="false" position="0" aliases="none">
         <maml:name>HostName</maml:name>
         <maml:description>
-          <maml:para>Creates only the named hosts, by their Name column. Defaults to all of them.</maml:para>
+          <maml:para>Creates only the named hosts, by their Name column. Defaults to all of them. A host whose managing
+host is not in the selection and does not already exist is left unmanaged, with a warning and an entry
+in Errors.</maml:para>
         </maml:description>
         <command:parameterValue required="true" variableLength="true">System.String[]</command:parameterValue>
         <dev:type>
@@ -11472,7 +11475,8 @@ description, which together are what teardown proves ownership by.</maml:para>
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="false" position="0" aliases="none">
         <maml:name>HostgroupName</maml:name>
         <maml:description>
-          <maml:para>Creates only the named host groups, by their Name column. Defaults to all of them.</maml:para>
+          <maml:para>Creates only the named host groups, by their Name column. Defaults to all of them. A parent that is
+not in the selection and does not already exist is skipped, with a warning and an entry in Errors.</maml:para>
         </maml:description>
         <command:parameterValue required="true" variableLength="true">System.String[]</command:parameterValue>
         <dev:type>

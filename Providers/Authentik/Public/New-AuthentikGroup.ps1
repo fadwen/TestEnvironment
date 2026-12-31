@@ -92,14 +92,14 @@ function New-AuthentikGroup {
 
         if (-not $PSCmdlet.ShouldProcess($name, 'Create Authentik group')) { continue }
 
+        $missingParents = [System.Collections.Generic.List[string]]::new()
         try {
             $parents = [System.Collections.Generic.List[string]]::new()
             foreach ($parentKey in $parentsOf[$row.Name]) {
                 if ($pkByKey.ContainsKey($parentKey)) {
                     $parents.Add($pkByKey[$parentKey])
                 } else {
-                    Write-Warning ("Group '$name' names parent '$parentKey', which does not exist yet. Created " +
-                        'without it.')
+                    $missingParents.Add($parentKey)
                 }
             }
 
@@ -148,6 +148,13 @@ function New-AuthentikGroup {
             $message = "Failed to create group '$name': $($_.Exception.Message)"
             $result.Errors.Add($message)
             Write-Error $message
+            continue
+        }
+
+        # Said once the group stands, because a group that was refused is not one without a parent.
+        foreach ($parentKey in $missingParents) {
+            $message = "Group '$name' names parent '$parentKey', which does not exist. Left without it."
+            Add-TestStepFailure -ErrorList $result.Errors -Message $message
         }
     }
 

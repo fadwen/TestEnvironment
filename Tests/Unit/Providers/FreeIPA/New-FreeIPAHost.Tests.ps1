@@ -104,11 +104,14 @@ Describe 'New-FreeIPAHost' -Tag 'Unit', 'Public', 'Safety' {
             }
         }
 
-        It 'leaves a host unmanaged, with a warning, when its manager neither exists nor is selected' {
+        It 'says and keeps a manager that neither exists nor is selected, and leaves the host unmanaged' {
             InModuleScope TestEnvironment {
-                $null = New-FreeIPAHost -HostName db01 -Confirm:$false -WarningVariable warnings -WarningAction SilentlyContinue
+                $quiet = @{ WarningVariable = 'warnings'; WarningAction = 'SilentlyContinue' }
+                $r = New-FreeIPAHost -HostName db01 -PassThru -Confirm:$false @quiet
                 Should-NotInvoke Invoke-FreeIPARequest -ParameterFilter { $Method -eq 'host_add_managedby' }
                 @($warnings | Where-Object { $_ -like "*managed by 'web01'*" }).Count | Should-Be 1
+                $r.Errors | Should-BeCollection -Count 1
+                $r.Errors[0] | Should-BeLikeString "Host 'zz-test-db01.*' is managed by 'web01', which does not*"
             }
         }
 
@@ -119,6 +122,8 @@ Describe 'New-FreeIPAHost' -Tag 'Unit', 'Public', 'Safety' {
                 $r.CreatedHosts | Should-Be 2
                 @($script:Calls | Where-Object { $_.Method -eq 'host_add' -and $_.Options.ContainsKey('ip_address') }).Count | Should-Be 0
                 @($warnings | Where-Object { $_ -like '*without addresses*' }).Count | Should-Be 1
+                # A seed can skip DNS, and a zone that was refused is in the Errors of the DNS step.
+                $r.Errors | Should-BeCollection -Count 0
             }
         }
 

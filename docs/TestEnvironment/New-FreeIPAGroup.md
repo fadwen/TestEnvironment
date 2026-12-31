@@ -120,7 +120,7 @@ HelpMessage: ''
 ### -GroupName
 
 Creates only the named groups, by their Name column. Defaults to all of them. A parent that is not
-in the selection and does not already exist is skipped with a warning.
+in the selection and does not already exist is skipped, with a warning and an entry in Errors.
 
 ```yaml
 Type: System.String[]

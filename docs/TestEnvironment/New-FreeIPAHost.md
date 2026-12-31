@@ -103,7 +103,9 @@ HelpMessage: ''
 
 ### -HostName
 
-Creates only the named hosts, by their Name column. Defaults to all of them.
+Creates only the named hosts, by their Name column. Defaults to all of them. A host whose managing
+host is not in the selection and does not already exist is left unmanaged, with a warning and an entry
+in Errors.
 
 ```yaml
 Type: System.String[]

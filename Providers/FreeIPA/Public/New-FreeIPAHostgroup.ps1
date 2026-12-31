@@ -136,7 +136,9 @@ function New-FreeIPAHostgroup {
         foreach ($parentKey in $parentsOf[$row.Name]) {
             $parentName = Resolve-FreeIPASeedName -Key $parentKey -Marker $marker -Connection $connection
             if (-not ($created.ContainsKey($parentKey) -or $existing.ContainsKey($parentName))) {
-                Write-Warning "Host group '$($created[$row.Name])' names parent '$parentKey', which does not exist. Left unnested."
+                $message = ("Host group '$($created[$row.Name])' names parent '$parentKey', which does not " +
+                    'exist. Left unnested.')
+                Add-TestStepFailure -ErrorList $result.Errors -Message $message
                 continue
             }
             if (-not $childrenOf.ContainsKey($parentName)) { $childrenOf[$parentName] = [System.Collections.Generic.List[string]]::new() }
