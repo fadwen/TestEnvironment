@@ -132,7 +132,7 @@ function New-AuthentikPolicy {
                 $targetSlug = '{0}-{1}' -f $marker.SlugPrefix, $row.Target
                 if (-not $targetBySlug.ContainsKey($targetSlug)) {
                     $message = ("Policy '$name' targets application '$targetSlug', which does not exist. " +
-                        'Created unbound.')
+                        'Left unbound.')
                     Add-TestStepFailure -ErrorList $result.Errors -Message $message
                 } else {
                     $target = $targetBySlug[$targetSlug]

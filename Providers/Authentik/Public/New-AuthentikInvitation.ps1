@@ -79,15 +79,9 @@ function New-AuthentikInvitation {
                 fixed_data = $fixedData
             }
             $flowSlug = $null
-            if ($row.Flow) {
-                if ($flowPkByKey.ContainsKey($row.Flow)) {
-                    $body.flow = $flowPkByKey[$row.Flow]
-                    $flowSlug = $row.Flow
-                } else {
-                    $message = ("Invitation '$name' is tied to flow '$($row.Flow)', which does not exist. " +
-                        'Created for any flow.')
-                    Add-TestStepFailure -ErrorList $result.Errors -Message $message
-                }
+            if ($row.Flow -and $flowPkByKey.ContainsKey($row.Flow)) {
+                $body.flow = $flowPkByKey[$row.Flow]
+                $flowSlug = $row.Flow
             }
 
             $invitation = $null
@@ -126,6 +120,17 @@ function New-AuthentikInvitation {
             $message = "Failed to create invitation '$name': $($_.Exception.Message)"
             $result.Errors.Add($message)
             Write-Error $message
+            continue
+        }
+
+        # Said once the invitation stands, because what is left depends on the answer. An update names no
+        # flow, so an invitation that was tied to one keeps it.
+        if ($row.Flow -and -not $flowSlug) {
+            $outcome = 'It can be redeemed through any flow.'
+            $flowProperty = $invitation.PSObject.Properties['flow']
+            if ($null -ne $flowProperty -and $flowProperty.Value) { $outcome = 'It keeps the flow it had.' }
+            $message = "Invitation '$name' is tied to flow '$($row.Flow)', which does not exist. $outcome"
+            Add-TestStepFailure -ErrorList $result.Errors -Message $message
         }
     }
 

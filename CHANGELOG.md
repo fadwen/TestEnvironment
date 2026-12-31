@@ -415,6 +415,11 @@ All notable changes to this module are recorded here. Format follows
 
 ### Fixed
 
+- **`New-AuthentikInvitation` says that a flow is missing once the invitation stands, and what that leaves.** It said
+  "Created for any flow" before it sent the request, so an invitation that Authentik refused was reported as
+  one that anybody can redeem, and so was one that exists and keeps the flow it had. A refused invitation now
+  has one entry in `Errors`, the refusal. (#539)
+
 - **A seed of Entra no longer reuses an object that was deleted a moment ago.** Entra goes on listing an object
   for some seconds after it was deleted, and a user sometimes for minutes. A `New-TestEnvironment` soon after a
   teardown took such an object for one to reuse and ended without an error, and only a verification showed that
