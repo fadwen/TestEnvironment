@@ -191,7 +191,7 @@ Describe 'New-EntraApplication' -Tag 'Unit', 'Public' {
             }
         }
 
-        It 'sends nothing for an application that exists under -WhatIf, and says what it would' {
+        It 'sends nothing for an application that exists under -WhatIf, and returns it' {
             InModuleScope TestEnvironment {
                 Mock Get-EntraSeededObject {
                     [PSCustomObject]@{

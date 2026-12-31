@@ -133,8 +133,8 @@ Describe 'New-EntraDevice' -Tag 'Unit', 'Public' {
                 $received[0..1] | Should-All { $_ -isnot [System.Management.Automation.ErrorRecord] }
                 $received[2].FullyQualifiedErrorId | Should-BeLikeString 'EntraDeviceOwnerNotFound,*'
                 "$($received[2])" |
-                    Should-BeLikeString '1 device(s) named an owner that does not exist*: * of *.'
-                $received[2].TargetObject | Should-BeCollection -Count 1
+                    Should-BeLikeString '1 device(s) named an owner that does not exist*: zmueller of phone.'
+                $received[2].TargetObject | Should-BeCollection @('zmueller of phone')
             }
         }
 
