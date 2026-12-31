@@ -268,13 +268,10 @@
         }
 
         if ($missingMembers.Count -gt 0) {
-            $shown = @($missingMembers | Select-Object -First 3) -join "', '"
-            $more = ''
-            if ($missingMembers.Count -gt 3) { $more = " and $($missingMembers.Count - 3) more" }
             $missingArgs = @{
                 ErrorList = $passOn
                 Message = ("$($missingMembers.Count) group member(s) in the seed data do not exist and were not " +
-                    "added: '$shown'$more.")
+                    "added: $(Format-TestEnvironmentSample -Item $missingMembers -Limit 3).")
                 ErrorId = 'EntraGroupMemberNotFound'
                 TargetObject = $missingMembers.ToArray()
             }

@@ -3196,7 +3196,7 @@ the MemberOfGroup column, since that is member assignment too.</maml:para>
           <maml:name>ADTestSecurityGroupsResult</maml:name>
         </dev:type>
         <maml:description>
-          <maml:para>Only when -PassThru is supplied: one object for the whole run. CorrelationId identifies the run. CreatedGroups and SkippedGroups count the groups made and those that already existed, of TotalGroups. OwnersUpdated is how many of the existing ones were given the owner in the data. OwnersNotFound names the groups that were created without one because the person is not seeded, which is not an error. MembersAdded and GroupsNested count the members added and the groups nested into others, and both are 0 with -SkipMemberAssignment. Errors holds one message for each group, member or nesting that could not be written; the step succeeded when it is empty.</maml:para>
+          <maml:para>Only when -PassThru is supplied: one object for the whole run. CorrelationId identifies the run. CreatedGroups and SkippedGroups count the groups made and those that already existed, of TotalGroups; a group that could not be made is in Errors and in neither. OwnersUpdated is how many of the existing ones were given the owner in the data. OwnersNotFound names the groups that were created without one because the person is not seeded, which is not an error. MembersAdded and GroupsNested count the members added and the groups nested into others, and both are 0 with -SkipMemberAssignment. Errors holds one message for each group, member or nesting that could not be written, and none for the nesting and the members of a group that is in it already; the step succeeded when it is empty.</maml:para>
         </maml:description>
       </command:returnValue>
     </command:returnValues>
@@ -3501,7 +3501,7 @@ get one.</maml:para>
           <maml:name>ADTestServiceAccountResult</maml:name>
         </dev:type>
         <maml:description>
-          <maml:para>Only when -PassThru is supplied: creation results and statistics. Its PasswordData holds one entry for each account that was created, with ServiceAccountName, Password (a SecureString), CreatedDate and Description. The entries are there whether or not the passwords also went to the vault or the file, so treat the object accordingly. PasswordsKept is true only when every password went to the vault or to the file, and PasswordsStored is how many the vault took. OwnersUpdated counts the existing accounts that were given the manager in the data, OwnersNotFound names the new ones whose manager is not seeded, and Errors holds one message for each row or delegation that failed.</maml:para>
+          <maml:para>Only when -PassThru is supplied: creation results and statistics. Its PasswordData holds one entry for each account that was created, with ServiceAccountName, Password (a SecureString), CreatedDate and Description. The entries are there whether or not the passwords also went to the vault or the file, so treat the object accordingly. CreatedAccounts and SkippedAccounts count the accounts made and those that already existed; one that could not be made is in Errors and in neither. PasswordsKept is true only when every password went to the vault or to the file, and PasswordsStored is how many the vault took. OwnersUpdated counts the existing accounts that were given the manager in the data, OwnersNotFound names the new ones whose manager is not seeded, and Errors holds one message for each row or delegation that failed.</maml:para>
         </maml:description>
       </command:returnValue>
     </command:returnValues>
@@ -5119,7 +5119,7 @@ enrolment flow at it.</maml:para>
           <maml:name>AuthentikInvitationResult</maml:name>
         </dev:type>
         <maml:description>
-          <maml:para>Only when -PassThru is supplied: TotalInvitations, CreatedInvitations, UpdatedInvitations, one AuthentikInvitation per invitation under Invitations with its primary key, CSV key, name, expiry, whether it is single use and the seeded flow it is tied to, and Errors. Nothing is written to the pipeline otherwise.</maml:para>
+          <maml:para>Only when -PassThru is supplied: TotalInvitations, CreatedInvitations, UpdatedInvitations, one AuthentikInvitation per invitation under Invitations with its primary key, CSV key, name, expiry, whether it is single use and the flow it is tied to, and Errors. The flow is the name from the CSV; for an invitation that existed and keeps another flow it is the primary key that Authentik has, and it is empty for one that any flow redeems. An update never takes a flow away from an invitation. Nothing is written to the pipeline otherwise.</maml:para>
         </maml:description>
       </command:returnValue>
     </command:returnValues>
@@ -5707,7 +5707,7 @@ of ownership they can carry.</maml:para>
           <maml:name>AuthentikPolicyResult</maml:name>
         </dev:type>
         <maml:description>
-          <maml:para>Only when -PassThru is supplied: TotalPolicies, CreatedPolicies, UpdatedPolicies, BindingsCreated, one AuthentikPolicy per policy under Policies with its primary key, name, the slug it is bound to, its order and whether the binding is enabled, and Errors. Nothing is written to the pipeline otherwise.</maml:para>
+          <maml:para>Only when -PassThru is supplied: TotalPolicies, CreatedPolicies, UpdatedPolicies, BindingsCreated, one AuthentikPolicy per policy under Policies with its primary key, name, the slug of the application this run bound it to, whether it is bound to anything, its order and whether the binding is enabled, and Errors. A policy whose binding was refused is under Policies too, because it exists. Nothing is written to the pipeline otherwise.</maml:para>
         </maml:description>
       </command:returnValue>
     </command:returnValues>
@@ -6954,6 +6954,8 @@ App role assignments use the default access role, an all-zero GUID. That is how 
 defines no roles of its own.
 
 An assignment to a user or group that does not exist is an error, and the application is still made.
+An application that exists is reused, and a run adds the service principal and the assignments that it
+lacks. So seed what is missing and run the command again.
 
 Every error is written once the step's work and its result are done, so under -ErrorAction Stop the
 other applications are still created, assigned and placed in their administrative unit. The first
@@ -18228,7 +18230,7 @@ OneLogin settles role membership after it is written. A role can read as empty f
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="false" position="Named" aliases="none">
         <maml:name>PassThru</maml:name>
         <maml:description>
-          <maml:para>Return a result object with TotalUsers, CreatedUsers, ReusedUsers, UpdatedUsers, ManagersSet, UsersLocked, MembershipsApplied, GrantsNotYetShown, Users and Errors. GrantsNotYetShown is `$null` when the
+          <maml:para>Return a result object with TotalUsers, CreatedUsers, ReusedUsers, UpdatedUsers, ManagersSet, ManagersNotFound, UsersLocked, MembershipsApplied, GrantsNotYetShown, Users and Errors. GrantsNotYetShown is `$null` when the
 role grants could not be read back, and Errors has the reason.</maml:para>
         </maml:description>
         <dev:type>
@@ -18290,7 +18292,7 @@ role grants could not be read back, and Errors has the reason.</maml:para>
           <maml:name>OneLoginUserResult</maml:name>
         </dev:type>
         <maml:description>
-          <maml:para>Only when -PassThru is supplied: a summary with TotalUsers, CreatedUsers, ReusedUsers, UpdatedUsers, ManagersSet, UsersLocked, MembershipsApplied, GrantsNotYetShown, Users and Errors. Nothing is written to the pipeline otherwise.</maml:para>
+          <maml:para>Only when -PassThru is supplied: a summary with TotalUsers, CreatedUsers, ReusedUsers, UpdatedUsers, ManagersSet, ManagersNotFound, UsersLocked, MembershipsApplied, GrantsNotYetShown, Users and Errors. ManagersNotFound names the users who were left without a manager because -Tier or -Username left the manager out and nobody seeded that person before, which is not an error. A manager who was selected and could not be created is in Errors. Nothing is written to the pipeline otherwise.</maml:para>
         </maml:description>
       </command:returnValue>
     </command:returnValues>

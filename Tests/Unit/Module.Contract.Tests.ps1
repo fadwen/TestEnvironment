@@ -4303,9 +4303,9 @@ Contoso.Files\Get-Content -Path $eleven
                 'New-ADTestServiceAccount.ps1'
             )
         }
-        # A secret that can no longer be read, and grants that OneLogin accepted and has not shown yet. Both
-        # are in a property of the result.
-        @{ Provider = 'OneLogin'; Step = 12; Alone = @('New-OneLoginApp.ps1', 'New-OneLoginUser.ps1') }
+        # A secret that can no longer be read, the users whose manager was not selected, and grants that
+        # OneLogin accepted and has not shown yet. Each is in a property of the result.
+        @{ Provider = 'OneLogin'; Step = 12; Alone = @('New-OneLoginApp.ps1') + @('New-OneLoginUser.ps1') * 2 }
         @{ Provider = 'PingOne'; Step = 6; Alone = @() }
         # A step of Entra has no Errors and reports through its error records. Alone are the devices that Graph
         # lets nobody create, an eligibility without the licence for it, a tenant without a free licence, and
