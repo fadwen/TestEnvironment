@@ -49,7 +49,7 @@
     $buildLocationMap = {
         $locationsByKey = @{}
         # A refused listing ends the step here and below, before anything is created. Taken for an empty one,
-        # it would cost a policy its conditions or create a second copy of it.
+        # it would refuse a policy for a location or an application that exists, or create a second copy of it.
         $listArgs = @{ Type = 'NamedLocations'; SkipDeleted = $true; Connection = $connection }
         try {
             $seededLocations = @(Get-EntraSeededObject @listArgs -ErrorAction Stop)
@@ -103,7 +103,7 @@
     }
 
     # A failed read is kept until a policy asks for a strength. Taken for a tenant without strengths, it
-    # would give that policy a plain MFA grant, which is weaker than the row says.
+    # would say of that policy that the strength does not exist, which nobody knows.
     $strengthsByName = @{}
     $strengthFailure = $null
     try {
@@ -399,26 +399,24 @@
             $session = @{}
             $unknownControls = [System.Collections.Generic.List[string]]::new()
             foreach ($spec in $sessionSpecs) {
-                $parts = $spec -split ':'
-                switch ($parts[0]) {
-                    'signInFrequency' {
-                        $session.signInFrequency = @{
-                            isEnabled = $true
-                            type = $parts[2]
-                            value = [int]$parts[1]
-                        }
-                    }
-                    'persistentBrowser' {
-                        $session.persistentBrowser = @{ isEnabled = $true; mode = $parts[1] }
-                    }
-                    default { $unknownControls.Add($parts[0]) }
+                $parts = @($spec.Trim() -split ':')
+                $number = 0
+                if ($parts[0] -eq 'signInFrequency' -and $parts.Count -eq 3 -and
+                    [int]::TryParse($parts[1], [ref]$number) -and $number -gt 0 -and
+                    $parts[2] -in 'hours', 'days') {
+                    $session.signInFrequency = @{ isEnabled = $true; type = $parts[2]; value = $number }
+                } elseif ($parts[0] -eq 'persistentBrowser' -and $parts.Count -eq 2 -and
+                    $parts[1] -in 'always', 'never') {
+                    $session.persistentBrowser = @{ isEnabled = $true; mode = $parts[1] }
+                } else {
+                    $unknownControls.Add($spec)
                 }
             }
             if ($unknownControls.Count -gt 0) {
                 $errorArgs = @{
                     Message = ("Policy '$($definition.Key)' names session control " +
-                        "'$($unknownControls -join "', '")', which this module does not know. Refusing to " +
-                        'create the policy without it.')
+                        "'$($unknownControls -join "', '")', which this module does not know or whose value it " +
+                        'cannot use. Refusing to create the policy without it.')
                     ErrorId = 'EntraPolicyControlUnknown'
                     Category = [System.Management.Automation.ErrorCategory]::InvalidData
                     TargetObject = $definition.Key

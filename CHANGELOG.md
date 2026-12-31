@@ -422,7 +422,12 @@ All notable changes to this module are recorded here. Format follows
   It is now not created, with one error that names everything that is missing, and the next run creates it.
   An eligibility without its role, principal or unit was skipped with a warning, and is an error now too. A
   preview with `-WhatIf` of a tenant that is not seeded yet warns and says what it would create, where it
-  wrote an error for every policy. (#530)
+  wrote an error for every policy. A session control with a value that cannot be used costs its policy, where it
+  ended the step. (#530)
+
+- **`Update-TestContainment` reports a missing administrative unit as an error on Entra.** Seeded objects without
+  their unit were a warning, so `New-TestEnvironment` called the `Containment` step successful. With
+  `-Skip AdministrativeUnits` on a tenant that has no units, skip `Containment` as well. (#530)
 
 - **An Entra object that lacks something the data names is an error.** A member of a group, an assignee of an
   application, a group of a guest, an owner of a device, and the group or user that gets a licence, was passed
