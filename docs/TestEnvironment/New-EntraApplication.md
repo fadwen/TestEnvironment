@@ -58,6 +58,8 @@ App role assignments use the default access role, an all-zero GUID. That is how 
 defines no roles of its own.
 
 An assignment to a user or group that does not exist is an error, and the application is still made.
+An application that exists is reused, and a run adds the service principal and the assignments that it
+lacks. So seed what is missing and run the command again.
 
 Every error is written once the step's work and its result are done, so under -ErrorAction Stop the
 other applications are still created, assigned and placed in their administrative unit. The first

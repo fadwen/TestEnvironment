@@ -770,7 +770,8 @@ invitation. The error can come from another step than the one that owns the chec
 created also has no manager, membership or value. One about a tag or a unit is not among them, because it
 says nothing about the check. Nor is `EntraUserUpnTaken`, although it names a user the step did not create:
 the UPN is held by a user that Graph does not list yet, most likely one of the seed's own, so the check can
-pass on its own.
+pass on its own. The groups step reads the same listing a moment later, so `EntraGroupMemberNotFound` and
+`EntraGuestGroupNotFound` are not among them either.
 `MembershipCheck` names what `-SkipMembership` leaves out. `MembershipOf` names, for a membership check
 that judges only the objects found, the check that finds them: `Guest memberships` and `Guests`. When that
 one is late, the memberships are read again with it. A map with the delay has all four.

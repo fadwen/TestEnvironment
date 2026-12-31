@@ -76,10 +76,8 @@
     }
 
     if ($absent.Count -gt 0) {
-        $shown = @($absent | Select-Object -First 3) -join "', '"
-        $more = ''
-        if ($absent.Count -gt 3) { $more = " and $($absent.Count - 3) more" }
-        Write-Warning ("Skipping $($absent.Count) seeded device(s) that do not exist: '$shown'$more. Graph creates " +
+        $shown = Format-TestEnvironmentSample -Item $absent -Limit 3
+        Write-Warning ("Skipping $($absent.Count) seeded device(s) that do not exist: $shown. Graph creates " +
             "a device only for Microsoft's own applications, and refuses this module whether it connects as " +
             'the service app or as a signed-in administrator.')
     }
@@ -119,7 +117,7 @@
         foreach ($key in $idByKey.Keys) {
             $owner = $definitionByKey[$key].RegisteredOwner
             if (-not $owner -or -not $usersAreKnown) { continue }
-            if (-not $userIdByKey.ContainsKey($owner)) { $missingOwners.Add($owner); continue }
+            if (-not $userIdByKey.ContainsKey($owner)) { $missingOwners.Add("$owner of $key"); continue }
 
             $ownerRequests.Add([PSCustomObject]@{
                     Reference = $key
@@ -133,7 +131,7 @@
             $missingArgs = @{
                 ErrorList = $passOn
                 Message = ("$($missingOwners.Count) device(s) named an owner that does not exist and were left " +
-                    'unowned.')
+                    "unowned: $(Format-TestEnvironmentSample -Item $missingOwners -Limit 3).")
                 ErrorId = 'EntraDeviceOwnerNotFound'
                 TargetObject = $missingOwners.ToArray()
             }

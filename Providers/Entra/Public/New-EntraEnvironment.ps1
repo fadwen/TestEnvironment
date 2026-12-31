@@ -75,6 +75,9 @@
         Steps to leave out, by the names of the steps in the order in which they run.
         Remove-EntraEnvironment's -Keep takes the same names, apart from GuestUsers,
         DirectoryExtensions and Containment, which its teardown has no layer for.
+        A step that names objects of a skipped one uses those that an earlier run made. Where there
+        are none it writes an error and counts as failed, because what it made is not what the data
+        describes.
 
     .PARAMETER IncludeUnlicensed
         Attempt the Conditional Access and role eligibility steps even when the licences the
