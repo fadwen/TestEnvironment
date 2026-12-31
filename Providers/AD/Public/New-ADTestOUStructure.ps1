@@ -132,7 +132,7 @@
                     $null = $absent.Add($unit.Label)
                     $message = "$($unit.Label): $($result.Message)"
                     if (@($units | Where-Object { $_.Under -eq $unit.Label }).Count -gt 0) {
-                        $message += ' The units in it were not tried.'
+                        $message = $message.TrimEnd('.') + '. The units in it were not tried.'
                     }
                     $failed.Add($message)
                     $errorArgs = @{
