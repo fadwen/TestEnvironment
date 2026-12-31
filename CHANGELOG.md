@@ -471,8 +471,8 @@ All notable changes to this module are recorded here. Format follows
   result.** The first failed step ended the command, so the steps after it did not run and nothing said what
   the ones before had made. As on the other providers, the errors are now written after the result, and
   `Repair-TestEnvironment` has that result in `SeedResult`. A step of FreeIPA or Okta itself still ends at the
-  first object that it cannot create under `Stop`. An error now starts with the name that `-Skip` takes, `Step Users:`, and no
-  longer with the title of the step. Under `Continue` it comes after the result and no longer after the step,
+  first object that it cannot create under `Stop`. An error now starts with the name that `-Skip` takes,
+  `Step Users:`, and no longer with the title of the step. Under `Continue` it comes after the result and no longer after the step,
   and a warning says at once when a step ended. `Operations.<Step>.Results` of a step that ended without a
   result holds that same text, `Step Hostgroups failed: <the error>`, where it held the bare error. On Okta,
   a failed step under `-PassThru` no longer brings the warning that the generated password was not kept,
