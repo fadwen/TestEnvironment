@@ -72,6 +72,15 @@ Describe 'Add-EntraUnitMember' -Tag 'Unit', 'Private', 'Safety' {
                         [PSCustomObject]@{ id = 'existing-tier2'; displayName = 'ENTRALAB-Nested Tier 2' }
                         [PSCustomObject]@{ id = 'existing-tier3'; displayName = 'ENTRALAB-Nested Tier 3' }
                     }
+                    # The members that the data names for the nested groups. One that is not there is an error.
+                    'Users' {
+                        foreach ($login in 'talvarez', 'hkobayashi') {
+                            [PSCustomObject]@{
+                                id = "user-$login"
+                                userPrincipalName = "ENTRALAB-$login@contoso.onmicrosoft.com"
+                            }
+                        }
+                    }
                     'Applications' {
                         [PSCustomObject]@{
                             id = 'existing-app'

@@ -260,7 +260,8 @@ Describe 'New-EntraGroup' -Tag 'Unit', 'Safety' {
                     $received | Should-BeCollection -Count 2
                     $received[0].Key | Should-Be 'dept-engineering'
                     $received[1].FullyQualifiedErrorId | Should-BeLikeString 'EntraGroupMemberNotFound,*'
-                    "$($received[1])" | Should-BeLikeString "*member(s) in the seed data do not exist*'jnino in dept-engineering', *"
+                    "$($received[1])" |
+                    Should-BeLikeString "*member(s) in the seed data do not exist*'jnino in dept-engineering', *"
                     # Contained, although the members were refused.
                     Should-Invoke Add-EntraUnitMember -Times 1 -Exactly
                 }

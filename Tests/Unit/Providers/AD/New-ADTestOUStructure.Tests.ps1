@@ -121,7 +121,7 @@ Describe 'New-ADTestOUStructure' -Tag 'Unit', 'Public' {
 
                 $output | Should-BeCollection -Count 2
                 @($output[0].Errors) |
-                    Should-BeCollection @('Groups: access denied The units in it were not tried.')
+                    Should-BeCollection @('Groups: access denied. The units in it were not tried.')
                 @($output[0].Created | Where-Object { $_ -like 'Groups*' }) | Should-BeCollection @()
                 $output[0].Created | Should-ContainCollection @('Users', 'Devices\Printers')
                 Should-NotInvoke New-ADTestOU -ParameterFilter { $Path -like 'OU=Groups,*' }
