@@ -43,6 +43,11 @@ Every group carries the seed tag in its attributes alongside its CSV key, its ca
 description. The tag is what teardown proves ownership by; the key is what lets the users step find
 a group by the name the CSV uses rather than the prefixed name Authentik shows.
 
+An object that Authentik refuses does not end the command: the others are still made. Every error is
+written once the work and the result are done, so under -ErrorAction Stop the first one ends the
+command only then. A pipeline or -OutVariable has the result by that time, while a variable assigned
+from the call is not assigned.
+
 ## EXAMPLES
 
 ### Example 1: Creates every seeded group in depth order

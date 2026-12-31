@@ -14,10 +14,10 @@ function New-AuthentikEnvironment {
 
         Every step is run and the failures are written as errors after the result, so -ErrorAction Stop
         changes nothing about which steps run, and ends the command then. A pipeline or a variable named with
-        -OutVariable has received the result, and a variable assigned from the call has not. Under Stop
-        a step ends at the first object it cannot create and gives no result. Under
-        Continue a step also writes an error of its own for each object as it runs, so a failed object is
-        reported there and again after the result.
+        -OutVariable has received the result, and a variable assigned from the call has not. A step goes
+        on past an object it cannot create, under Stop as well, and keeps its result. Under Continue it
+        also writes an error of its own for each such object when it is done, so a failed object is
+        reported there and again after the result of this command.
 
         A step that returns normally has not necessarily worked. Every component collects what
         it could not do into an Errors property rather than throwing on the first bad row, so

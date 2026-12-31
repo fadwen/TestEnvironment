@@ -40,6 +40,11 @@ A role has a name and nothing else, so the seed prefix on the name is the only e
 it can carry. Group assignment merges with whatever roles the group already holds rather than
 replacing them.
 
+An object that Authentik refuses does not end the command: the others are still made. Every error is
+written once the work and the result are done, so under -ErrorAction Stop the first one ends the
+command only then. A pipeline or -OutVariable has the result by that time, while a variable assigned
+from the call is not assigned.
+
 ## EXAMPLES
 
 ### Example 1: Creates every seeded role, grants its permissions and assigns it to its groups

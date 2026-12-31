@@ -61,6 +61,8 @@ function New-AuthentikGroup {
         Groups = @()
         Errors = [System.Collections.Generic.List[string]]::new()
     }
+    # Written last, after the result: under an error preference of Stop the first of them ends the step.
+    $passOn = [System.Collections.Generic.List[System.Management.Automation.ErrorRecord]]::new()
 
     # Groups that already exist, keyed by CSV key, so a parent created in an earlier run or
     # earlier in this loop resolves to its pk.
@@ -145,9 +147,13 @@ function New-AuthentikGroup {
                     Category = $row.Category
                 })
         } catch {
-            $message = "Failed to create group '$name': $($_.Exception.Message)"
-            $result.Errors.Add($message)
-            Write-Error $message
+            $errorArgs = @{
+                Message = "Failed to create group '$name': $($_.Exception.Message)"
+                ErrorId = 'AuthentikGroupNotCreated'
+                TargetObject = $name
+                InnerException = $_.Exception
+            }
+            Add-TestStepError -ErrorList $result.Errors -RecordList $passOn @errorArgs
             continue
         }
 
@@ -164,5 +170,6 @@ function New-AuthentikGroup {
     Write-Verbose ("Groups: $($result.CreatedGroups) created, $($result.UpdatedGroups) updated, " +
         "$($result.Errors.Count) problems")
 
-    if ($PassThru) { return Complete-TestResult -Result $result }
+    if ($PassThru) { Complete-TestResult -Result $result }
+    foreach ($errorRecord in $passOn) { $PSCmdlet.WriteError($errorRecord) }
 }

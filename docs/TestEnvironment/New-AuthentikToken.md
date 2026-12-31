@@ -40,6 +40,11 @@ own view_key endpoint, and nothing in the seed needs it. The identifier carries 
 the token belongs to a seeded user, and those two together are the evidence teardown proves
 ownership by.
 
+An object that Authentik refuses does not end the command: the others are still made. Every error is
+written once the work and the result are done, so under -ErrorAction Stop the first one ends the
+command only then. A pipeline or -OutVariable has the result by that time, while a variable assigned
+from the call is not assigned.
+
 ## EXAMPLES
 
 ### Example 1: Creates every seeded token

@@ -37,6 +37,11 @@ attributes, which together with belonging to a seeded application is the evidenc
 ownership by. Entitlements are read back per application, because that is the only filter the
 endpoint offers.
 
+An object that Authentik refuses does not end the command: the others are still made. Every error is
+written once the work and the result are done, so under -ErrorAction Stop the first one ends the
+command only then. A pipeline or -OutVariable has the result by that time, while a variable assigned
+from the call is not assigned.
+
 ## EXAMPLES
 
 ### Example 1: Creates every seeded entitlement on its application

@@ -90,6 +90,8 @@ function New-AuthentikFlow {
         Flows = @()
         Errors = [System.Collections.Generic.List[string]]::new()
     }
+    # Written last, after the result: under an error preference of Stop the first of them ends the step.
+    $passOn = [System.Collections.Generic.List[System.Management.Automation.ErrorRecord]]::new()
 
     $listArgs = @{ Connection = $connection; ErrorAction = 'Stop' }
     try {
@@ -164,9 +166,13 @@ function New-AuthentikFlow {
             }
             $stagePkByKey[$row.Name] = [string]$stage.pk
         } catch {
-            $message = "Failed to create stage '$name': $($_.Exception.Message)"
-            $result.Errors.Add($message)
-            Write-Error $message
+            $errorArgs = @{
+                Message = "Failed to create stage '$name': $($_.Exception.Message)"
+                ErrorId = 'AuthentikStageNotCreated'
+                TargetObject = $name
+                InnerException = $_.Exception
+            }
+            Add-TestStepError -ErrorList $result.Errors -RecordList $passOn @errorArgs
         }
     }
 
@@ -320,9 +326,13 @@ function New-AuthentikFlow {
                     Applications = $attached.ToArray()
                 })
         } catch {
-            $message = "Failed to create flow '$slug': $($_.Exception.Message)"
-            $result.Errors.Add($message)
-            Write-Error $message
+            $errorArgs = @{
+                Message = "Failed to create flow '$slug': $($_.Exception.Message)"
+                ErrorId = 'AuthentikFlowNotCreated'
+                TargetObject = $slug
+                InnerException = $_.Exception
+            }
+            Add-TestStepError -ErrorList $result.Errors -RecordList $passOn @errorArgs
         }
     }
 
@@ -332,5 +342,6 @@ function New-AuthentikFlow {
         "$($result.StagesCreated) stages created, $($result.BindingsCreated) bindings, " +
         "$($result.ProvidersUpdated) providers updated, $($result.Errors.Count) problems")
 
-    if ($PassThru) { return Complete-TestResult -Result $result }
+    if ($PassThru) { Complete-TestResult -Result $result }
+    foreach ($errorRecord in $passOn) { $PSCmdlet.WriteError($errorRecord) }
 }

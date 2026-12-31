@@ -45,6 +45,11 @@ Group membership is set on the user, by resolving the CSV group keys to the grou
 New-AuthentikGroup created. A group that does not exist is reported and skipped rather than failing
 the user.
 
+An object that Authentik refuses does not end the command: the others are still made. Every error is
+written once the work and the result are done, so under -ErrorAction Stop the first one ends the
+command only then. A pipeline or -OutVariable has the result by that time, while a variable assigned
+from the call is not assigned.
+
 ## EXAMPLES
 
 ### Example 1: Creates every seeded user and places them in their groups

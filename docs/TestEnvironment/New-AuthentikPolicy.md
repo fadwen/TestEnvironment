@@ -48,6 +48,11 @@ its type owns and refuses to turn an existing policy into a different type.
 Policies have no attributes and no description, so the seed prefix on the name is the only evidence
 of ownership they can carry.
 
+An object that Authentik refuses does not end the command: the others are still made. Every error is
+written once the work and the result are done, so under -ErrorAction Stop the first one ends the
+command only then. A pipeline or -OutVariable has the result by that time, while a variable assigned
+from the call is not assigned.
+
 ## EXAMPLES
 
 ### Example 1: Creates every seeded policy and its binding

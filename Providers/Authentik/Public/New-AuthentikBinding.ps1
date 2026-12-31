@@ -35,6 +35,8 @@ function New-AuthentikBinding {
         Bindings = @()
         Errors = [System.Collections.Generic.List[string]]::new()
     }
+    # Written last, after the result: under an error preference of Stop the first of them ends the step.
+    $passOn = [System.Collections.Generic.List[System.Management.Automation.ErrorRecord]]::new()
 
     # Every target and subject the CSV can name, resolved once. Each map is keyed the way the
     # CSV writes it, so a row never sees a UUID.
@@ -143,9 +145,13 @@ function New-AuthentikBinding {
                     Enabled = ($row.Enabled -eq 'TRUE')
                 })
         } catch {
-            $message = "Failed to create binding '$label': $($_.Exception.Message)"
-            $result.Errors.Add($message)
-            Write-Error $message
+            $errorArgs = @{
+                Message = "Failed to create binding '$label': $($_.Exception.Message)"
+                ErrorId = 'AuthentikBindingNotCreated'
+                TargetObject = $label
+                InnerException = $_.Exception
+            }
+            Add-TestStepError -ErrorList $result.Errors -RecordList $passOn @errorArgs
         }
     }
 
@@ -154,5 +160,6 @@ function New-AuthentikBinding {
     Write-Verbose ("Bindings: $($result.CreatedBindings) created, $($result.ExistingBindings) existing, " +
         "$($result.Errors.Count) problems")
 
-    if ($PassThru) { return Complete-TestResult -Result $result }
+    if ($PassThru) { Complete-TestResult -Result $result }
+    foreach ($errorRecord in $passOn) { $PSCmdlet.WriteError($errorRecord) }
 }

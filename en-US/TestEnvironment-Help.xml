@@ -3964,7 +3964,12 @@ found by their managed identifiers, so they resolve on any instance; one the ins
 skipped with a verbose note.
 
 Applications have no attributes, so the bracketed seed marker goes into the description. That, with
-the slug prefix, is what teardown proves ownership by.</maml:para>
+the slug prefix, is what teardown proves ownership by.
+
+An object that Authentik refuses does not end the command: the others are still made. Every error is
+written once the work and the result are done, so under -ErrorAction Stop the first one ends the
+command only then. A pipeline or -OutVariable has the result by that time, while a variable assigned
+from the call is not assigned.</maml:para>
     </maml:description>
     <command:syntax>
       <command:syntaxItem>
@@ -4175,7 +4180,12 @@ person is bound directly where every other grant goes through a group.
 
 A binding on a seeded target is ours by construction, so teardown removes every binding on every
 seeded application, entitlement and rule before removing the targets. A re-run finds an existing
-binding with the same target and subject and does not stack another.</maml:para>
+binding with the same target and subject and does not stack another.
+
+An object that Authentik refuses does not end the command: the others are still made. Every error is
+written once the work and the result are done, so under -ErrorAction Stop the first one ends the
+command only then. A pipeline or -OutVariable has the result by that time, while a variable assigned
+from the call is not assigned.</maml:para>
     </maml:description>
     <command:syntax>
       <command:syntaxItem>
@@ -4373,7 +4383,12 @@ entitlement nobody holds is a finding an access report has to show rather than a
 Each entitlement is named with the seed prefix and carries the seed tag and its CSV key in its
 attributes, which together with belonging to a seeded application is the evidence teardown proves
 ownership by. Entitlements are read back per application, because that is the only filter the
-endpoint offers.</maml:para>
+endpoint offers.
+
+An object that Authentik refuses does not end the command: the others are still made. Every error is
+written once the work and the result are done, so under -ErrorAction Stop the first one ends the
+command only then. A pipeline or -OutVariable has the result by that time, while a variable assigned
+from the call is not assigned.</maml:para>
     </maml:description>
     <command:syntax>
       <command:syntaxItem>
@@ -4576,7 +4591,12 @@ settings in a Settings cell parsed the same way as the typed policies. A flow's 
 the order the Stages column lists them, and a re-run finds an existing binding for a stage rather
 than stacking another. The flow is then attached to each provider behind the applications its
 Applications column names, as the authentication, authorization or invalidation flow its designation
-dictates.</maml:para>
+dictates.
+
+An object that Authentik refuses does not end the command: the others are still made. Every error is
+written once the work and the result are done, so under -ErrorAction Stop the first one ends the
+command only then. A pipeline or -OutVariable has the result by that time, while a variable assigned
+from the call is not assigned.</maml:para>
     </maml:description>
     <command:syntax>
       <command:syntaxItem>
@@ -4791,7 +4811,12 @@ creates them, which also means the users step can run against groups that alread
 
 Every group carries the seed tag in its attributes alongside its CSV key, its category and its
 description. The tag is what teardown proves ownership by; the key is what lets the users step find
-a group by the name the CSV uses rather than the prefixed name Authentik shows.</maml:para>
+a group by the name the CSV uses rather than the prefixed name Authentik shows.
+
+An object that Authentik refuses does not end the command: the others are still made. Every error is
+written once the work and the result are done, so under -ErrorAction Stop the first one ends the
+command only then. A pipeline or -OutVariable has the result by that time, while a variable assigned
+from the call is not assigned.</maml:para>
     </maml:description>
     <command:syntax>
       <command:syntaxItem>
@@ -5033,7 +5058,12 @@ enrolment flow.
 The fixed data an invitation carries is written into the enrolment prompt, and the seed tag is added
 to it, which together with the slug prefix on the name is the evidence teardown proves ownership by.
 No invitation is tied to a flow, so none of them can be redeemed unless an administrator points an
-enrolment flow at it.</maml:para>
+enrolment flow at it.
+
+An object that Authentik refuses does not end the command: the others are still made. Every error is
+written once the work and the result are done, so under -ErrorAction Stop the first one ends the
+command only then. A pipeline or -OutVariable has the result by that time, while a variable assigned
+from the call is not assigned.</maml:para>
     </maml:description>
     <command:syntax>
       <command:syntaxItem>
@@ -5219,7 +5249,12 @@ find, and a delivery that fails is a truer shape than one that was never attempt
 
 A rule references its transports by primary key, so the transport is created first and reused on a
 re-run. Neither type has attributes or a description, so the seed prefix on the name is the
-ownership evidence for both.</maml:para>
+ownership evidence for both.
+
+An object that Authentik refuses does not end the command: the others are still made. Every error is
+written once the work and the result are done, so under -ErrorAction Stop the first one ends the
+command only then. A pipeline or -OutVariable has the result by that time, while a variable assigned
+from the call is not assigned.</maml:para>
     </maml:description>
     <command:syntax>
       <command:syntaxItem>
@@ -5405,7 +5440,12 @@ Each outpost's providers are resolved from the seeded applications its Applicati
 slug, and a provider of the wrong type for the outpost is reported and left off. An outpost has a
 name and a managed flag and nothing else to write to, so the seed prefix on the name is the evidence
 of ownership, and only unmanaged outposts are ever claimed, since the embedded outpost is
-Authentik's own.</maml:para>
+Authentik's own.
+
+An object that Authentik refuses does not end the command: the others are still made. Every error is
+written once the work and the result are done, so under -ErrorAction Stop the first one ends the
+command only then. A pipeline or -OutVariable has the result by that time, while a variable assigned
+from the call is not assigned.</maml:para>
     </maml:description>
     <command:syntax>
       <command:syntaxItem>
@@ -5605,7 +5645,12 @@ Each type has its own endpoint for create and update, so a re-run updates a poli
 its type owns and refuses to turn an existing policy into a different type.
 
 Policies have no attributes and no description, so the seed prefix on the name is the only evidence
-of ownership they can carry.</maml:para>
+of ownership they can carry.
+
+An object that Authentik refuses does not end the command: the others are still made. Every error is
+written once the work and the result are done, so under -ErrorAction Stop the first one ends the
+command only then. A pipeline or -OutVariable has the result by that time, while a variable assigned
+from the call is not assigned.</maml:para>
     </maml:description>
     <command:syntax>
       <command:syntaxItem>
@@ -5813,7 +5858,12 @@ roles is a superuser, and none carries a permission that changes anything but a 
 
 A role has a name and nothing else, so the seed prefix on the name is the only evidence of ownership
 it can carry. Group assignment merges with whatever roles the group already holds rather than
-replacing them.</maml:para>
+replacing them.
+
+An object that Authentik refuses does not end the command: the others are still made. Every error is
+written once the work and the result are done, so under -ErrorAction Stop the first one ends the
+command only then. A pipeline or -OutVariable has the result by that time, while a variable assigned
+from the call is not assigned.</maml:para>
     </maml:description>
     <command:syntax>
       <command:syntaxItem>
@@ -6021,7 +6071,12 @@ object, a list-valued claim, and a claim the consent screen never mentioned.
 
 A scope mapping has a name and a managed flag and nothing else to write to, so the seed prefix on
 the name is the evidence of ownership, and only unmanaged mappings are ever claimed, since a managed
-one belongs to Authentik itself.</maml:para>
+one belongs to Authentik itself.
+
+An object that Authentik refuses does not end the command: the others are still made. Every error is
+written once the work and the result are done, so under -ErrorAction Stop the first one ends the
+command only then. A pipeline or -OutVariable has the result by that time, while a variable assigned
+from the call is not assigned.</maml:para>
     </maml:description>
     <command:syntax>
       <command:syntaxItem>
@@ -6233,7 +6288,12 @@ assigned by the server whatever is sent, so only the app passwords carry one.
 The token's secret is never returned or written anywhere: Authentik hands it out only through its
 own view_key endpoint, and nothing in the seed needs it. The identifier carries the slug prefix and
 the token belongs to a seeded user, and those two together are the evidence teardown proves
-ownership by.</maml:para>
+ownership by.
+
+An object that Authentik refuses does not end the command: the others are still made. Every error is
+written once the work and the result are done, so under -ErrorAction Stop the first one ends the
+command only then. A pipeline or -OutVariable has the result by that time, while a variable assigned
+from the call is not assigned.</maml:para>
     </maml:description>
     <command:syntax>
       <command:syntaxItem>
@@ -6429,7 +6489,12 @@ their evidence of ownership.
 
 Group membership is set on the user, by resolving the CSV group keys to the groups
 New-AuthentikGroup created. A group that does not exist is reported and skipped rather than failing
-the user.</maml:para>
+the user.
+
+An object that Authentik refuses does not end the command: the others are still made. Every error is
+written once the work and the result are done, so under -ErrorAction Stop the first one ends the
+command only then. A pipeline or -OutVariable has the result by that time, while a variable assigned
+from the call is not assigned.</maml:para>
     </maml:description>
     <command:syntax>
       <command:syntaxItem>
@@ -19699,7 +19764,7 @@ Every step is run under -ErrorAction Stop as it is under Continue, unless the do
         <maml:description>
           <maml:para>The Authentik seed result, when -PassThru is mirrored through and supplied: CorrelationId, BaseUrl, Prefix, StartTime, EndTime, Duration, Summary with the operation counts, and Operations with each step's Attempted, Success and Results. Nothing is written to the pipeline without -PassThru.
 
-Every step is run, also under -ErrorAction Stop, and an error for each failure of a step is written after the result. A step itself ends at the first object it cannot create under Stop and has no result then, so its Results in Operations is the text of the error. Under Continue a step also writes its own error for each object as it runs, so a failed object is named there and again in the seed's error. The same rule about -OutVariable and a pipeline applies as for EntraEnvironmentResult above.</maml:para>
+Every step is run, also under -ErrorAction Stop, and an error for each failure of a step is written after the result. A step goes on past an object it cannot create, under Stop as well, so its result is in Operations with what it could do and an entry in Errors for each failure. Under Continue a step also writes its own error for each such object when it is done, so a failed object is named there and again in the seed's error. The same rule about -OutVariable and a pipeline applies as for EntraEnvironmentResult above.</maml:para>
         </maml:description>
       </command:returnValue>
       <command:returnValue>

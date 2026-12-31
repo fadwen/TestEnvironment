@@ -34,6 +34,11 @@ A rule references its transports by primary key, so the transport is created fir
 re-run. Neither type has attributes or a description, so the seed prefix on the name is the
 ownership evidence for both.
 
+An object that Authentik refuses does not end the command: the others are still made. Every error is
+written once the work and the result are done, so under -ErrorAction Stop the first one ends the
+command only then. A pipeline or -OutVariable has the result by that time, while a variable assigned
+from the call is not assigned.
+
 ## EXAMPLES
 
 ### Example 1: Creates both rules and their transports

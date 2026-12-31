@@ -38,6 +38,11 @@ name and a managed flag and nothing else to write to, so the seed prefix on the 
 of ownership, and only unmanaged outposts are ever claimed, since the embedded outpost is
 Authentik's own.
 
+An object that Authentik refuses does not end the command: the others are still made. Every error is
+written once the work and the result are done, so under -ErrorAction Stop the first one ends the
+command only then. A pipeline or -OutVariable has the result by that time, while a variable assigned
+from the call is not assigned.
+
 ## EXAMPLES
 
 ### Example 1: Creates every seeded outpost with its providers

@@ -231,11 +231,28 @@ Describe 'New-AuthentikUser' -Tag 'Unit', 'Public' {
                 $output = @(New-AuthentikUser @runArgs -ErrorAction Continue 2>&1)
 
                 $output | Should-BeCollection -Count 2
-                "$($output[0])" | Should-Be ("User 'awhitfield' was created without the password: HTTP 400. " +
+                "$($output[1])" | Should-Be ("User 'awhitfield' was created without the password: HTTP 400. " +
                     'A later run leaves a user that exists alone, so set it in Authentik.')
-                $output[1].CreatedUsers | Should-Be 1
-                $output[1].PasswordsSet | Should-Be 0
-                $output[1].Errors | Should-BeCollection -Count 1
+                $output[1].FullyQualifiedErrorId | Should-Be 'AuthentikUserPasswordNotSet,New-AuthentikUser'
+                $output[0].CreatedUsers | Should-Be 1
+                $output[0].PasswordsSet | Should-Be 0
+                $output[0].Errors | Should-BeCollection -Count 1
+            }
+        }
+
+        It 'gives its result and one error when the workers cannot be started' {
+            InModuleScope TestEnvironment {
+                Mock Invoke-TestParallel { throw 'no runspace' }
+                $runArgs = @{
+                    UserName = 'awhitfield'; SkipGroups = $true; PassThru = $true; Confirm = $false
+                }
+
+                $output = @(New-AuthentikUser @runArgs -ErrorAction Continue 2>&1)
+
+                $output | Should-BeCollection -Count 2
+                $output[0].CreatedUsers | Should-Be 0
+                $output[0].Errors | Should-BeCollection @('The users could not be created: no runspace')
+                $output[1].FullyQualifiedErrorId | Should-Be 'AuthentikUserWorkersFailed,New-AuthentikUser'
             }
         }
 

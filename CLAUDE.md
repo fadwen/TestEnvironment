@@ -565,15 +565,18 @@ assignees. `Add-EntraSeedContainment` places the objects for the six Entra steps
 ends with one error, which the step adds to `$passOn`.
 
 Not all of the module is under this rule yet. A contract test holds every AD seed command to writing
-its result outside the `try`, a second one holds every Entra step to writing its errors in the last
-statement of the function, and nothing enforces the rest. The AD steps that `New-ADEnvironment`
-runs, and the steps and the orchestrator of Entra, follow the rule. `New-ADTestOU`, which makes one
+its result outside the `try`, a second one holds every step of Entra and Authentik to writing its errors in
+the last statement of the function, and nothing enforces the rest. The AD steps that `New-ADEnvironment`
+runs, the steps and the orchestrator of Entra, and the steps of Authentik follow the rule. `New-ADTestOU`, which makes one
 unit, writes no error at all: it answers with a failure record, and its caller reports that.
 The Authentik, FreeIPA, Okta, OneLogin and PingOne orchestrators run each step through
 `Invoke-TestSeedStep` in `Core/`, which keeps a step's failures as error records for the orchestrator to
-write after its result. The steps of Authentik, FreeIPA and Okta still write an error where the object
-fails, apart from `New-OktaUser`, so under `Stop` such a step ends there and gives the orchestrator no
-result, and the steps after it run. That work is #80; this paragraph goes when it lands.
+write after its result. A step of Authentik keeps what was refused through `Add-TestStepError` in `Core/`,
+which adds it to the `Errors` of the result and to the list that the step writes last.
+`Authentik\RefusedWrite.Tests.ps1` refuses the first write of each step under both preferences. The steps of
+FreeIPA and Okta still write an error where the object fails, apart from `New-OktaUser`, so under `Stop` such a
+step ends there and gives the orchestrator no result, and the steps after it run. That work is #80; this
+paragraph goes when it lands.
 
 ### Entra lists an object after it was deleted, so a seed step does not take the listing's word
 
@@ -627,7 +630,8 @@ goes into the `Errors` of the result and into a warning or an error, because `Er
 `-PassThru`. The steps of OneLogin and PingOne keep every failure through `Add-TestStepFailure` in `Core/`,
 which does both, and a contract test refuses an entry added to the list by itself. The teardowns of the two
 go through it as well. The steps of Okta, Authentik, FreeIPA and AD use it for what they skip, a row, a parent
-or a manager that is not there, and write an error for what was refused. For the first three a contract test
+or a manager that is not there, and write an error for what was refused, on Authentik through
+`Add-TestStepError`, which keeps the entry and the error together. For the first three a contract test
 accepts an entry of the step's own only when its error is the next statement, or when the step writes its whole
 list as errors at its end, as `New-OktaUser` does. Another names, for every provider, the
 steps that write a warning themselves, because a caller that reads the result would not see it. On FreeIPA the

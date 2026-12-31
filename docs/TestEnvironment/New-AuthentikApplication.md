@@ -55,6 +55,11 @@ skipped with a verbose note.
 Applications have no attributes, so the bracketed seed marker goes into the description. That, with
 the slug prefix, is what teardown proves ownership by.
 
+An object that Authentik refuses does not end the command: the others are still made. Every error is
+written once the work and the result are done, so under -ErrorAction Stop the first one ends the
+command only then. A pipeline or -OutVariable has the result by that time, while a variable assigned
+from the call is not assigned.
+
 ## EXAMPLES
 
 ### Example 1: Creates every seeded application with its provider

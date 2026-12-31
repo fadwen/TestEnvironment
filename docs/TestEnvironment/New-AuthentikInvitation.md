@@ -39,6 +39,11 @@ to it, which together with the slug prefix on the name is the evidence teardown 
 No invitation is tied to a flow, so none of them can be redeemed unless an administrator points an
 enrolment flow at it.
 
+An object that Authentik refuses does not end the command: the others are still made. Every error is
+written once the work and the result are done, so under -ErrorAction Stop the first one ends the
+command only then. A pipeline or -OutVariable has the result by that time, while a variable assigned
+from the call is not assigned.
+
 ## EXAMPLES
 
 ### Example 1: Creates every seeded invitation

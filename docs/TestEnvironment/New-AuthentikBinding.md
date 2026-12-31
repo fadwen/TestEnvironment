@@ -43,6 +43,11 @@ A binding on a seeded target is ours by construction, so teardown removes every 
 seeded application, entitlement and rule before removing the targets. A re-run finds an existing
 binding with the same target and subject and does not stack another.
 
+An object that Authentik refuses does not end the command: the others are still made. Every error is
+written once the work and the result are done, so under -ErrorAction Stop the first one ends the
+command only then. A pipeline or -OutVariable has the result by that time, while a variable assigned
+from the call is not assigned.
+
 ## EXAMPLES
 
 ### Example 1: Creates every seeded binding

@@ -36,6 +36,8 @@ function New-AuthentikEntitlement {
         Entitlements = @()
         Errors = [System.Collections.Generic.List[string]]::new()
     }
+    # Written last, after the result: under an error preference of Stop the first of them ends the step.
+    $passOn = [System.Collections.Generic.List[System.Management.Automation.ErrorRecord]]::new()
 
     $listArgs = @{ Connection = $connection; ErrorAction = 'Stop' }
     try {
@@ -114,9 +116,13 @@ function New-AuthentikEntitlement {
                     Application = $slug
                 })
         } catch {
-            $message = "Failed to create entitlement '$key': $($_.Exception.Message)"
-            $result.Errors.Add($message)
-            Write-Error $message
+            $errorArgs = @{
+                Message = "Failed to create entitlement '$key': $($_.Exception.Message)"
+                ErrorId = 'AuthentikEntitlementNotCreated'
+                TargetObject = $key
+                InnerException = $_.Exception
+            }
+            Add-TestStepError -ErrorList $result.Errors -RecordList $passOn @errorArgs
         }
     }
 
@@ -125,5 +131,6 @@ function New-AuthentikEntitlement {
     Write-Verbose ("Entitlements: $($result.CreatedEntitlements) created, " +
         "$($result.UpdatedEntitlements) updated, $($result.Errors.Count) problems")
 
-    if ($PassThru) { return Complete-TestResult -Result $result }
+    if ($PassThru) { Complete-TestResult -Result $result }
+    foreach ($errorRecord in $passOn) { $PSCmdlet.WriteError($errorRecord) }
 }

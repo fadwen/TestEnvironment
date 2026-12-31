@@ -415,6 +415,12 @@ All notable changes to this module are recorded here. Format follows
 
 ### Fixed
 
+- **A step of Authentik goes on past a refused object under `-ErrorAction Stop`.** Each of the 13 commands,
+  such as `New-AuthentikUser`, ended at the first object that Authentik refused and returned no result, so the
+  objects after it were not made, also in a seed. Each now does the rest of its work, writes its result and
+  then one error for each failure, with an id of its own, such as `AuthentikUserNotCreated`. Under `Continue`
+  the errors therefore come after the result, and no longer while the step runs. (#80)
+
 - **`New-ADTestOUStructure` tries every unit under `-ErrorAction Stop`.** It ended at the first unit it could
   not create and returned no result, so the units after it were missing and the later steps of the seed ran
   without them. It now writes its result and then one error for each unit that failed. The units inside a
@@ -464,8 +470,8 @@ All notable changes to this module are recorded here. Format follows
 - **`New-TestEnvironment` on Authentik, FreeIPA and Okta runs every step under `-ErrorAction Stop` and gives its
   result.** The first failed step ended the command, so the steps after it did not run and nothing said what
   the ones before had made. As on the other providers, the errors are now written after the result, and
-  `Repair-TestEnvironment` has that result in `SeedResult`. A step itself still ends at the first object that
-  it cannot create under `Stop`. An error now starts with the name that `-Skip` takes, `Step Users:`, and no
+  `Repair-TestEnvironment` has that result in `SeedResult`. A step of FreeIPA or Okta itself still ends at the
+  first object that it cannot create under `Stop`. An error now starts with the name that `-Skip` takes, `Step Users:`, and no
   longer with the title of the step. Under `Continue` it comes after the result and no longer after the step,
   and a warning says at once when a step ended. `Operations.<Step>.Results` of a step that ended without a
   result holds that same text, `Step Hostgroups failed: <the error>`, where it held the bare error. On Okta,

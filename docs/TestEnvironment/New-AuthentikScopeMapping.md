@@ -41,6 +41,11 @@ A scope mapping has a name and a managed flag and nothing else to write to, so t
 the name is the evidence of ownership, and only unmanaged mappings are ever claimed, since a managed
 one belongs to Authentik itself.
 
+An object that Authentik refuses does not end the command: the others are still made. Every error is
+written once the work and the result are done, so under -ErrorAction Stop the first one ends the
+command only then. A pipeline or -OutVariable has the result by that time, while a variable assigned
+from the call is not assigned.
+
 ## EXAMPLES
 
 ### Example 1: Creates every seeded scope mapping and attaches it to its providers
