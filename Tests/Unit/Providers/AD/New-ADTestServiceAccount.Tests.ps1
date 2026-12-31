@@ -604,6 +604,32 @@ Describe 'New-ADTestServiceAccount' -Tag 'Unit', 'Public', 'Safety' {
                         Should-BeCollection @('Could not set constrained delegation on svc-webapp: Access is denied')
                 }
             }
+
+            It 'says nothing of the delegation of a foreign account in a domain without the seed, <Case>' -ForEach @(
+                @{ Case = 'in a preview'; Preview = $true }
+                @{ Case = 'in a run'; Preview = $false }
+            ) {
+                InModuleScope TestEnvironment -Parameters @{ Preview = $Preview } {
+                    param($Preview)
+                    # The existence check asks the whole domain, the delegation only the seed OU.
+                    Mock Get-ADUser {
+                        if ($SearchBase) {
+                            throw [System.Management.Automation.ErrorRecord]::new(
+                                [System.InvalidOperationException]::new('Directory object not found'), 'NoBase',
+                                [System.Management.Automation.ErrorCategory]::ObjectNotFound, $null)
+                        }
+                        [PSCustomObject]@{ DistinguishedName = 'CN=foreign,DC=contoso,DC=com' }
+                    }
+                    $runArgs = @{ PassThru = $true; Confirm = $false; ErrorAction = 'Stop'; WhatIf = $Preview }
+
+                    $r = New-ADTestServiceAccount @runArgs
+
+                    $r.SkippedAccounts | Should-Be 25
+                    $r.DelegationsUpdated | Should-Be 0
+                    @($r.Errors) | Should-BeCollection -Count 0
+                    $script:Delegated | Should-BeCollection -Count 0
+                }
+            }
         }
 
         Context 'One account the domain refuses' {
