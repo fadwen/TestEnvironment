@@ -219,18 +219,40 @@ Describe 'New-EntraRoleEligibility' -Tag 'Unit', 'Safety' {
                 }
             }
 
-            It 'writes an error for each row of a tenant without a seeded role, and only warns under -WhatIf' {
+            It 'writes an error for each row of a tenant without a seeded role' {
                 InModuleScope TestEnvironment {
                     Mock Get-EntraSeededObject { } -ParameterFilter { $Type -eq 'DirectoryRoles' }
 
                     $output = @(New-EntraRoleEligibility -ErrorAction Continue 2>&1)
                     $output | Should-BeCollection -Count 3
-                    $output | Should-All { "$_" -like '*Run New-EntraDirectoryRole first.*' }
+                    $output | Should-All { "$_" -like '*It was not created. Run New-EntraDirectoryRole first.*' }
+                }
+            }
+
+            It 'warns under -WhatIf of each thing not seeded yet, and goes on to preview every eligibility' {
+                InModuleScope TestEnvironment {
+                    # One for each filter that the setup has, because a mock with a filter goes first.
+                    Mock Get-EntraSeededObject { } -ParameterFilter { $Type -eq 'DirectoryRoles' }
+                    Mock Get-EntraSeededObject { } -ParameterFilter { $Type -eq 'AdministrativeUnits' }
+                    Mock Resolve-EntraSeededId { }
 
                     $warnArgs = @{ WarningVariable = 'warnings'; WarningAction = 'SilentlyContinue' }
-                    $output = @(New-EntraRoleEligibility -WhatIf -ErrorAction Continue @warnArgs 2>&1)
-                    $output | Should-BeCollection -Count 0
-                    $warnings | Should-BeCollection -Count 3
+                    $runArgs = @{ WhatIf = $true; Verbose = $true; ErrorAction = 'Continue' }
+                    $output = @(New-EntraRoleEligibility @runArgs @warnArgs 4>&1 2>&1)
+
+                    # The preview comes to the question for each row, right after it says the eligibility.
+                    $said = @($output | Where-Object { $_ -is [System.Management.Automation.VerboseRecord] })
+                    $output | Should-BeCollection -Count $said.Count
+                    $rows = @($said | Where-Object { "$_" -like "Eligibility '*': *" })
+                    $rows | Should-BeCollection -Count 3
+                    "$($rows[1])" | Should-Be ("Eligibility 'elig-userwriter-au': hkobayashi eligible for " +
+                        'ENTRALAB-Lab User Attribute Writer at administrative unit ENTRALAB-Users')
+                    # Three roles, three principals and the one unit.
+                    $warnings | Should-BeCollection -Count 7
+                    $warnings | Should-All {
+                        "$_" -like "Eligibility '*which does not exist*. The eligibility is created only when *"
+                    }
+                    @($script:SentRequests | Where-Object { $_.Method -eq 'POST' }) | Should-BeCollection -Count 0
                 }
             }
 

@@ -91,19 +91,26 @@ function New-EntraRoleEligibility {
             continue
         }
 
+        # What the row names and the tenant does not hold costs the eligibility. A preview has seeded nothing,
+        # so it goes on, to say that the eligibility would be created.
+        $isComplete = $true
+        $outcome = 'It was not created.'
+        if ($WhatIfPreference) { $outcome = 'The eligibility is created only when that exists.' }
+
         $roleName = '{0}{1}' -f $marker.Prefix, $roleRow.DisplayName
         $role = $roleDefinitions | Where-Object { $_.displayName -eq $roleName } | Select-Object -First 1
         if (-not $role) {
             $missingArgs = @{
                 ErrorList = $passOn
                 Message = ("Eligibility '$($definition.Key)' names role '$roleName', which does not exist as a " +
-                    'seeded custom role, so it was not created. Run New-EntraDirectoryRole first. This ' +
-                    'command makes nobody eligible for a role that the module did not create.')
+                    "seeded custom role. $outcome Run New-EntraDirectoryRole first. This command makes " +
+                    'nobody eligible for a role that the module did not create.')
                 ErrorId = 'EntraEligibilityRoleNotFound'
                 TargetObject = $definition.Key
             }
             Add-EntraMissingReference @missingArgs
-            continue
+            if (-not $WhatIfPreference) { continue }
+            $isComplete = $false
         }
 
         # --- The principal ---------------------------------------------------------------
@@ -134,12 +141,13 @@ function New-EntraRoleEligibility {
             $missingArgs = @{
                 ErrorList = $passOn
                 Message = ("Eligibility '$($definition.Key)' names $($principalKind.ToLower()) " +
-                    "'$($definition.PrincipalKey)', which does not exist, so it was not created.")
+                    "'$($definition.PrincipalKey)', which does not exist. $outcome")
                 ErrorId = 'EntraEligibilityPrincipalNotFound'
                 TargetObject = $definition.Key
             }
             Add-EntraMissingReference @missingArgs
-            continue
+            if (-not $WhatIfPreference) { continue }
+            $isComplete = $false
         }
 
         # --- The scope -------------------------------------------------------------------
@@ -147,24 +155,31 @@ function New-EntraRoleEligibility {
         if ($definition.ScopeKind -eq 'AdministrativeUnit') {
             $unitName = '{0}{1}' -f $marker.Prefix, $definition.ScopeUnit
             $unit = $units | Where-Object { $_.displayName -eq $unitName } | Select-Object -First 1
-            if (-not $unit) {
+            if ($unit) {
+                $scope = "/administrativeUnits/$($unit.id)"
+            } else {
                 $missingArgs = @{
                     ErrorList = $passOn
                     Message = ("Eligibility '$($definition.Key)' is scoped to administrative unit '$unitName', " +
-                        'which does not exist. It was not created, because the whole directory would be a ' +
-                        'wider scope.')
+                        "which does not exist. $outcome The whole directory would be a wider scope.")
                     ErrorId = 'EntraEligibilityUnitNotFound'
                     TargetObject = $definition.Key
                 }
                 Add-EntraMissingReference @missingArgs
-                continue
+                if (-not $WhatIfPreference) { continue }
+                $isComplete = $false
+                # For the text of the preview only.
+                $scope = "administrative unit $unitName"
             }
-            $scope = "/administrativeUnits/$($unit.id)"
         }
 
-        $already = $existing | Where-Object {
-            $_.principalId -eq $principalId -and $_.roleDefinitionId -eq $role.id -and $_.directoryScopeId -eq $scope
-        } | Select-Object -First 1
+        $already = $null
+        if ($isComplete) {
+            $already = $existing | Where-Object {
+                $_.principalId -eq $principalId -and $_.roleDefinitionId -eq $role.id -and
+                $_.directoryScopeId -eq $scope
+            } | Select-Object -First 1
+        }
 
         $describe = '{0} eligible for {1} at {2}' -f $definition.PrincipalKey, $roleName, $scope
 
@@ -185,6 +200,7 @@ function New-EntraRoleEligibility {
             continue
         }
 
+        Write-Verbose "Eligibility '$($definition.Key)': $describe"
         if (-not $PSCmdlet.ShouldProcess($describe, 'Create eligible role schedule')) { continue }
 
         # TryParse writes zero into its target when it fails, so it cannot be given the variable

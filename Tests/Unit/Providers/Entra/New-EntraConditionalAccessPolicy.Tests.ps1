@@ -350,6 +350,77 @@ Describe 'New-EntraConditionalAccessPolicy' -Tag 'Unit', 'Safety' {
             }
         }
 
+        It 'names everything that is missing in the one error of a policy' -ForEach @(
+            @{
+                Row = 'ca-mfa-all'
+                Missing = "group 'all-staff', group 'role-support', user 'awhitfield'"
+            }
+            @{
+                Row = 'ca-trusted-location'
+                Missing = ("group 'dept-finance', application 'app-assigned', location 'loc-corporate', " +
+                    "location 'loc-single-host'")
+            }
+        ) {
+            InModuleScope TestEnvironment -Parameters @{ Row = $Row; Missing = $Missing } {
+                param($Row, $Missing)
+                Mock Get-EntraSeededObject { @() } -ParameterFilter { $Type -in 'NamedLocations', 'Applications' }
+                Mock Resolve-EntraSeededId { }
+                Mock Start-Sleep { }
+
+                $output = @(New-EntraConditionalAccessPolicy -PolicyKey $Row -ErrorAction Continue 2>&1)
+
+                $output | Should-BeCollection -Count 1
+                "$($output[0])" | Should-BeLikeString "Policy '$Row' names what does not exist: $Missing. It *"
+            }
+        }
+
+        It 'refuses the policy with the session control <Control> and goes on, under <Preference>' -ForEach @(
+            foreach ($preference in 'Continue', 'Stop') {
+                @{ Preference = $preference; Control = 'signInFrequency:four:hours' }
+                @{ Preference = $preference; Control = 'signInFrequency:4' }
+                @{ Preference = $preference; Control = 'signInFrequency:4:weeks' }
+                @{ Preference = $preference; Control = 'signInFrequency:0:hours' }
+                @{ Preference = $preference; Control = 'persistentBrowser' }
+                @{ Preference = $preference; Control = 'persistentBrowser:sometimes' }
+            }
+        ) {
+            InModuleScope TestEnvironment -Parameters @{ Control = $Control; Preference = $Preference } {
+                param($Control, $Preference)
+                $dataFolder = $script:TestEnvironmentProvider['Entra'].DataPath
+                Mock Get-EntraSeedData {
+                    $file = Join-Path -Path $dataFolder -ChildPath "$Name.csv"
+                    foreach ($row in Import-Csv -LiteralPath $file -Encoding UTF8) {
+                        if ($row.Key -eq 'ca-session-limit') { $row.SessionControls = $Control }
+                        $row
+                    }
+                }
+                Mock Resolve-EntraSeededId { } -ParameterFilter { $Key -eq 'dept-engineering' }
+
+                # The row stands between one that lacks its group and a good one.
+                $runArgs = @{
+                    PolicyKey = 'ca-compliant-device', 'ca-session-limit', 'ca-and-operator'
+                    PassThru = $true; Confirm = $false; ErrorAction = $Preference
+                }
+                $received = [System.Collections.Generic.List[object]]::new()
+                try {
+                    New-EntraConditionalAccessPolicy @runArgs 2>&1 | ForEach-Object { $received.Add($_) }
+                } catch {
+                    $received.Add($_)
+                }
+
+                $received[0].Key | Should-Be 'ca-and-operator'
+                $received[1].FullyQualifiedErrorId | Should-BeLikeString 'EntraPolicyReferenceNotFound,*'
+                # Under Stop the first of the two errors ends the command.
+                if ($Preference -eq 'Stop') {
+                    $received | Should-BeCollection -Count 2
+                } else {
+                    $received | Should-BeCollection -Count 3
+                    $received[2].FullyQualifiedErrorId | Should-BeLikeString 'EntraPolicyControlUnknown,*'
+                    "$($received[2])" | Should-BeLikeString "*names session control '$Control', *"
+                }
+            }
+        }
+
         It 'does not create a policy with a session control that it does not know' {
             InModuleScope TestEnvironment {
                 $dataFolder = $script:TestEnvironmentProvider['Entra'].DataPath
@@ -366,7 +437,7 @@ Describe 'New-EntraConditionalAccessPolicy' -Tag 'Unit', 'Safety' {
 
                 $output | Should-BeCollection -Count 1
                 $output[0].FullyQualifiedErrorId | Should-BeLikeString 'EntraPolicyControlUnknown,*'
-                "$($output[0])" | Should-BeLikeString "*names session control 'downloadBlock'*"
+                "$($output[0])" | Should-BeLikeString "*names session control 'downloadBlock:on'*"
                 $script:SentBodies | Should-BeCollection -Count 0
             }
         }

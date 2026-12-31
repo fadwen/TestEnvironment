@@ -82,6 +82,10 @@
                 $passOn.Add($failure)
             }
 
+            # The rows that are in Errors already. The passes after this one leave them out, or one cause
+            # would be reported again for each nesting and membership of the group.
+            $notMade = [System.Collections.Generic.HashSet[string]]::new(
+                [System.StringComparer]::OrdinalIgnoreCase)
             foreach ($group in $groups) {
                 $currentGroup++
                 $percentComplete = ($currentGroup / $totalGroups) * 80  # Reserve 20% for member assignment
@@ -139,7 +143,7 @@
                             $message = ("OU not found: $ouPath. Skipping group creation for " +
                                 "$($group.GroupName). Please ensure OU structure is created first.")
                             Add-TestStepFailure -ErrorList $errors -Message $message
-                            $groupsSkipped++
+                            $null = $notMade.Add($group.GroupName)
                             continue
                         }
                     }
@@ -231,6 +235,7 @@
                         Write-TestInformation $wouldCreate -ForegroundColor Green
                     }
                 } catch {
+                    $null = $notMade.Add($group.GroupName)
                     $errors.Add("Group creation error for $($group.GroupName): $($_.Exception.Message)")
                     $notCreated = [System.InvalidOperationException]::new(
                         "Failed to create group $($group.GroupName): $($_.Exception.Message)", $_.Exception)
@@ -251,7 +256,8 @@
             # Universal into Universal or DomainLocal, DomainLocal into DomainLocal only. An
             # illegal pairing surfaces here as a per-row error rather than stopping the run.
             if (-not $SkipMemberAssignment -and -not $WhatIfPreference) {
-                $nestingRow = @($groups | Where-Object { $_.MemberOfGroup })
+                $nestingRow = @($groups | Where-Object {
+                        $_.MemberOfGroup -and -not $notMade.Contains($_.GroupName) })
 
                 if ($nestingRow.Count -gt 0) {
                     $nestingMessage = "Nesting $($nestingRow.Count) group(s) into their " +
@@ -288,7 +294,7 @@
                         foreach ($parentName in ($row.MemberOfGroup -split ';')) {
                             $parentName = $parentName.Trim()
 
-                            if (-not $parentName) {
+                            if (-not $parentName -or $notMade.Contains($parentName)) {
                                 continue
                             }
 
@@ -343,7 +349,8 @@
             # job, searching the whole domain, which is how twelve real accounts came to be in
             # seeded groups and how a group matching two rules counted its members twice.
             if (-not $SkipMemberAssignment -and -not $WhatIfPreference) {
-                $groupsForMembership = @($groups | Where-Object { [bool]::Parse($_.AutoAssignment) -eq $true })
+                $groupsForMembership = @($groups | Where-Object {
+                        [bool]::Parse($_.AutoAssignment) -and -not $notMade.Contains($_.GroupName) })
 
                 if ($groupsForMembership.Count -gt 0) {
                     $testMessageArgs = @{

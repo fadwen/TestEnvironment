@@ -25,7 +25,7 @@ AfterAll {
     # so that the file the shuffle runs next does not meet them.
     InModuleScope TestEnvironment {
         Remove-Variable -Scope Script -ErrorAction SilentlyContinue -Name @(
-            'TestCreated', 'TestFlow'
+            'TestCreated', 'TestFlow', 'TestExisting'
         )
     }
 }
@@ -172,6 +172,7 @@ Describe 'New-AuthentikInvitation' -Tag 'Unit', 'Public' {
                 $r.UpdatedInvitations | Should-Be 1
                 $r.Errors | Should-BeCollection -Count 1
                 $r.Errors[0] | Should-BeLikeString "*which does not exist. $Outcome"
+                "$($r.Invitations[0].Flow)" | Should-Be "$Flow"
                 @($warned | ForEach-Object { $_.Message }) | Should-BeCollection @($r.Errors[0])
                 Should-Invoke Invoke-AuthentikRequest -Times 1 -Exactly -ExclusiveFilter {
                     $Method -eq 'PATCH' -and -not $Body.ContainsKey('flow')
@@ -179,9 +180,33 @@ Describe 'New-AuthentikInvitation' -Tag 'Unit', 'Public' {
             }
         }
 
-        It 'reports a refused invitation once, and says nothing of its missing flow' {
+        It 'leaves an invitation whose row names no flow with the flow it has, and shows it' {
             InModuleScope TestEnvironment {
-                Mock Get-AuthentikSeededObject { @() }
+                Mock Get-AuthentikSeededObject {
+                    [PSCustomObject]@{ pk = 'inv-existing'; name = 'zz-test-forgotten-offer' }
+                }
+                Mock Invoke-AuthentikRequest {
+                    [PSCustomObject]@{ pk = 'inv-existing'; name = $Body.name; flow = 'flow-of-a-person' }
+                }
+
+                $r = New-AuthentikInvitation -InvitationName forgotten-offer -PassThru -Confirm:$false
+
+                $r.Errors | Should-BeCollection -Count 0
+                $r.Invitations[0].Flow | Should-Be 'flow-of-a-person'
+                Should-Invoke Invoke-AuthentikRequest -Times 1 -Exactly -ExclusiveFilter {
+                    $Method -eq 'PATCH' -and -not $Body.ContainsKey('flow')
+                }
+            }
+        }
+
+        It 'reports a refused <Action> once, and says nothing of the missing flow' -ForEach @(
+            @{ Action = 'create'; Existing = @() }
+            @{ Action = 'update'; Existing = [PSCustomObject]@{ pk = 'i'; name = 'zz-test-contractor-batch' } }
+        ) {
+            InModuleScope TestEnvironment -Parameters @{ Action = $Action; Existing = $Existing } {
+                param($Action, $Existing)
+                $script:TestExisting = $Existing
+                Mock Get-AuthentikSeededObject { if ($Type -eq 'Invitations') { $script:TestExisting } }
                 Mock Invoke-AuthentikRequest { throw 'HTTP 403' }
 
                 $invitationArgs = @{ InvitationName = 'contractor-batch'; PassThru = $true; Confirm = $false }
@@ -191,7 +216,7 @@ Describe 'New-AuthentikInvitation' -Tag 'Unit', 'Public' {
                 $r = $output | Where-Object { $_.PSObject.TypeNames[0] -eq 'AuthentikInvitationResult' }
 
                 $r.Errors | Should-BeCollection -Count 1
-                $r.Errors[0] | Should-BeLikeString '*HTTP 403*'
+                $r.Errors[0] | Should-Be "Failed to $Action invitation 'zz-test-contractor-batch': HTTP 403"
                 $written | Should-BeCollection -Count 1
                 $warned | Should-BeCollection -Count 0
                 $r.Invitations | Should-BeCollection -Count 0

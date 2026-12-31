@@ -841,10 +841,10 @@ Three safety properties, none configurable:
 
 1. **Only seeded custom roles.** The role is resolved through `Get-EntraSeededObject`, which
    returns prefixed custom definitions and refuses built-ins. A row naming a role that does not
-   resolve that way is skipped rather than guessed at, so there is no path from seed data to
+   resolve that way is refused with an error rather than guessed at, so there is no path from seed data to
    eligibility for Global Administrator. A contract test asserts every `RoleKey` in the CSV
    resolves to a row in `EntraDirectoryRoles.csv`.
-2. **An AU-scoped row whose unit is missing is skipped, never widened.** Falling back to `/`
+2. **An AU-scoped row whose unit is missing is refused with an error, never widened.** Falling back to `/`
    would silently turn a deliberately narrow grant into a directory-wide one.
 3. **Each schedule expires on its own** — `afterDuration`, thirty days, rather than
    `noExpiration`. A lab nobody ever tore down stops offering the activation.

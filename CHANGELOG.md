@@ -430,14 +430,24 @@ All notable changes to this module are recorded here. Format follows
   It is now not created, with one error that names everything that is missing, and the next run creates it.
   An eligibility without its role, principal or unit was skipped with a warning, and is an error now too. A
   preview with `-WhatIf` of a tenant that is not seeded yet warns and says what it would create, where it
-  wrote an error for every policy. (#530)
+  wrote an error for every policy. A session control with a value that cannot be used costs its policy, where it
+  ended the step. (#530)
+
+- **`Update-TestContainment` reports a missing administrative unit as an error on Entra.** Seeded objects without
+  their unit were a warning, so `New-TestEnvironment` called the `Containment` step successful. With
+  `-Skip AdministrativeUnits` on a tenant that has no units, skip `Containment` as well. (#530)
 
 - **An Entra object that lacks something the data names is an error.** A member of a group, an assignee of an
   application, a group of a guest, an owner of a device, and the group or user that gets a licence, was passed
   over with a warning when it did not exist, so `New-TestEnvironment` called the step successful. The object is
   made as before, and the step writes an error after its result. Under `-WhatIf` it stays a warning, because a
   preview has seeded nothing. `New-EntraGroup -GroupKey` and `-Tier` now nest a group that was not selected
-  when it exists from an earlier run, and say nothing about one that does not. (#530)
+  when it exists from an earlier run, and say nothing about one that does not. `-Skip Groups` or `-Skip Users`
+  on a tenant that has none of them therefore ends with errors of the steps that name them. (#530)
+
+- **`New-EntraApplication` completes an application that exists.** It reused one and left out its assignments, so
+  one that was refused, or whose user was missing, was never made by a later run. A run now adds the service
+  principal and the assignments that an existing application lacks. (#530)
 
 - **The Active Directory steps for groups and service accounts report a row they could not make.** A missing
   organizational unit, and a constrained delegation the domain refused, were a warning alone, so
@@ -445,12 +455,21 @@ All notable changes to this module are recorded here. Format follows
   an owner, a unit or a DNS zone that failed was read as "not there"; it is now a failure of its row, which is
   not created, so that the next run makes it whole. An owner or manager who is not seeded, as after
   `-Tier Core`, is still no error: one warning counts the objects, and the new property `OwnersNotFound` names
-  them. `New-OneLoginUser` has a manager that is not seeded in `Errors`. (#530)
+  them. `New-OneLoginUser` has a manager who was selected and could not be created in `Errors`; the users whose
+  manager was left out by `-Tier` or `-Username` are in the new property `ManagersNotFound`. (#530)
 
-- **`New-AuthentikInvitation` says that a flow is missing once the invitation stands, and what that leaves.** It said
-  "Created for any flow" before it sent the request, so an invitation that Authentik refused was reported as
-  one that anybody can redeem, and so was one that exists and keeps the flow it had. A refused invitation now
-  has one entry in `Errors`, the refusal. (#539)
+- **`New-ADTestServiceAccount` no longer deletes a complete account after a failed lookup.** When it could not
+  read whether an account exists, or the directory refused the creation because it does, the cleanup of a
+  half-created account found the one of an earlier seed and removed it, with the password that a vault or a
+  file held for it. It now cleans up only what the run itself tried to create. (#530)
+
+- **`New-AuthentikInvitation` and `New-AuthentikPolicy` say what is left once Authentik has answered.** The
+  invitation step said "Created for any flow" of a missing flow before it sent the request, also when the
+  invitation was refused, and when it existed and kept the flow it had. A refused invitation now has one entry
+  in `Errors`, the refusal, and `Flow` in the result shows a flow that was kept. The policy step said "Created
+  unbound" of a policy that can be bound already, and "Failed to create policy" of one that was made and whose
+  binding was refused; such a policy is now in the result, with an error about the binding. A refused update is
+  "Failed to update" in both. (#539)
 
 - **A seed of Entra no longer reuses an object that was deleted a moment ago.** Entra goes on listing an object
   for some seconds after it was deleted, and a user sometimes for minutes. A `New-TestEnvironment` soon after a
