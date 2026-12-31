@@ -1088,8 +1088,8 @@ All notable changes to this module are recorded here. Format follows
   or record ended its step before the rest of its rows and its result, and a deny-logon policy
   that could not be written lost its result as well. Each now finishes, writes its result, and
   then writes its errors, and `New-ADEnvironment` runs every step and writes its own error for each
-  failed step after its result. One limit remains: under Continue a step's own errors are written as it runs, so a failed object is named there and
-  again in the seed's error. (#311)
+  failed step after its result. One limit remains: under Continue a step's own errors are written as
+  it runs, so a failed object is named there and again in the seed's error. (#311)
 
 - **The AD seed steps no longer report something other than what happened.** A password policy
   that was created and could not be applied to its group was reported as not created; it is now
