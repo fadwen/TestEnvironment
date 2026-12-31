@@ -427,7 +427,9 @@ All notable changes to this module are recorded here. Format follows
 
 - **`Update-TestContainment` reports a missing administrative unit as an error on Entra.** Seeded objects without
   their unit were a warning, so `New-TestEnvironment` called the `Containment` step successful. With
-  `-Skip AdministrativeUnits` on a tenant that has no units, skip `Containment` as well. (#530)
+  `-Skip AdministrativeUnits` on a tenant that has no units, skip `Containment` as well. Where the tenant has
+  Entra ID P2 or Governance, the one eligibility scoped to a unit is refused too, unless `RoleEligibilities` is
+  skipped. (#530)
 
 - **An Entra object that lacks something the data names is an error.** A member of a group, an assignee of an
   application, a group of a guest, an owner of a device, and the group or user that gets a licence, was passed

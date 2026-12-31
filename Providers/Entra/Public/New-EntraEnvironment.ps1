@@ -8,9 +8,12 @@
         the order here is not a preference - every step depends on the one before it:
 
         1. Administrative units - the containers everything else is placed in, so they have to
-           exist before there is anything to place. Skipping this step is possible and costs
-           containment: the objects are still created and still carry the name prefix, but
-           teardown then has only the weaker route to find them by.
+           exist before there is anything to place. Skipping this step is possible, and the
+           objects then go into the units of an earlier run. A tenant without units needs
+           Containment skipped too, because an object without its unit is an error of that step,
+           and RoleEligibilities where the tenant has Entra ID P2 or Governance, or the one
+           eligibility that is scoped to a unit is refused. The objects still carry the name
+           prefix, but teardown then has only the weaker route to find them by.
         2. Users - everything else references them
         3. Groups - membership needs the users to exist, and nesting needs earlier groups
         4. Guest users - the external identities, which join groups rather than being listed

@@ -638,12 +638,12 @@ seed can skip DNS, and when the zone was refused, the step that makes the zones 
 an owner who is not seeded is no failure, because `-Tier Core` leaves most owners out: the steps for groups,
 service accounts and devices name the objects in `OwnersNotFound`. OneLogin does the same for a manager whom
 `-Tier` or `-Username` left out, in `ManagersNotFound`.
-An Entra step has no `Errors`. What the data
-names and the tenant does not hold is an error record there, through `Add-EntraMissingReference`, which only
-warns in a preview, because a preview has seeded nothing. A policy or an eligibility is then not made at all: one
-without its excluded group means something else, and no later run puts it right, because what exists is reused.
-A missing administrative unit is an error of `Update-EntraContainment` alone, which runs last: the steps before it
-only warn, through `Add-EntraSeedContainment`, because it places their objects again.
+An Entra step has no `Errors`. What the data names and the tenant does not hold is an error record there,
+through `Add-EntraMissingReference`, which only warns in a preview, because a preview has seeded nothing. A
+policy or an eligibility is then not made at all: one without its excluded group means something else, and no
+later run puts it right, because what exists is reused. For the objects that belong in an administrative unit,
+a missing one is an error of `Update-EntraContainment` alone, which runs last: the steps before it only warn,
+through `Add-EntraSeedContainment`, because it places their objects again.
 While `Invoke-TestSeedStep` runs a step it gives the failure to `Add-TestStepFailure` too, because a step that
 ends on an error writes no result, and what it had kept until then would be lost.
 Two contract tests hold every seed step and the teardown of the providers that use requests: each listing has
