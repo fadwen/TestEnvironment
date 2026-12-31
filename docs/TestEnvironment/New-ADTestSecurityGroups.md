@@ -195,7 +195,7 @@ This command does not accept pipeline input.
 
 ### ADTestSecurityGroupsResult
 
-Only when -PassThru is supplied: one object for the whole run. CorrelationId identifies the run. CreatedGroups and SkippedGroups count the groups made and those that already existed, of TotalGroups. OwnersUpdated is how many of the existing ones were given the owner in the data. OwnersNotFound names the groups that were created without one because the person is not seeded, which is not an error. MembersAdded and GroupsNested count the members added and the groups nested into others, and both are 0 with -SkipMemberAssignment. Errors holds one message for each group, member or nesting that could not be written; the step succeeded when it is empty.
+Only when -PassThru is supplied: one object for the whole run. CorrelationId identifies the run. CreatedGroups and SkippedGroups count the groups made and those that already existed, of TotalGroups; a group that could not be made is in Errors and in neither. OwnersUpdated is how many of the existing ones were given the owner in the data. OwnersNotFound names the groups that were created without one because the person is not seeded, which is not an error. MembersAdded and GroupsNested count the members added and the groups nested into others, and both are 0 with -SkipMemberAssignment. Errors holds one message for each group, member or nesting that could not be written, and none for the nesting and the members of a group that is in it already; the step succeeded when it is empty.
 
 ## NOTES
 

@@ -433,12 +433,21 @@ All notable changes to this module are recorded here. Format follows
   an owner, a unit or a DNS zone that failed was read as "not there"; it is now a failure of its row, which is
   not created, so that the next run makes it whole. An owner or manager who is not seeded, as after
   `-Tier Core`, is still no error: one warning counts the objects, and the new property `OwnersNotFound` names
-  them. `New-OneLoginUser` has a manager that is not seeded in `Errors`. (#530)
+  them. `New-OneLoginUser` has a manager who was selected and could not be created in `Errors`; the users whose
+  manager was left out by `-Tier` or `-Username` are in the new property `ManagersNotFound`. (#530)
 
-- **`New-AuthentikInvitation` says that a flow is missing once the invitation stands, and what that leaves.** It said
-  "Created for any flow" before it sent the request, so an invitation that Authentik refused was reported as
-  one that anybody can redeem, and so was one that exists and keeps the flow it had. A refused invitation now
-  has one entry in `Errors`, the refusal. (#539)
+- **`New-ADTestServiceAccount` no longer deletes a complete account after a failed lookup.** When it could not
+  read whether an account exists, or the directory refused the creation because it does, the cleanup of a
+  half-created account found the one of an earlier seed and removed it, with the password that a vault or a
+  file held for it. It now cleans up only what the run itself tried to create. (#530)
+
+- **`New-AuthentikInvitation` and `New-AuthentikPolicy` say what is left once Authentik has answered.** The
+  invitation step said "Created for any flow" of a missing flow before it sent the request, also when the
+  invitation was refused, and when it existed and kept the flow it had. A refused invitation now has one entry
+  in `Errors`, the refusal, and `Flow` in the result shows a flow that was kept. The policy step said "Created
+  unbound" of a policy that can be bound already, and "Failed to create policy" of one that was made and whose
+  binding was refused; such a policy is now in the result, with an error about the binding. A refused update is
+  "Failed to update" in both. (#539)
 
 - **A seed of Entra no longer reuses an object that was deleted a moment ago.** Entra goes on listing an object
   for some seconds after it was deleted, and a user sometimes for minutes. A `New-TestEnvironment` soon after a

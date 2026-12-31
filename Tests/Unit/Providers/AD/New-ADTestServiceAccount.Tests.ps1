@@ -32,7 +32,8 @@ AfterAll {
     # so that the file the shuffle runs next does not meet them.
     InModuleScope TestEnvironment {
         Remove-Variable -Scope Script -ErrorAction SilentlyContinue -Name @(
-            'Delegated', 'OrphanTag', 'OuChecks', 'OwnPassword', 'Refused', 'TestCreated', 'TestNotFound'
+            'Delegated', 'OrphanTag', 'OuChecks', 'OwnPassword', 'Refused', 'TestCreated', 'TestNotFound',
+            'TestLookupFails', 'TestSeedTag', 'TestExists'
         )
     }
 }
@@ -430,7 +431,10 @@ Describe 'New-ADTestServiceAccount' -Tag 'Unit', 'Public', 'Safety' {
                     $runArgs = @{ PassThru = $true; Confirm = $false; ErrorAction = $Preference }
                     $r = New-ADTestServiceAccount @runArgs -WarningAction SilentlyContinue
 
-                    @($r.Errors | Where-Object { $_ -like 'OU not found:*' }) | Should-BeCollection -Count 25
+                    $r.Errors | Should-BeCollection -Count 25
+                    $r.Errors | Should-All { $_ -like 'OU not found:*' }
+                    # The help says that this counts the accounts that exist.
+                    $r.SkippedAccounts | Should-Be 0
                     Should-NotInvoke New-ADUser
                 }
             }
@@ -477,10 +481,53 @@ Describe 'New-ADTestServiceAccount' -Tag 'Unit', 'Public', 'Safety' {
                     }
 
                     Should-NotInvoke New-ADUser
-                    @($received[0].Errors | Where-Object {
-                            $_ -like 'Service account creation error for *The server is busy'
-                        }) | Should-BeCollection -Count 25
+                    # One entry for each row: nothing was tried, so nothing half-created is looked for.
+                    $received[0].Errors | Should-BeCollection -Count 25
+                    $received[0].Errors | Should-All {
+                        $_ -like 'Service account creation error for *The server is busy'
+                    }
                     $received[1].FullyQualifiedErrorId | Should-BeLikeString 'ADTestServiceAccountNotCreated*'
+                }
+            }
+
+            It 'leaves a complete account alone when <Fault>, under <Preference>' -ForEach @(
+                @{ Fault = 'its lookup failed'; Lookup = $true; Preference = 'Stop' }
+                @{ Fault = 'its lookup failed'; Lookup = $true; Preference = 'Continue' }
+                @{ Fault = 'the directory says that it exists'; Lookup = $false; Preference = 'Stop' }
+                @{ Fault = 'the directory says that it exists'; Lookup = $false; Preference = 'Continue' }
+            ) {
+                InModuleScope TestEnvironment -Parameters @{ Lookup = $Lookup; Preference = $Preference } {
+                    param($Lookup, $Preference)
+                    # Every account is there and carries the tag. The first lookup of one is refused, or
+                    # finds nothing, and the lookup of a cleanup would find the account.
+                    $script:TestLookupFails = $Lookup
+                    $script:TestSeedTag = (Get-ADTestSeedMarker).Tag
+                    Mock Get-ADUser {
+                        if ("$Filter" -like "*'svc-sqlengine'*" -and -not $Properties) {
+                            if ($script:TestLookupFails) { throw 'The server is busy' }
+                            return
+                        }
+                        [PSCustomObject]@{ SamAccountName = 'svc'; adminDescription = $script:TestSeedTag }
+                    }
+                    $script:TestExists = [System.Management.Automation.ErrorRecord]::new(
+                        [System.Exception]::new('The specified account already exists'),
+                        'ActiveDirectoryServer:1316',
+                        [System.Management.Automation.ErrorCategory]::ResourceExists, $null)
+                    Mock New-ADUser { throw $script:TestExists }
+                    Mock Remove-ADUser { }
+
+                    $received = [System.Collections.Generic.List[object]]::new()
+                    try {
+                        New-ADTestServiceAccount -PassThru -Confirm:$false -ErrorAction $Preference 2>&1 |
+                            ForEach-Object { $received.Add($_) }
+                    } catch {
+                        $received.Add($_)
+                    }
+
+                    Should-NotInvoke Remove-ADUser
+                    $received | Should-BeCollection -Count 2
+                    $received[0].Errors | Should-BeCollection -Count 1
+                    $received[0].SkippedAccounts | Should-Be 24
                 }
             }
 

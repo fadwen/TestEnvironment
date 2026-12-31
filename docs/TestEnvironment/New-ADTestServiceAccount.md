@@ -314,7 +314,7 @@ This command does not accept pipeline input.
 
 ### ADTestServiceAccountResult
 
-Only when -PassThru is supplied: creation results and statistics. Its PasswordData holds one entry for each account that was created, with ServiceAccountName, Password (a SecureString), CreatedDate and Description. The entries are there whether or not the passwords also went to the vault or the file, so treat the object accordingly. PasswordsKept is true only when every password went to the vault or to the file, and PasswordsStored is how many the vault took. OwnersUpdated counts the existing accounts that were given the manager in the data, OwnersNotFound names the new ones whose manager is not seeded, and Errors holds one message for each row or delegation that failed.
+Only when -PassThru is supplied: creation results and statistics. Its PasswordData holds one entry for each account that was created, with ServiceAccountName, Password (a SecureString), CreatedDate and Description. The entries are there whether or not the passwords also went to the vault or the file, so treat the object accordingly. CreatedAccounts and SkippedAccounts count the accounts made and those that already existed; one that could not be made is in Errors and in neither. PasswordsKept is true only when every password went to the vault or to the file, and PasswordsStored is how many the vault took. OwnersUpdated counts the existing accounts that were given the manager in the data, OwnersNotFound names the new ones whose manager is not seeded, and Errors holds one message for each row or delegation that failed.
 
 ## NOTES
 

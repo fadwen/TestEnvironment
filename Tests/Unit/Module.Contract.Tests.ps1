@@ -4303,9 +4303,9 @@ Contoso.Files\Get-Content -Path $eleven
                 'New-ADTestServiceAccount.ps1'
             )
         }
-        # A secret that can no longer be read, and grants that OneLogin accepted and has not shown yet. Both
-        # are in a property of the result.
-        @{ Provider = 'OneLogin'; Step = 12; Alone = @('New-OneLoginApp.ps1', 'New-OneLoginUser.ps1') }
+        # A secret that can no longer be read, the users whose manager was not selected, and grants that
+        # OneLogin accepted and has not shown yet. Each is in a property of the result.
+        @{ Provider = 'OneLogin'; Step = 12; Alone = @('New-OneLoginApp.ps1') + @('New-OneLoginUser.ps1') * 2 }
     ) {
         # A caller that reads the result sees no warning, and Invoke-TestSeedStep judges a step by its Errors.
         $steps = @($script:ModuleSource | Where-Object {
