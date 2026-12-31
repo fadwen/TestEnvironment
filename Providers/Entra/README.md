@@ -919,8 +919,8 @@ Users, groups and devices are deleted in batches, for the same reason they are c
 
 ### Soft delete, and why `-PurgeRecycleBin` exists
 
-Users, groups and applications go to the directory recycle bin for thirty days, and **they behave
-differently there**:
+Users, groups and applications with their service principals go to the directory recycle bin for thirty
+days, and **they behave differently there**:
 
 - A deleted **user** has its UPN rewritten to `<id-without-dashes><original-upn>`, freeing the
   original for reuse. Entra needs a while to catch up. A create with the UPN is refused at first;
@@ -936,9 +936,16 @@ devices, applications and administrative units. For about 10 seconds after a del
 behind as well, and for some 20 the login of a deleted user is refused, so wait half a minute after a teardown
 before seeding again.
 
-`-PurgeRecycleBin` removes the deleted users, groups and applications permanently, which is irreversible and is
-why it is not the default. Administrative units go to the recycle bin as well, but keep no name reserved.
-Devices, named locations and Conditional Access policies are not soft-deleted at all.
+`-PurgeRecycleBin` removes the deleted users, groups, applications and service principals permanently, which is
+irreversible and is why it is not the default. A service principal is purged by itself, because a purge of its
+application leaves it in the bin.
+
+Two more kinds are kept for thirty days whether the switch is given or not, and neither keeps a name reserved.
+Administrative units go to the same recycle bin, and Graph
+[cannot delete one permanently](https://learn.microsoft.com/graph/api/directory-deleteditems-delete). Named
+locations and Conditional Access policies have a recycle bin of their own in the Entra admin center, which the
+teardown does not empty. Devices, authentication strengths and custom role definitions are not soft-deleted at
+all.
 
 The purge only ever touches objects matching the prefix.
 

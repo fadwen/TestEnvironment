@@ -28,7 +28,7 @@ AfterAll {
     # so that the file the shuffle runs next does not meet them.
     InModuleScope TestEnvironment {
         Remove-Variable -Scope Script -ErrorAction SilentlyContinue -Name @(
-            'Calls', 'ConfirmAtRead', 'Verdict'
+            'BinnedType', 'Calls', 'ConfirmAtRead', 'Verdict'
         )
         $script:EntraDeletedObject.Clear()
     }
@@ -354,7 +354,11 @@ Describe 'Remove-EntraEnvironment' -Tag 'Unit', 'Destructive', 'Safety' {
 
                     $null = Remove-EntraEnvironment -PurgeRecycleBin
 
-                    Should-Invoke Confirm-TestTeardown -Times 1 -Exactly -ParameterFilter { $Question -like '*-PurgeRecycleBin*cannot be undone*' }
+                    Should-Invoke Confirm-TestTeardown -Times 1 -Exactly -ParameterFilter {
+                        $Question -like '*-PurgeRecycleBin*the users, groups, applications and service*' -and
+                        $Question -like '*service principals from the recycle bin, which cannot be undone*' -and
+                        $Question -like '*administrative units, named locations and policies stay in theirs*'
+                    }
                 }
             }
 
@@ -367,8 +371,9 @@ Describe 'Remove-EntraEnvironment' -Tag 'Unit', 'Destructive', 'Safety' {
 
                     Should-Invoke Confirm-TestTeardown -Times 1 -Exactly -ParameterFilter {
                         $Question -like '*except the kept layers (Groups, Users)*' -and
-                        $Question -like '*applications and administrative units go to the recycle bin*' -and
-                        $Question -like '*authentication strengths and custom role definitions cannot be restored*' -and
+                        $Question -like '*service principals and administrative units go to the recycle bin*' -and
+                        $Question -like '*locations and Conditional Access policies to one of their own*' -and
+                        $Question -like '*; devices, authentication strengths and custom role def*restored*' -and
                         $Question -like '*-RemoveServiceApp*New-TestServiceApp*'
                     }
                 }
@@ -449,26 +454,33 @@ Describe 'Remove-EntraEnvironment' -Tag 'Unit', 'Destructive', 'Safety' {
                 }
             }
 
-            It 'reads every soft-deletable type when purging' {
+            It 'reads every type that can be purged, and not the administrative units' {
                 InModuleScope TestEnvironment {
                     Remove-EntraEnvironment -Force -PurgeRecycleBin | Out-Null
 
                     $read = @($script:Calls | Where-Object { $_.Method -eq 'GET' -and $_.Path -like '*deletedItems*' })
-                    @($read.Path) | Should-ContainCollection @(
+                    @($read.Path) | Should-BeCollection -IgnoreOrder @(
                         '/directory/deletedItems/microsoft.graph.user',
                         '/directory/deletedItems/microsoft.graph.group',
-                        '/directory/deletedItems/microsoft.graph.application') -IgnoreOrder
+                        '/directory/deletedItems/microsoft.graph.application',
+                        '/directory/deletedItems/microsoft.graph.servicePrincipal')
                 }
             }
 
-            It 'purges only its own objects out of the bin' {
-                InModuleScope TestEnvironment {
+            It 'purges only its own objects of the type <GraphType> out of the bin' -ForEach @(
+                @{ GraphType = 'group' }
+                @{ GraphType = 'application' }
+                @{ GraphType = 'servicePrincipal' }
+            ) {
+                InModuleScope TestEnvironment -Parameters @{ GraphType = $GraphType } {
+                    param($GraphType)
+                    $script:BinnedType = $GraphType
                     # The bin holds whatever the tenant has deleted recently, including things
                     # somebody may still want to restore.
                     Mock Invoke-EntraRequest {
                         $script:Calls.Add([PSCustomObject]@{ Method = $Method; Path = $Path; Body = $Body })
                         if ($ConfirmPreference -ne 'None' -and -not $WhatIfPreference) { return @() }
-                        if ($Path -eq '/directory/deletedItems/microsoft.graph.group') {
+                        if ($Path -eq "/directory/deletedItems/microsoft.graph.$script:BinnedType") {
                             return @(
                                 [PSCustomObject]@{ id = 'binned-ours'; displayName = 'ENTRALAB-Department Finance' }
                                 [PSCustomObject]@{ id = 'binned-theirs'; displayName = 'Marketing' }
@@ -481,8 +493,7 @@ Describe 'Remove-EntraEnvironment' -Tag 'Unit', 'Destructive', 'Safety' {
                     Remove-EntraEnvironment -Force -PurgeRecycleBin | Out-Null
 
                     $purges = @($script:Calls | Where-Object { $_.Method -eq 'DELETE' -and $_.Path -like '/directory/deletedItems/*' })
-                    @($purges.Path) | Should-ContainCollection @('/directory/deletedItems/binned-ours')
-                    @($purges | Where-Object { $_.Path -like '*binned-theirs*' }).Count | Should-Be 0
+                    @($purges.Path) | Should-BeCollection @('/directory/deletedItems/binned-ours')
                 }
             }
 
