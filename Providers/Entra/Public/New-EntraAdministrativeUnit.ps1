@@ -39,6 +39,11 @@
     } catch {
         $PSCmdlet.ThrowTerminatingError($_)
     }
+
+    # Written once the result is out. Under -ErrorAction Stop an error written where the failure is
+    # found would end the step there, with objects in the tenant and the rows after it not tried.
+    $passOn = [System.Collections.Generic.List[System.Management.Automation.ErrorRecord]]::new()
+
     $index = 0
 
     foreach ($definition in $definitions) {
@@ -81,7 +86,15 @@
                 visibility = 'Public'
             }
         } catch {
-            Write-Error "Failed to create administrative unit '${displayName}': $($_.Exception.Message)"
+            $errorArgs = @{
+                Message = ("Failed to create administrative unit '${displayName}': " +
+                    (Get-TestErrorMessage -ErrorRecord $_))
+                ErrorId = 'EntraUnitNotCreated'
+                Category = [System.Management.Automation.ErrorCategory]::WriteError
+                TargetObject = $definition.Key
+                InnerException = $_.Exception
+            }
+            $passOn.Add((New-TestErrorRecord @errorArgs))
             continue
         }
 
@@ -99,4 +112,8 @@
     }
 
     Write-TestProgress -Activity 'Seeding administrative units' -Completed -ShowProgress:$ShowProgress
+
+    foreach ($errorRecord in $passOn) {
+        $PSCmdlet.WriteError($errorRecord)
+    }
 }

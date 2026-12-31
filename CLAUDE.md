@@ -565,15 +565,12 @@ assignees. `Add-EntraSeedContainment` places the objects for the six Entra steps
 ends with one error, which the step adds to `$passOn`.
 
 Not all of the module is under this rule yet. A contract test holds every AD seed command to writing
-its result outside the `try`, and nothing enforces the rest. The AD steps that `New-ADEnvironment`
-runs and the Entra orchestrator follow the rule, apart from `New-ADTestOU`, which makes one unit and
-writes the error before it returns its failure record, so under `Stop` its caller gets the error and
-not the record, and `New-ADTestOUStructure`, which ends at the first unit that fails.
-Of the Entra steps, the six that place objects follow it: users, groups, devices, applications, guests and
-directory extensions. So do the three others that look their principals up: Conditional Access policies,
-role eligibilities and licences, and the containment step. The rest write an error where the object
-fails, so under `Stop` they end there and the objects after it are not made: the administrative units,
-named locations, directory roles and authentication strengths.
+its result outside the `try`, a second one holds every Entra step to writing its errors in the last
+statement of the function, and nothing enforces the rest. The AD steps that `New-ADEnvironment`
+runs, and the steps and the orchestrator of Entra, follow the rule, apart from `New-ADTestOU`, which
+makes one unit and writes the error before it returns its failure record, so under `Stop` its caller
+gets the error and not the record, and `New-ADTestOUStructure`, which ends at the first unit that
+fails.
 The Authentik, FreeIPA, Okta, OneLogin and PingOne orchestrators run each step through
 `Invoke-TestSeedStep` in `Core/`, which keeps a step's failures as error records for the orchestrator to
 write after its result. The steps of Authentik, FreeIPA and Okta still write an error where the object

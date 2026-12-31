@@ -30,7 +30,7 @@ makes this environment contained rather than merely named.
 
 ADTestEnvironment puts everything under OU=TestData and can therefore say exactly what it created by
 asking the directory. Without a container, an Entra seeder can only ask "what is called
-ENTRALAB-something", which is a guess that happens to be usually right. With one, teardown asks the
+ZZ-TEST-something", which is a guess that happens to be usually right. With one, teardown asks the
 container for its members and gets an authoritative answer.
 
 Four units are created, one per object class, because **administrative units cannot nest** -
@@ -52,6 +52,10 @@ Membership is therefore proof that this
 Restricted management units are deliberately not used. They would stop anything outside the unit's
 own scoped administrators from modifying the members, including the credential this module
 authenticates with, which turns a lab environment into one that cannot tear itself down.
+
+Every error is written once the step's work and its result are done, so under -ErrorAction Stop the
+other units are still created. The first error then ends the command: a pipeline or -OutVariable has
+the result by then, while a variable assigned from the call is not assigned.
 
 ## EXAMPLES
 

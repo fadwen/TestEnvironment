@@ -25,26 +25,32 @@ New-EntraNamedLocation [[-LocationKey] <string[]>] [-ShowProgress] [-PassThru] [
 
 ## DESCRIPTION
 
-Creates three named locations: a trusted IP range, an untrusted one, and a country location covering
-every usageLocation the seeded users carry.
+Creates six named locations: a trusted IPv4 location, a trusted single address, an untrusted IPv4
+range, an IPv6 range, a country location with the usageLocation of most seeded users, and one that also
+matches a sign-in whose country Entra cannot tell.
 
 Every IP range is an IANA documentation block - 192.0.2.0/24, 198.51.100.0/24 and 203.0.113.0/24,
-reserved by RFC 5737 precisely so they can appear in examples without belonging to anybody. That
-matters more than tidiness here. These locations are created in a tenant that is in real use, and a
-policy conditioned on a range somebody actually routes through is a policy that can lock a real
-person out of a real account.
+reserved by RFC 5737, and 2001:db8::/32, reserved by RFC 3849 - precisely so they can appear in
+examples without belonging to anybody. That matters more than tidiness here. These locations are
+created in a tenant that is in real use, and a policy conditioned on a range somebody actually
+routes through is a policy that can lock a real person out of a real account.
 
 The trusted flag on the corporate range is not cosmetic. Several controls treat a trusted location
 as materially different from a merely known one - it is what suppresses risk-based prompting - so a
 lab that marks nothing trusted cannot reproduce the behaviour that flag causes.
 
-Country locations name ISO 3166-1 alpha-2 codes, and the seeded set is chosen to cover the
-usageLocation of every seeded user. A country condition that matches none of your test users tells
-you nothing when it fails to fire.
+Country locations name ISO 3166-1 alpha-2 codes. The permitted countries are those of most seeded users
+and not of all: about a hundred of them have a usageLocation outside the list. So the policy that blocks
+every other country has people on both sides of it, and a report-only match for one of the hundred is
+right and no fault.
+
+Every error is written once the step's work and its result are done, so under -ErrorAction Stop the
+other locations are still created. The first error then ends the command: a pipeline or -OutVariable has
+the result by then, while a variable assigned from the call is not assigned.
 
 ## EXAMPLES
 
-### Example 1: Creates all three named locations
+### Example 1: Creates all the named locations
 
 ```powershell
 New-EntraNamedLocation

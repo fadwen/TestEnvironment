@@ -42,6 +42,10 @@ Two things about custom roles are worth knowing. `isEnabled` set to false makes 
 exists and cannot be assigned, which is a state reports routinely miss. And `version` is a free
 string Entra does not interpret, so anything treating it as a number is guessing.
 
+Every error is written once the step's work and its result are done, so under -ErrorAction Stop the
+other roles are still created. The first error then ends the command: a pipeline or -OutVariable has
+the result by then, while a variable assigned from the call is not assigned.
+
 ## EXAMPLES
 
 ### Example 1: Creates the three custom role definitions, and assigns none of them

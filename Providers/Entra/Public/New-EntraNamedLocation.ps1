@@ -43,6 +43,10 @@
         $PSCmdlet.ThrowTerminatingError($_)
     }
 
+    # Written once the result is out. Under -ErrorAction Stop an error written where the failure is
+    # found would end the step there, with objects in the tenant and the rows after it not tried.
+    $passOn = [System.Collections.Generic.List[System.Management.Automation.ErrorRecord]]::new()
+
     $index = 0
 
     foreach ($definition in $definitions) {
@@ -57,6 +61,25 @@
         }
         Write-TestProgress @progressArgs
 
+        # Read before anything is decided, in a try, because a cell that is neither TRUE nor FALSE costs this
+        # row and not the ones after it, nor the errors that were kept so far.
+        $isCountry = $definition.LocationType -eq 'Country'
+        try {
+            $isTrusted = -not $isCountry -and [bool]::Parse($definition.IsTrusted)
+            $includesUnknown = $isCountry -and [bool]::Parse($definition.IncludeUnknown)
+        } catch {
+            $errorArgs = @{
+                Message = ("Named location '$($definition.Key)' has a flag that is neither TRUE nor FALSE: " +
+                    (Get-TestErrorMessage -ErrorRecord $_))
+                ErrorId = 'EntraLocationFlagInvalid'
+                Category = [System.Management.Automation.ErrorCategory]::InvalidData
+                TargetObject = $definition.Key
+                InnerException = $_.Exception
+            }
+            $passOn.Add((New-TestErrorRecord @errorArgs))
+            continue
+        }
+
         if ($existingByName.ContainsKey($displayName)) {
             Write-Verbose "Named location '$displayName' already exists; reusing it"
             if ($PassThru) {
@@ -67,7 +90,7 @@
                     DisplayName = $displayName
                     LocationType = $definition.LocationType
                     Values = @($definition.Value -split ';' | Where-Object { $_ })
-                    IsTrusted = ($definition.LocationType -ne 'Country' -and [bool]::Parse($definition.IsTrusted))
+                    IsTrusted = $isTrusted
                     Purpose = $definition.Purpose
                 }
             }
@@ -78,7 +101,7 @@
 
         $values = @($definition.Value -split ';' | Where-Object { $_ } | ForEach-Object { $_.Trim() })
 
-        $body = if ($definition.LocationType -eq 'Country') {
+        $body = if ($isCountry) {
             @{
                 '@odata.type' = '#microsoft.graph.countryNamedLocation'
                 displayName = $displayName
@@ -87,13 +110,13 @@
                 # differently and the difference is invisible unless it is set on purpose: a
                 # sign-in Entra cannot geolocate matches a location with this set and misses
                 # one without it, however long the country list is.
-                includeUnknownCountriesAndRegions = [bool]::Parse($definition.IncludeUnknown)
+                includeUnknownCountriesAndRegions = $includesUnknown
             }
         } else {
             @{
                 '@odata.type' = '#microsoft.graph.ipNamedLocation'
                 displayName = $displayName
-                isTrusted = [bool]::Parse($definition.IsTrusted)
+                isTrusted = $isTrusted
                 ipRanges = @(foreach ($range in $values) {
                         # The OData type is per-range, not per-location, and Graph rejects a
                         # v4 range declared as v6 rather than inferring it.
@@ -106,7 +129,15 @@
         try {
             $location = Invoke-EntraRequest -Method POST -Path '/identity/conditionalAccess/namedLocations' -Body $body
         } catch {
-            Write-Error "Failed to create named location '${displayName}': $($_.Exception.Message)"
+            $errorArgs = @{
+                Message = ("Failed to create named location '${displayName}': " +
+                    (Get-TestErrorMessage -ErrorRecord $_))
+                ErrorId = 'EntraLocationNotCreated'
+                Category = [System.Management.Automation.ErrorCategory]::WriteError
+                TargetObject = $definition.Key
+                InnerException = $_.Exception
+            }
+            $passOn.Add((New-TestErrorRecord @errorArgs))
             continue
         }
 
@@ -118,7 +149,7 @@
                 DisplayName = $displayName
                 LocationType = $definition.LocationType
                 Values = $values
-                IsTrusted = ($definition.LocationType -ne 'Country' -and [bool]::Parse($definition.IsTrusted))
+                IsTrusted = $isTrusted
                 Purpose = $definition.Purpose
             }
         }
@@ -127,4 +158,8 @@
     }
 
     Write-TestProgress -Activity 'Seeding named locations' -Completed -ShowProgress:$ShowProgress
+
+    foreach ($errorRecord in $passOn) {
+        $PSCmdlet.WriteError($errorRecord)
+    }
 }

@@ -46,6 +46,10 @@ These are also what the seeded Conditional Access policy uses. Without them it f
 tenant's built-in phishing-resistant strength, which works but means the policy references an object
 this module did not create and cannot vary.
 
+Every error is written once the step's work and its result are done, so under -ErrorAction Stop the
+other strengths are still created. The first error then ends the command: a pipeline or -OutVariable has
+the result by then, while a variable assigned from the call is not assigned.
+
 ## EXAMPLES
 
 ### Example 1: Creates all three custom strengths

@@ -697,8 +697,8 @@ that expands group assignments and stops there misses him entirely.
 
 ### Named locations (6) and Conditional Access policies (11)
 
-All IP ranges are IANA documentation blocks, reserved by RFC 5737 so they cannot belong to
-anybody. A lab location containing a real routable range is a policy that could really lock
+All IP ranges are IANA documentation blocks, reserved by RFC 5737 and, for the IPv6 one, by
+RFC 3849 so they cannot belong to anybody. A lab location containing a real routable range is a policy that could really lock
 somebody out; a contract test enforces it.
 
 Four of the six are IP ranges — two of them trusted, one IPv6, one a single address written as a

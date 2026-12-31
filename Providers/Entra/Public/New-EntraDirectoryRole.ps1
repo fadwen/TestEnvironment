@@ -37,6 +37,11 @@
     } catch {
         $PSCmdlet.ThrowTerminatingError($_)
     }
+
+    # Written once the result is out. Under -ErrorAction Stop an error written where the failure is
+    # found would end the step there, with objects in the tenant and the rows after it not tried.
+    $passOn = [System.Collections.Generic.List[System.Management.Automation.ErrorRecord]]::new()
+
     $index = 0
 
     foreach ($definition in $definitions) {
@@ -69,7 +74,13 @@
 
         $actions = @($definition.ResourceActions -split ';' | Where-Object { $_ } | ForEach-Object { $_.Trim() })
         if ($actions.Count -eq 0) {
-            Write-Error "Custom role '$($definition.Key)' lists no resource actions." -ErrorAction Continue
+            $errorArgs = @{
+                Message = "Custom role '$($definition.Key)' lists no resource actions."
+                ErrorId = 'EntraRoleActionsMissing'
+                Category = [System.Management.Automation.ErrorCategory]::InvalidData
+                TargetObject = $definition.Key
+            }
+            $passOn.Add((New-TestErrorRecord @errorArgs))
             continue
         }
 
@@ -89,7 +100,14 @@
             }
             $role = Invoke-EntraRequest @requestArgs
         } catch {
-            Write-Error "Failed to create custom role '${displayName}': $($_.Exception.Message)"
+            $errorArgs = @{
+                Message = "Failed to create custom role '${displayName}': $(Get-TestErrorMessage -ErrorRecord $_)"
+                ErrorId = 'EntraRoleNotCreated'
+                Category = [System.Management.Automation.ErrorCategory]::WriteError
+                TargetObject = $definition.Key
+                InnerException = $_.Exception
+            }
+            $passOn.Add((New-TestErrorRecord @errorArgs))
             continue
         }
 
@@ -108,4 +126,8 @@
     }
 
     Write-TestProgress -Activity 'Seeding custom directory roles' -Completed -ShowProgress:$ShowProgress
+
+    foreach ($errorRecord in $passOn) {
+        $PSCmdlet.WriteError($errorRecord)
+    }
 }

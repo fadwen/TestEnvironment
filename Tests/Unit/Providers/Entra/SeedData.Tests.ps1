@@ -168,6 +168,49 @@ Describe 'Entra seed data' -Tag 'Unit', 'Contract' {
         @($users | Where-Object { $_.Key -notmatch '^[a-z0-9._-]+$' }).Count | Should-Be 0
     }
 
+    It 'has seeded users on both sides of the permitted countries' {
+        # A condition on that list says nothing when it matches everybody, or nobody.
+        $locationPath = Join-Path -Path $script:DataRoot -ChildPath 'EntraNamedLocations.csv'
+        $location = Import-Csv -LiteralPath $locationPath -Encoding UTF8 |
+            Where-Object -Property Key -EQ -Value 'loc-permitted-countries'
+        $permitted = @($location.Value -split ';')
+        $userPath = Join-Path -Path $script:DataRoot -ChildPath 'EntraUsers.csv'
+        $located = @(Import-Csv -LiteralPath $userPath -Encoding UTF8 | Where-Object { $_.UsageLocation })
+
+        $inside = @($located | Where-Object { $permitted -contains $_.UsageLocation })
+
+        $permitted.Count | Should-BeGreaterThan 1
+        $inside.Count | Should-BeGreaterThan ($located.Count / 2)
+        ($located.Count - $inside.Count) | Should-BeGreaterThan 0
+    }
+
+    It 'has TRUE or FALSE in every cell that a step reads as a flag' {
+        # A step ends with an exception at any other text, or leaves the row out.
+        $flags = @{
+            EntraUsers = @('AccountEnabled')
+            EntraGroups = @('IsAssignableToRole')
+            EntraDevices = @('IsCompliant', 'IsManaged', 'AccountEnabled')
+            EntraApplications = @('CreateServicePrincipal')
+            EntraNamedLocations = @('IsTrusted', 'IncludeUnknown')
+        }
+        $stepPath = Join-Path -Path $script:ModuleRoot -ChildPath 'Providers/Entra/Public'
+        $read = Get-ChildItem -LiteralPath $stepPath | Where-Object -Property Extension -EQ -Value '.ps1' |
+            Select-String -Pattern '\[bool\]::Parse\(\$definition\.(\w+)\)' -AllMatches |
+            ForEach-Object { $_.Matches } | ForEach-Object { $_.Groups[1].Value } | Sort-Object -Unique
+        @($flags.Values | ForEach-Object { $_ } | Sort-Object -Unique) | Should-BeCollection @($read)
+
+        $offending = foreach ($name in $flags.Keys) {
+            $dataPath = Join-Path -Path $script:DataRoot -ChildPath "$name.csv"
+            foreach ($row in Import-Csv -LiteralPath $dataPath -Encoding UTF8) {
+                foreach ($column in $flags[$name]) {
+                    $value = $row.$column
+                    if ($value -cnotmatch '^(TRUE|FALSE)$') { "$name $($row.Key) ${column}: '$value'" }
+                }
+            }
+        }
+        @($offending) | Should-BeCollection -Count 0
+    }
+
     It 'includes a user with no usageLocation, because licensing must be able to fail' {
         $users = @(Import-Csv -LiteralPath (Join-Path -Path $script:DataRoot -ChildPath 'EntraUsers.csv') -Encoding UTF8)
         @($users | Where-Object { -not $_.UsageLocation }).Count | Should-BeGreaterThan 0
