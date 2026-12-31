@@ -139,7 +139,8 @@ Describe 'New-AuthentikInvitation' -Tag 'Unit', 'Public' {
 
                 $r.CreatedInvitations | Should-Be 1
                 $r.Errors | Should-BeCollection -Count 1
-                $r.Errors[0] | Should-BeLikeString "*'Contractor-Enrolment'*does not exist. It can be redeemed through any flow."
+                $expected = "*'Contractor-Enrolment'*does not exist. It can be redeemed through any flow."
+                $r.Errors[0] | Should-BeLikeString $expected
                 $script:TestCreated[0].ContainsKey('flow') | Should-BeFalse
             }
         }
