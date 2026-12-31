@@ -43,7 +43,13 @@ passwords of a run were kept nowhere, remove the seed with Remove-TestEnvironmen
 with one of the switches, or reset the passwords of the accounts.
 
 An account that exists is given the manager in the data when it has another or none: the directory
-clears the manager when the person is deleted. OwnersUpdated in the result counts them.
+clears the manager when the person is deleted. OwnersUpdated in the result counts them. A new account
+whose manager is not in the seed, as after a seed with -Tier Core, is created without one and named in
+OwnersNotFound.
+
+A row is not created when its organizational unit is not there, or when the unit, the account or the
+manager could not be looked up. It is in Errors, and the next run creates it. So is a constrained
+delegation that the domain refused, whose account is kept.
 
 An account the domain refuses does not stop the run. Whatever it left behind is removed, when it
 carries the seed tag, so that the next run can make it again, and the remaining accounts are still
@@ -308,7 +314,7 @@ This command does not accept pipeline input.
 
 ### ADTestServiceAccountResult
 
-Only when -PassThru is supplied: creation results and statistics. Its PasswordData holds one entry for each account that was created, with ServiceAccountName, Password (a SecureString), CreatedDate and Description. The entries are there whether or not the passwords also went to the vault or the file, so treat the object accordingly. PasswordsKept is true only when every password went to the vault or to the file, and PasswordsStored is how many the vault took.
+Only when -PassThru is supplied: creation results and statistics. Its PasswordData holds one entry for each account that was created, with ServiceAccountName, Password (a SecureString), CreatedDate and Description. The entries are there whether or not the passwords also went to the vault or the file, so treat the object accordingly. PasswordsKept is true only when every password went to the vault or to the file, and PasswordsStored is how many the vault took. OwnersUpdated counts the existing accounts that were given the manager in the data, OwnersNotFound names the new ones whose manager is not seeded, and Errors holds one message for each row or delegation that failed.
 
 ## NOTES
 

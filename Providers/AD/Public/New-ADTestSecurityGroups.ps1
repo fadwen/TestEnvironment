@@ -43,6 +43,7 @@
         $membersAdded = 0
         $groupsNested = 0
         $errors = [System.Collections.Generic.List[string]]::new()
+        $ownersNotFound = [System.Collections.Generic.List[string]]::new()
 
         # Job tracking for batch processing
     }
@@ -59,7 +60,7 @@
             Write-TestMessage -Message "Loading security group data from CSV..." -Type Info
 
             # Import group data
-            $groups = Import-Csv -LiteralPath $groupsCSV
+            $groups = @(Import-Csv -LiteralPath $groupsCSV)
             Write-Verbose "Loaded $($groups.Count) groups from CSV"
 
             $totalGroups = $groups.Count
@@ -93,14 +94,19 @@
                 Write-Progress @progressParams
 
                 try {
-                    # Skip if group already exists
+                    # Skip if group already exists. A lookup that failed costs the row and is no answer.
                     $groupFilter = "Name -eq '$((Get-ADTestSeedMarker).Prefix)$($group.GroupName)'"
                     $adGroupArgs = @{
                         Filter = $groupFilter
                         SearchBase = $seedRoot
-                        ErrorAction = 'SilentlyContinue'
+                        ErrorAction = 'Stop'
                     }
-                    $existingGroup = Get-ADGroup @adGroupArgs
+                    $existingGroup = $null
+                    try {
+                        $existingGroup = Get-ADGroup @adGroupArgs
+                    } catch {
+                        if (-not (Test-ADTestNotFoundError -ErrorRecord $_)) { throw }
+                    }
                     if ($existingGroup) {
                         Write-Verbose "Group $($group.GroupName) already exists, skipping"
                         $groupsSkipped++
@@ -127,11 +133,15 @@
                     try {
                         Get-ADOrganizationalUnit -Identity $ouPath -ErrorAction Stop | Out-Null
                     } catch {
-                        Write-Warning ("OU not found: $ouPath. Skipping group creation " +
-                            "for $($group.GroupName). Please ensure OU structure is " +
-                            'created first.')
-                        $groupsSkipped++
-                        continue
+                        if (-not (Test-ADTestNotFoundError -ErrorRecord $_)) { throw }
+                        # A preview of a domain that has no seed yet has no unit either.
+                        if (-not $WhatIfPreference) {
+                            $message = ("OU not found: $ouPath. Skipping group creation for " +
+                                "$($group.GroupName). Please ensure OU structure is created first.")
+                            Add-TestStepFailure -ErrorList $errors -Message $message
+                            $groupsSkipped++
+                            continue
+                        }
                     }
 
                     # Map group scope
@@ -183,22 +193,29 @@
                     # exists by the time this runs. A leading CN= is tolerated because the
                     # sibling CSVs write owners that way. The search is scoped to the seed
                     # OU, so a real account of the same name is never made a seeded group's
-                    # owner.
+                    # owner. One who is not seeded is no error, because -Tier Core leaves owners
+                    # out on purpose. A lookup that failed is: the group is not created, so the
+                    # next run makes it with its owner.
+                    $hasOwner = $true
                     if ($group.ManagedBy) {
                         $ownerName = $group.ManagedBy -replace '^CN=', ''
                         $ownerFilter = "Name -eq '$($ownerName.Replace("'", "''"))'"
                         $adUserArgs = @{
                             Filter = $ownerFilter
                             SearchBase = $seedRoot
-                            ErrorAction = 'SilentlyContinue'
+                            ErrorAction = 'Stop'
                         }
-                        $owner = Get-ADUser @adUserArgs
+                        $owner = $null
+                        try {
+                            $owner = Get-ADUser @adUserArgs
+                        } catch {
+                            if (-not (Test-ADTestNotFoundError -ErrorRecord $_)) { throw }
+                        }
 
                         if ($owner) {
                             $groupParams['ManagedBy'] = $owner.DistinguishedName
                         } else {
-                            Write-Warning ("Owner '$ownerName' not found for " +
-                                "$($group.GroupName); ManagedBy left empty.")
+                            $hasOwner = $false
                         }
                     }
 
@@ -207,6 +224,7 @@
                         Write-Verbose "Creating security group: $($group.GroupName) in $ouPath"
                         New-ADGroup @groupParams
                         $groupsCreated++
+                        if (-not $hasOwner) { $ownersNotFound.Add($group.GroupName) }
                     } else {
                         $wouldCreate = 'Would create security group: ' +
                         "$($group.GroupName) in $ouPath"
@@ -348,7 +366,7 @@
                             $groupArgs = @{
                                 Filter = "Name -eq '$($seedPrefix)$($group.GroupName.Replace("'", "''"))'"
                                 SearchBase = $seedRoot
-                                ErrorAction = 'SilentlyContinue'
+                                ErrorAction = 'Stop'
                             }
                             $adGroup = Get-ADGroup @groupArgs
                             if (-not $adGroup) {
@@ -401,6 +419,10 @@
 
             Write-Progress -Activity "Creating Security Groups" -Status "Complete" -PercentComplete 100 -Completed
 
+            if ($ownersNotFound.Count -gt 0) {
+                Write-ADTestOwnerWarning -Name $ownersNotFound.ToArray() -What 'group'
+            }
+
             # Create summary
             $results = @{
                 PSTypeName = 'ADTestSecurityGroupsResult'
@@ -409,6 +431,7 @@
                 CreatedGroups = $groupsCreated
                 SkippedGroups = $groupsSkipped
                 OwnersUpdated = @($ownerUpdate.Updated).Count
+                OwnersNotFound = $ownersNotFound.ToArray()
                 MembersAdded = if ($SkipMemberAssignment) { 0 } else { $membersAdded }
                 GroupsNested = if ($SkipMemberAssignment) { 0 } else { $groupsNested }
                 Errors = $errors.ToArray()

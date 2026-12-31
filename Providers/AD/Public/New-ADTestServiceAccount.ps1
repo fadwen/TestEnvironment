@@ -56,6 +56,7 @@
         $serviceAccountsCreated = 0
         $serviceAccountsSkipped = 0
         $errors = [System.Collections.Generic.List[string]]::new()
+        $ownersNotFound = [System.Collections.Generic.List[string]]::new()
         $passwordExports = [System.Collections.Generic.List[object]]::new()
     }
 
@@ -81,7 +82,7 @@
             Write-TestMessage -Message "Loading service account data from CSV..." -Type Info
 
             # Import service account data
-            $serviceAccounts = Import-Csv -LiteralPath $serviceAccountsCSV
+            $serviceAccounts = @(Import-Csv -LiteralPath $serviceAccountsCSV)
             Write-Verbose "Loaded $($serviceAccounts.Count) service accounts from CSV"
 
             $totalAccounts = $serviceAccounts.Count
@@ -118,9 +119,10 @@
                     "$($serviceAccount.SamAccountName)") -PercentComplete $percentComplete
 
                 try {
-                    # Skip if service account already exists
+                    # Skip if service account already exists. Stop fails only a lookup that could not
+                    # be made, which is no answer and costs the row; no match is no error.
                     $existingAccount = Get-ADUser -Filter ("SamAccountName -eq " +
-                        "'$($serviceAccount.SamAccountName)'") -ErrorAction SilentlyContinue
+                        "'$($serviceAccount.SamAccountName)'") -ErrorAction Stop
                     if ($existingAccount) {
                         Write-Verbose "Service account $($serviceAccount.SamAccountName) already exists, skipping"
                         $serviceAccountsSkipped++
@@ -178,8 +180,11 @@
                     }
                     $passwordExportEntry = New-ADTestPasswordExportEntry @newPasswordExportEntryArgs1
 
-                    # Get manager if specified
+                    # Get manager if specified. One who is not seeded is no error, because -Tier Core
+                    # leaves managers out on purpose. A lookup that failed is: the account is not
+                    # created, so the next run makes it with its manager.
                     $manager = $null
+                    $hasManager = $true
                     if (-not [string]::IsNullOrWhiteSpace($serviceAccount.Manager)) {
                         # Handle both DN format (CN=Name) and plain name format
                         $managerName = $serviceAccount.Manager
@@ -192,13 +197,14 @@
                         $userArgs = @{
                             Filter = "Name -eq '$($managerName.Replace("'", "''"))'"
                             SearchBase = "OU=$($script:ADTestRootName),$($domain.DomainDN)"
-                            ErrorAction = 'SilentlyContinue'
+                            ErrorAction = 'Stop'
                         }
-                        $manager = Get-ADUser @userArgs
-                        if (-not $manager) {
-                            Write-Warning ("Manager '$managerName' not found for service account " +
-                                "$($serviceAccount.SamAccountName)")
+                        try {
+                            $manager = Get-ADUser @userArgs
+                        } catch {
+                            if (-not (Test-ADTestNotFoundError -ErrorRecord $_)) { throw }
                         }
+                        $hasManager = $null -ne $manager
                     }
 
                     # Determine OU path
@@ -208,10 +214,16 @@
                     try {
                         Get-ADOrganizationalUnit -Identity $ouPath -ErrorAction Stop | Out-Null
                     } catch {
-                        Write-Warning ("OU not found: $ouPath. Skipping service account creation for " +
-                            "$($serviceAccount.SamAccountName). Please ensure OU structure is created first.")
-                        $serviceAccountsSkipped++
-                        continue
+                        if (-not (Test-ADTestNotFoundError -ErrorRecord $_)) { throw }
+                        # A preview of a domain that has no seed yet has no unit either.
+                        if (-not $WhatIfPreference) {
+                            $message = ("OU not found: $ouPath. Skipping service account creation for " +
+                                "$($serviceAccount.SamAccountName). Please ensure OU structure is created " +
+                                'first.')
+                            Add-TestStepFailure -ErrorList $errors -Message $message
+                            $serviceAccountsSkipped++
+                            continue
+                        }
                     }
 
                     # Generate dynamic email address
@@ -305,14 +317,16 @@
                                 Write-Verbose ("Constrained delegation on $($serviceAccount.SamAccountName) " +
                                     "to $($targets -join ', ')")
                             } catch {
-                                Write-Warning ("Could not set constrained delegation on " +
+                                $message = ("Could not set constrained delegation on " +
                                     "$($serviceAccount.SamAccountName): $($_.Exception.Message)")
+                                Add-TestStepFailure -ErrorList $errors -Message $message
                             }
                         }
 
                         Write-Verbose "Service account $($serviceAccount.SamAccountName) created successfully"
                         $passwordExports.Add($passwordExportEntry)
                         $serviceAccountsCreated++
+                        if (-not $hasManager) { $ownersNotFound.Add($serviceAccount.SamAccountName) }
                     } else {
                         Write-TestInformation ("Would create service account: " +
                             "$($serviceAccount.SamAccountName)") -ForegroundColor Green
@@ -353,7 +367,7 @@
                                 Filter = ("SamAccountName -eq " +
                                     "'$($serviceAccount.SamAccountName)'")
                                 Properties = 'adminDescription'
-                                ErrorAction = 'SilentlyContinue'
+                                ErrorAction = 'Stop'
                             }
                             $orphan = Get-ADUser @userArgs
                             if ($orphan -and $orphan.adminDescription -eq $ownTag) {
@@ -380,6 +394,10 @@
             }
 
             Write-Progress -Activity "Creating Service Accounts" -Status "Complete" -PercentComplete 100 -Completed
+
+            if ($ownersNotFound.Count -gt 0) {
+                Write-ADTestOwnerWarning -Name $ownersNotFound.ToArray() -What 'service account'
+            }
 
             # Keep the passwords where the caller asked: a vault, a file, or neither. Nothing is
             # written to disk unless -ExportPasswordFile was given.
@@ -409,6 +427,7 @@
                 CreatedAccounts = $serviceAccountsCreated
                 SkippedAccounts = $serviceAccountsSkipped
                 OwnersUpdated = @($ownerUpdate.Updated).Count
+                OwnersNotFound = $ownersNotFound.ToArray()
                 PasswordData = $passwordExports.ToArray()
                 PasswordFile = if ($passwordFile) { $passwordFile } else { $null }
                 SecretStoreResult = if ($secretStoreResult) { $secretStoreResult } else { $null }

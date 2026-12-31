@@ -223,6 +223,95 @@ Describe 'New-ADTestSecurityGroups' -Tag 'Unit', 'Public', 'Safety' {
             }
         }
 
+        Context 'What a group needs is not there, or was not read' {
+
+            BeforeEach {
+                InModuleScope TestEnvironment {
+                    $script:TestNotFound = [System.Management.Automation.ErrorRecord]::new(
+                        [System.Exception]::new('Directory object not found'), 'NotFound',
+                        [System.Management.Automation.ErrorCategory]::ObjectNotFound, $null)
+                }
+            }
+
+            It 'keeps each group without a unit in Errors, and goes on, under <Preference>' -ForEach @(
+                @{ Preference = 'Stop' }
+                @{ Preference = 'Continue' }
+            ) {
+                InModuleScope TestEnvironment -Parameters @{ Preference = $Preference } {
+                    param($Preference)
+                    Mock Get-ADOrganizationalUnit { throw $script:TestNotFound }
+
+                    $runArgs = @{ PassThru = $true; Confirm = $false; ErrorAction = $Preference }
+                    $r = New-ADTestSecurityGroups @runArgs -WarningAction SilentlyContinue
+
+                    $r.CreatedGroups | Should-Be 0
+                    @($r.Errors | Where-Object { $_ -like 'OU not found:*' }) | Should-BeCollection -Count 3
+                    Should-NotInvoke New-ADGroup
+                }
+            }
+
+            It 'takes a unit that is not there for no failure of a preview' {
+                InModuleScope TestEnvironment {
+                    Mock Get-ADOrganizationalUnit { throw $script:TestNotFound }
+
+                    $r = New-ADTestSecurityGroups -PassThru -WhatIf
+
+                    @($r.Errors) | Should-BeCollection @()
+                    Should-NotInvoke New-ADGroup
+                }
+            }
+
+            It 'creates no group when the <Lookup> could not be read, under <Preference>' -ForEach @(
+                @{ Lookup = 'unit'; Preference = 'Stop' }
+                @{ Lookup = 'unit'; Preference = 'Continue' }
+                @{ Lookup = 'group itself'; Preference = 'Stop' }
+                @{ Lookup = 'group itself'; Preference = 'Continue' }
+                @{ Lookup = 'owner'; Preference = 'Stop' }
+                @{ Lookup = 'owner'; Preference = 'Continue' }
+            ) {
+                InModuleScope TestEnvironment -Parameters @{ Lookup = $Lookup; Preference = $Preference } {
+                    param($Lookup, $Preference)
+                    # One group. A refusal is written as a cmdlet writes it, so that a caller who
+                    # silences it gets nothing back.
+                    $script:Rows = @($script:Rows[1])
+                    Mock Update-ADTestOwner { @{ Updated = @(); Failures = @() } }
+                    $refusal = { Write-Error 'The server is busy' -Category ResourceUnavailable }
+                    if ($Lookup -eq 'unit') { Mock Get-ADOrganizationalUnit $refusal }
+                    if ($Lookup -eq 'group itself') { Mock Get-ADGroup $refusal }
+                    if ($Lookup -eq 'owner') { Mock Get-ADUser $refusal }
+
+                    $received = [System.Collections.Generic.List[object]]::new()
+                    try {
+                        New-ADTestSecurityGroups -PassThru -Confirm:$false -ErrorAction $Preference 2>&1 |
+                            ForEach-Object { $received.Add($_) }
+                    } catch {
+                        $received.Add($_)
+                    }
+
+                    Should-NotInvoke New-ADGroup
+                    $received[0].Errors[0] | Should-BeLikeString 'Group creation error for *The server is busy'
+                    $received[1].FullyQualifiedErrorId | Should-BeLikeString 'ADTestSecurityGroupNotCreated*'
+                }
+            }
+
+            It 'creates a group whose owner is not seeded, names it, and counts no error' {
+                InModuleScope TestEnvironment {
+                    Mock Get-ADUser { }
+
+                    $runArgs = @{
+                        PassThru = $true; Confirm = $false; ErrorAction = 'Continue'
+                        WarningVariable = 'said'; WarningAction = 'SilentlyContinue'
+                    }
+                    $r = New-ADTestSecurityGroups @runArgs
+
+                    @($r.OwnersNotFound) | Should-BeCollection @('Sales Management')
+                    @($r.Errors) | Should-BeCollection @()
+                    @($said) | Should-BeCollection -Count 1
+                    "$($said[0])" | Should-BeLikeString "1 group(s) were created without*'Sales Management'."
+                }
+            }
+        }
+
         Context 'A lookup that fails while the groups are nested' {
 
             It 'keeps the result and the refused group when the <Side> is not read, under <Preference>' -ForEach @(

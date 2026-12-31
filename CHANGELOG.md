@@ -415,6 +415,14 @@ All notable changes to this module are recorded here. Format follows
 
 ### Fixed
 
+- **The Active Directory steps for groups and service accounts report a row they could not make.** A missing
+  organizational unit, and a constrained delegation the domain refused, were a warning alone, so
+  `New-TestEnvironment` called the step successful. They are now in `Errors`. A lookup of a group, an account,
+  an owner, a unit or a DNS zone that failed was read as "not there"; it is now a failure of its row, which is
+  not created, so that the next run makes it whole. An owner or manager who is not seeded, as after
+  `-Tier Core`, is still no error: one warning counts the objects, and the new property `OwnersNotFound` names
+  them. `New-OneLoginUser` has a manager that is not seeded in `Errors`. (#530)
+
 - **`New-AuthentikInvitation` says that a flow is missing once the invitation stands, and what that leaves.** It said
   "Created for any flow" before it sent the request, so an invitation that Authentik refused was reported as
   one that anybody can redeem, and so was one that exists and keeps the flow it had. A refused invitation now

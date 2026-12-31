@@ -4293,6 +4293,19 @@ Contoso.Files\Get-Content -Path $eleven
         # A realm without DNS, and hosts without a zone: a zone that was refused is in the Errors of the first.
         @{ Provider = 'FreeIPA'; Step = 20; Alone = @('New-FreeIPADnsZone.ps1', 'New-FreeIPAHost.ps1') }
         @{ Provider = 'Okta'; Step = 11; Alone = @() }
+        # The three of the policy step are in its Warnings, which New-ADEnvironment passes on. The others: a
+        # server without the DnsServer module, and a switch that has no effect.
+        @{
+            Provider = 'AD'; Step = 9
+            Alone = @(
+                'New-ADTestDnsZone.ps1'
+                @('New-ADTestGroupPolicy.ps1') * 3
+                'New-ADTestServiceAccount.ps1'
+            )
+        }
+        # A secret that can no longer be read, and grants that OneLogin accepted and has not shown yet. Both
+        # are in a property of the result.
+        @{ Provider = 'OneLogin'; Step = 12; Alone = @('New-OneLoginApp.ps1', 'New-OneLoginUser.ps1') }
     ) {
         # A caller that reads the result sees no warning, and Invoke-TestSeedStep judges a step by its Errors.
         $steps = @($script:ModuleSource | Where-Object {

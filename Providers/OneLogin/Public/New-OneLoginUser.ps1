@@ -248,7 +248,9 @@ function New-OneLoginUser {
         $managerId = $idByKey[$pending.Manager]
         if (-not $userId) { continue }
         if (-not $managerId) {
-            Write-Warning "The manager '$($pending.Manager)' of $($pending.Login) is not seeded; the manager is left unset"
+            $message = ("The manager '$($pending.Manager)' of $($pending.Login) is not seeded; the manager is " +
+                'left unset')
+            Add-TestStepFailure -ErrorList $errors -Message $message
             continue
         }
         if (-not $PSCmdlet.ShouldProcess($pending.Login, 'Set OneLogin manager')) { continue }

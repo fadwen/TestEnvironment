@@ -230,6 +230,20 @@ Describe 'The OneLogin seed steps' -Tag 'Unit', 'Public', 'Safety' {
                 }
             }
 
+            It 'keeps a manager who is not seeded in Errors, because the data names one that is not there' {
+                InModuleScope TestEnvironment {
+                    # mbell reports to awhitfield, who is not selected here and is in no listing.
+                    Mock Get-OneLoginSeededObject -ParameterFilter { $Type -eq 'Users' } { }
+
+                    $runArgs = @{ Username = 'mbell'; PassThru = $true; Confirm = $false }
+                    $r = New-OneLoginUser @runArgs -WarningVariable said -WarningAction SilentlyContinue
+
+                    $named = "The manager 'awhitfield' of zz-test-mbell is not seeded*"
+                    @($r.Errors -like $named) | Should-BeCollection -Count 1
+                    @($said -like $named) | Should-BeCollection -Count 1
+                }
+            }
+
             It 'sends role grants as a JSON array, one request per role, and never re-adds a member' {
                 InModuleScope TestEnvironment {
                     $null = New-OneLoginUser -Tier Core -Confirm:$false
