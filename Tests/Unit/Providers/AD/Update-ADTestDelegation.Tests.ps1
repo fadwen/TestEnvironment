@@ -117,6 +117,29 @@ Describe 'Update-ADTestDelegation' -Tag 'Unit', 'Private', 'Safety' {
 
     Context 'Error Handling' {
 
+        It '<Outcome> when the domain says that the <Missing> does not exist' -ForEach @(
+            @{ Missing = 'seed OU'; Command = 'Get-ADUser'; Outcome = 'says nothing'; Said = $null }
+            @{
+                Missing = 'account'; Command = 'Set-ADUser'; Outcome = 'gives back the message'
+                Said = 'Could not set constrained delegation on svc-webapp: Directory object not found'
+            }
+        ) {
+            InModuleScope TestEnvironment -Parameters @{ Command = $Command; Said = $Said } {
+                param($Command, $Said)
+                Mock $Command {
+                    throw [System.Management.Automation.ErrorRecord]::new(
+                        [System.InvalidOperationException]::new('Directory object not found'), 'NotThere',
+                        [System.Management.Automation.ErrorCategory]::ObjectNotFound, $null)
+                }
+
+                $r = Update-ADTestDelegation @UpdateArgs -ErrorAction Stop
+
+                $r.Updated | Should-BeFalse
+                $r.Failure | Should-Be $Said
+                $script:Written | Should-BeCollection -Count 0
+            }
+        }
+
         It 'gives back the message when <Command> is refused, and writes no error, under <Preference>' -ForEach @(
             @{ Command = 'Get-ADUser'; Preference = 'Stop' }
             @{ Command = 'Get-ADUser'; Preference = 'Continue' }
