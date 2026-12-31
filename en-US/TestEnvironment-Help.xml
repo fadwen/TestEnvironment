@@ -2718,7 +2718,9 @@ department), Groups (by category), Devices (by type), and ServiceAccounts. Suppo
 preview mode.
 
 A unit that cannot be created does not stop the run: every other unit is still tried, apart from those
-in the failed one. The error for it is written last, after the result -PassThru returns, so under
+in the failed one. The same goes for a unit that you decline under -Confirm. A unit that could not be
+looked up may exist, so the units in it are tried. The names of the departments are read first, from
+ADUsers.csv in the module, and no unit is made when that file is missing or cannot be read. The error for it is written last, after the result -PassThru returns, so under
 -ErrorAction Stop it ends the command only once the rest of the work is done. A pipeline or -OutVariable
 has the result by then, while a variable assigned from the call is not assigned.</maml:para>
     </maml:description>
@@ -2794,8 +2796,14 @@ has the result by then, while a variable assigned from the call is not assigned.
         </dev:type>
         <maml:description>
           <maml:para>Only when -PassThru is supplied: Created and Skipped name the organizational units made and those
-that already existed. Errors names each one that could not be made, and Failed is the same list
-under the name earlier releases gave it; the step succeeded when Errors is empty.</maml:para>
+that already existed. Errors names each one that could not be made or looked up, and Failed is the same
+list under the name earlier releases gave it; the step succeeded when Errors is empty. The units inside
+one that could not be made are in none of the lists: its entry stands for them and says that they were
+not tried.
+
+Each entry of Errors is written as an error as well, with the id ADTestOUNotCreated for a unit that the
+directory refused to create and ADTestOULookupFailed for one that could not be looked up. A domain or a
+data file that cannot be read ends the command with ADTestOUStructureFailed before a unit is made.</maml:para>
         </maml:description>
       </command:returnValue>
     </command:returnValues>

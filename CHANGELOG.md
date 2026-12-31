@@ -417,8 +417,11 @@ All notable changes to this module are recorded here. Format follows
 
 - **`New-ADTestOUStructure` tries every unit under `-ErrorAction Stop`.** It ended at the first unit it could
   not create and returned no result, so the units after it were missing and the later steps of the seed ran
-  without them. It now writes its result and then one error for each unit that failed. The units inside a
-  failed one are not tried, and its message says so, where each was reported as a failure of its own. (#80)
+  without them. It now writes its result and then one error for each unit that failed. The units inside one
+  that could not be created are not tried, and its message says so, where each was reported as a failure of its
+  own. A unit that could not be looked up is reported as that, and the units in it are tried, because it may
+  exist. The units inside one that was declined under `-Confirm` are no longer tried. A missing `ADUsers.csv`
+  ends the command before a unit is made, where every department unit was left out without an error. (#80)
 
 - **`New-EntraConditionalAccessPolicy` and `New-EntraRoleEligibility` refuse a row whose references do not
   exist.** A policy lost a missing group, user or location with a warning and was created without it, and one
