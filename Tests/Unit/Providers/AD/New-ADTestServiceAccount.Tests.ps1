@@ -568,6 +568,42 @@ Describe 'New-ADTestServiceAccount' -Tag 'Unit', 'Public', 'Safety' {
                     @($r.PasswordData) | Should-BeCollection -Count 25
                 }
             }
+
+            It 'sets on the next run the delegation that was refused, or says again that it was, under <Preference>' -ForEach @(
+                @{ Preference = 'Stop' }
+                @{ Preference = 'Continue' }
+            ) {
+                InModuleScope TestEnvironment -Parameters @{ Preference = $Preference } {
+                    param($Preference)
+                    # Every account exists and is the seed's; none of them has a delegation yet.
+                    Mock Get-ADUser {
+                        [PSCustomObject]@{
+                            DistinguishedName = 'CN=there,DC=contoso,DC=com'
+                            adminDescription = 'ZZ-TEST-seed'
+                            'msDS-AllowedToDelegateTo' = @()
+                        }
+                    } -ParameterFilter { "$Filter" -like 'SamAccountName -eq *' }
+                    $runArgs = @{
+                        PassThru = $true; Confirm = $false; ErrorAction = $Preference
+                        WarningAction = 'SilentlyContinue'
+                    }
+
+                    $allowed = New-ADTestServiceAccount @runArgs
+                    Mock Set-ADUser { throw 'Access is denied' }
+                    $refused = New-ADTestServiceAccount @runArgs
+
+                    $script:Delegated | Should-BeCollection -Count 1
+                    $script:Delegated[0].Identity | Should-Be 'CN=there,DC=contoso,DC=com'
+                    @($script:Delegated[0].Targets) |
+                        Should-BeCollection @('MSSQLSvc/zz-test-sea-sql-001.zz-test-lab.contoso.com:1433')
+                    $allowed.SkippedAccounts | Should-Be 25
+                    $allowed.DelegationsUpdated | Should-Be 1
+                    @($allowed.Errors) | Should-BeCollection -Count 0
+                    $refused.DelegationsUpdated | Should-Be 0
+                    @($refused.Errors) |
+                        Should-BeCollection @('Could not set constrained delegation on svc-webapp: Access is denied')
+                }
+            }
         }
 
         Context 'One account the domain refuses' {

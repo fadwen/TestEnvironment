@@ -404,6 +404,11 @@ which they run: `AdministrativeUnits`, `Users`, `Groups`, `GuestUsers`, `License
 from `GuestUsers`, `DirectoryExtensions` and `Containment`, which are no layer of their own in the teardown:
 guests go with `Users`, directory extensions with `Applications`.
 
+`-Skip AdministrativeUnits` puts the objects into the units of an earlier run. On a tenant that has none, skip
+`Containment` as well, which reports each object type without its unit as an error. Where the tenant has Entra
+ID P2 or Entra ID Governance, the one role eligibility that is scoped to a unit is then refused with an error
+too, unless `RoleEligibilities` is skipped.
+
 ```powershell
 # Directory only - no policy objects at all
 New-TestEnvironment -Skip NamedLocations, ConditionalAccessPolicies

@@ -55,6 +55,7 @@
         # Counters
         $serviceAccountsCreated = 0
         $serviceAccountsSkipped = 0
+        $delegationsUpdated = 0
         $errors = [System.Collections.Generic.List[string]]::new()
         $ownersNotFound = [System.Collections.Generic.List[string]]::new()
         $passwordExports = [System.Collections.Generic.List[object]]::new()
@@ -128,6 +129,20 @@
                     if ($existingAccount) {
                         Write-Verbose "Service account $($serviceAccount.SamAccountName) already exists, skipping"
                         $serviceAccountsSkipped++
+
+                        # An earlier run kept the account when the domain refused its delegation.
+                        if ($serviceAccount.DelegateTo) {
+                            $delegationArgs = @{
+                                SamAccountName = $serviceAccount.SamAccountName
+                                Target = @($serviceAccount.DelegateTo -split ';' |
+                                        Where-Object { $_ } | ForEach-Object { & $resolveSpn $_ })
+                            }
+                            $delegation = Update-ADTestDelegation @delegationArgs
+                            if ($delegation.Updated) { $delegationsUpdated++ }
+                            if ($delegation.Failure) {
+                                Add-TestStepFailure -ErrorList $errors -Message $delegation.Failure
+                            }
+                        }
                         continue
                     }
 
@@ -307,21 +322,17 @@
                         # delegation is a live weakness rather than inert test data, so this
                         # module never seeds it and there is no switch to ask for it.
                         if ($serviceAccount.DelegateTo) {
-                            $targets = @($serviceAccount.DelegateTo -split ';' |
-                                    Where-Object { $_ } | ForEach-Object { & $resolveSpn $_ })
-                            try {
-                                $userArgs = @{
-                                    Identity = $newAccount.DistinguishedName
-                                    Add = @{ 'msDS-AllowedToDelegateTo' = $targets }
-                                    ErrorAction = 'Stop'
-                                }
-                                Set-ADUser @userArgs
-                                Write-Verbose ("Constrained delegation on $($serviceAccount.SamAccountName) " +
-                                    "to $($targets -join ', ')")
-                            } catch {
-                                $message = ("Could not set constrained delegation on " +
-                                    "$($serviceAccount.SamAccountName): $($_.Exception.Message)")
-                                Add-TestStepFailure -ErrorList $errors -Message $message
+                            $delegationArgs = @{
+                                SamAccountName = $serviceAccount.SamAccountName
+                                Target = @($serviceAccount.DelegateTo -split ';' |
+                                        Where-Object { $_ } | ForEach-Object { & $resolveSpn $_ })
+                                NewAccount = $newAccount.DistinguishedName
+                                # Asked for with the account.
+                                Confirm = $false
+                            }
+                            $delegation = Update-ADTestDelegation @delegationArgs
+                            if ($delegation.Failure) {
+                                Add-TestStepFailure -ErrorList $errors -Message $delegation.Failure
                             }
                         }
 
@@ -435,6 +446,7 @@
                 SkippedAccounts = $serviceAccountsSkipped
                 OwnersUpdated = @($ownerUpdate.Updated).Count
                 OwnersNotFound = $ownersNotFound.ToArray()
+                DelegationsUpdated = $delegationsUpdated
                 PasswordData = $passwordExports.ToArray()
                 PasswordFile = if ($passwordFile) { $passwordFile } else { $null }
                 SecretStoreResult = if ($secretStoreResult) { $secretStoreResult } else { $null }
@@ -453,6 +465,10 @@
                 Write-TestInformation "  Accounts Skipped: $($results.SkippedAccounts)" -ForegroundColor Yellow
                 if ($results.OwnersUpdated -gt 0) {
                     Write-TestInformation "  Managers Updated: $($results.OwnersUpdated)" -ForegroundColor Green
+                }
+                if ($results.DelegationsUpdated -gt 0) {
+                    $delegationLine = "  Delegations Updated: $($results.DelegationsUpdated)"
+                    Write-TestInformation $delegationLine -ForegroundColor Green
                 }
 
                 if ($results.PasswordData.Count -gt 0) {

@@ -25,9 +25,9 @@
         A type whose objects or whose unit cannot be read, whose unit does not exist, or whose placement
         ends in an error, is named in an error and has no row in the summary, and the other types are
         still placed. Under -WhatIf a unit that does not exist is a warning. A type without seeded
-        objects needs no unit. Every
-        error is written once that work and the summary are done, also under -ErrorAction Stop. A
-        refused listing of the administrative units ends the command before anything is placed.
+        objects needs no unit. Every error is written once that work and the summary are done, also
+        under -ErrorAction Stop. A refused listing of the administrative units ends the command
+        before anything is placed.
 
     .PARAMETER ObjectType
         Which classes to reconcile. Defaults to all four that can belong to a unit.
