@@ -132,16 +132,22 @@ Describe 'New-ADTestOU' -Tag 'Unit', 'Private' {
                 Mock Get-ADOrganizationalUnit { $null }
                 Mock New-ADOrganizationalUnit { throw 'Access is denied' }
 
-                $newADTestOUArgs1 = @{
-                    Name = 'Widgets'
-                    Path = 'OU=Test,DC=contoso,DC=com'
-                    Description = 'd'
-                    ErrorAction = 'SilentlyContinue'
-                }
-                $result = New-ADTestOU @newADTestOUArgs1
+                # Under both preferences the answer is the record and nothing else: its callers make
+                # several units, and an error here would end them at the first.
+                foreach ($preference in 'Stop', 'Continue') {
+                    $ouArgs = @{
+                        Name = 'Widgets'
+                        Path = 'OU=Test,DC=contoso,DC=com'
+                        Description = 'd'
+                        ErrorAction = $preference
+                    }
+                    $result = @(New-ADTestOU @ouArgs 2>&1)
 
-                $result.Success | Should-BeFalse
-                $result.Action | Should-Be 'Failed'
+                    $result | Should-BeCollection -Count 1
+                    $result[0].Success | Should-BeFalse
+                    $result[0].Action | Should-Be 'Failed'
+                    $result[0].Exception.Message | Should-Be 'Access is denied'
+                }
             }
         }
 
@@ -159,7 +165,7 @@ Describe 'New-ADTestOU' -Tag 'Unit', 'Private' {
                     Name = 'Widgets'
                     Path = 'OU=Test,DC=contoso,DC=com'
                     Description = 'd'
-                    ErrorAction = 'SilentlyContinue'
+                    ErrorAction = 'Continue'
                 }
                 $result = New-ADTestOU @ouArgs
 

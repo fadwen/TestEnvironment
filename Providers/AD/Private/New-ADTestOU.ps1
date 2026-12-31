@@ -4,7 +4,9 @@
         Creates an Active Directory OU with WhatIf support
 
     .DESCRIPTION
-        Helper function to create OUs with consistent error handling and WhatIf support
+        Helper function to create OUs with consistent error handling and WhatIf support. A unit that
+        could not be created is answered with a record whose Action is Failed, and never with an error:
+        the caller decides when it is reported, so a caller that makes several units tries them all.
 
     .PARAMETER Name
         Name of the OU to create
@@ -43,7 +45,8 @@
 
         Success, Action ('Created', 'Skipped', 'WhatIf' or 'Failed'), Message, and
         DistinguishedName. DistinguishedName is returned whatever the action, so a caller
-        that needs the path does not have to rebuild it.
+        that needs the path does not have to rebuild it. Exception is there as well when Action
+        is Failed.
 
     .NOTES
         Author: Jeffrey Stuhr
@@ -110,11 +113,10 @@
             }
         }
     } catch {
-        Write-Error "Failed to create OU '$Name': $($_.Exception.Message)"
         return @{
             Success = $false; Action = 'Failed'
             Message = "Failed to create OU '$Name': $($_.Exception.Message)"
-            DistinguishedName = $fullPath
+            DistinguishedName = $fullPath; Exception = $_.Exception
         }
     }
 }

@@ -2715,7 +2715,12 @@ $result = New-ADTestGroupPolicy -PassThru
     <maml:description>
       <maml:para>Creates a comprehensive OU structure including TestData parent OU and sub-OUs for Users (by
 department), Groups (by category), Devices (by type), and ServiceAccounts. Supports WhatIf for
-preview mode.</maml:para>
+preview mode.
+
+A unit that cannot be created does not stop the run: every other unit is still tried, apart from those
+in the failed one. The error for it is written last, after the result -PassThru returns, so under
+-ErrorAction Stop it ends the command only once the rest of the work is done. A pipeline or -OutVariable
+has the result by then, while a variable assigned from the call is not assigned.</maml:para>
     </maml:description>
     <command:syntax>
       <command:syntaxItem>
@@ -19684,7 +19689,7 @@ provider does not have fails at binding rather than being quietly dropped.</maml
         <maml:description>
           <maml:para>The AD seed result, when -PassThru is mirrored through and supplied: CorrelationId, StartTime, EndTime, Duration, Summary with the operation counts, and Operations with each step's Attempted, Success and Results. Nothing is written to the pipeline without -PassThru.
 
-Every step is run under -ErrorAction Stop as it is under Continue, unless the domain controller stopped answering. A step that wrote its result and then failed keeps that result in Operations, so the passwords it generated for users or service accounts are there, and the deny-logon policy still follows it. The organisational unit step is the exception: under Stop it ends at the first unit it cannot create and returns no result, and the later steps run against the units that exist. The seed's own error for each failed step is written after the result. Under Continue a step also writes its own error for each object as it runs, so a failed object is named there and again in the seed's error. The same rule about -OutVariable and a pipeline applies as for EntraEnvironmentResult below.</maml:para>
+Every step is run under -ErrorAction Stop as it is under Continue, unless the domain controller stopped answering. A step that wrote its result and then failed keeps that result in Operations, so the passwords it generated for users or service accounts are there, and the deny-logon policy still follows it. The seed's own error for each failed step is written after the result. Under Continue a step also writes its own error for each object as it runs, so a failed object is named there and again in the seed's error. The same rule about -OutVariable and a pipeline applies as for EntraEnvironmentResult below.</maml:para>
         </maml:description>
       </command:returnValue>
       <command:returnValue>

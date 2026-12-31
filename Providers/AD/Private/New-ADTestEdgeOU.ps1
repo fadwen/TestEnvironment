@@ -46,19 +46,17 @@ function New-ADTestEdgeOU {
         return
     }
 
-    # The error New-ADTestOU writes says what its record says, and would be a second one.
     $ouArgs = @{
         Name = $Name
         Path = $Path
         Description = $Description
         Unprotected = $true
         Confirm = $false
-        ErrorAction = 'SilentlyContinue'
     }
     $result = New-ADTestOU @ouArgs
     if (-not $result.Success) {
         $errorRecord = [System.Management.Automation.ErrorRecord]::new(
-            [System.InvalidOperationException]::new($result.Message), 'ADTestEdgeOUNotCreated',
+            [System.InvalidOperationException]::new($result.Message, $result.Exception), 'ADTestEdgeOUNotCreated',
             [System.Management.Automation.ErrorCategory]::WriteError, $result.DistinguishedName)
         $PSCmdlet.ThrowTerminatingError($errorRecord)
     }

@@ -29,6 +29,11 @@ Creates a comprehensive OU structure including TestData parent OU and sub-OUs fo
 department), Groups (by category), Devices (by type), and ServiceAccounts. Supports WhatIf for
 preview mode.
 
+A unit that cannot be created does not stop the run: every other unit is still tried, apart from those
+in the failed one. The error for it is written last, after the result -PassThru returns, so under
+-ErrorAction Stop it ends the command only once the rest of the work is done. A pipeline or -OutVariable
+has the result by then, while a variable assigned from the call is not assigned.
+
 ## EXAMPLES
 
 ### Example 1: Creates the complete OU structure

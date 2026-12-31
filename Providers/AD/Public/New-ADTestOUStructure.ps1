@@ -25,192 +25,154 @@
     }
 
     process {
-        # Written after the try, so that an error from a command further down the caller's pipeline
-        # is not caught there and reported as this step's.
-        $results = $null
+        # Everything that can fail without a unit being made comes first. After it the step writes its result
+        # whatever happens, and its errors after that: a caller whose error preference is Stop then has every
+        # unit tried too, and the result.
         try {
             Write-TestInformation ""
             Write-TestInformation "=========================================" -ForegroundColor Cyan
             Write-TestInformation "   Active Directory TestData OU Structure Creation" -ForegroundColor Cyan
             Write-TestInformation "=========================================" -ForegroundColor Cyan
 
-            # Initialize results
-            $results = @{
-                PSTypeName = 'ADTestOUStructureResult'
-                Created = [System.Collections.Generic.List[string]]::new()
-                Skipped = [System.Collections.Generic.List[string]]::new()
-                Failed = [System.Collections.Generic.List[string]]::new()
-            }
-
-            # Get domain information
             $domain = Get-ADTestDomain
             Write-Verbose "Detected domain: $($domain.DomainName) (DN: $($domain.DomainDN))"
 
-            # Create main TestData OU
-            Write-TestMessage -Message "Creating main TestData OU..." -Type Info
-            $adTestOUArgs = @{
-                Name = $script:ADTestRootName
-                Path = $domain.DomainDN
-                Description = 'Root OU for all test data objects'
-            }
-            $result = New-ADTestOU @adTestOUArgs
-            switch ($result.Action) {
-                'Created' { $results.Created.Add($script:ADTestRootName) }
-                'Skipped' { $results.Skipped.Add($script:ADTestRootName) }
-                'Failed' { $results.Failed.Add(('{0}: {1}' -f $script:ADTestRootName, $result.Message)) }
-            }
-
-            $testDataOU = "OU=$($script:ADTestRootName),$($domain.DomainDN)"
-
-            # Create Users OU
-            $result = New-ADTestOU -Name "Users" -Path $testDataOU -Description ("Test user accounts organized " +
-                "by department")
-            switch ($result.Action) {
-                'Created' { $results.Created.Add("Users") }
-                'Skipped' { $results.Skipped.Add("Users") }
-                'Failed' { $results.Failed.Add("Users: $($result.Message)") }
-            }
-
-            $usersOU = "OU=Users,$testDataOU"
-
-            # Create Group category sub-OUs
-            Write-TestMessage -Message "Creating Groups category sub-OUs..." -Type Info
-
-            # Create Groups OU first
-            $groupsOU = "OU=Groups,$testDataOU"
-            $result = New-ADTestOU -Name "Groups" -Path $testDataOU -Description ("Security groups organized by " +
-                "category")
-            switch ($result.Action) {
-                'Created' { $results.Created.Add("Groups") }
-                'Skipped' { $results.Skipped.Add("Groups") }
-                'Failed' { $results.Failed.Add("Groups: $($result.Message)") }
-            }
-
-            $groupCategories = @("Department", "Role", "Location", "Device", "Resource", "Administrative")
-            foreach ($category in $groupCategories) {
-                $result = New-ADTestOU -Name $category -Path $groupsOU -Description ("$category-based security " +
-                    "groups")
-                switch ($result.Action) {
-                    'Created' { $results.Created.Add("Groups\$category") }
-                    'Skipped' { $results.Skipped.Add("Groups\$category") }
-                    'Failed' { $results.Failed.Add("Groups\$category`: $($result.Message)") }
-                }
-            }
-
-            # Create Device type sub-OUs
-            Write-TestMessage -Message "Creating Device type sub-OUs..." -Type Info
-
-            # Create Devices OU first
-            $devicesOU = "OU=Devices,$testDataOU"
-            $result = New-ADTestOU -Name "Devices" -Path $testDataOU -Description ("Computer and device objects " +
-                "organized by type")
-            switch ($result.Action) {
-                'Created' { $results.Created.Add("Devices") }
-                'Skipped' { $results.Skipped.Add("Devices") }
-                'Failed' { $results.Failed.Add("Devices: $($result.Message)") }
-            }
-
-            $deviceTypes = @("Workstations", "Servers", "Printers", "Mobile")
-            foreach ($deviceType in $deviceTypes) {
-                $result = New-ADTestOU -Name $deviceType -Path $devicesOU -Description "$deviceType devices"
-                switch ($result.Action) {
-                    'Created' { $results.Created.Add("Devices\$deviceType") }
-                    'Skipped' { $results.Skipped.Add("Devices\$deviceType") }
-                    'Failed' { $results.Failed.Add("Devices\$deviceType`: $($result.Message)") }
-                }
-            }
-
-            # Create ServiceAccounts OU
-            $result = New-ADTestOU -Name "ServiceAccounts" -Path $testDataOU -Description ("Service account " +
-                "objects for applications and services")
-            switch ($result.Action) {
-                'Created' { $results.Created.Add("ServiceAccounts") }
-                'Skipped' { $results.Skipped.Add("ServiceAccounts") }
-                'Failed' { $results.Failed.Add("ServiceAccounts: $($result.Message)") }
-            }
-
-            # Create department-based user OUs
-            Write-TestMessage -Message "Analyzing departments from ADUsers.csv..." -Type Info
-            $dataPath = Get-ADTestDataPath
-            $csvPath = Join-Path -Path $dataPath -ChildPath "ADUsers.csv"
             $departments = @()
-
+            $csvPath = Join-Path -Path (Get-ADTestDataPath) -ChildPath 'ADUsers.csv'
             if (Test-Path -LiteralPath $csvPath) {
-                $departments = Import-Csv -LiteralPath $csvPath |
-                    Select-Object -ExpandProperty Department |
-                    Sort-Object -Unique |
-                    Where-Object { ![string]::IsNullOrWhiteSpace($_) }
-                Write-TestMessage -Message "Creating department sub-OUs..." -Type Info
-
-                foreach ($dept in $departments) {
-                    # Clean department name for OU creation
-                    $cleanDept = $dept -replace '[^a-zA-Z0-9\s]', '' -replace '\s+', ' '
-                    $cleanDept = $cleanDept.Trim()
-
-                    if (![string]::IsNullOrWhiteSpace($cleanDept)) {
-                        $result = New-ADTestOU -Name $cleanDept -Path $usersOU -Description ("Users in the " +
-                            "$dept department")
-                        switch ($result.Action) {
-                            'Created' { $results.Created.Add("Users\$cleanDept") }
-                            'Skipped' { $results.Skipped.Add("Users\$cleanDept") }
-                            'Failed' { $results.Failed.Add("Users\$cleanDept`: $($result.Message)") }
-                        }
-                    }
-                }
+                $departments = @(Import-Csv -LiteralPath $csvPath -ErrorAction Stop |
+                        ForEach-Object { $_.Department } |
+                        Where-Object { -not [string]::IsNullOrWhiteSpace($_) } |
+                        Sort-Object -Unique)
             } else {
                 Write-TestMessage -Message ("ADUsers.csv not found - department OUs will be created during " +
                     "user creation") -Type Warning
             }
+        } catch {
+            $errorArgs = @{
+                Message = "Failed to create organizational structure: $($_.Exception.Message)"
+                ErrorId = 'ADTestOUStructureFailed'
+                Category = [System.Management.Automation.ErrorCategory]::OperationStopped
+                InnerException = $_.Exception
+            }
+            $PSCmdlet.ThrowTerminatingError((New-TestErrorRecord @errorArgs))
+        }
 
-            # What every seed step calls the rows it could not do. Failed keeps its name for callers.
-            $results.Errors = $results.Failed
+        $created = [System.Collections.Generic.List[string]]::new()
+        $skipped = [System.Collections.Generic.List[string]]::new()
+        $failed = [System.Collections.Generic.List[string]]::new()
+        $passOn = [System.Collections.Generic.List[System.Management.Automation.ErrorRecord]]::new()
 
-            # Display summary
-            Write-Verbose "TestData OU Structure:"
-            Write-Verbose "  TestData"
-            Write-Verbose "    Users"
+        $rootName = $script:ADTestRootName
+        $rootOU = "OU=$rootName,$($domain.DomainDN)"
 
-            foreach ($dept in $departments) {
-                $cleanDept = $dept -replace '[^a-zA-Z0-9\s]', '' -replace '\s+', ' '
-                $cleanDept = $cleanDept.Trim()
-                if (![string]::IsNullOrWhiteSpace($cleanDept)) {
-                    Write-Verbose "      $cleanDept"
+        # In the order in which they are made: each parent before the units in it. Under is the label of the
+        # parent, and Announce is said before the first unit of a kind.
+        $units = @(
+            @{
+                Label = $rootName; Under = ''; Name = $rootName; Path = $domain.DomainDN
+                Description = 'Root OU for all test data objects'; Announce = 'Creating main TestData OU...'
+            }
+            @{
+                Label = 'Users'; Under = $rootName; Name = 'Users'; Path = $rootOU
+                Description = 'Test user accounts organized by department'
+            }
+            @{
+                Label = 'Groups'; Under = $rootName; Name = 'Groups'; Path = $rootOU
+                Description = 'Security groups organized by category'
+                Announce = 'Creating Groups category sub-OUs...'
+            }
+            foreach ($category in 'Department', 'Role', 'Location', 'Device', 'Resource', 'Administrative') {
+                @{
+                    Label = "Groups\$category"; Under = 'Groups'; Name = $category; Path = "OU=Groups,$rootOU"
+                    Description = "$category-based security groups"
                 }
             }
-
-            Write-Verbose "    Groups"
-            foreach ($category in $groupCategories) {
-                Write-Verbose "      $category"
+            @{
+                Label = 'Devices'; Under = $rootName; Name = 'Devices'; Path = $rootOU
+                Description = 'Computer and device objects organized by type'
+                Announce = 'Creating Device type sub-OUs...'
             }
-
-            Write-Verbose "    Devices"
-            foreach ($deviceType in $deviceTypes) {
-                Write-Verbose "      $deviceType"
+            foreach ($deviceType in 'Workstations', 'Servers', 'Printers', 'Mobile') {
+                @{
+                    Label = "Devices\$deviceType"; Under = 'Devices'; Name = $deviceType
+                    Path = "OU=Devices,$rootOU"; Description = "$deviceType devices"
+                }
             }
-
-            Write-Verbose "    ServiceAccounts"
-
-            # Display OU Creation Summary
-            Write-TestMessage -Message "OU Creation Summary" -Type Info
-            Write-TestMessage -Message "  OUs Created: $($results.Created.Count)" -Type Info
-            Write-TestMessage -Message "  OUs Skipped: $($results.Skipped.Count)" -Type Warning
-            if ($results.Failed.Count -gt 0) {
-                Write-TestMessage -Message "  OUs Failed: $($results.Failed.Count)" -Type Error
+            @{
+                Label = 'ServiceAccounts'; Under = $rootName; Name = 'ServiceAccounts'; Path = $rootOU
+                Description = 'Service account objects for applications and services'
             }
-
-            if ($WhatIfPreference) {
-                Write-TestMessage -Message "WHATIF: Organizational structure analysis complete!" -Type Warning
-                Write-TestMessage -Message "Run without -WhatIf to create the actual OUs." -Type Warning
-            } else {
-                Write-TestMessage -Message "Organizational structure creation complete!" -Type Success
+            foreach ($department in $departments) {
+                # The name of a unit cannot hold every character that a department can.
+                $cleanName = ($department -replace '[^a-zA-Z0-9\s]', '' -replace '\s+', ' ').Trim()
+                if ($cleanName) {
+                    @{
+                        Label = "Users\$cleanName"; Under = 'Users'; Name = $cleanName; Path = "OU=Users,$rootOU"
+                        Description = "Users in the $department department"
+                    }
+                }
             }
+        )
 
-        } catch {
-            Write-Error "Failed to create organizational structure: $($_.Exception.Message)" -ErrorAction Stop
+        # The labels of the units that are not there, by failure or because their parent is not.
+        $absent = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
+        foreach ($unit in $units) {
+            if ($absent.Contains($unit.Under)) {
+                $null = $absent.Add($unit.Label)
+                continue
+            }
+            if ($unit.ContainsKey('Announce')) { Write-TestMessage -Message $unit.Announce -Type Info }
+
+            $result = New-ADTestOU -Name $unit.Name -Path $unit.Path -Description $unit.Description
+            switch ($result.Action) {
+                'Created' { $created.Add($unit.Label) }
+                'Skipped' { $skipped.Add($unit.Label) }
+                'Failed' {
+                    $null = $absent.Add($unit.Label)
+                    $message = "$($unit.Label): $($result.Message)"
+                    if (@($units | Where-Object { $_.Under -eq $unit.Label }).Count -gt 0) {
+                        $message += ' The units in it were not tried.'
+                    }
+                    $failed.Add($message)
+                    $errorArgs = @{
+                        Message = $message
+                        ErrorId = 'ADTestOUNotCreated'
+                        Category = [System.Management.Automation.ErrorCategory]::WriteError
+                        TargetObject = $result.DistinguishedName
+                        InnerException = $result.Exception
+                    }
+                    $passOn.Add((New-TestErrorRecord @errorArgs))
+                }
+            }
+        }
+
+        Write-TestMessage -Message "OU Creation Summary" -Type Info
+        Write-TestMessage -Message "  OUs Created: $($created.Count)" -Type Info
+        Write-TestMessage -Message "  OUs Skipped: $($skipped.Count)" -Type Warning
+        if ($failed.Count -gt 0) {
+            Write-TestMessage -Message "  OUs Failed: $($failed.Count)" -Type Error
+        }
+
+        if ($WhatIfPreference) {
+            Write-TestMessage -Message "WHATIF: Organizational structure analysis complete!" -Type Warning
+            Write-TestMessage -Message "Run without -WhatIf to create the actual OUs." -Type Warning
+        } elseif ($failed.Count -eq 0) {
+            Write-TestMessage -Message "Organizational structure creation complete!" -Type Success
         }
 
         if ($PassThru) {
-            [PSCustomObject](Complete-TestResult -Result $results)
+            [PSCustomObject]@{
+                PSTypeName = 'ADTestOUStructureResult'
+                Created = $created.ToArray()
+                Skipped = $skipped.ToArray()
+                Failed = $failed.ToArray()
+                # What every seed step calls the rows it could not do. Failed keeps its name for callers.
+                Errors = $failed.ToArray()
+            }
+        }
+        foreach ($errorRecord in $passOn) {
+            $PSCmdlet.WriteError($errorRecord)
         }
     }
 
