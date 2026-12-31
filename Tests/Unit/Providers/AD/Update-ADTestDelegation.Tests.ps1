@@ -20,7 +20,9 @@ AfterAll {
     # The variables these tests write into the module's scope, which every test file shares,
     # so that the file the shuffle runs next does not meet them.
     InModuleScope TestEnvironment {
-        Remove-Variable -Scope Script -ErrorAction SilentlyContinue -Name 'TestAccount', 'UpdateArgs'
+        Remove-Variable -Scope Script -ErrorAction SilentlyContinue -Name @(
+            'TestAccount', 'UpdateArgs', 'Written'
+        )
     }
 }
 
@@ -36,7 +38,10 @@ Describe 'Update-ADTestDelegation' -Tag 'Unit', 'Private', 'Safety' {
                 'msDS-AllowedToDelegateTo' = @()
             }
             Mock Get-ADUser { $script:TestAccount }
-            Mock Set-ADUser { }
+            $script:Written = [System.Collections.Generic.List[string]]::new()
+            Mock Set-ADUser {
+                foreach ($name in $Add['msDS-AllowedToDelegateTo']) { $script:Written.Add("$Identity|$name") }
+            }
             $script:UpdateArgs = @{
                 SamAccountName = 'svc-webapp'; Target = 'MSSQLSvc/one:1433', 'MSSQLSvc/two:1433'; Confirm = $false
             }
@@ -61,10 +66,8 @@ Describe 'Update-ADTestDelegation' -Tag 'Unit', 'Private', 'Safety' {
 
                 $r.Updated | Should-BeTrue
                 $r.Failure | Should-BeNull
-                Should-Invoke Set-ADUser -Times 1 -Exactly -ExclusiveFilter {
-                    $Identity -eq 'CN=web,DC=contoso,DC=com' -and
-                    "$($Add['msDS-AllowedToDelegateTo'])" -eq "$Added"
-                }
+                $script:Written |
+                    Should-BeCollection @($Added | ForEach-Object { "CN=web,DC=contoso,DC=com|$_" })
                 Should-Invoke Get-ADUser -Times 1 -Exactly -ExclusiveFilter {
                     $SearchBase -eq 'OU=ZZ-TEST-TestData,DC=contoso,DC=com'
                 }
