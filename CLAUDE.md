@@ -752,6 +752,8 @@ The AD owner checks read who should own an object from the data, not from what
 exists, because the directory clears `managedBy` and `manager` with the person: the first verification
 then names them beside the missing person, and one repair puts both back. `Update-ADTestOwner` writes
 them, for the devices, groups and service accounts steps alike, and only on an object with the tag.
+`Update-ADTestDelegation` does the same for the constrained delegation of a service account, which is kept when
+the domain refuses its delegation: it adds what is missing and takes nothing away.
 `Parameter` names the password options of the seed that a repair passes on. An option that the map does
 not name is refused before the first verification, because ignored it would be missed only when the
 accounts exist, and no later run gives those a password. Okta's map leaves out the vault options although
