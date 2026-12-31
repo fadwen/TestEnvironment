@@ -9,7 +9,8 @@
         an account is kept when the domain refuses its delegation and every later run finds it.
 
         An account that exists is looked up under the seed OU and left alone when it does not carry the
-        seed tag. Nothing is taken away: a target that somebody added by hand stays.
+        seed tag. In a domain without the seed OU there is none, and nothing failed. Nothing is taken
+        away: a target that somebody added by hand stays.
 
         Nothing is written as an error. What failed is in the result, for the step to report with its
         own failures.
@@ -86,7 +87,11 @@
             Write-Verbose "Constrained delegation on $SamAccountName to $($missing -join ', ')"
         }
     } catch {
-        $failure = "Could not set constrained delegation on ${SamAccountName}: $($_.Exception.Message)"
+        # A seed OU that does not exist holds no account to update, as before the first seed of a domain
+        # that has an account of this name. Once there is an account, the same answer is a failure.
+        if ($identity -or -not (Test-ADTestNotFoundError -ErrorRecord $_)) {
+            $failure = "Could not set constrained delegation on ${SamAccountName}: $($_.Exception.Message)"
+        }
     }
 
     [PSCustomObject]@{
