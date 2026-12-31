@@ -49,6 +49,10 @@ Dynamic groups are created with their rule already on, and every rule is require
 the seed prefix. That is not defensive tidiness. The first live run used (user.userType -eq "Guest")
 and Entra immediately put two real external accounts into a seeded group.
 
+A member that the data names and the tenant does not hold is an error, because the group is then not as
+described. A nested group that -Tier or -GroupKey left out is none: it is added when it exists from an
+earlier run, and passed over when it does not.
+
 Every error is written once the step's work and its result are done, so under -ErrorAction Stop the
 other groups are still created, filled and placed in their administrative unit. The first error then
 ends the command: a pipeline or -OutVariable has the result by then, while a variable assigned from

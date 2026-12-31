@@ -217,8 +217,14 @@
                     continue
                 }
                 if (-not $principalId) {
-                    Write-Warning ("Application '$($definition.Key)' assigns '$key', which matches no seeded user " +
-                        "or group. Skipping it.")
+                    $missingArgs = @{
+                        ErrorList = $passOn
+                        Message = ("Application '$($definition.Key)' assigns '$key', which matches no seeded " +
+                            'user or group, so it was not assigned.')
+                        ErrorId = 'EntraAssigneeNotFound'
+                        TargetObject = $key
+                    }
+                    Add-EntraMissingReference @missingArgs
                     continue
                 }
 

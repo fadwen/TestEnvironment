@@ -57,6 +57,8 @@ App role assignments use the default access role, an all-zero GUID. That is how 
 "assigned to the application without a specific role" and it is what the portal creates when an app
 defines no roles of its own.
 
+An assignment to a user or group that does not exist is an error, and the application is still made.
+
 Every error is written once the step's work and its result are done, so under -ErrorAction Stop the
 other applications are still created, assigned and placed in their administrative unit. The first
 error then ends the command: a pipeline or -OutVariable has the result by then, while a variable

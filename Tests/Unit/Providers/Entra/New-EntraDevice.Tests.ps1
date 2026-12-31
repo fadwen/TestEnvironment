@@ -115,17 +115,25 @@ Describe 'New-EntraDevice' -Tag 'Unit', 'Public' {
             }
         }
 
-        It 'warns, and writes no error, for a device whose owner was not seeded' {
-            InModuleScope TestEnvironment {
+        It 'returns both devices, then an error for the owner not seeded, under <Preference>' -ForEach @(
+            @{ Preference = 'Stop' }
+            @{ Preference = 'Continue' }
+        ) {
+            InModuleScope TestEnvironment -Parameters @{ Preference = $Preference } {
+                param($Preference)
                 $script:TestSeededUsers = @('jnino')
 
-                $output = @(New-EntraDevice -PassThru -ErrorAction Continue -WarningVariable warnings -WarningAction SilentlyContinue 2>&1)
+                $received = [System.Collections.Generic.List[object]]::new()
+                try {
+                    New-EntraDevice -PassThru -ErrorAction $Preference 2>&1 | ForEach-Object { $received.Add($_) }
+                } catch {
+                    $received.Add($_)
+                }
 
-                @($output | Where-Object { $_ -is [System.Management.Automation.ErrorRecord] }) |
-                    Should-BeCollection -Count 0
-                $output | Should-BeCollection -Count 2
-                $warnings | Should-BeCollection -Count 1
-                "$($warnings[0])" | Should-BeLikeString '1 device(s) named an owner that does not exist*'
+                $received | Should-BeCollection -Count 3
+                $received[0..1] | Should-All { $_ -isnot [System.Management.Automation.ErrorRecord] }
+                $received[2].FullyQualifiedErrorId | Should-BeLikeString 'EntraDeviceOwnerNotFound,*'
+                "$($received[2])" | Should-BeLikeString '1 device(s) named an owner that does not exist*'
             }
         }
 

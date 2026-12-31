@@ -40,6 +40,8 @@ skipped with one warning that names the first three, rather than refused one by 
 A device found under its seeded name, for example one created before Graph closed this, or by
 other means, is reused, so its owner and unit stay as the data describes them.
 
+A device whose owner in the data does not exist is left unowned, which is an error.
+
 Every error is written once the step's work and its result are done, so under -ErrorAction Stop the
 other devices still get their owner and their administrative unit. The first error then ends the
 command: a pipeline or -OutVariable has the result by then, while a variable assigned from the call

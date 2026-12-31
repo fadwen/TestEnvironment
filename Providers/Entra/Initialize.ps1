@@ -66,9 +66,9 @@ $script:EntraRepairStep = @{
             'User managers' = $noUser + 'EntraUserManagerNotSet'
             'Guests' = @('EntraGuestNotCreated')
             'Groups' = $noGroup
-            'Group memberships' = $noUser + $noGroup + 'EntraGroupMembershipNotAdded'
+            'Group memberships' = $noUser + $noGroup + 'EntraGroupMembershipNotAdded' + 'EntraGroupMemberNotFound'
             # A guest that was not created is in no check but the count of the guests.
-            'Guest memberships' = $noGroup + 'EntraGuestMembershipNotAdded'
+            'Guest memberships' = $noGroup + 'EntraGuestMembershipNotAdded' + 'EntraGuestGroupNotFound'
             'Applications' = @('EntraApplicationNotCreated')
             'Directory extensions' = @('EntraExtensionNotCreated', 'EntraExtensionNotKept')
             'Directory extension values' = $noUser + $noGroup + $noValue

@@ -29,6 +29,10 @@
     $marker = Get-EntraSeedMarker -Connection $connection
 
     $definitions = @(Get-EntraSeedData -Name 'EntraGroups')
+    $nameByKey = @{}
+    foreach ($definition in $definitions) {
+        $nameByKey[$definition.Key] = '{0}{1}' -f $marker.Prefix, $definition.DisplayName
+    }
     if ($Tier) { $definitions = @($definitions | Where-Object { $Tier -contains $_.Tier }) }
     if ($GroupKey) {
         $definitions = @($definitions | Where-Object { $GroupKey -contains $_.Key })
@@ -220,7 +224,7 @@
         }
 
         $memberRequests = [System.Collections.Generic.List[object]]::new()
-        $missingMembers = 0
+        $missingMembers = [System.Collections.Generic.List[string]]::new()
 
         foreach ($key in $idByKey.Keys) {
             $definition = $definitionByKey[$key]
@@ -232,11 +236,24 @@
             $memberIds = @(
                 foreach ($member in ($definition.Members -split ';' | Where-Object { $_ -and $usersAreKnown })) {
                     $trimmed = $member.Trim()
-                    if ($userIdByKey.ContainsKey($trimmed)) { $userIdByKey[$trimmed] } else { $missingMembers++ }
+                    if ($userIdByKey.ContainsKey($trimmed)) {
+                        $userIdByKey[$trimmed]
+                    } else {
+                        $missingMembers.Add("$trimmed in $key")
+                    }
                 }
                 foreach ($member in ($definition.MemberGroups -split ';' | Where-Object { $_ })) {
                     $trimmed = $member.Trim()
-                    if ($idByKey.ContainsKey($trimmed)) { $idByKey[$trimmed] } else { $missingMembers++ }
+                    if ($idByKey.ContainsKey($trimmed)) {
+                        $idByKey[$trimmed]
+                    } elseif ($definitionByKey.ContainsKey($trimmed) -or -not $nameByKey.ContainsKey($trimmed)) {
+                        $missingMembers.Add("$trimmed in $key")
+                    } elseif ($existingByName.ContainsKey($nameByKey[$trimmed])) {
+                        # Not selected by -Tier or -GroupKey, and there from an earlier run.
+                        $existingByName[$nameByKey[$trimmed]].id
+                    } else {
+                        Write-Verbose "Group '$trimmed' is not selected and does not exist; '$key' goes without it"
+                    }
                 }
             )
 
@@ -250,8 +267,18 @@
             }
         }
 
-        if ($missingMembers -gt 0) {
-            Write-Warning "$missingMembers group member reference(s) named an object that does not exist and were skipped."
+        if ($missingMembers.Count -gt 0) {
+            $shown = @($missingMembers | Select-Object -First 3) -join "', '"
+            $more = ''
+            if ($missingMembers.Count -gt 3) { $more = " and $($missingMembers.Count - 3) more" }
+            $missingArgs = @{
+                ErrorList = $passOn
+                Message = ("$($missingMembers.Count) group member(s) in the seed data do not exist and were not " +
+                    "added: '$shown'$more.")
+                ErrorId = 'EntraGroupMemberNotFound'
+                TargetObject = $missingMembers.ToArray()
+            }
+            Add-EntraMissingReference @missingArgs
         }
 
         # Asked here as well as at creation, because a group reused from an earlier run was never

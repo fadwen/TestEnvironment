@@ -99,22 +99,50 @@ Describe 'Set-EntraLicense' -Tag 'Unit', 'Public' {
             }
         }
 
-        It 'warns, and writes no error, for a licence group and users that were not seeded' {
+        It 'writes an error for a licence group and users that were not seeded, and only warns under -WhatIf' {
             InModuleScope TestEnvironment {
                 Mock Resolve-EntraSeededId { }
 
-                $output = @(Set-EntraLicense -PassThru -Confirm:$false -ErrorAction Continue -WarningVariable warnings -WarningAction SilentlyContinue 2>&1)
+                $output = @(Set-EntraLicense -PassThru -Confirm:$false -ErrorAction Continue 2>&1)
+
+                $output | Should-BeCollection -Count 3
+                $output | Should-All { $_.FullyQualifiedErrorId -like 'EntraLicenseTargetNotFound,*' }
+                @($output.TargetObject) | Should-BeCollection @('lic-powerbi', 'praghunathan', 'ofitzgerald')
+                Should-Invoke Invoke-EntraRequest -Times 0 -Exactly -ParameterFilter { $Method -ne 'GET' }
+
+                $warnArgs = @{ WarningVariable = 'warnings'; WarningAction = 'SilentlyContinue' }
+                $output = @(Set-EntraLicense -PassThru -WhatIf -ErrorAction Continue @warnArgs 2>&1)
 
                 $output | Should-BeCollection -Count 0
                 $warnings | Should-BeCollection -Count 3
-                "$($warnings[0])" | Should-BeLikeString 'The seeded licence group does not exist*'
-                "$($warnings[1])" | Should-BeLikeString "Seeded user 'praghunathan' does not exist*"
-                "$($warnings[2])" | Should-BeLikeString "Seeded user 'ofitzgerald' does not exist*"
             }
         }
+
     }
 
     Context 'Error Handling' {
+
+        It 'makes the assignment that it can when one user was not seeded, under <Preference>' -ForEach @(
+            @{ Preference = 'Stop' }
+            @{ Preference = 'Continue' }
+        ) {
+            InModuleScope TestEnvironment -Parameters @{ Preference = $Preference } {
+                param($Preference)
+                Mock Resolve-EntraSeededId -ParameterFilter { $Key -eq 'praghunathan' } { }
+
+                $received = [System.Collections.Generic.List[object]]::new()
+                try {
+                    Set-EntraLicense -PassThru -Confirm:$false -ErrorAction $Preference 2>&1 |
+                        ForEach-Object { $received.Add($_) }
+                } catch {
+                    $received.Add($_)
+                }
+
+                $received | Should-BeCollection -Count 3
+                @($received[0..1].Target) | Should-BeCollection @('lic-powerbi', 'ofitzgerald')
+                $received[2].TargetObject | Should-Be 'praghunathan'
+            }
+        }
 
         It 'makes the other assignments when <Refused> cannot be looked up, under <Preference>' -ForEach @(
             foreach ($preference in 'Continue', 'Stop') {

@@ -415,6 +415,13 @@ All notable changes to this module are recorded here. Format follows
 
 ### Fixed
 
+- **An Entra object that lacks something the data names is an error.** A member of a group, an assignee of an
+  application, a group of a guest, an owner of a device, and the group or user that gets a licence, was passed
+  over with a warning when it did not exist, so `New-TestEnvironment` called the step successful. The object is
+  made as before, and the step writes an error after its result. Under `-WhatIf` it stays a warning, because a
+  preview has seeded nothing. `New-EntraGroup -GroupKey` and `-Tier` now nest a group that was not selected
+  when it exists from an earlier run, and say nothing about one that does not. (#530)
+
 - **The Active Directory steps for groups and service accounts report a row they could not make.** A missing
   organizational unit, and a constrained delegation the domain refused, were a warning alone, so
   `New-TestEnvironment` called the step successful. They are now in `Errors`. A lookup of a group, an account,

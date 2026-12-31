@@ -114,12 +114,12 @@
         }
 
         $ownerRequests = [System.Collections.Generic.List[object]]::new()
-        $missingOwners = 0
+        $missingOwners = [System.Collections.Generic.List[string]]::new()
 
         foreach ($key in $idByKey.Keys) {
             $owner = $definitionByKey[$key].RegisteredOwner
             if (-not $owner -or -not $usersAreKnown) { continue }
-            if (-not $userIdByKey.ContainsKey($owner)) { $missingOwners++; continue }
+            if (-not $userIdByKey.ContainsKey($owner)) { $missingOwners.Add($owner); continue }
 
             $ownerRequests.Add([PSCustomObject]@{
                     Reference = $key
@@ -129,8 +129,15 @@
                 })
         }
 
-        if ($missingOwners -gt 0) {
-            Write-Warning "$missingOwners device(s) named an owner that does not exist and were left unowned."
+        if ($missingOwners.Count -gt 0) {
+            $missingArgs = @{
+                ErrorList = $passOn
+                Message = ("$($missingOwners.Count) device(s) named an owner that does not exist and were left " +
+                    'unowned.')
+                ErrorId = 'EntraDeviceOwnerNotFound'
+                TargetObject = $missingOwners.ToArray()
+            }
+            Add-EntraMissingReference @missingArgs
         }
 
         # Asked once for the batch, because a device that was reused was not asked about when it

@@ -278,7 +278,14 @@ function New-EntraGuestUser {
                     continue
                 }
                 if (-not $groupId) {
-                    Write-Warning "Guest '$($definition.Key)' names group '$groupKey', which does not exist. Skipping it."
+                    $missingArgs = @{
+                        ErrorList = $passOn
+                        Message = ("Guest '$($definition.Key)' names group '$groupKey', which does not exist, " +
+                            'so it was not added to it.')
+                        ErrorId = 'EntraGuestGroupNotFound'
+                        TargetObject = $groupKey
+                    }
+                    Add-EntraMissingReference @missingArgs
                     continue
                 }
 

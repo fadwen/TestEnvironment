@@ -130,16 +130,26 @@ Describe 'New-EntraApplication' -Tag 'Unit', 'Public' {
             }
         }
 
-        It 'warns, and writes no error, for an assignee that was not seeded' {
-            InModuleScope TestEnvironment {
+        It 'returns the application, then an error for an assignee not seeded, under <Preference>' -ForEach @(
+            @{ Preference = 'Stop' }
+            @{ Preference = 'Continue' }
+        ) {
+            InModuleScope TestEnvironment -Parameters @{ Preference = $Preference } {
+                param($Preference)
                 $script:TestUnseeded = @('praghunathan')
 
-                $output = @(New-EntraApplication -PassThru -ErrorAction Continue -WarningVariable warnings -WarningAction SilentlyContinue 2>&1)
+                $received = [System.Collections.Generic.List[object]]::new()
+                try {
+                    New-EntraApplication -PassThru -ErrorAction $Preference 2>&1 |
+                        ForEach-Object { $received.Add($_) }
+                } catch {
+                    $received.Add($_)
+                }
 
-                $output | Should-BeCollection -Count 1
-                $output[0] | Should-HaveType 'EntraApplication'
-                $warnings | Should-BeCollection -Count 1
-                "$($warnings[0])" | Should-BeLikeString "*assigns 'praghunathan', which matches no seeded user*"
+                $received | Should-BeCollection -Count 2
+                $received[0] | Should-HaveType 'EntraApplication'
+                $received[1].FullyQualifiedErrorId | Should-BeLikeString 'EntraAssigneeNotFound,*'
+                "$($received[1])" | Should-BeLikeString "*assigns 'praghunathan', which matches no seeded user*"
             }
         }
 
