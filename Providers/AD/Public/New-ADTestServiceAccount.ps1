@@ -118,6 +118,8 @@
                 Write-Progress -Activity "Creating Service Accounts" -Status ("Processing " +
                     "$($serviceAccount.SamAccountName)") -PercentComplete $percentComplete
 
+                # Only an account that this row tried to create can be one that it left half-created.
+                $creationTried = $false
                 try {
                     # Skip if service account already exists. Stop fails only a lookup that could not
                     # be made, which is no answer and costs the row; no match is no error.
@@ -221,7 +223,6 @@
                                 "$($serviceAccount.SamAccountName). Please ensure OU structure is created " +
                                 'first.')
                             Add-TestStepFailure -ErrorList $errors -Message $message
-                            $serviceAccountsSkipped++
                             continue
                         }
                     }
@@ -284,6 +285,7 @@
                     # Create service account
                     if ($PSCmdlet.ShouldProcess($serviceAccount.SamAccountName, "Create AD Service Account")) {
                         Write-Verbose "Creating service account: $($serviceAccount.SamAccountName)"
+                        $creationTried = $true
                         $newAccount = New-ADUser @accountParams -PassThru
 
                         # Set additional properties that require the account to exist
@@ -356,13 +358,18 @@
                     # early enough would leave $seed unset and an ownership test of $null
                     # against a missing adminDescription would pass on an object nobody tagged.
                     #
+                    # Not asked for a row that failed before New-ADUser, nor for one that the directory
+                    # refused because the account exists: what the cleanup would find then is a complete
+                    # account of an earlier seed, whose password is in a vault or a file.
+                    #
                     # The whole cleanup is in a try of its own. A lookup that throws here, as
                     # one does when the controller has stopped answering, would otherwise leave
                     # the loop and take the passwords of every account already made with it.
                     $orphanFound = $false
+                    $canBeOrphan = $creationTried -and $failure.CategoryInfo.Category -ne 'ResourceExists'
                     try {
                         $ownTag = (Get-ADTestSeedMarker).Tag
-                        if (-not $WhatIfPreference -and -not [string]::IsNullOrWhiteSpace($ownTag)) {
+                        if ($canBeOrphan -and -not [string]::IsNullOrWhiteSpace($ownTag)) {
                             $userArgs = @{
                                 Filter = ("SamAccountName -eq " +
                                     "'$($serviceAccount.SamAccountName)'")

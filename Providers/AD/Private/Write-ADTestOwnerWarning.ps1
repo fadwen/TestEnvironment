@@ -36,9 +36,6 @@ function Write-ADTestOwnerWarning {
         [string]$What
     )
 
-    $shown = @($Name | Select-Object -First 3) -join "', '"
-    $more = ''
-    if ($Name.Count -gt 3) { $more = " and $($Name.Count - 3) more" }
     Write-Warning ("$($Name.Count) $What(s) were created without the owner in the data, who is not seeded: " +
-        "'$shown'$more.")
+        "$(Format-TestEnvironmentSample -Item $Name -Limit 3).")
 }

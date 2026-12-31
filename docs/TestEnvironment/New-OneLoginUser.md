@@ -102,7 +102,7 @@ HelpMessage: ''
 
 ### -PassThru
 
-Return a result object with TotalUsers, CreatedUsers, ReusedUsers, UpdatedUsers, ManagersSet, UsersLocked, MembershipsApplied, GrantsNotYetShown, Users and Errors. GrantsNotYetShown is `$null` when the
+Return a result object with TotalUsers, CreatedUsers, ReusedUsers, UpdatedUsers, ManagersSet, ManagersNotFound, UsersLocked, MembershipsApplied, GrantsNotYetShown, Users and Errors. GrantsNotYetShown is `$null` when the
 role grants could not be read back, and Errors has the reason.
 
 ```yaml
@@ -224,7 +224,7 @@ This command does not accept pipeline input.
 
 ### OneLoginUserResult
 
-Only when -PassThru is supplied: a summary with TotalUsers, CreatedUsers, ReusedUsers, UpdatedUsers, ManagersSet, UsersLocked, MembershipsApplied, GrantsNotYetShown, Users and Errors. Nothing is written to the pipeline otherwise.
+Only when -PassThru is supplied: a summary with TotalUsers, CreatedUsers, ReusedUsers, UpdatedUsers, ManagersSet, ManagersNotFound, UsersLocked, MembershipsApplied, GrantsNotYetShown, Users and Errors. ManagersNotFound names the users who were left without a manager because -Tier or -Username left the manager out and nobody seeded that person before, which is not an error. A manager who was selected and could not be created is in Errors. Nothing is written to the pipeline otherwise.
 
 ## NOTES
 

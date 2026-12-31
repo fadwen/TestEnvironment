@@ -636,7 +636,8 @@ steps that write a warning themselves, because a caller that reads the result wo
 two say that the realm has no DNS, and that the hosts get no address because the seed's zone is not there. A
 seed can skip DNS, and when the zone was refused, the step that makes the zones has that in its `Errors`. On AD
 an owner who is not seeded is no failure, because `-Tier Core` leaves most owners out: the steps for groups,
-service accounts and devices name the objects in `OwnersNotFound`.
+service accounts and devices name the objects in `OwnersNotFound`. OneLogin does the same for a manager whom
+`-Tier` or `-Username` left out, in `ManagersNotFound`.
 While `Invoke-TestSeedStep` runs a step it gives the failure to `Add-TestStepFailure` too, because a step that
 ends on an error writes no result, and what it had kept until then would be lost.
 Two contract tests hold every seed step and the teardown of the providers that use requests: each listing has
