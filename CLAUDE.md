@@ -631,12 +631,15 @@ which does both, and a contract test refuses an entry added to the list by itsel
 go through it as well. The steps of Okta, Authentik, FreeIPA and AD use it for what they skip, a row, a parent
 or a manager that is not there, and write an error for what was refused. For the first three a contract test
 accepts an entry of the step's own only when its error is the next statement, or when the step writes its whole
-list as errors at its end, as `New-OktaUser` does. Another names, for every provider but Entra and PingOne, the
+list as errors at its end, as `New-OktaUser` does. Another names, for every provider, the
 steps that write a warning themselves, because a caller that reads the result would not see it. On FreeIPA the
 two say that the realm has no DNS, and that the hosts get no address because the seed's zone is not there. A
 seed can skip DNS, and when the zone was refused, the step that makes the zones has that in its `Errors`. On AD
 an owner who is not seeded is no failure, because `-Tier Core` leaves most owners out: the steps for groups,
-service accounts and devices name the objects in `OwnersNotFound`.
+service accounts and devices name the objects in `OwnersNotFound`. An Entra step has no `Errors`. What the data
+names and the tenant does not hold is an error record there, through `Add-EntraMissingReference`, which only
+warns in a preview, because a preview has seeded nothing. A policy or an eligibility is then not made at all: one
+without its excluded group means something else, and no later run puts it right, because what exists is reused.
 While `Invoke-TestSeedStep` runs a step it gives the failure to `Add-TestStepFailure` too, because a step that
 ends on an error writes no result, and what it had kept until then would be lost.
 Two contract tests hold every seed step and the teardown of the providers that use requests: each listing has

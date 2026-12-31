@@ -32,18 +32,13 @@ function New-EntraRoleEligibility {
     }
 
     # Resolved once. Both collections are small, and asking per row would cost a call each. A refused
-    # listing ends the step, because an empty one means that the role or the unit was not seeded.
+    # listing ends the step, because an empty one says of every row that its role or unit was not seeded.
     try {
         $listArgs = @{ SkipDeleted = $true; Connection = $connection; ErrorAction = 'Stop' }
         $roleDefinitions = @(Get-EntraSeededObject @listArgs -Type DirectoryRoles)
         $units = @(Get-EntraSeededObject @listArgs -Type AdministrativeUnits)
     } catch {
         $PSCmdlet.ThrowTerminatingError($_)
-    }
-    if ($roleDefinitions.Count -eq 0) {
-        Write-Warning ('No seeded custom role definitions exist, so there is nothing to be eligible for. ' +
-            'Run New-EntraDirectoryRole first.')
-        return
     }
 
     $roleSeed = @(Get-EntraSeedData -Name 'EntraDirectoryRoles')
@@ -85,15 +80,29 @@ function New-EntraRoleEligibility {
         # --- The role, which must be one this module created -----------------------------
         $roleRow = $roleSeed | Where-Object { $_.Key -eq $definition.RoleKey } | Select-Object -First 1
         if (-not $roleRow) {
-            Write-Warning "Eligibility '$($definition.Key)' names role key '$($definition.RoleKey)', which has no seed definition. Skipping it."
+            $errorArgs = @{
+                Message = ("Eligibility '$($definition.Key)' names role key '$($definition.RoleKey)', which has " +
+                    'no seed definition, so it was not created.')
+                ErrorId = 'EntraEligibilityRoleNotDefined'
+                Category = [System.Management.Automation.ErrorCategory]::InvalidData
+                TargetObject = $definition.Key
+            }
+            $passOn.Add((New-TestErrorRecord @errorArgs))
             continue
         }
 
         $roleName = '{0}{1}' -f $marker.Prefix, $roleRow.DisplayName
         $role = $roleDefinitions | Where-Object { $_.displayName -eq $roleName } | Select-Object -First 1
         if (-not $role) {
-            Write-Warning ("Eligibility '$($definition.Key)' names role '$roleName', which does not exist as a seeded " +
-                'custom role. Skipping it - this function will not make anybody eligible for a role it did not create.')
+            $missingArgs = @{
+                ErrorList = $passOn
+                Message = ("Eligibility '$($definition.Key)' names role '$roleName', which does not exist as a " +
+                    'seeded custom role, so it was not created. Run New-EntraDirectoryRole first. This ' +
+                    'command makes nobody eligible for a role that the module did not create.')
+                ErrorId = 'EntraEligibilityRoleNotFound'
+                TargetObject = $definition.Key
+            }
+            Add-EntraMissingReference @missingArgs
             continue
         }
 
@@ -122,8 +131,14 @@ function New-EntraRoleEligibility {
         }
 
         if (-not $principalId) {
-            Write-Warning ("Eligibility '$($definition.Key)' names $($principalKind.ToLower()) " +
-                "'$($definition.PrincipalKey)', which does not exist. Skipping it.")
+            $missingArgs = @{
+                ErrorList = $passOn
+                Message = ("Eligibility '$($definition.Key)' names $($principalKind.ToLower()) " +
+                    "'$($definition.PrincipalKey)', which does not exist, so it was not created.")
+                ErrorId = 'EntraEligibilityPrincipalNotFound'
+                TargetObject = $definition.Key
+            }
+            Add-EntraMissingReference @missingArgs
             continue
         }
 
@@ -133,8 +148,15 @@ function New-EntraRoleEligibility {
             $unitName = '{0}{1}' -f $marker.Prefix, $definition.ScopeUnit
             $unit = $units | Where-Object { $_.displayName -eq $unitName } | Select-Object -First 1
             if (-not $unit) {
-                Write-Warning ("Eligibility '$($definition.Key)' is scoped to administrative unit '$unitName', which " +
-                    'does not exist. Skipping it rather than widening the scope to the whole directory.')
+                $missingArgs = @{
+                    ErrorList = $passOn
+                    Message = ("Eligibility '$($definition.Key)' is scoped to administrative unit '$unitName', " +
+                        'which does not exist. It was not created, because the whole directory would be a ' +
+                        'wider scope.')
+                    ErrorId = 'EntraEligibilityUnitNotFound'
+                    TargetObject = $definition.Key
+                }
+                Add-EntraMissingReference @missingArgs
                 continue
             }
             $scope = "/administrativeUnits/$($unit.id)"

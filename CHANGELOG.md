@@ -415,6 +415,15 @@ All notable changes to this module are recorded here. Format follows
 
 ### Fixed
 
+- **`New-EntraConditionalAccessPolicy` and `New-EntraRoleEligibility` refuse a row whose references do not
+  exist.** A policy lost a missing group, user or location with a warning and was created without it, and one
+  that needed an authentication strength the tenant did not have got a plain MFA grant. Such a policy meant
+  something else than its row, and no later run corrected it, because an existing policy is reused as it is.
+  It is now not created, with one error that names everything that is missing, and the next run creates it.
+  An eligibility without its role, principal or unit was skipped with a warning, and is an error now too. A
+  preview with `-WhatIf` of a tenant that is not seeded yet warns and says what it would create, where it
+  wrote an error for every policy. (#530)
+
 - **An Entra object that lacks something the data names is an error.** A member of a group, an assignee of an
   application, a group of a guest, an owner of a device, and the group or user that gets a licence, was passed
   over with a warning when it did not exist, so `New-TestEnvironment` called the step successful. The object is

@@ -61,7 +61,7 @@ Three safety properties, none of them configurable:
 **Only seeded custom roles.** The role is looked up the way teardown finds what the module
    owns: among custom definitions carrying the seed prefix, never among built-ins.
 A row
-   naming a role that does not resolve that way is skipped rather than guessed at, so
+   naming a role that does not resolve that way is refused rather than guessed at, so
    there is no path from this data to eligibility for Global Administrator.
 2.
 **Only seeded principals**, resolved the same way every other reference in this module
@@ -74,8 +74,9 @@ A row
 Privileged Identity Management needs Entra ID P2 or Entra ID Governance. Without either the create is
 refused, and this reports that plainly rather than failing in a way that reads like a bug.
 
-A principal that was not seeded is skipped with a warning. One that Graph refuses to look up is an
-error, because nobody knows then whether it exists.
+An eligibility is not created, and that is an error, when its role, its principal or its administrative
+unit does not exist, or when Graph refuses to look one up. Under -WhatIf what does not exist is a warning,
+because a preview has seeded nothing.
 
 Every error is written once the step's work and its result are done, so under -ErrorAction Stop the
 other eligibilities are still created. The first error then ends the command: a pipeline or -OutVariable

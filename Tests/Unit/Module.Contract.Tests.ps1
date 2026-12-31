@@ -4306,6 +4306,18 @@ Contoso.Files\Get-Content -Path $eleven
         # A secret that can no longer be read, and grants that OneLogin accepted and has not shown yet. Both
         # are in a property of the result.
         @{ Provider = 'OneLogin'; Step = 12; Alone = @('New-OneLoginApp.ps1', 'New-OneLoginUser.ps1') }
+        @{ Provider = 'PingOne'; Step = 6; Alone = @() }
+        # A step of Entra has no Errors and reports through its error records. Alone are the devices that Graph
+        # lets nobody create, an eligibility without the licence for it, and of the extensions: an application
+        # that cannot be read yet, a listing that could not confirm them, and one the caller declined.
+        @{
+            Provider = 'Entra'; Step = 12
+            Alone = @(
+                'New-EntraDevice.ps1'
+                @('New-EntraDirectoryExtension.ps1') * 3
+                'New-EntraRoleEligibility.ps1'
+            )
+        }
     ) {
         # A caller that reads the result sees no warning, and Invoke-TestSeedStep judges a step by its Errors.
         $steps = @($script:ModuleSource | Where-Object {

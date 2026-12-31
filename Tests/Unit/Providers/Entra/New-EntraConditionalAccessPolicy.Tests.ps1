@@ -219,10 +219,8 @@ Describe 'New-EntraConditionalAccessPolicy' -Tag 'Unit', 'Safety' {
             }
         }
 
-        It 'falls back to a plain MFA grant when the tenant has no matching strength' {
+        It 'creates no policy with a weaker grant when the tenant has no matching strength' {
             InModuleScope TestEnvironment {
-                # Losing the control entirely would produce a policy granting nothing, which
-                # Graph accepts and which means something quite different.
                 Mock Invoke-EntraRequest {
                     if ($Path -like '*authenticationStrength*') { return [PSCustomObject]@{ value = @() } }
                     if ($Method -eq 'POST' -and $Path -eq '/identity/conditionalAccess/policies') {
@@ -232,9 +230,13 @@ Describe 'New-EntraConditionalAccessPolicy' -Tag 'Unit', 'Safety' {
                     return $null
                 }
 
-                New-EntraConditionalAccessPolicy -PolicyKey 'ca-strength-phish' -WarningAction SilentlyContinue | Out-Null
+                $runArgs = @{ PolicyKey = 'ca-strength-phish'; ErrorAction = 'Continue' }
+                $output = @(New-EntraConditionalAccessPolicy @runArgs 2>&1)
 
-                @($script:SentBodies[0].grantControls.builtInControls) | Should-ContainCollection @('mfa')
+                $script:SentBodies | Should-BeCollection -Count 0
+                $output | Should-BeCollection -Count 1
+                $output[0].FullyQualifiedErrorId | Should-BeLikeString 'EntraPolicyReferenceNotFound,*'
+                "$($output[0])" | Should-BeLikeString '*a phishing-resistant authentication strength. It was not*'
             }
         }
 
@@ -266,6 +268,22 @@ Describe 'New-EntraConditionalAccessPolicy' -Tag 'Unit', 'Safety' {
             }
         }
 
+        It 'warns under -WhatIf of what is not seeded yet, writes no error and asks about each policy' {
+            InModuleScope TestEnvironment {
+                Mock Get-EntraSeededObject { @() } -ParameterFilter { $Type -in 'NamedLocations', 'Applications' }
+                Mock Resolve-EntraSeededId { }
+                Mock Start-Sleep { }
+
+                $warnArgs = @{ WarningVariable = 'warnings'; WarningAction = 'SilentlyContinue' }
+                $output = @(New-EntraConditionalAccessPolicy -WhatIf -ErrorAction Continue @warnArgs 2>&1)
+
+                $output | Should-BeCollection -Count 0
+                $script:SentBodies | Should-BeCollection -Count 0
+                $warnings | Should-BeCollection -Count 11
+                $warnings | Should-All { "$_" -like "Policy '*' names what does not exist: *" }
+            }
+        }
+
         It 'names the prefix on every policy it creates' {
             InModuleScope TestEnvironment {
                 New-EntraConditionalAccessPolicy | Out-Null
@@ -279,6 +297,73 @@ Describe 'New-EntraConditionalAccessPolicy' -Tag 'Unit', 'Safety' {
     }
 
     Context 'Error Handling' {
+
+        It 'does not create a policy whose <Missing> does not exist, under <Preference>' -ForEach @(
+            foreach ($preference in 'Continue', 'Stop') {
+                @{ Preference = $preference; Row = 'ca-compliant-device'; Missing = "group 'dept-engineering'" }
+                @{ Preference = $preference; Row = 'ca-mfa-all'; Missing = "group 'role-support'" }
+                @{ Preference = $preference; Row = 'ca-user-risk'; Missing = "user 'awhitfield'" }
+                @{
+                    Preference = $preference; Row = 'ca-disabled-legacy'
+                    Missing = "application 'app-groups-only'"
+                }
+                @{ Preference = $preference; Row = 'ca-trusted-location'; Missing = "location 'loc-single-host'" }
+                @{ Preference = $preference; Row = 'ca-geo-block'; Missing = "location 'loc-permitted-countries'" }
+            }
+        ) {
+            $parameters = @{ Missing = $Missing; Row = $Row; Preference = $Preference }
+            InModuleScope TestEnvironment -Parameters $parameters {
+                param($Missing, $Row, $Preference)
+                $absentKey = $Missing.Split("'")[1]
+                Mock Resolve-EntraSeededId { } -ParameterFilter { $Key -eq $absentKey }
+                Mock Start-Sleep { }
+                $dataFolder = $script:TestEnvironmentProvider['Entra'].DataPath
+                Mock Get-EntraSeedData {
+                    # The row of a location or an application is dropped, so that nothing in the tenant is
+                    # taken for it.
+                    Import-Csv -LiteralPath (Join-Path -Path $dataFolder -ChildPath "$Name.csv") -Encoding UTF8 |
+                        Where-Object { $_.Key -ne $absentKey }
+                }
+                $runArgs = @{
+                    PolicyKey = $Row, 'ca-and-operator'; PassThru = $true; Confirm = $false
+                    ErrorAction = $Preference
+                }
+                $received = [System.Collections.Generic.List[object]]::new()
+                try {
+                    New-EntraConditionalAccessPolicy @runArgs 2>&1 | ForEach-Object { $received.Add($_) }
+                } catch {
+                    $received.Add($_)
+                }
+
+                $received | Should-BeCollection -Count 2
+                $received[0].Key | Should-Be 'ca-and-operator'
+                $received[1].FullyQualifiedErrorId | Should-BeLikeString 'EntraPolicyReferenceNotFound,*'
+                $received[1].TargetObject | Should-Be $Row
+                "$($received[1])" | Should-BeLikeString "Policy '$Row' names what does not exist: $Missing. *"
+                $script:SentBodies | Should-BeCollection -Count 1
+            }
+        }
+
+        It 'does not create a policy with a session control that it does not know' {
+            InModuleScope TestEnvironment {
+                $dataFolder = $script:TestEnvironmentProvider['Entra'].DataPath
+                Mock Get-EntraSeedData {
+                    $file = Join-Path -Path $dataFolder -ChildPath "$Name.csv"
+                    foreach ($row in Import-Csv -LiteralPath $file -Encoding UTF8) {
+                        if ($row.Key -eq 'ca-session-limit') { $row.SessionControls += ';downloadBlock:on' }
+                        $row
+                    }
+                }
+
+                $runArgs = @{ PolicyKey = 'ca-session-limit'; ErrorAction = 'Continue' }
+                $output = @(New-EntraConditionalAccessPolicy @runArgs 2>&1)
+
+                $output | Should-BeCollection -Count 1
+                $output[0].FullyQualifiedErrorId | Should-BeLikeString 'EntraPolicyControlUnknown,*'
+                "$($output[0])" | Should-BeLikeString "*names session control 'downloadBlock'*"
+                $script:SentBodies | Should-BeCollection -Count 0
+            }
+        }
 
         It 'does not create a policy without the <Role> it cannot look up, under <Preference>' -ForEach @(
             foreach ($preference in 'Continue', 'Stop') {
@@ -371,13 +456,13 @@ Describe 'New-EntraConditionalAccessPolicy' -Tag 'Unit', 'Safety' {
                     Preference = $preference
                     Fault = 'finds no group'
                     Change = @{ IncludeGroups = 'gone' }
-                    Id = 'EntraPolicyNotScoped'
+                    Id = 'EntraPolicyReferenceNotFound'
                 }
                 @{
                     Preference = $preference
                     Fault = 'finds no application'
                     Change = @{ IncludeApplications = 'gone' }
-                    Id = 'EntraPolicyNoApplication'
+                    Id = 'EntraPolicyReferenceNotFound'
                 }
                 @{
                     Preference = $preference
@@ -484,7 +569,33 @@ Describe 'New-EntraConditionalAccessPolicy' -Tag 'Unit', 'Safety' {
                 $script:SentBodies.Count | Should-Be 0
                 $policyRows.Count | Should-BeGreaterThan 0
                 $refusals | Should-BeCollection -Count $policyRows.Count
-                $refusals | Should-All { "$_" -like "Policy '*' resolved no groups to scope to*" }
+                $refusals | Should-All { "$_" -like "Policy '*' names what does not exist: group '*" }
+            }
+        }
+
+        It 'refuses a policy whose row names no <Named>, also in a preview' -ForEach @(
+            @{ Named = 'group'; Column = 'IncludeGroups'; ErrorId = 'EntraPolicyNotScoped' }
+            @{ Named = 'application'; Column = 'IncludeApplications'; ErrorId = 'EntraPolicyNoApplication' }
+        ) {
+            InModuleScope TestEnvironment -Parameters @{ Column = $Column; ErrorId = $ErrorId } {
+                param($Column, $ErrorId)
+                $emptied = $Column
+                $dataFolder = $script:TestEnvironmentProvider['Entra'].DataPath
+                Mock Get-EntraSeedData {
+                    $file = Join-Path -Path $dataFolder -ChildPath "$Name.csv"
+                    foreach ($row in Import-Csv -LiteralPath $file -Encoding UTF8) {
+                        if ($row.Key -eq 'ca-and-operator') { $row.$emptied = '' }
+                        $row
+                    }
+                }
+
+                foreach ($isPreview in $false, $true) {
+                    $runArgs = @{ PolicyKey = 'ca-and-operator'; WhatIf = $isPreview; ErrorAction = 'Continue' }
+                    $output = @(New-EntraConditionalAccessPolicy @runArgs 2>&1)
+                    $output | Should-BeCollection -Count 1
+                    $output[0].FullyQualifiedErrorId | Should-BeLikeString "$ErrorId,*"
+                }
+                $script:SentBodies | Should-BeCollection -Count 0
             }
         }
     }

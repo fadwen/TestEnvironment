@@ -55,11 +55,11 @@ GUID. The built-in strengths do have fixed ids, but resolving them by name means
 builds against a tenant where somebody has replaced the built-in with a custom strength of the same
 name - which is exactly the case a baseline is supposed to catch.
 
-A group or user that a row names and that does not exist costs the policy that one reference, with a
-warning. One that Graph refuses to look up costs the whole policy, with an error: without its excluded
-user the policy would mean something else, and a later run would reuse it as it is. The same goes for a
-policy that needs an authentication strength when Graph refuses to list the strengths. A tenant that has
-neither the seeded strength nor the built-in one gets a plain MFA grant instead, with a warning.
+A policy is not created, and that is an error, when a group, a user, an application or a location in its
+row does not exist or could not be looked up. Without its excluded user the policy would mean something
+else, and a later run would reuse it as it is. The same goes for a policy that needs an authentication
+strength when the tenant has neither the seeded one nor the built-in one, or when Graph refuses to list
+them. Under -WhatIf what does not exist is a warning, because a preview has seeded nothing.
 
 Every error is written once the step's work and its result are done, so under -ErrorAction Stop the
 other policies are still created. The first error then ends the command: a pipeline or -OutVariable has
