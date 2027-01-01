@@ -426,9 +426,10 @@ All notable changes to this module are recorded here. Format follows
   next seed adds that assignment and leaves the one of `awhitfield`. (#559)
 
 - **`New-ADTestDevice -WhatIf` no longer calls every device a failure in a domain without a seed.** A preview there
-  said that all 688 had failed, because their OUs do not exist yet. It lists them now, as the previews of the
-  users, the groups and the service accounts do. A seed that finds the OU of a device missing names the OU and the
-  device in a warning and in `Errors`. `New-ADTestEdgeCase -WhatIf` no longer ends with an error there. (#560)
+  said that all 688 had failed, because their OUs do not exist yet. It counts them as devices that would be created
+  now, as the preview of the users does, and names them with `-Verbose`. A seed that finds the OU of a device
+  missing names the OU and the device in a warning and in `Errors`. `New-ADTestEdgeCase -WhatIf` no longer ends
+  with an error there. (#560)
 
 - **A step of Okta goes on past a refused object under `-ErrorAction Stop`.** Each of the commands, such as
   `New-OktaGroup` and `New-OktaApp`, ended at the first object that Okta refused and returned no result, so the
