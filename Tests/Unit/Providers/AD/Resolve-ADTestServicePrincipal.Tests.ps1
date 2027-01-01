@@ -16,24 +16,26 @@ BeforeAll {
 
 Describe 'Resolve-ADTestServicePrincipal' -Tag 'Unit', 'Private' {
 
-    It 'gives <Count> name(s) for <Case>' -ForEach @(
-        @{ Case = 'an empty column'; Template = ''; Names = @(); Count = 0 }
-        @{
-            Case = 'one template'; Template = 'MSSQLSvc/{prefix}sql.{zone}:1433'
-            Names = @('MSSQLSvc/zz-test-sql.zz-test-lab.contoso.com:1433'); Count = 1
-        }
-        @{
-            Case = 'two templates and an empty one'; Template = 'http/{prefix}web.{zone};;http/Fixed'
-            Names = @('http/zz-test-web.zz-test-lab.contoso.com', 'http/Fixed'); Count = 2
-        }
-    ) {
-        InModuleScope TestEnvironment -Parameters @{ Template = $Template; Names = $Names } {
-            param($Template, $Names)
-            $spnArgs = @{ Prefix = 'ZZ-TEST-'; ZoneName = 'zz-test-lab.contoso.com' }
+    Context 'Core Functionality' {
+        It 'gives <Count> name(s) for <Case>' -ForEach @(
+            @{ Case = 'an empty column'; Template = ''; Names = @(); Count = 0 }
+            @{
+                Case = 'one template'; Template = 'MSSQLSvc/{prefix}sql.{zone}:1433'
+                Names = @('MSSQLSvc/zz-test-sql.zz-test-lab.contoso.com:1433'); Count = 1
+            }
+            @{
+                Case = 'two templates and an empty one'; Template = 'http/{prefix}web.{zone};;http/Fixed'
+                Names = @('http/zz-test-web.zz-test-lab.contoso.com', 'http/Fixed'); Count = 2
+            }
+        ) {
+            InModuleScope TestEnvironment -Parameters @{ Template = $Template; Names = $Names } {
+                param($Template, $Names)
+                $spnArgs = @{ Prefix = 'ZZ-TEST-'; ZoneName = 'zz-test-lab.contoso.com' }
 
-            $resolved = @(Resolve-ADTestServicePrincipal -Template $Template @spnArgs)
+                $resolved = @(Resolve-ADTestServicePrincipal -Template $Template @spnArgs)
 
-            $resolved | Should-BeCollection $Names
+                $resolved | Should-BeCollection $Names
+            }
         }
     }
 }
