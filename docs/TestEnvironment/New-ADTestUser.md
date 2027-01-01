@@ -31,8 +31,8 @@ appropriate department OUs and configured with photos, manager relationships, an
 
 A user whose department has no OU under the seed OU is not created, and no manager is set for that
 user. Errors names the user and the OU, and so does a warning. A later run creates the user once
-New-ADTestOUStructure has made the OU. A preview of a domain without a seed has no OU yet and lists
-every user.
+New-ADTestOUStructure has made the OU. A preview of a domain without a seed has no OU yet and counts
+every user as one that would be created. A preview names the users only with -Verbose.
 
 A user that lost the connection to the directory while it was created, or while its manager was set,
 is tried once more after the batches. What still failed is in Errors.

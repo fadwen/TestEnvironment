@@ -129,19 +129,9 @@
                 $result.CreatedRules++
             }
         } catch {
-            $left = ''
-            $reason = $_.Exception.Message
-            if ($null -ne $deactivation) {
-                if ($deactivation.Deactivated) {
-                    $left = ', which was deactivated for the update and is inactive now'
-                }
-                if ($deactivation.Refusal) {
-                    $reason = ('{0}. It could not be deactivated before that: {1}' -f
-                        $reason.TrimEnd('.'), $deactivation.Refusal)
-                }
-            }
+            $reason = Get-OktaRefusalMessage -ErrorRecord $_ -Deactivation $deactivation
             $errorArgs = @{
-                Message = "Failed to $action rule '$ruleFullName'${left}: $reason"
+                Message = "Failed to $action rule '$ruleFullName': $reason"
                 ErrorId = 'OktaGroupRuleNotCreated'
                 TargetObject = $ruleFullName
                 InnerException = $_.Exception

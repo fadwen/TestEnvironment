@@ -60,6 +60,17 @@ Describe 'Remove-OktaObject' -Tag 'Unit', 'Private', 'Destructive' {
             }
         }
 
+        It 'says that the object is inactive now when only the deletion is refused' {
+            InModuleScope TestEnvironment {
+                Mock Invoke-OktaRequest { throw 'Okta DELETE failed.' } -ParameterFilter { $Method -eq 'DELETE' }
+
+                $item = [PSCustomObject]@{ id = 'a1'; status = 'ACTIVE' }
+                { Remove-OktaObject -Path '/api/v1/apps/a1' -InputObject $item } |
+                    Should-Throw -FullyQualifiedErrorId 'OktaObjectNotDeleted,*' -ExceptionMessage (
+                        'Okta DELETE failed. It was deactivated before that and is inactive now.')
+            }
+        }
+
         It 'passes the refused deletion on as it is when the object is inactive' {
             InModuleScope TestEnvironment {
                 Mock Invoke-OktaRequest { throw "Okta $Method failed" }

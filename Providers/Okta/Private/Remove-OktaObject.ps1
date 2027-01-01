@@ -7,8 +7,9 @@ function Remove-OktaObject {
     Okta refuses to delete an active app, group rule, network zone, trusted origin or event hook. An
     object that is gone already counts as deleted.
 
-    When the deletion is refused and the deactivation before it was refused too, the error names both,
-    because the second refusal says only that the object is active.
+    When the deletion is refused, the error also says what came before it: that this run deactivated the
+    object, which is inactive now, or why it could not be deactivated. Without that the refusal says only
+    that the object is active. The error is passed on as it is when the object was inactive before.
 
     The caller has proved that the object is the seed's and has asked for confirmation.
 
@@ -52,13 +53,12 @@ function Remove-OktaObject {
     try {
         $null = Invoke-OktaRequest -Method DELETE -IgnoreStatus 404 -Path $Path -ErrorAction Stop
     } catch {
-        if (-not $deactivation.Refusal) {
+        if (-not $deactivation.Deactivated -and -not $deactivation.Refusal) {
             $PSCmdlet.ThrowTerminatingError($_)
         }
 
         $errorArgs = @{
-            Message = ('{0}. It could not be deactivated before that: {1}' -f
-                $_.Exception.Message.TrimEnd('.'), $deactivation.Refusal)
+            Message = Get-OktaRefusalMessage -ErrorRecord $_ -Deactivation $deactivation
             ErrorId = 'OktaObjectNotDeleted'
             Category = $_.CategoryInfo.Category
             TargetObject = $Path
