@@ -47,6 +47,8 @@ function New-FreeIPAHost {
         Hosts = @()
         Errors = [System.Collections.Generic.List[string]]::new()
     }
+    # Written once the result is out: under -ErrorAction Stop an error ends the function where it is written.
+    $passOn = [System.Collections.Generic.List[System.Management.Automation.ErrorRecord]]::new()
 
     $listArgs = @{ Connection = $connection; ErrorAction = 'Stop' }
     try {
@@ -108,9 +110,13 @@ function New-FreeIPAHost {
             }
             $plans.Add($plan)
         } catch {
-            $message = "Failed to create host '$fqdn': $($_.Exception.Message)"
-            $result.Errors.Add($message)
-            Write-Error $message
+            $errorArgs = @{
+                Message = "Failed to create host '$fqdn': $($_.Exception.Message)"
+                ErrorId = 'FreeIPAHostNotCreated'
+                TargetObject = $fqdn
+                InnerException = $_.Exception
+            }
+            Add-TestStepError -ErrorList $result.Errors -RecordList $passOn @errorArgs
         }
     }
     Write-TestProgress -Activity 'Seeding hosts' -Completed -ShowProgress:$ShowProgress
@@ -154,9 +160,12 @@ function New-FreeIPAHost {
                 $address = Get-FreeIPAHostAddressPlan -Fqdn $plan.Fqdn -IPAddress $plan.Row.IPAddress @recordArgs
                 if ($address.Problem) {
                     $null = $plans.Remove($plan)
-                    $message = "Failed to create host '$($plan.Fqdn)': $($address.Problem)"
-                    $result.Errors.Add($message)
-                    Write-Error $message
+                    $errorArgs = @{
+                        Message = "Failed to create host '$($plan.Fqdn)': $($address.Problem)"
+                        ErrorId = 'FreeIPAHostNotCreated'
+                        TargetObject = $plan.Fqdn
+                    }
+                    Add-TestStepError -ErrorList $result.Errors -RecordList $passOn @errorArgs
                     continue
                 }
                 $plan.IPAddress = $plan.Row.IPAddress
@@ -175,9 +184,13 @@ function New-FreeIPAHost {
         foreach ($answer in @(Invoke-FreeIPABatch -Command $commands -Connection $connection)) {
             if ($answer.Success) { continue }
             $failed[[string]$answer.Command.Tag] = $true
-            $message = "Failed to create host '$($answer.Command.Tag)': $($answer.ErrorMessage)"
-            $result.Errors.Add($message)
-            Write-Error $message
+            $action = if ($answer.Command.Method -eq 'host_mod') { 'update' } else { 'create' }
+            $errorArgs = @{
+                Message = "Failed to $action host '$($answer.Command.Tag)': $($answer.ErrorMessage)"
+                ErrorId = 'FreeIPAHostNotCreated'
+                TargetObject = $answer.Command.Tag
+            }
+            Add-TestStepError -ErrorList $result.Errors -RecordList $passOn @errorArgs
         }
     }
     foreach ($plan in @($plans | Where-Object { -not $failed.ContainsKey($_.Fqdn) })) {
@@ -219,9 +232,13 @@ function New-FreeIPAHost {
     if ($pointerCommands.Count -gt 0) {
         foreach ($answer in @(Invoke-FreeIPABatch -Command $pointerCommands -Connection $connection)) {
             if ($answer.Success) { continue }
-            $message = "Could not create the reverse record of '$($answer.Command.Tag)': $($answer.ErrorMessage)"
-            $result.Errors.Add($message)
-            Write-Error $message
+            $errorArgs = @{
+                Message = ("Could not create the reverse record of '$($answer.Command.Tag)': " +
+                    $answer.ErrorMessage)
+                ErrorId = 'FreeIPAHostPointerNotCreated'
+                TargetObject = $answer.Command.Tag
+            }
+            Add-TestStepError -ErrorList $result.Errors -RecordList $passOn @errorArgs
         }
     }
 
@@ -232,28 +249,18 @@ function New-FreeIPAHost {
         if (-not $PSCmdlet.ShouldProcess($groupName, "Add $($members.Count) member host(s)")) { continue }
         for ($start = 0; $start -lt $members.Count; $start += 100) {
             $chunk = @($members[$start..([Math]::Min($start + 99, $members.Count - 1))])
-            try {
-                $memberArgs = @{
-                    Method = 'hostgroup_add_member'
-                    Name = $groupName
-                    Members = @{ host = $chunk }
-                    Connection = $connection
-                }
-                $added = Add-FreeIPAMember @memberArgs
-            } catch {
-                $message = "Failed to add members to host group '$groupName': $($_.Exception.Message)"
-                $result.Errors.Add($message)
-                Write-Error $message
-                continue
+            $memberArgs = @{
+                Method = 'hostgroup_add_member'
+                Name = $groupName
+                Members = @{ host = $chunk }
+                Action = "add members to host group '$groupName'"
+                ErrorId = 'FreeIPAHostMemberNotAdded'
+                Connection = $connection
             }
+            $added = Add-FreeIPAMember -ErrorList $result.Errors -RecordList $passOn @memberArgs
             $result.MembershipsApplied += $added.Completed
             foreach ($member in $chunk) {
                 if (-not $added.Refused.Contains($member)) { $placedIn[$member].Add($groupKey) }
-            }
-            foreach ($problem in $added.Errors) {
-                $message = "Could not add to host group '$groupName': $problem"
-                $result.Errors.Add($message)
-                Write-Error $message
             }
         }
     }
@@ -267,25 +274,15 @@ function New-FreeIPAHost {
             continue
         }
         if (-not $PSCmdlet.ShouldProcess($fqdn, "Managed by $managerFqdn")) { continue }
-        try {
-            $memberArgs = @{
-                Method = 'host_add_managedby'
-                Name = $fqdn
-                Members = @{ host = $managerFqdn }
-                Connection = $connection
-            }
-            $added = Add-FreeIPAMember @memberArgs
-        } catch {
-            $message = "Failed to set the manager of '$fqdn': $($_.Exception.Message)"
-            $result.Errors.Add($message)
-            Write-Error $message
-            continue
+        $memberArgs = @{
+            Method = 'host_add_managedby'
+            Name = $fqdn
+            Members = @{ host = $managerFqdn }
+            Action = "set the manager of '$fqdn'"
+            ErrorId = 'FreeIPAHostManagerNotSet'
+            Connection = $connection
         }
-        foreach ($problem in $added.Errors) {
-            $message = "Could not set the manager of '$fqdn': $problem"
-            $result.Errors.Add($message)
-            Write-Error $message
-        }
+        $null = Add-FreeIPAMember -ErrorList $result.Errors -RecordList $passOn @memberArgs
     }
 
     foreach ($entry in $hosts) { $entry.Hostgroups = $placedIn[$entry.Name].ToArray() }
@@ -294,5 +291,6 @@ function New-FreeIPAHost {
     Write-Verbose ("Hosts: $($result.CreatedHosts) created, $($result.UpdatedHosts) updated, " +
         "$($result.MembershipsApplied) memberships, $($result.Errors.Count) problems")
 
-    if ($PassThru) { return Complete-TestResult -Result $result }
+    if ($PassThru) { Complete-TestResult -Result $result }
+    foreach ($errorRecord in $passOn) { $PSCmdlet.WriteError($errorRecord) }
 }

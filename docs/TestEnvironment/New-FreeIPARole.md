@@ -178,6 +178,15 @@ This command does not accept pipeline input.
 
 Only when -PassThru is supplied: TotalRoles, CreatedRoles, UpdatedRoles, PermissionsCreated, PrivilegesCreated, MembershipsApplied, one entry per role under Roles with its CSV key, name and privileges, and Errors. Nothing is written to the pipeline otherwise.
 
+Privileges holds the keys of the privileges that the role has, and not one that the realm refused.
+
+Each request that the realm refused is an entry in Errors and, after the result, an error with one of these ids:
+
+- FreeIPAPermissionNotCreated: the permission could not be created or updated.
+- FreeIPAPrivilegeNotCreated: the privilege could not be created or updated, and its permissions are not added.
+- FreeIPARoleNotCreated: the role could not be created or updated. It is not in the result.
+- FreeIPARoleMemberNotAdded: the role or the privilege stands, without some of its privileges, members or permissions.
+
 ## NOTES
 
 Author: Jeffrey Stuhr

@@ -40,11 +40,12 @@ function New-FreeIPAHbacRule {
         Rules = @()
         Errors = [System.Collections.Generic.List[string]]::new()
     }
+    # Written once the result is out: under -ErrorAction Stop an error ends the function where it is written.
+    $passOn = [System.Collections.Generic.List[System.Management.Automation.ErrorRecord]]::new()
 
     $split = { param($value) @([string]$value -split ';' | Where-Object { $_ }) }
     $resolve = { param($keys, $kind) @(& $split $keys | ForEach-Object { Resolve-FreeIPASeedName -Key $_ -Kind $kind -Marker $marker -Connection $connection }) }
     $describe = { param($text) ('{0} {1}' -f $text, $marker.Marker).Trim() }
-    $record = { param($problem) $result.Errors.Add($problem); Write-Error $problem }
 
     $listArgs = @{ Connection = $connection; ErrorAction = 'Stop' }
     try {
@@ -68,6 +69,7 @@ function New-FreeIPAHbacRule {
     foreach ($row in ($serviceRows | Where-Object -Property Kind -EQ -Value 'Service')) {
         $name = Resolve-FreeIPASeedName -Key $row.Name -Marker $marker -Connection $connection
         if (-not $PSCmdlet.ShouldProcess($name, 'Create FreeIPA HBAC service')) { continue }
+        $action = if ($existingServices.ContainsKey($name)) { 'update' } else { 'create' }
         try {
             $options = @{ description = & $describe $row.Description }
             if ($existingServices.ContainsKey($name)) {
@@ -76,12 +78,21 @@ function New-FreeIPAHbacRule {
                 $null = Invoke-FreeIPARequest -Method 'hbacsvc_add' -Arguments $name -Options $options -Connection $connection
                 $result.ServicesCreated++
             }
-        } catch { & $record "Failed to create HBAC service '$name': $($_.Exception.Message)" }
+        } catch {
+            $errorArgs = @{
+                Message = "Failed to $action HBAC service '$name': $($_.Exception.Message)"
+                ErrorId = 'FreeIPAHbacServiceNotCreated'
+                TargetObject = $name
+                InnerException = $_.Exception
+            }
+            Add-TestStepError -ErrorList $result.Errors -RecordList $passOn @errorArgs
+        }
     }
 
     foreach ($row in ($serviceRows | Where-Object -Property Kind -EQ -Value 'Group')) {
         $name = Resolve-FreeIPASeedName -Key $row.Name -Marker $marker -Connection $connection
         if (-not $PSCmdlet.ShouldProcess($name, 'Create FreeIPA HBAC service group')) { continue }
+        $action = if ($existingGroups.ContainsKey($name)) { 'update' } else { 'create' }
         try {
             $options = @{ description = & $describe $row.Description }
             if ($existingGroups.ContainsKey($name)) {
@@ -90,10 +101,26 @@ function New-FreeIPAHbacRule {
                 $null = Invoke-FreeIPARequest -Method 'hbacsvcgroup_add' -Arguments $name -Options $options -Connection $connection
                 $result.ServiceGroupsCreated++
             }
-            $outcome = Add-FreeIPAMember -Method 'hbacsvcgroup_add_member' -Name $name -Members @{ hbacsvc = @(& $resolve $row.Members 'Name') } -Connection $connection
-            $result.MembershipsApplied += $outcome.Completed
-            foreach ($problem in $outcome.Errors) { & $record $problem }
-        } catch { & $record "Failed to create HBAC service group '$name': $($_.Exception.Message)" }
+        } catch {
+            $errorArgs = @{
+                Message = "Failed to $action HBAC service group '$name': $($_.Exception.Message)"
+                ErrorId = 'FreeIPAHbacServiceGroupNotCreated'
+                TargetObject = $name
+                InnerException = $_.Exception
+            }
+            Add-TestStepError -ErrorList $result.Errors -RecordList $passOn @errorArgs
+            continue
+        }
+        $memberArgs = @{
+            Method = 'hbacsvcgroup_add_member'
+            Name = $name
+            Members = @{ hbacsvc = @(& $resolve $row.Members 'Name') }
+            Action = "add members to HBAC service group '$name'"
+            ErrorId = 'FreeIPAHbacMemberNotAdded'
+            Connection = $connection
+        }
+        $added = Add-FreeIPAMember -ErrorList $result.Errors -RecordList $passOn @memberArgs
+        $result.MembershipsApplied += $added.Completed
     }
 
     # --- Rules ----------------------------------------------------------------------------------
@@ -101,6 +128,7 @@ function New-FreeIPAHbacRule {
     foreach ($row in $ruleRows) {
         $name = Resolve-FreeIPASeedName -Key $row.Name -Marker $marker -Connection $connection
         if (-not $PSCmdlet.ShouldProcess($name, 'Create FreeIPA HBAC rule')) { continue }
+        $action = if ($existingRules.ContainsKey($name)) { 'update' } else { 'create' }
         try {
             $options = @{ description = & $describe $row.Description }
             if ($row.UserCategory) { $options['usercategory'] = $row.UserCategory }
@@ -115,29 +143,70 @@ function New-FreeIPAHbacRule {
                 $result.CreatedRules++
                 Write-Verbose "Created HBAC rule $name"
             }
-
-            $clauses = @(
-                @{ Method = 'hbacrule_add_user'; Members = @{ user = @(& $split $row.Users); group = @(& $resolve $row.Groups 'Name') } }
-                @{ Method = 'hbacrule_add_host'; Members = @{ host = @(& $resolve $row.Hosts 'Host'); hostgroup = @(& $resolve $row.Hostgroups 'Name') } }
-                @{ Method = 'hbacrule_add_service'; Members = @{ hbacsvc = @(& $resolve $row.Services 'Name'); hbacsvcgroup = @(& $resolve $row.ServiceGroups 'Name') } }
-            )
-            foreach ($clause in $clauses) {
-                $outcome = Add-FreeIPAMember -Method $clause.Method -Name $name -Members $clause.Members -Connection $connection
-                $result.MembershipsApplied += $outcome.Completed
-                foreach ($problem in $outcome.Errors) { & $record $problem }
+        } catch {
+            $errorArgs = @{
+                Message = "Failed to $action HBAC rule '$name': $($_.Exception.Message)"
+                ErrorId = 'FreeIPAHbacRuleNotCreated'
+                TargetObject = $name
+                InnerException = $_.Exception
             }
+            Add-TestStepError -ErrorList $result.Errors -RecordList $passOn @errorArgs
+            continue
+        }
 
-            if ($row.Enabled -eq 'FALSE') {
-                $null = Invoke-FreeIPARequest -Method 'hbacrule_disable' -Arguments $name -Connection $connection -IgnoreError 'AlreadyInactive'
-            } elseif ($existingRules.ContainsKey($name)) {
-                $null = Invoke-FreeIPARequest -Method 'hbacrule_enable' -Arguments $name -Connection $connection -IgnoreError 'AlreadyActive'
+        $clauses = @(
+            @{
+                Method = 'hbacrule_add_user'
+                Members = @{
+                    user = @(& $split $row.Users)
+                    group = @(& $resolve $row.Groups 'Name')
+                }
             }
+            @{
+                Method = 'hbacrule_add_host'
+                Members = @{
+                    host = @(& $resolve $row.Hosts 'Host')
+                    hostgroup = @(& $resolve $row.Hostgroups 'Name')
+                }
+            }
+            @{
+                Method = 'hbacrule_add_service'
+                Members = @{
+                    hbacsvc = @(& $resolve $row.Services 'Name')
+                    hbacsvcgroup = @(& $resolve $row.ServiceGroups 'Name')
+                }
+            }
+        )
+        foreach ($clause in $clauses) {
+            $memberArgs = @{
+                Method = $clause.Method
+                Name = $name
+                Members = $clause.Members
+                Action = "add members to HBAC rule '$name'"
+                ErrorId = 'FreeIPAHbacMemberNotAdded'
+                Connection = $connection
+            }
+            $added = Add-FreeIPAMember -ErrorList $result.Errors -RecordList $passOn @memberArgs
+            $result.MembershipsApplied += $added.Completed
+        }
 
-            $rules.Add([PSCustomObject]@{ Key = $row.Name; Name = $name; Enabled = ($row.Enabled -ne 'FALSE') })
-        } catch { & $record "Failed to create HBAC rule '$name': $($_.Exception.Message)" }
+        $stateArgs = @{
+            Noun = 'hbacrule'
+            Name = $name
+            Disable = $row.Enabled -eq 'FALSE'
+            IsNew = $action -eq 'create'
+            What = "HBAC rule '$name'"
+            ErrorId = 'FreeIPAHbacRuleStateNotSet'
+            Connection = $connection
+            # Asked for with the rule.
+            Confirm = $false
+        }
+        $isEnabled = Set-FreeIPARuleState -ErrorList $result.Errors -RecordList $passOn @stateArgs
+        $rules.Add([PSCustomObject]@{ Key = $row.Name; Name = $name; Enabled = $isEnabled })
     }
 
     $result.Rules = $rules.ToArray()
     Write-Verbose "HBAC: $($result.CreatedRules) rules created, $($result.UpdatedRules) updated, $($result.ServicesCreated) services, $($result.ServiceGroupsCreated) service groups, $($result.Errors.Count) problems"
-    if ($PassThru) { return Complete-TestResult -Result $result }
+    if ($PassThru) { Complete-TestResult -Result $result }
+    foreach ($errorRecord in $passOn) { $PSCmdlet.WriteError($errorRecord) }
 }

@@ -284,6 +284,15 @@ Only when -PassThru is supplied: TotalUsers, CreatedUsers, UpdatedUsers, StagedU
 
 Groups of a user holds the keys of the groups that this run put the user in, or found them in. It is empty with -SkipGroups, for a staged user, and for a preserved one, who loses every membership.
 
+Each request that the realm refused is an entry in Errors and, after the result, an error with one of these ids:
+
+- FreeIPAUserNotCreated: the user could not be created or updated. They are not in the result.
+- FreeIPAUserPasswordNotSet: the user was created and is in the result, with a password that nobody knows. A later run leaves the password of a user that exists alone.
+- FreeIPAUserNotCompleted: the user stands and is in the result, without their certificate mapping data, or was to be disabled and is not.
+- FreeIPAUserMemberNotAdded: the users stand and are in the result, and are not in one of their groups.
+- FreeIPAUserManagerNotAdded: the users stand, and do not manage the members of a group that they are to manage.
+- FreeIPAUserNotPreserved: the user was created and is in the result, and is not preserved. They keep their memberships.
+
 ## NOTES
 
 Author: Jeffrey Stuhr

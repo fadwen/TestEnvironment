@@ -182,6 +182,17 @@ This command does not accept pipeline input.
 
 Only when -PassThru is supplied: TotalRules, CreatedRules, UpdatedRules, CommandsCreated, CommandsReused, CommandGroupsCreated, MembershipsApplied, one entry per rule under Rules with its CSV key, name, order and whether it is enabled, and Errors. Nothing is written to the pipeline otherwise.
 
+Enabled is empty for a rule that the realm refused to enable or to disable: a rule that was to be disabled can be in force.
+
+Each request that the realm refused is an entry in Errors and, after the result, an error with one of these ids:
+
+- FreeIPASudoCommandNotCreated: the command could not be created or updated.
+- FreeIPASudoCommandGroupNotCreated: the command group could not be created or updated, and its members are not added.
+- FreeIPASudoRuleNotCreated: the rule could not be created or updated. It is not in the result.
+- FreeIPASudoMemberNotAdded: the rule or the command group stands, without some of its members.
+- FreeIPASudoOptionNotAdded: the rule stands and is in the result, without one of its options.
+- FreeIPASudoRuleStateNotSet: the rule stands and is in the result, and could not be enabled or disabled.
+
 ## NOTES
 
 Author: Jeffrey Stuhr

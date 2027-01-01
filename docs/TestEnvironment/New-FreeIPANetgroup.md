@@ -178,6 +178,11 @@ This command does not accept pipeline input.
 
 Only when -PassThru is supplied: TotalNetgroups, CreatedNetgroups, UpdatedNetgroups, MembershipsApplied, one entry per netgroup under Netgroups with its CSV key and name, and Errors. Nothing is written to the pipeline otherwise.
 
+Each request that the realm refused is an entry in Errors and, after the result, an error with one of these ids:
+
+- FreeIPANetgroupNotCreated: the netgroup could not be created or updated. It is not in the result.
+- FreeIPANetgroupMemberNotAdded: the netgroup stands and is in the result, without some of its members.
+
 ## NOTES
 
 Author: Jeffrey Stuhr

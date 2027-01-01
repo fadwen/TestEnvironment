@@ -37,6 +37,8 @@ function New-FreeIPAIdentityProvider {
         Providers = @()
         Errors = [System.Collections.Generic.List[string]]::new()
     }
+    # Written once the result is out: under -ErrorAction Stop an error ends the function where it is written.
+    $passOn = [System.Collections.Generic.List[System.Management.Automation.ErrorRecord]]::new()
 
     # {prefix} and {zone} in a server or client name become the session's prefix and the
     # seed's forward zone, so a proxy points at a seeded host's real name.
@@ -62,6 +64,8 @@ function New-FreeIPAIdentityProvider {
         $name = Resolve-FreeIPASeedName -Key $row.Name -Marker $marker -Connection $connection
         $kind = if ($row.Kind -eq 'Radius') { 'RADIUS proxy' } else { 'identity provider' }
         if (-not $PSCmdlet.ShouldProcess($name, "Create FreeIPA $kind")) { continue }
+        $exists = $existingProxies.ContainsKey($name) -or $existingIdps.ContainsKey($name)
+        $action = if ($exists) { 'update' } else { 'create' }
         try {
             switch ($row.Kind) {
                 'Radius' {
@@ -109,13 +113,18 @@ function New-FreeIPAIdentityProvider {
             }
             $providers.Add([PSCustomObject]@{ Key = $row.Name; Name = $name; Kind = $row.Kind })
         } catch {
-            $message = "Failed to create $kind '$name': $($_.Exception.Message)"
-            $result.Errors.Add($message)
-            Write-Error $message
+            $errorArgs = @{
+                Message = "Failed to $action $kind '$name': $($_.Exception.Message)"
+                ErrorId = 'FreeIPAIdentityProviderNotCreated'
+                TargetObject = $name
+                InnerException = $_.Exception
+            }
+            Add-TestStepError -ErrorList $result.Errors -RecordList $passOn @errorArgs
         }
     }
 
     $result.Providers = $providers.ToArray()
     Write-Verbose "Identity providers: $($result.CreatedProxies) proxies and $($result.CreatedIdps) providers created, $($result.UpdatedProxies + $result.UpdatedIdps) updated, $($result.Errors.Count) problems"
-    if ($PassThru) { return Complete-TestResult -Result $result }
+    if ($PassThru) { Complete-TestResult -Result $result }
+    foreach ($errorRecord in $passOn) { $PSCmdlet.WriteError($errorRecord) }
 }

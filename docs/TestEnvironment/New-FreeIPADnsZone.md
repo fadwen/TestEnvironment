@@ -183,6 +183,11 @@ This command does not accept pipeline input.
 
 Only when -PassThru is supplied: DnsEnabled, ZonesCreated, ZonesExisting, RecordsCreated, RecordsUpdated, one entry per zone under Zones with its name and kind, and Errors. Nothing is written to the pipeline otherwise.
 
+Each request that the realm refused is an entry in Errors and, after the result, an error with one of these ids:
+
+- FreeIPADnsZoneNotCreated: the zone could not be created, or one of its name belongs to somebody else. It is not in the result, and none of its records is written.
+- FreeIPADnsRecordNotCreated: the record could not be created or updated.
+
 ## NOTES
 
 Author: Jeffrey Stuhr

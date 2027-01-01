@@ -34,6 +34,8 @@ function New-FreeIPAPasswordPolicy {
         Policies = @()
         Errors = [System.Collections.Generic.List[string]]::new()
     }
+    # Written once the result is out: under -ErrorAction Stop an error ends the function where it is written.
+    $passOn = [System.Collections.Generic.List[System.Management.Automation.ErrorRecord]]::new()
 
     $listArgs = @{ Connection = $connection; ErrorAction = 'Stop' }
     try {
@@ -63,6 +65,7 @@ function New-FreeIPAPasswordPolicy {
     foreach ($row in $rows) {
         $groupNameInRealm = Resolve-FreeIPASeedName -Key $row.Group -Marker $marker -Connection $connection
         if (-not $PSCmdlet.ShouldProcess($groupNameInRealm, 'Create FreeIPA password policy')) { continue }
+        $action = if ($existing.ContainsKey($groupNameInRealm)) { 'update' } else { 'create' }
         try {
             $options = @{}
             foreach ($column in $attributeOf.Keys) {
@@ -79,13 +82,18 @@ function New-FreeIPAPasswordPolicy {
             }
             $policies.Add([PSCustomObject]@{ Key = $row.Group; Group = $groupNameInRealm; Priority = $row.Priority })
         } catch {
-            $message = "Failed to create the password policy for '$groupNameInRealm': $($_.Exception.Message)"
-            $result.Errors.Add($message)
-            Write-Error $message
+            $errorArgs = @{
+                Message = "Failed to $action the password policy for '$groupNameInRealm': $($_.Exception.Message)"
+                ErrorId = 'FreeIPAPasswordPolicyNotCreated'
+                TargetObject = $groupNameInRealm
+                InnerException = $_.Exception
+            }
+            Add-TestStepError -ErrorList $result.Errors -RecordList $passOn @errorArgs
         }
     }
 
     $result.Policies = $policies.ToArray()
     Write-Verbose "Password policies: $($result.CreatedPolicies) created, $($result.UpdatedPolicies) updated, $($result.Errors.Count) problems"
-    if ($PassThru) { return Complete-TestResult -Result $result }
+    if ($PassThru) { Complete-TestResult -Result $result }
+    foreach ($errorRecord in $passOn) { $PSCmdlet.WriteError($errorRecord) }
 }

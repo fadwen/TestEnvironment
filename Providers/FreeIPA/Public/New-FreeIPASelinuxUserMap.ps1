@@ -35,6 +35,8 @@ function New-FreeIPASelinuxUserMap {
         Maps = @()
         Errors = [System.Collections.Generic.List[string]]::new()
     }
+    # Written once the result is out: under -ErrorAction Stop an error ends the function where it is written.
+    $passOn = [System.Collections.Generic.List[System.Management.Automation.ErrorRecord]]::new()
 
     $split = { param($value) @([string]$value -split ';' | Where-Object { $_ }) }
     $resolve = { param($keys, $kind) @(& $split $keys | ForEach-Object { Resolve-FreeIPASeedName -Key $_ -Kind $kind -Marker $marker -Connection $connection }) }
@@ -53,6 +55,7 @@ function New-FreeIPASelinuxUserMap {
     foreach ($row in $rows) {
         $name = Resolve-FreeIPASeedName -Key $row.Name -Marker $marker -Connection $connection
         if (-not $PSCmdlet.ShouldProcess($name, 'Create FreeIPA SELinux user map')) { continue }
+        $action = if ($existing.ContainsKey($name)) { 'update' } else { 'create' }
         try {
             $options = @{
                 ipaselinuxuser = $row.SelinuxUser
@@ -68,33 +71,68 @@ function New-FreeIPASelinuxUserMap {
                 $result.CreatedMaps++
                 Write-Verbose "Created SELinux user map $name"
             }
-
-            if (-not $row.HbacRule) {
-                foreach ($clause in @(
-                        @{ Method = 'selinuxusermap_add_user'; Members = @{ user = @(& $split $row.Users); group = @(& $resolve $row.Groups 'Name') } }
-                        @{ Method = 'selinuxusermap_add_host'; Members = @{ host = @(& $resolve $row.Hosts 'Host'); hostgroup = @(& $resolve $row.Hostgroups 'Name') } }
-                    )) {
-                    $outcome = Add-FreeIPAMember -Method $clause.Method -Name $name -Members $clause.Members -Connection $connection
-                    $result.MembershipsApplied += $outcome.Completed
-                    foreach ($problem in $outcome.Errors) { $result.Errors.Add($problem); Write-Error $problem }
-                }
-            }
-
-            if ($row.Enabled -eq 'FALSE') {
-                $null = Invoke-FreeIPARequest -Method 'selinuxusermap_disable' -Arguments $name -Connection $connection -IgnoreError 'AlreadyInactive'
-            } elseif ($existing.ContainsKey($name)) {
-                $null = Invoke-FreeIPARequest -Method 'selinuxusermap_enable' -Arguments $name -Connection $connection -IgnoreError 'AlreadyActive'
-            }
-
-            $maps.Add([PSCustomObject]@{ Key = $row.Name; Name = $name; SelinuxUser = $row.SelinuxUser; Enabled = ($row.Enabled -ne 'FALSE') })
         } catch {
-            $message = "Failed to create SELinux user map '$name': $($_.Exception.Message)"
-            $result.Errors.Add($message)
-            Write-Error $message
+            $errorArgs = @{
+                Message = "Failed to $action SELinux user map '$name': $($_.Exception.Message)"
+                ErrorId = 'FreeIPASelinuxUserMapNotCreated'
+                TargetObject = $name
+                InnerException = $_.Exception
+            }
+            Add-TestStepError -ErrorList $result.Errors -RecordList $passOn @errorArgs
+            continue
         }
+
+        $clauses = @()
+        if (-not $row.HbacRule) {
+            $clauses = @(
+                @{
+                    Method = 'selinuxusermap_add_user'
+                    Members = @{ user = @(& $split $row.Users); group = @(& $resolve $row.Groups 'Name') }
+                }
+                @{
+                    Method = 'selinuxusermap_add_host'
+                    Members = @{
+                        host = @(& $resolve $row.Hosts 'Host')
+                        hostgroup = @(& $resolve $row.Hostgroups 'Name')
+                    }
+                }
+            )
+        }
+        foreach ($clause in $clauses) {
+            $memberArgs = @{
+                Method = $clause.Method
+                Name = $name
+                Members = $clause.Members
+                Action = "add members to SELinux user map '$name'"
+                ErrorId = 'FreeIPASelinuxMemberNotAdded'
+                Connection = $connection
+            }
+            $added = Add-FreeIPAMember -ErrorList $result.Errors -RecordList $passOn @memberArgs
+            $result.MembershipsApplied += $added.Completed
+        }
+
+        $stateArgs = @{
+            Noun = 'selinuxusermap'
+            Name = $name
+            Disable = $row.Enabled -eq 'FALSE'
+            IsNew = $action -eq 'create'
+            What = "SELinux user map '$name'"
+            ErrorId = 'FreeIPASelinuxUserMapStateNotSet'
+            Connection = $connection
+            # Asked for with the rule.
+            Confirm = $false
+        }
+        $isEnabled = Set-FreeIPARuleState -ErrorList $result.Errors -RecordList $passOn @stateArgs
+        $maps.Add([PSCustomObject]@{
+                Key = $row.Name
+                Name = $name
+                SelinuxUser = $row.SelinuxUser
+                Enabled = $isEnabled
+            })
     }
 
     $result.Maps = $maps.ToArray()
     Write-Verbose "SELinux maps: $($result.CreatedMaps) created, $($result.UpdatedMaps) updated, $($result.MembershipsApplied) memberships, $($result.Errors.Count) problems"
-    if ($PassThru) { return Complete-TestResult -Result $result }
+    if ($PassThru) { Complete-TestResult -Result $result }
+    foreach ($errorRecord in $passOn) { $PSCmdlet.WriteError($errorRecord) }
 }

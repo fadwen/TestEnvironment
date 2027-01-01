@@ -60,6 +60,8 @@ function New-FreeIPAHostgroup {
         Hostgroups = @()
         Errors = [System.Collections.Generic.List[string]]::new()
     }
+    # Written once the result is out: under -ErrorAction Stop an error ends the function where it is written.
+    $passOn = [System.Collections.Generic.List[System.Management.Automation.ErrorRecord]]::new()
 
     $listArgs = @{ Connection = $connection; ErrorAction = 'Stop' }
     try {
@@ -90,6 +92,7 @@ function New-FreeIPAHostgroup {
         Write-TestProgress @progressArgs
 
         if (-not $PSCmdlet.ShouldProcess($name, 'Create FreeIPA host group')) { continue }
+        $action = if ($existing.ContainsKey($name)) { 'update' } else { 'create' }
 
         try {
             $description = ('{0} {1}' -f $row.Description, $marker.Marker).Trim()
@@ -125,9 +128,13 @@ function New-FreeIPAHostgroup {
                     Parents = @()
                 })
         } catch {
-            $message = "Failed to create host group '$name': $($_.Exception.Message)"
-            $result.Errors.Add($message)
-            Write-Error $message
+            $errorArgs = @{
+                Message = "Failed to $action host group '$name': $($_.Exception.Message)"
+                ErrorId = 'FreeIPAHostgroupNotCreated'
+                TargetObject = $name
+                InnerException = $_.Exception
+            }
+            Add-TestStepError -ErrorList $result.Errors -RecordList $passOn @errorArgs
         }
     }
 
@@ -153,31 +160,20 @@ function New-FreeIPAHostgroup {
 
     foreach ($parentName in ($childrenOf.Keys | Sort-Object)) {
         if (-not $PSCmdlet.ShouldProcess($parentName, "Nest $($childrenOf[$parentName].Count) member host group(s)")) { continue }
-        try {
-            $memberArgs = @{
-                Method = 'hostgroup_add_member'
-                Name = $parentName
-                Members = @{ hostgroup = $childrenOf[$parentName] }
-                Connection = $connection
-            }
-            $added = Add-FreeIPAMember @memberArgs
-        } catch {
-            $message = "Failed to nest under '$parentName': $($_.Exception.Message)"
-            $result.Errors.Add($message)
-            Write-Error $message
-            continue
+        $memberArgs = @{
+            Method = 'hostgroup_add_member'
+            Name = $parentName
+            Members = @{ hostgroup = $childrenOf[$parentName] }
+            Action = "nest under '$parentName'"
+            ErrorId = 'FreeIPAHostgroupNotNested'
+            Connection = $connection
         }
+        $added = Add-FreeIPAMember -ErrorList $result.Errors -RecordList $passOn @memberArgs
         $result.NestingsApplied += $added.Completed
         foreach ($child in $childrenOf[$parentName]) {
             if (-not $added.Refused.Contains($child)) { $nestedIn[$child].Add($keyOfParent[$parentName]) }
         }
-        foreach ($problem in $added.Errors) {
-            $message = "Could not nest under '$parentName': $problem"
-            $result.Errors.Add($message)
-            Write-Error $message
-        }
     }
-
 
     # Member managers: the users and groups who may change the membership without being
     # administrators. Applied after every host group exists, so a manager group can be seeded.
@@ -190,26 +186,16 @@ function New-FreeIPAHostgroup {
         if (($managers.user.Count + $managers.group.Count) -eq 0) { continue }
         $name = $created[$row.Name]
         if (-not $PSCmdlet.ShouldProcess($name, "Add $($managers.user.Count + $managers.group.Count) member manager(s)")) { continue }
-        try {
-            $managerArgs = @{
-                Method = 'hostgroup_add_member_manager'
-                Name = $name
-                Members = $managers
-                Connection = $connection
-            }
-            $added = Add-FreeIPAMember @managerArgs
-        } catch {
-            $message = "Failed to add member managers to host group '$name': $($_.Exception.Message)"
-            $result.Errors.Add($message)
-            Write-Error $message
-            continue
+        $memberArgs = @{
+            Method = 'hostgroup_add_member_manager'
+            Name = $name
+            Members = $managers
+            Action = "add member managers to host group '$name'"
+            ErrorId = 'FreeIPAHostgroupManagerNotAdded'
+            Connection = $connection
         }
+        $added = Add-FreeIPAMember -ErrorList $result.Errors -RecordList $passOn @memberArgs
         $result.ManagersApplied += $added.Completed
-        foreach ($problem in $added.Errors) {
-            $message = "Could not add a member manager to host group '$name': $problem"
-            $result.Errors.Add($message)
-            Write-Error $message
-        }
     }
 
     foreach ($entry in $hostgroups) { $entry.Parents = $nestedIn[$entry.Name].ToArray() }
@@ -218,5 +204,6 @@ function New-FreeIPAHostgroup {
     Write-Verbose ("Host groups: $($result.CreatedHostgroups) created, $($result.UpdatedHostgroups) updated, " +
         "$($result.NestingsApplied) nestings, $($result.Errors.Count) problems")
 
-    if ($PassThru) { return Complete-TestResult -Result $result }
+    if ($PassThru) { Complete-TestResult -Result $result }
+    foreach ($errorRecord in $passOn) { $PSCmdlet.WriteError($errorRecord) }
 }

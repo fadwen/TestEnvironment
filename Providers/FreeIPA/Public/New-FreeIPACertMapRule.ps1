@@ -34,6 +34,8 @@ function New-FreeIPACertMapRule {
         Rules = @()
         Errors = [System.Collections.Generic.List[string]]::new()
     }
+    # Written once the result is out: under -ErrorAction Stop an error ends the function where it is written.
+    $passOn = [System.Collections.Generic.List[System.Management.Automation.ErrorRecord]]::new()
 
     $listArgs = @{ Connection = $connection; ErrorAction = 'Stop' }
     try {
@@ -57,6 +59,7 @@ function New-FreeIPACertMapRule {
     foreach ($row in $rows) {
         $name = Resolve-FreeIPASeedName -Key $row.Name -Marker $marker -Connection $connection
         if (-not $PSCmdlet.ShouldProcess($name, 'Create FreeIPA certificate mapping rule')) { continue }
+        $action = if ($existing.ContainsKey($name)) { 'update' } else { 'create' }
         try {
             $options = @{
                 description = ('{0} {1}' -f $row.Description, $marker.Marker).Trim()
@@ -73,22 +76,40 @@ function New-FreeIPACertMapRule {
                 $result.CreatedRules++
                 Write-Verbose "Created certificate mapping rule $name"
             }
-
-            if ($row.Enabled -eq 'FALSE') {
-                $null = Invoke-FreeIPARequest -Method 'certmaprule_disable' -Arguments $name -Connection $connection -IgnoreError 'AlreadyInactive'
-            } elseif ($existing.ContainsKey($name)) {
-                $null = Invoke-FreeIPARequest -Method 'certmaprule_enable' -Arguments $name -Connection $connection -IgnoreError 'AlreadyActive'
-            }
-
-            $rules.Add([PSCustomObject]@{ Key = $row.Name; Name = $name; Enabled = ($row.Enabled -ne 'FALSE'); Priority = $row.Priority })
         } catch {
-            $message = "Failed to create certificate mapping rule '$name': $($_.Exception.Message)"
-            $result.Errors.Add($message)
-            Write-Error $message
+            $errorArgs = @{
+                Message = ("Failed to $action certificate mapping rule '$name': " +
+                    $_.Exception.Message)
+                ErrorId = 'FreeIPACertMapRuleNotCreated'
+                TargetObject = $name
+                InnerException = $_.Exception
+            }
+            Add-TestStepError -ErrorList $result.Errors -RecordList $passOn @errorArgs
+            continue
         }
+
+        $stateArgs = @{
+            Noun = 'certmaprule'
+            Name = $name
+            Disable = $row.Enabled -eq 'FALSE'
+            IsNew = $action -eq 'create'
+            What = "Certificate mapping rule '$name'"
+            ErrorId = 'FreeIPACertMapRuleStateNotSet'
+            Connection = $connection
+            # Asked for with the rule.
+            Confirm = $false
+        }
+        $isEnabled = Set-FreeIPARuleState -ErrorList $result.Errors -RecordList $passOn @stateArgs
+        $rules.Add([PSCustomObject]@{
+                Key = $row.Name
+                Name = $name
+                Enabled = $isEnabled
+                Priority = $row.Priority
+            })
     }
 
     $result.Rules = $rules.ToArray()
     Write-Verbose "Certificate mapping rules: $($result.CreatedRules) created, $($result.UpdatedRules) updated, $($result.Errors.Count) problems"
-    if ($PassThru) { return Complete-TestResult -Result $result }
+    if ($PassThru) { Complete-TestResult -Result $result }
+    foreach ($errorRecord in $passOn) { $PSCmdlet.WriteError($errorRecord) }
 }

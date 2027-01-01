@@ -3971,12 +3971,15 @@ Contoso.Files\Get-Content -Path $eleven
     It 'writes the errors of a step of <Provider> in the last statement of the function' -ForEach @(
         @{ Provider = 'Entra'; Step = 14; Verb = 'New|Set|Update' }
         @{ Provider = 'Authentik'; Step = 13; Verb = 'New' }
+        @{ Provider = 'FreeIPA'; Step = 20; Verb = 'New' }
     ) {
         # Under -ErrorAction Stop an error ends the function where it is written, so one written in the loop
         # cost every object after the failed one. Write-Error is accepted only as a terminating error. One of
         # those in a loop costs the later objects as well, and the errors that were kept with them.
         # What the function catches itself does not end it. The service app and the environment command are no
-        # steps. A list that Add-TestStepError fills has to be the one that the last statement writes.
+        # steps. A list that Add-TestStepError fills, or one of the two FreeIPA functions that call it for a
+        # step, has to be the one that the last statement writes.
+        $keeps = 'Add-TestStepError', 'Add-FreeIPAMember', 'Set-FreeIPARuleState'
         $language = 'System.Management.Automation.Language'
         $steps = @($script:ModuleSource | Where-Object {
                 $_.Path -match "^Providers.$Provider.Public.($Verb)-$Provider" -and
@@ -4007,7 +4010,7 @@ Contoso.Files\Get-Content -Path $eleven
                 $list = if ($written -is "$language.ForEachStatementAst") { $written.Condition.Extent.Text }
                 $source.Ast.FindAll({ param($node) $node -is "$language.CommandAst" }, $true) |
                     Where-Object {
-                        $_.GetCommandName() -eq 'Add-TestStepError' -and
+                        $_.GetCommandName() -in $keeps -and
                         (-not $list -or -not $_.Extent.Text.Contains("-RecordList $list "))
                     } | ForEach-Object { '{0}:{1} is not written' -f $source.Path, $_.Extent.StartLineNumber }
                 $loops = @($function.FindAll({ param($node) $node -is "$language.LoopStatementAst" }, $true))
@@ -4210,7 +4213,6 @@ Contoso.Files\Get-Content -Path $eleven
     }
 
     It 'sends every request of a seed step and the teardown of <Provider> in a try with a catch' -ForEach @(
-        # Add-FreeIPAMember, which has no try of its own, is a request to the steps that call it.
         @{ Provider = 'Authentik'; Step = 13 }
         @{ Provider = 'Entra'; Step = 10 }
         @{ Provider = 'FreeIPA'; Step = 15 }
@@ -4223,17 +4225,14 @@ Contoso.Files\Get-Content -Path $eleven
         # for nothing there.
         $request = "Invoke-${Provider}Request"
         $steps = @($script:ModuleSource | Where-Object {
-                $_.Path -match "^Providers.$Provider.(Public.(New|Set|Update|Remove)|Private.Add)-" -and
-                $_.Path -notmatch 'Add-FreeIPAMember' })
+                $_.Path -match "^Providers.$Provider.(Public.(New|Set|Update|Remove)|Private.(Add|Set))-" })
         @($steps | Where-Object { $_.Ast.Extent.Text.Contains($request) }).Count |
             Should-BeGreaterThanOrEqual $Step
 
         $offending = @(
             foreach ($source in $steps) {
-                foreach ($name in $request, 'Add-FreeIPAMember') {
-                    foreach ($line in Get-TestUnguardedCall -Ast $source.Ast -Name $name -AnyPreference) {
-                        '{0}:{1}' -f $source.Path, $line
-                    }
+                foreach ($line in Get-TestUnguardedCall -Ast $source.Ast -Name $request -AnyPreference) {
+                    '{0}:{1}' -f $source.Path, $line
                 }
             }
         )

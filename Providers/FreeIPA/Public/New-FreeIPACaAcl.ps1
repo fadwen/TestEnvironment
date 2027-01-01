@@ -35,6 +35,8 @@ function New-FreeIPACaAcl {
         Acls = @()
         Errors = [System.Collections.Generic.List[string]]::new()
     }
+    # Written once the result is out: under -ErrorAction Stop an error ends the function where it is written.
+    $passOn = [System.Collections.Generic.List[System.Management.Automation.ErrorRecord]]::new()
 
     $split = { param($value) @([string]$value -split ';' | Where-Object { $_ }) }
     $named = { param($key) Resolve-FreeIPASeedName -Key $key -Marker $marker -Connection $connection }
@@ -69,6 +71,7 @@ function New-FreeIPACaAcl {
     foreach ($row in $rows) {
         $name = & $named $row.Name
         if (-not $PSCmdlet.ShouldProcess($name, 'Create FreeIPA CA ACL')) { continue }
+        $action = if ($existing.ContainsKey($name)) { 'update' } else { 'create' }
         try {
             $options = @{ description = ('{0} {1}' -f $row.Description, $marker.Marker).Trim() }
             foreach ($category in @(
@@ -78,6 +81,33 @@ function New-FreeIPACaAcl {
                 if ($row.($category.Column) -eq 'all') { $options[$category.Option] = 'all' }
             }
 
+            # Before the first write, because a name in the data that is no builtin one ends the row.
+            $members = @(
+                @{
+                    Method = 'caacl_add_user'
+                    Members = @{
+                        user = @(& $split $row.Users)
+                        group = @(& $split $row.Groups | ForEach-Object { & $named $_ })
+                    }
+                }
+                @{
+                    Method = 'caacl_add_host'
+                    Members = @{
+                        host = @(& $split $row.Hosts | ForEach-Object { & $hostNamed $_ })
+                        hostgroup = @(& $split $row.Hostgroups | ForEach-Object { & $named $_ })
+                    }
+                }
+                @{
+                    Method = 'caacl_add_service'
+                    Members = @{ service = @(& $split $row.Services | ForEach-Object { & $serviceNamed $_ }) }
+                }
+                @{
+                    Method = 'caacl_add_profile'
+                    Members = @{ certprofile = @(& $builtin $row.Profiles 'certificate profile') }
+                }
+                @{ Method = 'caacl_add_ca'; Members = @{ ca = @(& $builtin $row.Cas 'certificate authority') } }
+            )
+
             if ($existing.ContainsKey($name)) {
                 $null = Invoke-FreeIPARequest -Method 'caacl_mod' -Arguments $name -Options $options -Connection $connection -IgnoreError 'EmptyModlist'
                 $result.UpdatedAcls++
@@ -86,40 +116,49 @@ function New-FreeIPACaAcl {
                 $result.CreatedAcls++
                 Write-Verbose "Created CA ACL $name"
             }
-
-            $members = @(
-                @{ Method = 'caacl_add_user'; Members = @{ user = @(& $split $row.Users); group = @(& $split $row.Groups | ForEach-Object { & $named $_ }) } }
-                @{ Method = 'caacl_add_host'; Members = @{ host = @(& $split $row.Hosts | ForEach-Object { & $hostNamed $_ }); hostgroup = @(& $split $row.Hostgroups | ForEach-Object { & $named $_ }) } }
-                @{ Method = 'caacl_add_service'; Members = @{ service = @(& $split $row.Services | ForEach-Object { & $serviceNamed $_ }) } }
-                @{ Method = 'caacl_add_profile'; Members = @{ certprofile = @(& $builtin $row.Profiles 'certificate profile') } }
-                @{ Method = 'caacl_add_ca'; Members = @{ ca = @(& $builtin $row.Cas 'certificate authority') } }
-            )
-            foreach ($membership in $members) {
-                $any = @($membership.Members.Values | ForEach-Object { $_ }).Count -gt 0
-                if (-not $any) { continue }
-                $added = Add-FreeIPAMember -Method $membership.Method -Name $name -Members $membership.Members -Connection $connection
-                $result.MembershipsApplied += $added.Completed
-                foreach ($problem in $added.Errors) {
-                    $result.Errors.Add("CA ACL '$name': $problem")
-                    Write-Error "CA ACL '$name': $problem"
-                }
-            }
-
-            if ($row.Enabled -eq 'FALSE') {
-                $null = Invoke-FreeIPARequest -Method 'caacl_disable' -Arguments $name -Connection $connection -IgnoreError 'AlreadyInactive'
-            } elseif ($existing.ContainsKey($name)) {
-                $null = Invoke-FreeIPARequest -Method 'caacl_enable' -Arguments $name -Connection $connection -IgnoreError 'AlreadyActive'
-            }
-
-            $acls.Add([PSCustomObject]@{ Key = $row.Name; Name = $name; Enabled = ($row.Enabled -ne 'FALSE') })
         } catch {
-            $message = "Failed to create CA ACL '$name': $($_.Exception.Message)"
-            $result.Errors.Add($message)
-            Write-Error $message
+            $errorArgs = @{
+                Message = "Failed to $action CA ACL '$name': $($_.Exception.Message)"
+                ErrorId = 'FreeIPACaAclNotCreated'
+                TargetObject = $name
+                InnerException = $_.Exception
+            }
+            Add-TestStepError -ErrorList $result.Errors -RecordList $passOn @errorArgs
+            continue
         }
+
+        foreach ($membership in $members) {
+            $any = @($membership.Members.Values | ForEach-Object { $_ }).Count -gt 0
+            if (-not $any) { continue }
+            $memberArgs = @{
+                Method = $membership.Method
+                Name = $name
+                Members = $membership.Members
+                Action = "add members to CA ACL '$name'"
+                ErrorId = 'FreeIPACaAclMemberNotAdded'
+                Connection = $connection
+            }
+            $added = Add-FreeIPAMember -ErrorList $result.Errors -RecordList $passOn @memberArgs
+            $result.MembershipsApplied += $added.Completed
+        }
+
+        $stateArgs = @{
+            Noun = 'caacl'
+            Name = $name
+            Disable = $row.Enabled -eq 'FALSE'
+            IsNew = $action -eq 'create'
+            What = "CA ACL '$name'"
+            ErrorId = 'FreeIPACaAclStateNotSet'
+            Connection = $connection
+            # Asked for with the rule.
+            Confirm = $false
+        }
+        $isEnabled = Set-FreeIPARuleState -ErrorList $result.Errors -RecordList $passOn @stateArgs
+        $acls.Add([PSCustomObject]@{ Key = $row.Name; Name = $name; Enabled = $isEnabled })
     }
 
     $result.Acls = $acls.ToArray()
     Write-Verbose "CA ACLs: $($result.CreatedAcls) created, $($result.UpdatedAcls) updated, $($result.MembershipsApplied) memberships, $($result.Errors.Count) problems"
-    if ($PassThru) { return Complete-TestResult -Result $result }
+    if ($PassThru) { Complete-TestResult -Result $result }
+    foreach ($errorRecord in $passOn) { $PSCmdlet.WriteError($errorRecord) }
 }

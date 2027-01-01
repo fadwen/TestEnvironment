@@ -174,6 +174,14 @@ This command does not accept pipeline input.
 
 Only when -PassThru is supplied: TotalViews, CreatedViews, UpdatedViews, OverridesCreated, OverridesUpdated, HostsApplied, one entry per view under Views with its CSV key, name and override count, and Errors. Nothing is written to the pipeline otherwise.
 
+Overrides is the number of overrides that the view has, and does not count one that the realm refused.
+
+Each request that the realm refused is an entry in Errors and, after the result, an error with one of these ids:
+
+- FreeIPAIdViewNotCreated: the view could not be created or updated. It is not in the result.
+- FreeIPAIdOverrideNotCreated: the view stands and is in the result, without one of its overrides.
+- FreeIPAIdViewNotApplied: the view stands and is in the result, and is not applied to some of its hosts.
+
 ## NOTES
 
 Author: Jeffrey Stuhr

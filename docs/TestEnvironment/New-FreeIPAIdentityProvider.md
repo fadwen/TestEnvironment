@@ -178,6 +178,10 @@ This command does not accept pipeline input.
 
 Only when -PassThru is supplied: TotalProviders, CreatedProxies, UpdatedProxies, CreatedIdps, UpdatedIdps, one entry per row under Providers with its CSV key, name and kind, and Errors. No secret is in it. Nothing is written to the pipeline otherwise.
 
+Each request that the realm refused is an entry in Errors and, after the result, an error with one of these ids:
+
+- FreeIPAIdentityProviderNotCreated: the RADIUS proxy or the identity provider could not be created or updated. It is not in the result.
+
 ## NOTES
 
 Author: Jeffrey Stuhr

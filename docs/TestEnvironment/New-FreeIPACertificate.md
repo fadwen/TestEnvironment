@@ -183,6 +183,11 @@ This command does not accept pipeline input.
 
 Only when -PassThru is supplied: TotalCertificates, Issued, Revoked, Existing, one entry per row under Certificates with its key, principal, serial number, subject, state and expiry, and Errors. No private key is in it; none is kept. Nothing is written to the pipeline otherwise.
 
+Each request that the realm refused is an entry in Errors and, after the result, an error with one of these ids:
+
+- FreeIPACertificateNotIssued: the CA issued no certificate for the row. It is not in the result.
+- FreeIPACertificateNotRevoked: the certificate was issued and is in the result with the state Valid, because it could not be revoked. The message has its serial number. A later run issues another and does not revoke this one.
+
 ## NOTES
 
 Author: Jeffrey Stuhr

@@ -39,6 +39,8 @@ function New-FreeIPAAutomemberRule {
         Rules = @()
         Errors = [System.Collections.Generic.List[string]]::new()
     }
+    # Written once the result is out: under -ErrorAction Stop an error ends the function where it is written.
+    $passOn = [System.Collections.Generic.List[System.Management.Automation.ErrorRecord]]::new()
 
     $split = { param($value) @([string]$value -split ';' | Where-Object { $_ }) }
     $first = { param($value) if ($value -is [array]) { if ($value.Count -gt 0) { [string]$value[0] } else { '' } } else { [string]$value } }
@@ -58,6 +60,7 @@ function New-FreeIPAAutomemberRule {
         $name = Resolve-FreeIPASeedName -Key $row.Target -Marker $marker -Connection $connection
         $type = $row.Kind
         if (-not $PSCmdlet.ShouldProcess("$name ($type)", 'Create FreeIPA automember rule')) { continue }
+        $action = if ($existing.ContainsKey("$type/$name")) { 'update' } else { 'create' }
         try {
             $options = @{ type = $type; description = ('{0} {1}' -f $row.Description, $marker.Marker).Trim() }
             if ($existing.ContainsKey("$type/$name")) {
@@ -68,34 +71,71 @@ function New-FreeIPAAutomemberRule {
                 $result.CreatedRules++
                 Write-Verbose "Created automember rule $name"
             }
-
-            # One condition per call. A leading '!' is an exclusive regex; anything else is
-            # inclusive. A condition that already exists is the normal answer on a re-run.
-            foreach ($condition in (& $split $row.Conditions)) {
-                $exclusive = $condition.StartsWith('!')
-                $attribute, $pattern = $condition.TrimStart('!') -split '=', 2
-                $conditionOptions = @{ type = $type; key = $attribute }
-                if ($exclusive) {
-                    $conditionOptions['automemberexclusiveregex'] = [object[]]@($pattern)
-                } else {
-                    $conditionOptions['automemberinclusiveregex'] = [object[]]@($pattern)
-                }
-                $outcome = Invoke-FreeIPARequest -Method 'automember_add_condition' -Arguments $name -Options $conditionOptions -Connection $connection
-                if ($outcome -and $outcome.PSObject.Properties['completed']) { $result.ConditionsApplied += [int]$outcome.completed }
-                foreach ($failure in @(Get-FreeIPAMemberFailure -Outcome $outcome)) {
-                    if ($failure -like '*already exists*') { continue }
-                    $message = "Could not add a condition to '$name': $failure"
-                    $result.Errors.Add($message)
-                    Write-Error $message
-                }
-            }
-
-            $rules.Add([PSCustomObject]@{ Key = $row.Target; Name = $name; Type = $type; Conditions = @(& $split $row.Conditions) })
         } catch {
-            $message = "Failed to create automember rule '$name': $($_.Exception.Message)"
-            $result.Errors.Add($message)
-            Write-Error $message
+            $errorArgs = @{
+                Message = "Failed to $action automember rule '$name': $($_.Exception.Message)"
+                ErrorId = 'FreeIPAAutomemberRuleNotCreated'
+                TargetObject = $name
+                InnerException = $_.Exception
+            }
+            Add-TestStepError -ErrorList $result.Errors -RecordList $passOn @errorArgs
+            continue
         }
+
+        # One condition per call. A leading '!' is an exclusive regex; anything else is
+        # inclusive. A condition that already exists is the normal answer on a re-run.
+        $conditions = [System.Collections.Generic.List[string]]::new()
+        foreach ($condition in (& $split $row.Conditions)) {
+            $exclusive = $condition.StartsWith('!')
+            $attribute, $pattern = $condition.TrimStart('!') -split '=', 2
+            $conditionOptions = @{ type = $type; key = $attribute }
+            if ($exclusive) {
+                $conditionOptions['automemberexclusiveregex'] = [object[]]@($pattern)
+            } else {
+                $conditionOptions['automemberinclusiveregex'] = [object[]]@($pattern)
+            }
+            try {
+                $requestArgs = @{
+                    Method = 'automember_add_condition'
+                    Arguments = $name
+                    Options = $conditionOptions
+                    Connection = $connection
+                }
+                $outcome = Invoke-FreeIPARequest @requestArgs
+            } catch {
+                $errorArgs = @{
+                    Message = ("Automember rule '$name' exists, but condition '$condition' could not be added: " +
+                        $_.Exception.Message)
+                    ErrorId = 'FreeIPAAutomemberConditionNotAdded'
+                    TargetObject = $name
+                    InnerException = $_.Exception
+                }
+                Add-TestStepError -ErrorList $result.Errors -RecordList $passOn @errorArgs
+                continue
+            }
+            if ($outcome -and $outcome.PSObject.Properties['completed']) {
+                $result.ConditionsApplied += [int]$outcome.completed
+            }
+            $refusals = @(Get-FreeIPAMemberFailure -Outcome $outcome |
+                    Where-Object { $_ -notlike '*already exists*' })
+            foreach ($refusal in $refusals) {
+                $errorArgs = @{
+                    Message = ("Automember rule '$name' exists, but condition '$condition' could not be added: " +
+                        $refusal)
+                    ErrorId = 'FreeIPAAutomemberConditionNotAdded'
+                    TargetObject = $name
+                }
+                Add-TestStepError -ErrorList $result.Errors -RecordList $passOn @errorArgs
+            }
+            if ($refusals.Count -eq 0) { $conditions.Add($condition) }
+        }
+
+        $rules.Add([PSCustomObject]@{
+                Key = $row.Target
+                Name = $name
+                Type = $type
+                Conditions = $conditions.ToArray()
+            })
     }
 
     # The rebuild, scoped to the module's own entries by name and in batches. A rebuild
@@ -113,10 +153,14 @@ function New-FreeIPAAutomemberRule {
                 @{ Type = $kind.Type; Option = $kind.Option; Names = $names }
             } catch {
                 # The rules are written by now, so the step still gives their result.
-                $message = ("Could not list the seeded $($kind.Option), so none was rebuilt: " +
-                    $_.Exception.Message)
-                $result.Errors.Add($message)
-                Write-Error $message
+                $errorArgs = @{
+                    Message = ("Could not list the seeded $($kind.Option), so none was rebuilt: " +
+                        $_.Exception.Message)
+                    ErrorId = 'FreeIPAAutomemberNotRebuilt'
+                    TargetObject = $kind.Option
+                    InnerException = $_.Exception
+                }
+                Add-TestStepError -ErrorList $result.Errors -RecordList $passOn @errorArgs
             }
         }
         foreach ($rebuild in $rebuilds) {
@@ -131,9 +175,13 @@ function New-FreeIPAAutomemberRule {
                     $null = Invoke-FreeIPARequest -Method 'automember_rebuild' -Options $rebuildOptions -Connection $connection
                     $result.EntriesRebuilt += $chunk.Count
                 } catch {
-                    $message = "Failed to rebuild $($chunk.Count) $($rebuild.Option): $($_.Exception.Message)"
-                    $result.Errors.Add($message)
-                    Write-Error $message
+                    $errorArgs = @{
+                        Message = "Failed to rebuild $($chunk.Count) $($rebuild.Option): $($_.Exception.Message)"
+                        ErrorId = 'FreeIPAAutomemberNotRebuilt'
+                        TargetObject = $rebuild.Option
+                        InnerException = $_.Exception
+                    }
+                    Add-TestStepError -ErrorList $result.Errors -RecordList $passOn @errorArgs
                 }
             }
         }
@@ -141,5 +189,6 @@ function New-FreeIPAAutomemberRule {
 
     $result.Rules = $rules.ToArray()
     Write-Verbose "Automember: $($result.CreatedRules) rules created, $($result.UpdatedRules) updated, $($result.ConditionsApplied) conditions, $($result.EntriesRebuilt) entries rebuilt, $($result.Errors.Count) problems"
-    if ($PassThru) { return Complete-TestResult -Result $result }
+    if ($PassThru) { Complete-TestResult -Result $result }
+    foreach ($errorRecord in $passOn) { $PSCmdlet.WriteError($errorRecord) }
 }

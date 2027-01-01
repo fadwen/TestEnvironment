@@ -200,6 +200,14 @@ This command does not accept pipeline input.
 
 Only when -PassThru is supplied: TotalRules, CreatedRules, UpdatedRules, ConditionsApplied, EntriesRebuilt, one entry per rule under Rules with its CSV key, name, kind and conditions, and Errors. Nothing is written to the pipeline otherwise.
 
+Conditions holds the conditions that the rule has, and not one that the realm refused.
+
+Each request that the realm refused is an entry in Errors and, after the result, an error with one of these ids:
+
+- FreeIPAAutomemberRuleNotCreated: the rule could not be created or updated. It is not in the result.
+- FreeIPAAutomemberConditionNotAdded: the rule stands and is in the result, without one of its conditions.
+- FreeIPAAutomemberNotRebuilt: the rules stand, and the seeded users or hosts could not be listed or could not be put into their groups by them.
+
 ## NOTES
 
 Author: Jeffrey Stuhr

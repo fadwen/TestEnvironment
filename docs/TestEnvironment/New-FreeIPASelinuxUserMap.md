@@ -175,6 +175,14 @@ This command does not accept pipeline input.
 
 Only when -PassThru is supplied: TotalMaps, CreatedMaps, UpdatedMaps, MembershipsApplied, one entry per map under Maps with its CSV key, name, SELinux user and whether it is enabled, and Errors. Nothing is written to the pipeline otherwise.
 
+Enabled is empty for a map that the realm refused to enable or to disable: a map that was to be disabled can be in force.
+
+Each request that the realm refused is an entry in Errors and, after the result, an error with one of these ids:
+
+- FreeIPASelinuxUserMapNotCreated: the map could not be created or updated. It is not in the result.
+- FreeIPASelinuxMemberNotAdded: the map stands and is in the result, without some of its members.
+- FreeIPASelinuxUserMapStateNotSet: the map stands and is in the result, and could not be enabled or disabled.
+
 ## NOTES
 
 Author: Jeffrey Stuhr

@@ -35,6 +35,8 @@ function New-FreeIPANetgroup {
         Netgroups = @()
         Errors = [System.Collections.Generic.List[string]]::new()
     }
+    # Written once the result is out: under -ErrorAction Stop an error ends the function where it is written.
+    $passOn = [System.Collections.Generic.List[System.Management.Automation.ErrorRecord]]::new()
 
     $listArgs = @{ Connection = $connection; ErrorAction = 'Stop' }
     try {
@@ -55,6 +57,7 @@ function New-FreeIPANetgroup {
     foreach ($row in $rows) {
         $name = Resolve-FreeIPASeedName -Key $row.Name -Marker $marker -Connection $connection
         if (-not $PSCmdlet.ShouldProcess($name, 'Create FreeIPA netgroup')) { continue }
+        $action = if ($existing.ContainsKey($name)) { 'update' } else { 'create' }
 
         try {
             $options = @{ description = ('{0} {1}' -f $row.Description, $marker.Marker).Trim() }
@@ -72,9 +75,13 @@ function New-FreeIPANetgroup {
             $created[$row.Name] = $name
             $netgroups.Add([PSCustomObject]@{ Key = $row.Name; Name = $name })
         } catch {
-            $message = "Failed to create netgroup '$name': $($_.Exception.Message)"
-            $result.Errors.Add($message)
-            Write-Error $message
+            $errorArgs = @{
+                Message = "Failed to $action netgroup '$name': $($_.Exception.Message)"
+                ErrorId = 'FreeIPANetgroupNotCreated'
+                TargetObject = $name
+                InnerException = $_.Exception
+            }
+            Add-TestStepError -ErrorList $result.Errors -RecordList $passOn @errorArgs
         }
     }
 
@@ -92,18 +99,20 @@ function New-FreeIPANetgroup {
         $total = @($members.Values | ForEach-Object { @($_).Count } | Measure-Object -Sum).Sum
         if ($total -eq 0) { continue }
         if (-not $PSCmdlet.ShouldProcess($name, "Add $total member(s)")) { continue }
-        try {
-            $outcome = Add-FreeIPAMember -Method 'netgroup_add_member' -Name $name -Members $members -Connection $connection
-            $result.MembershipsApplied += $outcome.Completed
-            foreach ($problem in $outcome.Errors) { $result.Errors.Add($problem); Write-Error $problem }
-        } catch {
-            $message = "Failed to add members to netgroup '$name': $($_.Exception.Message)"
-            $result.Errors.Add($message)
-            Write-Error $message
+        $memberArgs = @{
+            Method = 'netgroup_add_member'
+            Name = $name
+            Members = $members
+            Action = "add members to netgroup '$name'"
+            ErrorId = 'FreeIPANetgroupMemberNotAdded'
+            Connection = $connection
         }
+        $added = Add-FreeIPAMember -ErrorList $result.Errors -RecordList $passOn @memberArgs
+        $result.MembershipsApplied += $added.Completed
     }
 
     $result.Netgroups = $netgroups.ToArray()
     Write-Verbose "Netgroups: $($result.CreatedNetgroups) created, $($result.UpdatedNetgroups) updated, $($result.MembershipsApplied) memberships, $($result.Errors.Count) problems"
-    if ($PassThru) { return Complete-TestResult -Result $result }
+    if ($PassThru) { Complete-TestResult -Result $result }
+    foreach ($errorRecord in $passOn) { $PSCmdlet.WriteError($errorRecord) }
 }

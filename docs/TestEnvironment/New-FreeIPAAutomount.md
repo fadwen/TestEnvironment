@@ -154,6 +154,12 @@ This command does not accept pipeline input.
 
 Only when -PassThru is supplied: LocationsCreated, MapsCreated, MapsUpdated, KeysCreated, KeysUpdated, one entry per key under Keys with its location, map, key and mount information as written, and Errors. Nothing is written to the pipeline otherwise.
 
+Each request that the realm refused is an entry in Errors and, after the result, an error with one of these ids:
+
+- FreeIPAAutomountLocationNotCreated: the location could not be created.
+- FreeIPAAutomountMapNotCreated: the map could not be created or updated.
+- FreeIPAAutomountKeyNotCreated: the key could not be created or updated. It is not in the result.
+
 ## NOTES
 
 Author: Jeffrey Stuhr
