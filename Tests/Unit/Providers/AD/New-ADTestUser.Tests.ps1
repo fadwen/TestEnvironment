@@ -404,7 +404,8 @@ Describe 'New-ADTestUser' -Tag 'Unit', 'Public' {
 
                 # One job at a time, so that the first is received while the second waits for its place.
                 $runArgs = @{
-                    PassThru = $true; ExportPasswordFile = $true; Confirm = $false; BatchSize = 1; ThrottleLimit = 1
+                    PassThru = $true; ExportPasswordFile = $true; Confirm = $false
+                    BatchSize = 1; ThrottleLimit = 1
                 }
                 $r = New-ADTestUser @runArgs -WarningAction SilentlyContinue
 

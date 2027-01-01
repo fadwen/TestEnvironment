@@ -154,8 +154,8 @@ function New-FreeIPACertificate {
             } catch {
                 $errorArgs = @{
                     Message = ("Certificate '$($row.Key)' was issued to $($target.Principal) with serial number " +
-                        "$serial, but could not be revoked: $(Get-TestErrorMessage -ErrorRecord $_). It is valid, " +
-                        'and a later run issues another and does not revoke this one.')
+                        "$serial, but could not be revoked: $(Get-TestErrorMessage -ErrorRecord $_). " +
+                        'It is valid, and a later run issues another and does not revoke this one.')
                     ErrorId = 'FreeIPACertificateNotRevoked'
                     TargetObject = $row.Key
                     InnerException = $_.Exception

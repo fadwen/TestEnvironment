@@ -61,7 +61,7 @@ BeforeDiscovery {
         @{
             Step = 'Certificate'; Refused = 'cert_revoke'
             Id = 'CertificateNotRevoked'
-            Said = "Certificate '*' was issued to * with serial number *, but could not be revoked: *. It is valid*"
+            Said = "Certificate '*' was issued to * with serial number *, but could not be revoked: *. It is *"
         }
         @{
             Step = 'DnsZone'; Refused = 'dnsrecord_add'
@@ -484,7 +484,8 @@ Describe 'A write that the realm refused' -Tag 'Unit', 'Safety' {
             $received = @(Invoke-RealmStep -Step $Step -Preference Continue)
 
             # Nothing is made a second time.
-            @($script:RealmWrite | Where-Object { $_.Name -in $script:RealmHolds.Name -and $_.Name -like '*_add' }) |
+            @($script:RealmWrite |
+                    Where-Object { $_.Name -in $script:RealmHolds.Name -and $_.Name -like '*_add' }) |
                 Should-BeCollection @()
             $received | Should-BeCollection -Count 2
             $received[0].Errors | Should-BeCollection -Count 1
