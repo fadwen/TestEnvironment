@@ -160,6 +160,8 @@ function New-FreeIPAHost {
             }
             foreach ($plan in $addressed) {
                 $address = Get-FreeIPAHostAddressPlan -Fqdn $plan.Fqdn -IPAddress $plan.Row.IPAddress @recordArgs
+                # For a host that exists as well: the realm can have refused the one of a new host.
+                if ($address.Pointer) { $reversePointers.Add($address.Pointer) }
                 if ($plan.Method -eq 'host_mod') {
                     $plan.IPAddress = $address.Address
                     continue
@@ -176,7 +178,6 @@ function New-FreeIPAHost {
                 }
                 $plan.IPAddress = $plan.Row.IPAddress
                 foreach ($key in $address.Options.Keys) { $plan.Options[$key] = $address.Options[$key] }
-                if ($address.Pointer) { $reversePointers.Add($address.Pointer) }
             }
         }
     }
@@ -225,8 +226,9 @@ function New-FreeIPAHost {
         $placedIn[$fqdn] = [System.Collections.Generic.List[string]]::new()
     }
 
-    # The address record of a host outlived it and its reverse record did not. FreeIPA writes the two
-    # together or not at all, so the missing one is written by itself.
+    # A host has its address record and no reverse record: the address record outlived an earlier host,
+    # or the realm refused the reverse record in an earlier run. FreeIPA writes the two together or not
+    # at all, so the missing one is written by itself.
     $pointerCommands = @($reversePointers | Where-Object { -not $failed.ContainsKey($_.Fqdn) } | ForEach-Object {
             @{
                 Method = 'dnsrecord_add'

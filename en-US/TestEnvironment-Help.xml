@@ -11583,7 +11583,7 @@ IPAddress is the address that the host has in the seed's DNS zone: the one that 
 Each request that the realm refused is an entry in Errors and, after the result, an error with one of these ids:
 
 - FreeIPAHostNotCreated: the host could not be created or updated, or a DNS record gives its name another address. It is not in the result.
-- FreeIPAHostPointerNotCreated: the host stands and is in the result, without a reverse record.
+- FreeIPAHostPointerNotCreated: the host stands and is in the result, without a reverse record. A later run sends it again.
 - FreeIPAHostMemberNotAdded: the hosts stand and are in the result, and are not in one of their host groups.
 - FreeIPAHostManagerNotSet: the host stands and is in the result, without the host that manages it.</maml:para>
         </maml:description>

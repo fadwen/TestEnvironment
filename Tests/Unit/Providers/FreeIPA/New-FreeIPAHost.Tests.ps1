@@ -283,6 +283,37 @@ Describe 'New-FreeIPAHost' -Tag 'Unit', 'Public', 'Safety' {
             }
         }
 
+        It 'writes <Count> reverse record(s) for a host that exists with the address <Held>' -ForEach @(
+            @{ Held = '10.213.0.11'; Count = 1 }
+            # Changed by hand, so which of the two is wrong is not known.
+            @{ Held = '10.213.9.9'; Count = 0 }
+        ) {
+            InModuleScope TestEnvironment -Parameters @{ Held = $Held; Count = $Count } {
+                param($Held, $Count)
+                $script:Records = @([PSCustomObject]@{
+                        zonename = 'zz-test-lab.ipa.example.com.'; arecord = @($Held)
+                        idnsname = @([PSCustomObject]@{ __dns_name__ = 'zz-test-web01' })
+                    })
+                Mock Get-FreeIPASeededObject -ParameterFilter { $Type -eq 'Hosts' } {
+                    [PSCustomObject]@{
+                        fqdn = @('zz-test-web01.zz-test-lab.ipa.example.com')
+                        userclass = @('ZZ-TEST-seed', 'server')
+                    }
+                }
+
+                $r = New-FreeIPAHost -HostName web01 -PassThru -Confirm:$false
+
+                $r.UpdatedHosts | Should-Be 1
+                $r.Errors | Should-BeCollection -Count 0
+                $pointers = @($script:Calls | Where-Object { $_.Method -like 'dnsrecord*' })
+                $pointers | Should-BeCollection -Count $Count
+                foreach ($written in $pointers) {
+                    $written.Method | Should-Be 'dnsrecord_add'
+                    $written.Arguments | Should-BeCollection @('213.10.in-addr.arpa.', '11.0')
+                }
+            }
+        }
+
         It 'creates nothing under -WhatIf' {
             InModuleScope TestEnvironment {
                 $null = New-FreeIPAHost -Tier Core -WhatIf
