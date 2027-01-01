@@ -421,7 +421,8 @@ All notable changes to this module are recorded here. Format follows
   `New-OktaPolicy` still listed the groups or parents of the data. The same went for the assignments of
   `New-EntraApplication`, the owner of `New-EntraDevice` and the address of a FreeIPA host that got none. The
   users in the result of `New-OktaUser` no longer have `Groups`, because that command places nobody in a
-  group: `New-OktaGroup` returns the members of each group. (#550)
+  group: `New-OktaGroup` returns the members of each group. The other way round, `New-OktaApp` left a direct
+  user who was already assigned out of `DirectUsers`, and names them now. (#550)
 
 - **`Test-TestEnvironment` checks the constrained delegation of the AD service accounts.** A domain can refuse
   the delegation of an account that it accepts, and the account then passed verification without it. The new

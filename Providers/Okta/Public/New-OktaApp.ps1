@@ -199,6 +199,7 @@
 
                     $userId = $userIdByLogin[$login]
                     if ($alreadyAssigned -contains $userId) {
+                        $assignedUsers.Add($login)
                         Write-Verbose "$login is already assigned to $label"
                         continue
                     }
