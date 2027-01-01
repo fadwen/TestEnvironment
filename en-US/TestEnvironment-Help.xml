@@ -1848,6 +1848,10 @@ one machine.</maml:para>
       <maml:para>Creates computer objects in Active Directory based on data from ADDevices.csv. Devices are placed in
 appropriate type OUs (Workstations, Servers, etc.).
 
+A device whose type has no OU under the seed OU is not created. Errors names the device and the OU, and
+so does a warning. A later run creates the device once New-ADTestOUStructure has made the OU. A preview
+of a domain without a seed has no OU yet and lists every device.
+
 A device that lost the connection to the directory while it was created, or while its owner was set,
 is tried once more after the batches. What still failed is in Errors. A device whose owner is not in
 the seed, as after a seed with -Tier Core, is created without one and named in OwnersNotFound.
@@ -13982,9 +13986,8 @@ The assignments are the point, not the apps. They cover the shapes that break re
 
 - An app assigned to everyone, so a report returning nobody is obviously wrong.
 - An app reached through two overlapping groups, which a naive union double-counts.
-- A direct assignee who is NOT in the assigned group.
-Group-only reports miss them
-  entirely, and that is the most common access-review bug there is.
+- A direct assignee who is NOT in the assigned group. Group-only reports miss them entirely, and that is
+  the most common access-review bug there is.
 - A user assigned both directly and through a group, so the two scopes have to be
   told apart rather than merged.
 - An app assigned to nobody at all.
@@ -14748,7 +14751,7 @@ Active of a rule says whether it is active, and not whether the data wants it to
 
 Each request that Okta refused is an entry in Errors and, after the result, an error with one of these ids:
 
-- OktaGroupRuleNotCreated: the rule could not be created or updated, or one of its name was not created by the seed. It is not in the result. Okta updates only an inactive rule, so one that was deactivated first and then refused is left inactive, and the message says so.
+- OktaGroupRuleNotCreated: the rule could not be created or updated, or one of its name was not created by the seed. It is not in the result. Okta updates only an inactive rule, so one that was deactivated first and then refused is left inactive, and the message says so. When the deactivation was refused too, the message names both refusals.
 - OktaGroupRuleNotActivated: the rule stands and is in the result, and is not active.</maml:para>
         </maml:description>
       </command:returnValue>

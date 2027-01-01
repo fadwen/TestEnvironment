@@ -324,12 +324,7 @@
         }
 
         foreach ($app in $existing) {
-            try {
-                $null = Invoke-OktaRequest -Method POST -Path "/api/v1/apps/$($app.id)/lifecycle/deactivate"
-            } catch {
-                Write-Verbose "App $($app.id) was already inactive."
-            }
-            $null = Invoke-OktaRequest -Method DELETE -IgnoreStatus 404 -Path "/api/v1/apps/$($app.id)"
+            Remove-OktaObject -Path "/api/v1/apps/$($app.id)" -InputObject $app
             Write-Verbose "Deleted existing app $($app.id)"
         }
 
