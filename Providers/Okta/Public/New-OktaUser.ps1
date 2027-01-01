@@ -218,7 +218,6 @@
                     Login = $login
                     DisplayName = $row.DisplayName
                     Status = $user.status
-                    Groups = @($row.Groups -split ';' | Where-Object { $_ })
                 })
         } catch {
             $message = "Failed to create $login`: $($_.Exception.Message)"

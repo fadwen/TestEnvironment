@@ -117,6 +117,32 @@ Describe 'New-FreeIPAGroup' -Tag 'Unit', 'Public' {
                 $r.Errors[0] | Should-BeLikeString "Group 'zz-test-dept-sales' names parent 'all-staff'*"
                 $nests = @($script:Calls | Where-Object { $_.Method -eq 'group_add_member' })
                 $nests.Arguments | Should-BeCollection @('zz-test-dept-engineering')
+                $platform = @($r.Groups | Where-Object { $_.Key -eq 'team-platform' })
+                $platform.Parents | Should-BeCollection @('dept-engineering')
+                $sales = $r.Groups | Where-Object { $_.Key -eq 'dept-sales' }
+                @($sales.Parents) | Should-BeCollection -Count 0
+            }
+        }
+
+        It 'names no parent in the result that refused the group' {
+            InModuleScope TestEnvironment {
+                Mock Invoke-FreeIPARequest -ParameterFilter { $Method -eq 'group_add_member' } -MockWith {
+                    $pairs = @(, @('zz-test-dept-sales', 'refused'))
+                    [PSCustomObject]@{
+                        completed = 1
+                        failed = [PSCustomObject]@{ member = [PSCustomObject]@{ group = $pairs } }
+                    }
+                }
+
+                $runArgs = @{ GroupName = 'all-staff', 'dept-engineering', 'dept-sales' }
+                $output = @(New-FreeIPAGroup @runArgs -PassThru -Confirm:$false -ErrorAction Continue 2>&1)
+                $r = $output | Where-Object { $_ -isnot [System.Management.Automation.ErrorRecord] }
+
+                $r.Errors | Should-BeCollection -Count 1
+                $sales = $r.Groups | Where-Object { $_.Key -eq 'dept-sales' }
+                @($sales.Parents) | Should-BeCollection -Count 0
+                @($r.Groups | Where-Object { $_.Key -eq 'dept-engineering' }).Parents |
+                    Should-BeCollection @('all-staff')
             }
         }
 

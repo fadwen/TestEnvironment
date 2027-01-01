@@ -115,6 +115,7 @@ Describe 'New-EntraApplication' -Tag 'Unit', 'Public' {
                 $output | Should-BeCollection -Count 1
                 $output[0] | Should-HaveType 'EntraApplication'
                 $output[0].ServicePrincipalId | Should-Be 'sp-1'
+                $output[0].Assignments | Should-BeCollection @('dept-finance', 'praghunathan')
                 Should-Invoke -CommandName Invoke-EntraRequest -Times 2 -Exactly -ParameterFilter {
                     $Path -eq '/servicePrincipals/sp-1/appRoleAssignedTo'
                 }
@@ -129,6 +130,16 @@ Describe 'New-EntraApplication' -Tag 'Unit', 'Public' {
 
                 $output | Should-BeCollection -Count 1
                 $output[0] | Should-HaveType 'EntraApplication'
+                $output[0].Assignments | Should-BeCollection @('dept-finance', 'praghunathan')
+            }
+        }
+
+        It 'names no assignment in the result under -SkipAssignment' {
+            InModuleScope TestEnvironment {
+                $output = @(New-EntraApplication -SkipAssignment -PassThru -ErrorAction Stop)
+
+                $output | Should-BeCollection -Count 1
+                @($output[0].Assignments) | Should-BeCollection -Count 0
             }
         }
 
@@ -152,6 +163,7 @@ Describe 'New-EntraApplication' -Tag 'Unit', 'Public' {
                 $received[0] | Should-HaveType 'EntraApplication'
                 $received[1].FullyQualifiedErrorId | Should-BeLikeString 'EntraAssigneeNotFound,*'
                 "$($received[1])" | Should-BeLikeString "*assigns 'praghunathan', which matches no seeded user*"
+                $received[0].Assignments | Should-BeCollection @('dept-finance')
             }
         }
 
@@ -490,6 +502,9 @@ Describe 'New-EntraApplication' -Tag 'Unit', 'Public' {
 
                 $errors = @($output | Where-Object { $_ -is [System.Management.Automation.ErrorRecord] })
                 $errors | Should-BeCollection -Count 2
+                $seeded = @($output | Where-Object { $_ -isnot [System.Management.Automation.ErrorRecord] })
+                $seeded | Should-BeCollection -Count 1
+                @($seeded[0].Assignments) | Should-BeCollection -Count 0
                 "$($errors[0])" |
                     Should-Be "Could not assign 'dept-finance' to 'ZZ-TEST-Expense Portal': Authorization_RequestDenied"
                 "$($errors[1])" |

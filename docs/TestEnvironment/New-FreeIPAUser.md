@@ -282,6 +282,8 @@ This command does not accept pipeline input.
 
 Only when -PassThru is supplied: TotalUsers, CreatedUsers, UpdatedUsers, StagedUsers, PreservedUsers, DisabledUsers, PasswordsSet, MembershipsApplied, one entry per user under Users with its login, name, lifecycle, class and memberships, and Errors. Nothing is written to the pipeline otherwise.
 
+Groups of a user holds the keys of the groups that this run put the user in, or found them in. It is empty with -SkipGroups, for a staged user, and for a preserved one, who loses every membership.
+
 ## NOTES
 
 Author: Jeffrey Stuhr

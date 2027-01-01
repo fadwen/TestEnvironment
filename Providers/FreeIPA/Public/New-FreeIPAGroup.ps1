@@ -78,6 +78,8 @@ function New-FreeIPAGroup {
     $split = { param($value) @([string]$value -split ';' | Where-Object { $_ }) }
     $groups = [System.Collections.Generic.List[object]]::new()
     $created = @{}
+    # The parents that the realm put each one under, by its name.
+    $nestedIn = @{}
     $index = 0
 
     foreach ($row in $rows) {
@@ -120,11 +122,12 @@ function New-FreeIPAGroup {
             }
 
             $created[$row.Name] = $name
+            $nestedIn[$name] = [System.Collections.Generic.List[string]]::new()
             $groups.Add([PSCustomObject]@{
                     Key = $row.Name
                     Name = $name
                     Type = $row.Type
-                    Parents = @($parentsOf[$row.Name])
+                    Parents = @()
                     Category = $row.Category
                 })
         } catch {
@@ -139,6 +142,7 @@ function New-FreeIPAGroup {
     # Nesting, one call per parent, naming every child that exists. A parent outside the
     # selection is fine if it already exists in the realm; one that does not is skipped.
     $childrenOf = @{}
+    $keyOfParent = @{}
     foreach ($row in $rows) {
         if (-not $created.ContainsKey($row.Name)) { continue }
         foreach ($parentKey in $parentsOf[$row.Name]) {
@@ -151,6 +155,7 @@ function New-FreeIPAGroup {
             }
             if (-not $childrenOf.ContainsKey($parentName)) { $childrenOf[$parentName] = [System.Collections.Generic.List[string]]::new() }
             $childrenOf[$parentName].Add($created[$row.Name])
+            $keyOfParent[$parentName] = $parentKey
         }
     }
 
@@ -171,6 +176,9 @@ function New-FreeIPAGroup {
             continue
         }
         $result.NestingsApplied += $added.Completed
+        foreach ($child in $childrenOf[$parentName]) {
+            if (-not $added.Refused.Contains($child)) { $nestedIn[$child].Add($keyOfParent[$parentName]) }
+        }
         foreach ($problem in $added.Errors) {
             $message = "Could not nest under '$parentName': $problem"
             $result.Errors.Add($message)
@@ -215,6 +223,7 @@ function New-FreeIPAGroup {
         }
     }
 
+    foreach ($entry in $groups) { $entry.Parents = $nestedIn[$entry.Name].ToArray() }
     $result.Groups = $groups.ToArray()
 
     Write-Verbose ("Groups: $($result.CreatedGroups) created, $($result.UpdatedGroups) updated, " +

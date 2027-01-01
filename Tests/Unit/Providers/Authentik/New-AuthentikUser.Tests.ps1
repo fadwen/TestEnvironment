@@ -302,6 +302,49 @@ Describe 'New-AuthentikUser' -Tag 'Unit', 'Public' {
                 $r.CreatedUsers | Should-Be 1
                 @($r.Errors).Count | Should-Be 3
                 $script:TestCreated[0].groups | Should-BeCollection -Count 0
+                @($r.Users[0].Groups) | Should-BeCollection -Count 0
+            }
+        }
+
+        It 'names in the result the groups that exist and not the one that does not' {
+            InModuleScope TestEnvironment {
+                $script:SeededGroupKeys = @('All-Staff', 'Team-Platform')
+
+                $r = New-AuthentikUser -UserName jnino -PassThru -Confirm:$false -WarningAction SilentlyContinue
+
+                $script:TestCreated[0].groups | Should-BeCollection @('pk-All-Staff', 'pk-Team-Platform')
+                $r.Users[0].Groups | Should-BeCollection @('All-Staff', 'Team-Platform')
+                $r.Errors | Should-BeCollection -Count 1
+            }
+        }
+
+        It 'sends the groups of a user who exists, and none of them under -SkipGroups' {
+            InModuleScope TestEnvironment {
+                Mock Get-AuthentikSeededObject -ParameterFilter { $Type -eq 'Users' } {
+                    [PSCustomObject]@{ pk = 42; username = 'jnino' }
+                }
+                $script:TestCreated = [System.Collections.Generic.List[object]]::new()
+                Mock Invoke-AuthentikRequest -ParameterFilter { $Method -eq 'PATCH' } {
+                    $script:TestCreated.Add($Body)
+                    [PSCustomObject]@{ pk = 42 }
+                }
+
+                $null = New-AuthentikUser -UserName jnino -Confirm:$false
+                $null = New-AuthentikUser -UserName jnino -SkipGroups -Confirm:$false
+
+                $script:TestCreated | Should-BeCollection -Count 2
+                @($script:TestCreated[0].groups).Count | Should-BeGreaterThan 0
+                # An empty list would take the user out of every group.
+                $script:TestCreated[1].ContainsKey('groups') | Should-BeFalse
+            }
+        }
+
+        It 'names no group of a user in the result under -SkipGroups' {
+            InModuleScope TestEnvironment {
+                $r = New-AuthentikUser -UserName jnino -SkipGroups -PassThru -Confirm:$false
+
+                $r.Users | Should-BeCollection -Count 1
+                @($r.Users[0].Groups) | Should-BeCollection -Count 0
             }
         }
     }

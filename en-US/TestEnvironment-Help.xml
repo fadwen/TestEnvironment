@@ -4987,7 +4987,7 @@ the AD provider). Defaults to both.</maml:para>
           <maml:name>AuthentikGroupResult</maml:name>
         </dev:type>
         <maml:description>
-          <maml:para>Only when -PassThru is supplied: TotalGroups, CreatedGroups, UpdatedGroups, one AuthentikGroup per group under Groups with its primary key, CSV key, name and parent, and Errors. Nothing is written to the pipeline otherwise.
+          <maml:para>Only when -PassThru is supplied: TotalGroups, CreatedGroups, UpdatedGroups, one AuthentikGroup per group under Groups with its primary key, CSV key, name and parent, and Errors. Nothing is written to the pipeline otherwise. Parent names the parents that the group was put under, separated by semicolons, and not one that does not exist.
 
 Each request that Authentik refused is an entry in Errors and, after the result, an error with one of these ids:
 
@@ -6686,7 +6686,7 @@ exists keeps the password it has, or stays without one.</maml:para>
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="false" position="Named" aliases="none">
         <maml:name>SkipGroups</maml:name>
         <maml:description>
-          <maml:para>Creates the users with no group membership.</maml:para>
+          <maml:para>Creates the users with no group membership. A user who exists keeps the groups that they have.</maml:para>
         </maml:description>
         <dev:type>
           <maml:name>System.Management.Automation.SwitchParameter</maml:name>
@@ -6740,6 +6740,8 @@ the AD provider). Defaults to both.</maml:para>
         </dev:type>
         <maml:description>
           <maml:para>Only when -PassThru is supplied: TotalUsers, CreatedUsers, UpdatedUsers, PasswordsSet, one AuthentikUser per user under Users with its primary key, username, email, type and memberships, and Errors. Nothing is written to the pipeline otherwise.
+
+Groups of a user holds the keys of the groups that Authentik has the user in. A group that does not exist is not among them. With -SkipGroups it is empty, also for a user who existed and has groups, because the command does not read them then.
 
 Each request that Authentik refused is an entry in Errors and, after the result, an error with one of these ids:
 
@@ -7242,7 +7244,7 @@ assigned from the call is not assigned.</maml:para>
           <maml:name>EntraApplication</maml:name>
         </dev:type>
         <maml:description>
-          <maml:para>One object per application that this run created or found already present. They are written only when -PassThru is supplied; nothing is written to the pipeline otherwise.</maml:para>
+          <maml:para>One object per application that this run created or found already present. Assignments holds the keys of the users and groups that are assigned to it, and is empty with -SkipAssignment. They are written only when -PassThru is supplied; nothing is written to the pipeline otherwise.</maml:para>
         </maml:description>
       </command:returnValue>
     </command:returnValues>
@@ -7945,7 +7947,7 @@ is not assigned.</maml:para>
           <maml:name>EntraDevice</maml:name>
         </dev:type>
         <maml:description>
-          <maml:para>One object per seeded device found in the tenant, only when -PassThru is supplied. Nothing is written to the pipeline otherwise.</maml:para>
+          <maml:para>One object per seeded device found in the tenant. RegisteredOwner is the key of the owner that the device has from this seed, and is empty when the owner could not be set. It is empty for every device with -SkipOwners, which reads no owner. They are written only when -PassThru is supplied. Nothing is written to the pipeline otherwise.</maml:para>
         </maml:description>
       </command:returnValue>
     </command:returnValues>
@@ -11055,7 +11057,7 @@ the AD provider). Defaults to both.</maml:para>
           <maml:name>FreeIPAGroupResult</maml:name>
         </dev:type>
         <maml:description>
-          <maml:para>Only when -PassThru is supplied: TotalGroups, CreatedGroups, UpdatedGroups, NestingsApplied, one entry per group under Groups with its CSV key, name, type, parents and category, and Errors. Nothing is written to the pipeline otherwise.</maml:para>
+          <maml:para>Only when -PassThru is supplied: TotalGroups, CreatedGroups, UpdatedGroups, NestingsApplied, one entry per group under Groups with its CSV key, name, type, parents and category, and Errors. Nothing is written to the pipeline otherwise. Parents holds the keys of the groups that the group is a member of, and not one that does not exist or refused it.</maml:para>
         </maml:description>
       </command:returnValue>
     </command:returnValues>
@@ -11519,7 +11521,9 @@ the AD provider). Defaults to both.</maml:para>
           <maml:name>FreeIPAHostResult</maml:name>
         </dev:type>
         <maml:description>
-          <maml:para>Only when -PassThru is supplied: TotalHosts, CreatedHosts, UpdatedHosts, MembershipsApplied, one entry per host under Hosts with its CSV key, fully qualified name, class and host groups, and Errors. Nothing is written to the pipeline otherwise.</maml:para>
+          <maml:para>Only when -PassThru is supplied: TotalHosts, CreatedHosts, UpdatedHosts, MembershipsApplied, one entry per host under Hosts with its CSV key, fully qualified name, class, address and host groups, and Errors. Nothing is written to the pipeline otherwise.
+
+IPAddress is the address that the host has in the seed's DNS zone: the one that a new host was given, or the one in the record of a host that existed. It is empty for a host without such a record, and for every host when the zone is not there. Hostgroups holds the keys of the host groups that this run put the host in, or found it in, and is empty with -SkipHostgroups.</maml:para>
         </maml:description>
       </command:returnValue>
     </command:returnValues>
@@ -11746,7 +11750,7 @@ not in the selection and does not already exist is skipped, with a warning and a
           <maml:name>FreeIPAHostgroupResult</maml:name>
         </dev:type>
         <maml:description>
-          <maml:para>Only when -PassThru is supplied: TotalHostgroups, CreatedHostgroups, UpdatedHostgroups, NestingsApplied, one entry per host group under Hostgroups with its CSV key, name and parents, and Errors. Nothing is written to the pipeline otherwise.</maml:para>
+          <maml:para>Only when -PassThru is supplied: TotalHostgroups, CreatedHostgroups, UpdatedHostgroups, NestingsApplied, one entry per host group under Hostgroups with its CSV key, name and parents, and Errors. Nothing is written to the pipeline otherwise. Parents holds the keys of the host groups that the host group is a member of, and not one that does not exist or refused it.</maml:para>
         </maml:description>
       </command:returnValue>
     </command:returnValues>
@@ -13739,7 +13743,9 @@ the AD provider). Defaults to both.</maml:para>
           <maml:name>FreeIPAUserResult</maml:name>
         </dev:type>
         <maml:description>
-          <maml:para>Only when -PassThru is supplied: TotalUsers, CreatedUsers, UpdatedUsers, StagedUsers, PreservedUsers, DisabledUsers, PasswordsSet, MembershipsApplied, one entry per user under Users with its login, name, lifecycle, class and memberships, and Errors. Nothing is written to the pipeline otherwise.</maml:para>
+          <maml:para>Only when -PassThru is supplied: TotalUsers, CreatedUsers, UpdatedUsers, StagedUsers, PreservedUsers, DisabledUsers, PasswordsSet, MembershipsApplied, one entry per user under Users with its login, name, lifecycle, class and memberships, and Errors. Nothing is written to the pipeline otherwise.
+
+Groups of a user holds the keys of the groups that this run put the user in, or found them in. It is empty with -SkipGroups, for a staged user, and for a preserved one, who loses every membership.</maml:para>
         </maml:description>
       </command:returnValue>
     </command:returnValues>
@@ -15152,7 +15158,9 @@ and reported as an error.</maml:para>
           <maml:name>OktaPolicyResult</maml:name>
         </dev:type>
         <maml:description>
-          <maml:para>Only when -PassThru is supplied: a summary with TotalPolicies, CreatedPolicies, ExistingPolicies, RulesCreated, Policies and Errors. Each entry in Policies is an OktaPolicy. Nothing is written to the pipeline otherwise.</maml:para>
+          <maml:para>Only when -PassThru is supplied: a summary with TotalPolicies, CreatedPolicies, ExistingPolicies, RulesCreated, Policies and Errors. Each entry in Policies is an OktaPolicy. Nothing is written to the pipeline otherwise.
+
+Groups of a policy holds the keys of the groups that the policy is scoped to, and not one that does not exist. For a policy that existed they are read from Okta, and a group that is not one of the seed's is named by its id.</maml:para>
         </maml:description>
       </command:returnValue>
     </command:returnValues>
@@ -15835,7 +15843,7 @@ users you want to keep.</maml:para>
           <maml:name>OktaUserResult</maml:name>
         </dev:type>
         <maml:description>
-          <maml:para>Only when -PassThru is supplied: a summary with TotalUsers, CreatedUsers, UpdatedUsers, Users and Errors. Each entry in Users is an OktaUser. Nothing is written to the pipeline otherwise.</maml:para>
+          <maml:para>Only when -PassThru is supplied: a summary with TotalUsers, CreatedUsers, UpdatedUsers, Users and Errors. Each entry in Users is an OktaUser. Nothing is written to the pipeline otherwise. This command places nobody in a group: the Members of each group are in the result of New-OktaGroup.</maml:para>
         </maml:description>
       </command:returnValue>
     </command:returnValues>

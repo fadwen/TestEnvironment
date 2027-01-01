@@ -240,7 +240,7 @@ This command does not accept pipeline input.
 
 ### AuthentikGroupResult
 
-Only when -PassThru is supplied: TotalGroups, CreatedGroups, UpdatedGroups, one AuthentikGroup per group under Groups with its primary key, CSV key, name and parent, and Errors. Nothing is written to the pipeline otherwise.
+Only when -PassThru is supplied: TotalGroups, CreatedGroups, UpdatedGroups, one AuthentikGroup per group under Groups with its primary key, CSV key, name and parent, and Errors. Nothing is written to the pipeline otherwise. Parent names the parents that the group was put under, separated by semicolons, and not one that does not exist.
 
 Each request that Authentik refused is an entry in Errors and, after the result, an error with one of these ids:
 

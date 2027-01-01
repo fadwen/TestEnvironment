@@ -254,7 +254,9 @@ This command does not accept pipeline input.
 
 ### FreeIPAHostResult
 
-Only when -PassThru is supplied: TotalHosts, CreatedHosts, UpdatedHosts, MembershipsApplied, one entry per host under Hosts with its CSV key, fully qualified name, class and host groups, and Errors. Nothing is written to the pipeline otherwise.
+Only when -PassThru is supplied: TotalHosts, CreatedHosts, UpdatedHosts, MembershipsApplied, one entry per host under Hosts with its CSV key, fully qualified name, class, address and host groups, and Errors. Nothing is written to the pipeline otherwise.
+
+IPAddress is the address that the host has in the seed's DNS zone: the one that a new host was given, or the one in the record of a host that existed. It is empty for a host without such a record, and for every host when the zone is not there. Hostgroups holds the keys of the host groups that this run put the host in, or found it in, and is empty with -SkipHostgroups.
 
 ## NOTES
 

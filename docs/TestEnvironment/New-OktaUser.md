@@ -288,7 +288,7 @@ This command does not accept pipeline input.
 
 ### OktaUserResult
 
-Only when -PassThru is supplied: a summary with TotalUsers, CreatedUsers, UpdatedUsers, Users and Errors. Each entry in Users is an OktaUser. Nothing is written to the pipeline otherwise.
+Only when -PassThru is supplied: a summary with TotalUsers, CreatedUsers, UpdatedUsers, Users and Errors. Each entry in Users is an OktaUser. Nothing is written to the pipeline otherwise. This command places nobody in a group: the Members of each group are in the result of New-OktaGroup.
 
 ## NOTES
 

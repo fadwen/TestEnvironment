@@ -44,6 +44,7 @@
 
     try {
         $groupIdByKey = @{}
+        $groupKeyById = @{}
         $groupArgs = @{
             Prefix = $connection.Prefix
             SeedMarker = $connection.SeedMarker
@@ -52,7 +53,10 @@
         $seededGroups = @(Get-OktaSeededGroup @groupArgs)
         foreach ($group in $seededGroups) {
             $key = @($oktaNameByKey.Keys | Where-Object { $oktaNameByKey[$_] -eq $group.profile.name })
-            if ($key.Count -eq 1) { $groupIdByKey[$key[0]] = $group.id }
+            if ($key.Count -eq 1) {
+                $groupIdByKey[$key[0]] = $group.id
+                $groupKeyById[$group.id] = $key[0]
+            }
         }
 
         $zoneIdByKey = @{}
@@ -100,8 +104,17 @@
             $proofArgs = @{ Type = 'Policies'; Connection = $connection }
             $existing = Select-OktaSeededObject -Name $name -Existing $existingPolicies @proofArgs
 
+            # A policy that exists is reused as it is, so the groups in the result are its own.
+            $scopeIds = $groupIds
             if ($null -ne $existing) {
                 $policy = $existing
+                $scope = $existing
+                foreach ($part in 'conditions', 'people', 'groups', 'include') {
+                    $value = $null
+                    if ($null -ne $scope -and $scope.PSObject.Properties[$part]) { $value = $scope.$part }
+                    $scope = $value
+                }
+                $scopeIds = @($scope | Where-Object { $_ })
                 $result.ExistingPolicies++
                 Write-Verbose "Reusing policy $name"
             } else {
@@ -181,7 +194,11 @@
                     Type = $row.Type
                     Priority = $policy.priority
                     Rule = $ruleName
-                    Groups = @($row.Groups -split ';' | Where-Object { $_ })
+                    Groups = @(
+                        foreach ($id in $scopeIds) {
+                            if ($groupKeyById.ContainsKey($id)) { $groupKeyById[$id] } else { $id }
+                        }
+                    )
                 })
         } catch {
             $message = "Failed to create policy '$name': $($_.Exception.Message)"

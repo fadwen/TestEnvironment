@@ -96,9 +96,13 @@ function New-AuthentikUser {
 
         try {
             $groups = [System.Collections.Generic.List[string]]::new()
+            $groupKeys = [System.Collections.Generic.List[string]]::new()
             if (-not $SkipGroups) {
                 foreach ($key in @($row.Groups -split ';' | Where-Object { $_ })) {
-                    if ($groupPkByKey.ContainsKey($key)) { $groups.Add($groupPkByKey[$key]) } else {
+                    if ($groupPkByKey.ContainsKey($key)) {
+                        $groups.Add($groupPkByKey[$key])
+                        $groupKeys.Add($key)
+                    } else {
                         $message = "User '$($row.Username)' lists group '$key', which does not exist. Skipped."
                         Add-TestStepFailure -ErrorList $result.Errors -Message $message
                     }
@@ -127,15 +131,23 @@ function New-AuthentikUser {
                 is_active = ($row.IsActive -eq 'TRUE')
                 type = $row.Type
                 path = $marker.UserPath
-                groups = $groups.ToArray()
                 attributes = $attributes
             }
+            # Left out under the switch, because a user who exists is updated with a PATCH, and an empty
+            # list there takes the user out of every group.
+            if (-not $SkipGroups) { $body['groups'] = $groups.ToArray() }
 
             $existingPk = $null
             if ($existingByUsername.ContainsKey($row.Username)) {
                 $existingPk = [string]$existingByUsername[$row.Username].pk
             }
-            $plans.Add([PSCustomObject]@{ Row = $row; Email = $email; Body = $body; ExistingPk = $existingPk })
+            $plans.Add([PSCustomObject]@{
+                    Row = $row
+                    Email = $email
+                    Body = $body
+                    ExistingPk = $existingPk
+                    GroupKeys = $groupKeys.ToArray()
+                })
         } catch {
             $errorArgs = @{
                 Message = "Failed to create user '$($row.Username)': $($_.Exception.Message)"
@@ -238,7 +250,7 @@ function New-AuthentikUser {
                 Email = $plan.Email
                 Type = $plan.Row.Type
                 IsActive = ($plan.Row.IsActive -eq 'TRUE')
-                Groups = @($plan.Row.Groups -split ';' | Where-Object { $_ })
+                Groups = $plan.GroupKeys
                 Contractor = ($plan.Row.LabIsContractor -eq 'TRUE')
             })
         if ($made.PasswordError) {

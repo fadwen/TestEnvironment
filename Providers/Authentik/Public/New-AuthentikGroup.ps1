@@ -98,9 +98,11 @@ function New-AuthentikGroup {
         $missingParents = [System.Collections.Generic.List[string]]::new()
         try {
             $parents = [System.Collections.Generic.List[string]]::new()
+            $foundParents = [System.Collections.Generic.List[string]]::new()
             foreach ($parentKey in $parentsOf[$row.Name]) {
                 if ($pkByKey.ContainsKey($parentKey)) {
                     $parents.Add($pkByKey[$parentKey])
+                    $foundParents.Add($parentKey)
                 } else {
                     $missingParents.Add($parentKey)
                 }
@@ -144,7 +146,7 @@ function New-AuthentikGroup {
                     Id = [string]$group.pk
                     Key = $row.Name
                     Name = $name
-                    Parent = $row.Parent
+                    Parent = $foundParents -join ';'
                     Category = $row.Category
                 })
         } catch {

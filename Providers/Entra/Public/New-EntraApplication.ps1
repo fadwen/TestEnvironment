@@ -75,6 +75,7 @@
         # new one, so a run completes what an earlier one could not write.
         $application = $null
         $servicePrincipalId = $null
+        $assigned = [System.Collections.Generic.List[string]]::new()
         $needsPrincipal = [bool]::Parse($definition.CreateServicePrincipal)
         if ($existingByName.ContainsKey($displayName)) {
             Write-Verbose "Application '$displayName' already exists; reusing it"
@@ -235,9 +236,11 @@
                         resourceId = $servicePrincipalId
                         appRoleId = $defaultAccessRoleId
                     } | Out-Null
+                    $assigned.Add($key)
                     Write-Verbose "Assigned '$key' to '$displayName'"
                 } catch {
                     if ($_.Exception.Message -match 'already exist|Permission being assigned already exists') {
+                        $assigned.Add($key)
                         Write-Verbose "'$key' is already assigned to '$displayName'"
                     } else {
                         $errorArgs = @{
@@ -261,7 +264,7 @@
                 ServicePrincipalId = $servicePrincipalId
                 DisplayName = $displayName
                 Tags = $tags
-                Assignments = @($definition.AppRoleAssignments -split ';' | Where-Object { $_ })
+                Assignments = $assigned.ToArray()
                 Purpose = $definition.Purpose
             })
     }

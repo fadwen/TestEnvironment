@@ -102,6 +102,17 @@ Describe 'New-EntraDevice' -Tag 'Unit', 'Public' {
             }
         }
 
+        It 'sets and names no owner under -SkipOwners' {
+            InModuleScope TestEnvironment {
+                $output = @(New-EntraDevice -SkipOwners -PassThru)
+
+                $output | Should-BeCollection -Count 2
+                @($output | Where-Object { $_.RegisteredOwner }) | Should-BeCollection -Count 0
+                Should-NotInvoke -CommandName Invoke-EntraBatch
+                Should-NotInvoke -CommandName Get-EntraSeededObject -ParameterFilter { $Type -eq 'Users' }
+            }
+        }
+
         It 'takes an owner that is already set as set, and writes no error for it' {
             InModuleScope TestEnvironment {
                 $script:TestOwnerRefusal = 'One or more added object references already exist for the following modified properties: ''registeredOwners''.'
@@ -111,6 +122,7 @@ Describe 'New-EntraDevice' -Tag 'Unit', 'Public' {
                 @($output | Where-Object { $_ -is [System.Management.Automation.ErrorRecord] }) |
                     Should-BeCollection -Count 0
                 $output | Should-BeCollection -Count 2
+                @($output.RegisteredOwner) | Should-BeCollection @('jnino', 'zmueller') -IgnoreOrder
             }
         }
 
@@ -135,6 +147,8 @@ Describe 'New-EntraDevice' -Tag 'Unit', 'Public' {
                 "$($received[2])" |
                     Should-BeLikeString '1 device(s) named an owner that does not exist*: zmueller of phone.'
                 $received[2].TargetObject | Should-BeCollection @('zmueller of phone')
+                @($received[0..1] | Where-Object { $_.Key -eq 'laptop' }).RegisteredOwner | Should-Be 'jnino'
+                @($received[0..1] | Where-Object { $_.Key -eq 'phone' }).RegisteredOwner | Should-BeNull
             }
         }
 
@@ -252,6 +266,7 @@ Describe 'New-EntraDevice' -Tag 'Unit', 'Public' {
                 $ended | Should-Be ($Preference -eq 'Stop')
                 $received | Should-BeCollection -Count 3
                 $received[2].FullyQualifiedErrorId | Should-BeLikeString 'EntraDeviceOwnerNotSet,*'
+                @($received[0..1]) | Should-All { $null -eq $_.RegisteredOwner }
                 Should-Invoke Add-EntraUnitMember -Times 1 -Exactly -ParameterFilter { @($ObjectId).Count -eq 2 }
             }
         }

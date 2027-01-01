@@ -415,6 +415,22 @@ All notable changes to this module are recorded here. Format follows
 
 ### Fixed
 
+- **The result of a seed step names the memberships an object has, not the ones in the data.** With
+  `-SkipGroups`, or when a group did not exist or refused the member, the results of `New-AuthentikUser`,
+  `New-AuthentikGroup`, `New-FreeIPAUser`, `New-FreeIPAGroup`, `New-FreeIPAHost`, `New-FreeIPAHostgroup` and
+  `New-OktaPolicy` still listed the groups or parents of the data. The same went for the assignments of
+  `New-EntraApplication`, the owner of `New-EntraDevice` and the address of a FreeIPA host that got none. The
+  users in the result of `New-OktaUser` no longer have `Groups`, because that command places nobody in a
+  group: `New-OktaGroup` returns the members of each group. The other way round, `New-OktaApp` left a direct
+  user who was already assigned out of `DirectUsers`, and names them now. The address of a FreeIPA host that
+  exists is now the one in its DNS record, and no longer the one in the data. (#550)
+
+- **`New-OktaApp` assigns a direct user who has the app only through a group.** A run that found the app skipped
+  such a user as one who was already assigned, so the direct assignment in the data was never made. (#550)
+
+- **`New-AuthentikUser -SkipGroups` leaves the groups of a user who exists alone.** It sent an empty list of
+  groups with the update, which took the user out of every group. (#550)
+
 - **`Test-TestEnvironment` checks the principal names and the constrained delegation of the AD service
   accounts.** A domain can refuse the delegation of an account that it accepts, and version 1.0.0 created the
   accounts without principal names, which no later run added. Such an account passed verification. The new

@@ -86,6 +86,9 @@
     # found would end the step there, with objects in the tenant and no result that names them.
     $passOn = [System.Collections.Generic.List[System.Management.Automation.ErrorRecord]]::new()
 
+    # The owner that Graph answered for, by the key of the device.
+    $ownerByKey = @{}
+
     # --- Registered owners -------------------------------------------------------------
     if (-not $SkipOwners -and $idByKey.Count -gt 0) {
         $userIdByKey = @{}
@@ -156,6 +159,11 @@
 
             $duplicate = 'already exist|added object references already exist|A conflicting object'
             $failed = @($ownerResults | Where-Object { -not $_.Success -and $_.Error -notmatch $duplicate })
+            foreach ($answer in $ownerResults) {
+                if ($answer.Success -or $answer.Error -match $duplicate) {
+                    $ownerByKey[$answer.Reference] = $definitionByKey[$answer.Reference].RegisteredOwner
+                }
+            }
             if ($failed.Count -gt 0) {
                 $errorArgs = @{
                     Message = "$($failed.Count) device owner(s) could not be set. First error: $($failed[0].Error)"
@@ -199,7 +207,7 @@
                 IsCompliant = [bool]::Parse($definition.IsCompliant)
                 IsManaged = [bool]::Parse($definition.IsManaged)
                 AccountEnabled = [bool]::Parse($definition.AccountEnabled)
-                RegisteredOwner = $definition.RegisteredOwner
+                RegisteredOwner = $ownerByKey[$key]
                 Tier = $definition.Tier
                 Purpose = $definition.Purpose
             }
