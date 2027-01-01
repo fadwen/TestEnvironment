@@ -273,7 +273,8 @@ Describe 'New-ADTestDevice' -Tag 'Unit', 'Public' {
                     Mock Get-ADOrganizationalUnit {
                         $exception = [System.InvalidOperationException]::new('Directory object not found')
                         $category = [System.Management.Automation.ErrorCategory]::ObjectNotFound
-                        throw [System.Management.Automation.ErrorRecord]::new($exception, 'Missing', $category, $Identity)
+                        throw [System.Management.Automation.ErrorRecord]::new(
+                            $exception, 'Missing', $category, $Identity)
                     }
                 }
             }
