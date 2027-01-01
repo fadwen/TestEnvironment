@@ -376,6 +376,11 @@ Describe 'A write that the realm refused' -Tag 'Unit', 'Safety' {
                 $made = @($script:RealmHolds | Where-Object {
                         $_.Name -like '*_add' -and ($_.Name -eq 'stageuser_add') -eq ($Type -eq 'StagedUsers')
                     })
+                # One step asks for two types, and has to find each object under its own.
+                $ofType = @{ RadiusProxies = 'radiusproxy_add'; IdentityProviders = 'idp_add' }
+                if ($ofType.ContainsKey($Type)) {
+                    $made = @($made | Where-Object -Property Name -EQ -Value $ofType[$Type])
+                }
                 # Under each name that a type has for it. The steps look only for their own.
                 foreach ($entry in $made) {
                     foreach ($kind in 'group', 'hostgroup') {
