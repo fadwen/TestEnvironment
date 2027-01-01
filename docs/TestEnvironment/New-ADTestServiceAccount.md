@@ -50,9 +50,12 @@ OwnersNotFound.
 A row is not created when its organizational unit is not there, or when the unit, the account or the
 manager could not be looked up. It is in Errors, and the next run creates it.
 
-A constrained delegation that the domain refused is in Errors too. The account is kept, and the next run
-sets the delegation: an account that exists and carries the seed tag is given the targets in the data
-that it lacks, and keeps the others that it has. DelegationsUpdated in the result counts them.
+A constrained delegation that the domain refused is in Errors too, and the account is kept. An account
+that exists and carries the seed tag is given the service principal names and the delegation targets in
+the data that it lacks, and keeps the others that it has. So the next run sets a delegation that was
+refused, and gives a name to an account that lost it or that an earlier version of the module created
+without one. What the domain refuses then is in Errors. PrincipalNamesUpdated and DelegationsUpdated in the result count the
+accounts that were given one.
 
 An account the domain refuses does not stop the run. Whatever it left behind is removed, when it
 carries the seed tag, so that the next run can make it again, and the remaining accounts are still
@@ -317,7 +320,7 @@ This command does not accept pipeline input.
 
 ### ADTestServiceAccountResult
 
-Only when -PassThru is supplied: creation results and statistics. Its PasswordData holds one entry for each account that was created, with ServiceAccountName, Password (a SecureString), CreatedDate and Description. The entries are there whether or not the passwords also went to the vault or the file, so treat the object accordingly. CreatedAccounts and SkippedAccounts count the accounts made and those that already existed; one that could not be made is in Errors and in neither. PasswordsKept is true only when every password went to the vault or to the file, and PasswordsStored is how many the vault took. OwnersUpdated counts the existing accounts that were given the manager in the data, OwnersNotFound names the new ones whose manager is not seeded, DelegationsUpdated counts the existing accounts that were given a delegation target they lacked, and Errors holds one message for each row or delegation that failed.
+Only when -PassThru is supplied: creation results and statistics. Its PasswordData holds one entry for each account that was created, with ServiceAccountName, Password (a SecureString), CreatedDate and Description. The entries are there whether or not the passwords also went to the vault or the file, so treat the object accordingly. CreatedAccounts and SkippedAccounts count the accounts made and those that already existed; one that could not be made is in Errors and in neither. PasswordsKept is true only when every password went to the vault or to the file, and PasswordsStored is how many the vault took. OwnersUpdated counts the existing accounts that were given the manager in the data, OwnersNotFound names the new ones whose manager is not seeded, PrincipalNamesUpdated counts the existing accounts that were given a service principal name they lacked, DelegationsUpdated those that were given a delegation target, and Errors holds one message for each row, set of names or delegation that failed.
 
 ## NOTES
 

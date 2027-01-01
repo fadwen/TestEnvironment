@@ -32,7 +32,7 @@ AfterAll {
     # so that the file the shuffle runs next does not meet them.
     InModuleScope TestEnvironment {
         Remove-Variable -Scope Script -ErrorAction SilentlyContinue -Name @(
-            'Delegated', 'OrphanTag', 'OuChecks', 'OwnPassword', 'Refused', 'TestCreated', 'TestNotFound',
+            'Delegated', 'Named', 'OrphanTag', 'OuChecks', 'OwnPassword', 'Refused', 'TestCreated', 'TestNotFound',
             'TestLookupFails', 'TestSeedTag', 'TestExists'
         )
     }
@@ -74,9 +74,14 @@ Describe 'New-ADTestServiceAccount' -Tag 'Unit', 'Public', 'Safety' {
                 [PSCustomObject]@{ DistinguishedName = "CN=$Name,OU=ServiceAccounts,DC=contoso,DC=com"; SamAccountName = $SamAccountName }
             }
             $script:Delegated = [System.Collections.Generic.List[object]]::new()
+            $script:Named = [System.Collections.Generic.List[object]]::new()
             Mock Set-ADUser {
                 if ($Add -and $Add.ContainsKey('msDS-AllowedToDelegateTo')) {
                     $script:Delegated.Add(@{ Identity = $Identity; Targets = $Add['msDS-AllowedToDelegateTo'] })
+                }
+                if ($Add -and $Add.ContainsKey('servicePrincipalName')) {
+                    # Together with the delegations already written, so that the order can be read.
+                    $script:Named.Add(@{ Names = $Add['servicePrincipalName']; After = $script:Delegated.Count })
                 }
             }
         }
@@ -569,17 +574,18 @@ Describe 'New-ADTestServiceAccount' -Tag 'Unit', 'Public', 'Safety' {
                 }
             }
 
-            It 'sets on the next run the delegation that was refused, or says again that it was, under <Preference>' -ForEach @(
+            It 'sets on the next run what an account lacks, or says that it could not, under <Preference>' -ForEach @(
                 @{ Preference = 'Stop' }
                 @{ Preference = 'Continue' }
             ) {
                 InModuleScope TestEnvironment -Parameters @{ Preference = $Preference } {
                     param($Preference)
-                    # Every account exists and is the seed's; none of them has a delegation yet.
+                    # Every account exists and is the seed's; none has a principal name or a delegation.
                     Mock Get-ADUser {
                         [PSCustomObject]@{
                             DistinguishedName = 'CN=there,DC=contoso,DC=com'
                             adminDescription = 'ZZ-TEST-seed'
+                            servicePrincipalName = @()
                             'msDS-AllowedToDelegateTo' = @()
                         }
                     } -ParameterFilter { "$Filter" -like 'SamAccountName -eq *' }
@@ -597,21 +603,32 @@ Describe 'New-ADTestServiceAccount' -Tag 'Unit', 'Public', 'Safety' {
                     @($script:Delegated[0].Targets) |
                         Should-BeCollection @('MSSQLSvc/zz-test-sea-sql-001.zz-test-lab.contoso.com:1433')
                     $allowed.SkippedAccounts | Should-Be 25
+                    $script:Named | Should-BeCollection -Count 8
+                    @($script:Named[0].Names) |
+                        Should-BeCollection @('MSSQLSvc/zz-test-sea-sql-001.zz-test-lab.contoso.com:1433')
+                    # The web account holds a name of its own, which goes before its delegation.
+                    $ownName = 'HTTP/reports.zz-test-lab.contoso.com'
+                    @($script:Named | Where-Object { $_.Names -contains $ownName }).After | Should-Be 0
+                    $allowed.PrincipalNamesUpdated | Should-Be 8
                     $allowed.DelegationsUpdated | Should-Be 1
                     @($allowed.Errors) | Should-BeCollection -Count 0
+                    $refused.PrincipalNamesUpdated | Should-Be 0
                     $refused.DelegationsUpdated | Should-Be 0
-                    @($refused.Errors) |
-                        Should-BeCollection @('Could not set constrained delegation on svc-webapp: Access is denied')
+                    @($refused.Errors) | Should-BeCollection -Count 9
+                    $unnamed = 'Could not add the service principal names of svc-*: Access is denied'
+                    @($refused.Errors | Where-Object { $_ -like $unnamed }) | Should-BeCollection -Count 8
+                    $undelegated = 'Could not set constrained delegation on svc-webapp: Access is denied'
+                    $refused.Errors | Should-ContainCollection @($undelegated)
                 }
             }
 
-            It 'says nothing of the delegation of a foreign account in a domain without the seed, <Case>' -ForEach @(
+            It 'says nothing of what a foreign account lacks in a domain without the seed, <Case>' -ForEach @(
                 @{ Case = 'in a preview'; Preview = $true }
                 @{ Case = 'in a run'; Preview = $false }
             ) {
                 InModuleScope TestEnvironment -Parameters @{ Preview = $Preview } {
                     param($Preview)
-                    # The existence check asks the whole domain, the delegation only the seed OU.
+                    # The existence check asks the whole domain, the two updates only the seed OU.
                     Mock Get-ADUser {
                         if ($SearchBase) {
                             throw [System.Management.Automation.ErrorRecord]::new(
@@ -625,8 +642,10 @@ Describe 'New-ADTestServiceAccount' -Tag 'Unit', 'Public', 'Safety' {
                     $r = New-ADTestServiceAccount @runArgs
 
                     $r.SkippedAccounts | Should-Be 25
+                    $r.PrincipalNamesUpdated | Should-Be 0
                     $r.DelegationsUpdated | Should-Be 0
                     @($r.Errors) | Should-BeCollection -Count 0
+                    $script:Named | Should-BeCollection -Count 0
                     $script:Delegated | Should-BeCollection -Count 0
                 }
             }

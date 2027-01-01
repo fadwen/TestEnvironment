@@ -53,17 +53,17 @@ function Get-ADTestSeedDnsRecord {
         }
     }
 
+    $templateArgs = @{ Prefix = $prefix; ZoneName = $Zone.Forward }
     $recordPath = Join-Path -Path $dataPath -ChildPath 'ADDnsRecords.csv'
     foreach ($row in @(Import-Csv -LiteralPath $recordPath -Encoding UTF8)) {
-        foreach ($value in @(($row.Data -split ';') | Where-Object { $_ })) {
+        # An alias target with {prefix} and {zone} in it becomes a seeded computer's real name.
+        foreach ($value in @(Resolve-ADTestSeedTemplate -Template $row.Data @templateArgs)) {
             [PSCustomObject]@{
                 PSTypeName = 'TestEnvironment.ADSeedDnsRecord'
                 Kind = $row.Zone
                 Name = $row.Name
                 Type = $row.Type
-                # {prefix} and {zone} become the session's prefix and the forward zone, so an alias
-                # target is a seeded computer's real name.
-                Value = $value.Replace('{prefix}', $prefix).Replace('{zone}', $Zone.Forward)
+                Value = $value
                 IsDevice = $false
             }
         }

@@ -55,6 +55,7 @@
         # Counters
         $serviceAccountsCreated = 0
         $serviceAccountsSkipped = 0
+        $principalNamesUpdated = 0
         $delegationsUpdated = 0
         $errors = [System.Collections.Generic.List[string]]::new()
         $ownersNotFound = [System.Collections.Generic.List[string]]::new()
@@ -64,12 +65,7 @@
     process {
         # {prefix} and {zone} in an SPN become the session's prefix and the seed's forward
         # DNS zone, so a principal name resolves to a computer this module created.
-        $spnZone = Get-ADTestSeedZone
-        $spnPrefix = (Get-ADTestSeedMarker).Prefix.ToLowerInvariant()
-        $resolveSpn = {
-            param($template)
-            ([string]$template).Replace('{prefix}', $spnPrefix).Replace('{zone}', $spnZone.Forward)
-        }
+        $spnArgs = @{ Prefix = (Get-ADTestSeedMarker).Prefix; ZoneName = (Get-ADTestSeedZone).Forward }
 
         # The error for each account that failed, written once the passwords are kept and the
         # result is out. Written where it happened, it ended the step there for a caller whose
@@ -130,17 +126,33 @@
                         Write-Verbose "Service account $($serviceAccount.SamAccountName) already exists, skipping"
                         $serviceAccountsSkipped++
 
-                        # An earlier run kept the account when the domain refused its delegation.
+                        # It can stand without its names: version 1.0.0 gave it none, and one can be
+                        # taken away. An earlier run kept it when the domain refused its delegation.
+                        # The names come first, because a delegation names one of them.
+                        if ($serviceAccount.ServicePrincipalNames) {
+                            $template = $serviceAccount.ServicePrincipalNames
+                            $nameArgs = @{
+                                SamAccountName = $serviceAccount.SamAccountName
+                                Attribute = 'servicePrincipalName'
+                                PrincipalName = @(Resolve-ADTestSeedTemplate -Template $template @spnArgs)
+                            }
+                            $update = Update-ADTestPrincipalName @nameArgs
+                            if ($update.Updated) { $principalNamesUpdated++ }
+                            if ($update.Failure) {
+                                Add-TestStepFailure -ErrorList $errors -Message $update.Failure
+                            }
+                        }
                         if ($serviceAccount.DelegateTo) {
+                            $template = $serviceAccount.DelegateTo
                             $delegationArgs = @{
                                 SamAccountName = $serviceAccount.SamAccountName
-                                Target = @($serviceAccount.DelegateTo -split ';' |
-                                        Where-Object { $_ } | ForEach-Object { & $resolveSpn $_ })
+                                Attribute = 'msDS-AllowedToDelegateTo'
+                                PrincipalName = @(Resolve-ADTestSeedTemplate -Template $template @spnArgs)
                             }
-                            $delegation = Update-ADTestDelegation @delegationArgs
-                            if ($delegation.Updated) { $delegationsUpdated++ }
-                            if ($delegation.Failure) {
-                                Add-TestStepFailure -ErrorList $errors -Message $delegation.Failure
+                            $update = Update-ADTestPrincipalName @delegationArgs
+                            if ($update.Updated) { $delegationsUpdated++ }
+                            if ($update.Failure) {
+                                Add-TestStepFailure -ErrorList $errors -Message $update.Failure
                             }
                         }
                         continue
@@ -282,11 +294,9 @@
                     # a real domain has and gives a review something to discriminate on. The
                     # host part names a seeded server inside the seed's own DNS zone.
                     if ($serviceAccount.ServicePrincipalNames) {
+                        $template = $serviceAccount.ServicePrincipalNames
                         $accountParams.ServicePrincipalNames = @(
-                            $serviceAccount.ServicePrincipalNames -split ';' |
-                                Where-Object { $_ } |
-                                ForEach-Object { & $resolveSpn $_ }
-                        )
+                            Resolve-ADTestSeedTemplate -Template $template @spnArgs)
                     }
 
                     # Add manager if found (only add parameter if manager exists)
@@ -322,17 +332,18 @@
                         # delegation is a live weakness rather than inert test data, so this
                         # module never seeds it and there is no switch to ask for it.
                         if ($serviceAccount.DelegateTo) {
+                            $template = $serviceAccount.DelegateTo
                             $delegationArgs = @{
                                 SamAccountName = $serviceAccount.SamAccountName
-                                Target = @($serviceAccount.DelegateTo -split ';' |
-                                        Where-Object { $_ } | ForEach-Object { & $resolveSpn $_ })
+                                Attribute = 'msDS-AllowedToDelegateTo'
+                                PrincipalName = @(Resolve-ADTestSeedTemplate -Template $template @spnArgs)
                                 NewAccount = $newAccount.DistinguishedName
                                 # Asked for with the account.
                                 Confirm = $false
                             }
-                            $delegation = Update-ADTestDelegation @delegationArgs
-                            if ($delegation.Failure) {
-                                Add-TestStepFailure -ErrorList $errors -Message $delegation.Failure
+                            $update = Update-ADTestPrincipalName @delegationArgs
+                            if ($update.Failure) {
+                                Add-TestStepFailure -ErrorList $errors -Message $update.Failure
                             }
                         }
 
@@ -446,6 +457,7 @@
                 SkippedAccounts = $serviceAccountsSkipped
                 OwnersUpdated = @($ownerUpdate.Updated).Count
                 OwnersNotFound = $ownersNotFound.ToArray()
+                PrincipalNamesUpdated = $principalNamesUpdated
                 DelegationsUpdated = $delegationsUpdated
                 PasswordData = $passwordExports.ToArray()
                 PasswordFile = if ($passwordFile) { $passwordFile } else { $null }
@@ -465,6 +477,10 @@
                 Write-TestInformation "  Accounts Skipped: $($results.SkippedAccounts)" -ForegroundColor Yellow
                 if ($results.OwnersUpdated -gt 0) {
                     Write-TestInformation "  Managers Updated: $($results.OwnersUpdated)" -ForegroundColor Green
+                }
+                if ($results.PrincipalNamesUpdated -gt 0) {
+                    $nameLine = "  Principal Names Updated: $($results.PrincipalNamesUpdated)"
+                    Write-TestInformation $nameLine -ForegroundColor Green
                 }
                 if ($results.DelegationsUpdated -gt 0) {
                     $delegationLine = "  Delegations Updated: $($results.DelegationsUpdated)"
