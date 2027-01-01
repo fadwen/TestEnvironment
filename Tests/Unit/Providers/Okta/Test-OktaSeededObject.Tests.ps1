@@ -199,6 +199,35 @@ Describe 'Test-OktaSeededObject' -Tag 'Unit', 'Private', 'Safety' {
             } | Should-BeFalse
         }
 
+        It 'answers <Expected> for an OIDC app <Case>' -ForEach @(
+            @{
+                Case = 'without the tag that redirects under the seed domain'; Tag = $null
+                Redirect = 'https://analytics.zz-test.example.com/cb'; Expected = $true
+            }
+            @{
+                Case = 'without the tag that redirects to a real address'; Tag = $null
+                Redirect = 'https://real.contoso.com/cb'; Expected = $false
+            }
+            @{
+                # The tag says who made the app, whatever it points at now.
+                Case = 'with the tag that redirects to a real address'; Tag = 'ZZ-TEST-seed'
+                Redirect = 'https://real.contoso.com/cb'; Expected = $true
+            }
+        ) {
+            $app = [PSCustomObject]@{
+                id = 'a2'; label = 'ZZ-TEST-Analytics Console'; profile = $null
+                settings = [PSCustomObject]@{
+                    oauthClient = [PSCustomObject]@{ redirect_uris = @($Redirect) }
+                }
+            }
+            if ($Tag) { $app.profile = [PSCustomObject]@{ labSeedTag = $Tag } }
+
+            InModuleScope TestEnvironment -Parameters @{ Item = $app } {
+                param($Item)
+                Test-OktaSeededObject -Type Apps -InputObject $Item -Connection $script:Tenant
+            } | Should-Be $Expected
+        }
+
         It 'still proves a rule when <Case>' -ForEach @(
             @{ Case = 'its expression was edited and it fills a seeded group'
                 GroupId = @('g1'); Expression = 'user.city == "Oslo"'

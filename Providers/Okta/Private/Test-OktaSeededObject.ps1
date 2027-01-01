@@ -29,7 +29,10 @@ function Test-OktaSeededObject {
       longer exist, as after a teardown that stopped halfway, what is left must be seeded and the
       expression must be the one in the seed data.
 
-    An object somebody changed to point at something real is therefore not the seed's any more.
+    An event hook, trusted origin, network zone, group rule or app without the tag that somebody changed
+    to point at something real is therefore not the seed's any more. The marker of a policy, group or
+    user type and the tag of an app say who made the object and nothing of what it holds, so one that
+    was changed and kept them still is.
 
     The seed, the report, the verifier and the teardown all ask this function, so what one calls
     seeded is what the others do.
