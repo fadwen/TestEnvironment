@@ -40,6 +40,8 @@
         Apps = @()
         Errors = [System.Collections.Generic.List[string]]::new()
     }
+    # Written once the result is out: under -ErrorAction Stop an error ends the function where it is written.
+    $passOn = [System.Collections.Generic.List[System.Management.Automation.ErrorRecord]]::new()
 
     # Resolve both directories once. At this scale the whole mapping costs two calls, and doing
     # it per assignment would cost dozens.
@@ -89,15 +91,17 @@
                 Query = @{ q = $label; limit = 50 }
                 Paginate = $true
             }
-            $existing = @(Invoke-OktaRequest @requestArgs |
-                    Where-Object { $_.label -eq $label })
+            # An app of somebody else with the label would get the assignments below, so it is refused.
+            $listed = @(Invoke-OktaRequest @requestArgs)
+            $proofArgs = @{ Type = 'Apps'; Connection = $connection }
+            $existing = Select-OktaSeededObject -Name $label -Existing $listed @proofArgs
 
-            if ($existing.Count -gt 0) {
+            if ($null -ne $existing) {
                 # Reused rather than updated. An app's settings are bound up with its sign-on
                 # mode and, for OIDC, with a client secret already issued; rewriting them on a
                 # re-run would rotate credentials nobody asked to rotate. Assignments below are
                 # reapplied either way, which is the part that actually matters.
-                $app = $existing[0]
+                $app = $existing
                 $result.ExistingApps++
                 Write-Verbose "Reusing existing app $label"
             } else {
@@ -114,7 +118,7 @@
                     # Okta accepts this and then silently discards it for every sign-on mode
                     # except OPENID_CONNECT - verified against a live tenant, and a follow-up
                     # PUT does not help. It is still sent because it IS honoured for OIDC apps,
-                    # but Get-OktaSeededApp cannot rely on it and falls back to the URL.
+                    # but Test-OktaSeededObject cannot rely on it and falls back to the URL.
                     profile = @{ labSeedTag = $connection.SeedTag; labCategory = $row.Category }
                 }
 
@@ -152,86 +156,126 @@
                 $result.CreatedApps++
                 Write-Verbose "Created app $label"
             }
+        } catch {
+            $errorArgs = @{
+                Message = "Failed to create app '$label': $($_.Exception.Message)"
+                ErrorId = 'OktaAppNotCreated'
+                TargetObject = $label
+                InnerException = $_.Exception
+            }
+            Add-TestStepError -ErrorList $result.Errors -RecordList $passOn @errorArgs
+            continue
+        }
 
-            $assignedGroups = [System.Collections.Generic.List[string]]::new()
-            $assignedUsers = [System.Collections.Generic.List[string]]::new()
+        $assignedGroups = [System.Collections.Generic.List[string]]::new()
+        $assignedUsers = [System.Collections.Generic.List[string]]::new()
 
-            if (-not $SkipAssignment) {
-                foreach ($groupKey in @($row.Groups -split ';' | Where-Object { $_ })) {
-                    if (-not $groupIdByKey.ContainsKey($groupKey)) {
-                        $message = "App '$label' lists group '$groupKey', which does not exist. Skipped."
-                        Add-TestStepFailure -ErrorList $result.Errors -Message $message
-                        continue
-                    }
+        if (-not $SkipAssignment) {
+            foreach ($groupKey in @($row.Groups -split ';' | Where-Object { $_ })) {
+                if (-not $groupIdByKey.ContainsKey($groupKey)) {
+                    $message = "App '$label' lists group '$groupKey', which does not exist. Skipped."
+                    Add-TestStepFailure -ErrorList $result.Errors -Message $message
+                    continue
+                }
 
-                    # PUT is idempotent: reassigning an already-assigned group is a no-op rather
-                    # than an error, so a re-run needs no membership check.
-                    $requestArgs = @{
-                        Method = 'PUT'
-                        Path = "/api/v1/apps/$($app.id)/groups/$($groupIdByKey[$groupKey])"
-                    }
+                # PUT is idempotent: reassigning an already-assigned group is a no-op rather
+                # than an error, so a re-run needs no membership check.
+                $requestArgs = @{
+                    Method = 'PUT'
+                    Path = "/api/v1/apps/$($app.id)/groups/$($groupIdByKey[$groupKey])"
+                }
+                try {
                     $null = Invoke-OktaRequest @requestArgs
                     $assignedGroups.Add($groupKey)
                     $result.GroupsAssigned++
-                }
-
-                # POST is NOT idempotent here, so existing assignees are read first. Without
-                # this, a re-run reports a conflict for every user already assigned. Okta lists a user
-                # who has the app through a group as well, and that one is still to be assigned.
-                $alreadyAssigned = @()
-                if ($result.ExistingApps -gt 0 -or $existing.Count -gt 0) {
-                    $requestArgs = @{
-                        Method = 'GET'
-                        Path = "/api/v1/apps/$($app.id)/users"
-                        Paginate = $true
+                } catch {
+                    $errorArgs = @{
+                        Message = ("App '$label' exists, but group '$groupKey' could not be assigned to it: " +
+                            $_.Exception.Message)
+                        ErrorId = 'OktaAppGroupNotAssigned'
+                        TargetObject = $label
+                        InnerException = $_.Exception
                     }
-                    $alreadyAssigned = @(Invoke-OktaRequest @requestArgs |
-                            Where-Object { $_.scope -eq 'USER' } |
-                            ForEach-Object { $_.id })
-                }
-
-                foreach ($loginPrefix in @($row.DirectUsers -split ';' | Where-Object { $_ })) {
-                    $login = '{0}@{1}' -f $loginPrefix, $connection.EmailDomain
-
-                    if (-not $userIdByLogin.ContainsKey($login)) {
-                        $message = "App '$label' lists user '$login', which does not exist. Skipped."
-                        Add-TestStepFailure -ErrorList $result.Errors -Message $message
-                        continue
-                    }
-
-                    $userId = $userIdByLogin[$login]
-                    if ($alreadyAssigned -contains $userId) {
-                        $assignedUsers.Add($login)
-                        Write-Verbose "$login is already assigned to $label"
-                        continue
-                    }
-
-                    $requestArgs = @{
-                        Method = 'POST'
-                        Path = "/api/v1/apps/$($app.id)/users"
-                        Body = @{ id = $userId; scope = 'USER' }
-                    }
-                    $null = Invoke-OktaRequest @requestArgs
-                    $assignedUsers.Add($login)
-                    $result.UsersAssigned++
+                    Add-TestStepError -ErrorList $result.Errors -RecordList $passOn @errorArgs
                 }
             }
 
-            $apps.Add([PSCustomObject]@{
-                    PSTypeName = 'OktaApp'
-                    Id = $app.id
-                    Key = $row.Name
-                    Label = $label
-                    SignOnMode = $row.SignOnMode
-                    Category = $row.Category
-                    Groups = $assignedGroups.ToArray()
-                    DirectUsers = $assignedUsers.ToArray()
-                })
-        } catch {
-            $message = "Failed to create app '$label': $($_.Exception.Message)"
-            $result.Errors.Add($message)
-            Write-Error $message
+            # POST is NOT idempotent here, so existing assignees are read first. Without
+            # this, a re-run reports a conflict for every user already assigned. Okta lists a user
+            # who has the app through a group as well, and that one is still to be assigned.
+            $alreadyAssigned = @()
+            $loginPrefixes = @($row.DirectUsers -split ';' | Where-Object { $_ })
+            if ($null -ne $existing -and $loginPrefixes.Count -gt 0) {
+                $requestArgs = @{
+                    Method = 'GET'
+                    Path = "/api/v1/apps/$($app.id)/users"
+                    Paginate = $true
+                }
+                try {
+                    $alreadyAssigned = @(Invoke-OktaRequest @requestArgs |
+                            Where-Object { $_.scope -eq 'USER' } |
+                            ForEach-Object { $_.id })
+                } catch {
+                    $errorArgs = @{
+                        Message = ("App '$label' exists, but its users could not be read, so this run " +
+                            "assigned none: $($_.Exception.Message)")
+                        ErrorId = 'OktaAppUserNotAssigned'
+                        TargetObject = $label
+                        InnerException = $_.Exception
+                    }
+                    Add-TestStepError -ErrorList $result.Errors -RecordList $passOn @errorArgs
+                    $loginPrefixes = @()
+                }
+            }
+
+            foreach ($loginPrefix in $loginPrefixes) {
+                $login = '{0}@{1}' -f $loginPrefix, $connection.EmailDomain
+
+                if (-not $userIdByLogin.ContainsKey($login)) {
+                    $message = "App '$label' lists user '$login', which does not exist. Skipped."
+                    Add-TestStepFailure -ErrorList $result.Errors -Message $message
+                    continue
+                }
+
+                $userId = $userIdByLogin[$login]
+                if ($alreadyAssigned -contains $userId) {
+                    $assignedUsers.Add($login)
+                    Write-Verbose "$login is already assigned to $label"
+                    continue
+                }
+
+                $requestArgs = @{
+                    Method = 'POST'
+                    Path = "/api/v1/apps/$($app.id)/users"
+                    Body = @{ id = $userId; scope = 'USER' }
+                }
+                try {
+                    $null = Invoke-OktaRequest @requestArgs
+                    $assignedUsers.Add($login)
+                    $result.UsersAssigned++
+                } catch {
+                    $errorArgs = @{
+                        Message = ("App '$label' exists, but '$login' could not be assigned to it: " +
+                            $_.Exception.Message)
+                        ErrorId = 'OktaAppUserNotAssigned'
+                        TargetObject = $label
+                        InnerException = $_.Exception
+                    }
+                    Add-TestStepError -ErrorList $result.Errors -RecordList $passOn @errorArgs
+                }
+            }
         }
+
+        $apps.Add([PSCustomObject]@{
+                PSTypeName = 'OktaApp'
+                Id = $app.id
+                Key = $row.Name
+                Label = $label
+                SignOnMode = $row.SignOnMode
+                Category = $row.Category
+                Groups = $assignedGroups.ToArray()
+                DirectUsers = $assignedUsers.ToArray()
+            })
     }
 
     $result.Apps = $apps.ToArray()
@@ -239,5 +283,6 @@
     Write-Verbose ("Apps: $($result.CreatedApps) created, $($result.ExistingApps) reused, " +
         "$($result.GroupsAssigned) group assignments, $($result.UsersAssigned) direct assignments")
 
-    if ($PassThru) { return Complete-TestResult -Result $result }
+    if ($PassThru) { Complete-TestResult -Result $result }
+    foreach ($errorRecord in $passOn) { $PSCmdlet.WriteError($errorRecord) }
 }

@@ -232,6 +232,7 @@ Describe 'New-OktaProfileAttribute' -Tag 'Unit', 'Public' {
                     $errors = @($output | Where-Object { $_ -is [System.Management.Automation.ErrorRecord] })
                     $refusal = 'Okta refused the listing: HTTP 503'
                     @($errors | ForEach-Object { "$_" }) | Should-BeCollection @($refusal)
+                    $errors[0].FullyQualifiedErrorId | Should-Be 'OktaSchemaNotFound,New-OktaProfileAttribute'
                     $r = @($output | Where-Object { $_ -isnot [System.Management.Automation.ErrorRecord] })
                     $r | Should-BeCollection -Count 1
                     @($r[0].Errors) | Should-BeCollection @($refusal)
@@ -248,10 +249,12 @@ Describe 'New-OktaProfileAttribute' -Tag 'Unit', 'Public' {
                         return '/api/v1/meta/schemas/user/default'
                     }
 
-                    $r = New-OktaProfileAttribute -PassThru -Confirm:$false -ErrorAction SilentlyContinue
+                    $output = @(New-OktaProfileAttribute -PassThru -Confirm:$false -ErrorAction Continue 2>&1)
 
-                    @($r.Errors) | Should-BeCollection -Count 1
-                    $r.Errors[0] | Should-MatchString 'Contractor'
+                    $output | Should-BeCollection -Count 2
+                    @($output[0].Errors) | Should-BeCollection -Count 1
+                    $output[0].Errors[0] | Should-MatchString 'Contractor'
+                    $output[1].FullyQualifiedErrorId | Should-Be 'OktaSchemaNotFound,New-OktaProfileAttribute'
                 }
             }
         }

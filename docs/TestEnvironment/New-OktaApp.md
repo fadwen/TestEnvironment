@@ -198,6 +198,16 @@ This command does not accept pipeline input.
 
 Only when -PassThru is supplied: a summary with TotalApps, CreatedApps, ExistingApps, GroupsAssigned, UsersAssigned, Apps and Errors. Each entry in Apps is an OktaApp. Nothing is written to the pipeline otherwise.
 
+Groups and DirectUsers of an app hold the groups and the users of the data that are assigned to it, and not one
+that Okta refused. DirectUsers names direct assignments alone: a user who has the app only through a group is not
+in it.
+
+Each request that Okta refused is an entry in Errors and, after the result, an error with one of these ids:
+
+- OktaAppNotCreated: the app could not be created, or one of its label was not created by the seed. It is not in the result.
+- OktaAppGroupNotAssigned: the app stands and is in the result, and one of its groups is not assigned to it.
+- OktaAppUserNotAssigned: the app stands and is in the result, and one of its direct users is not assigned to it. When the users of an app that exists could not be read, this run assigned none of them, and DirectUsers is empty although an earlier run can have assigned them.
+
 ## NOTES
 
 Author: Jeffrey Stuhr

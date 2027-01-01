@@ -197,6 +197,11 @@ This command does not accept pipeline input.
 
 Only when -PassThru is supplied: a summary with Applied, Removed, Skipped and Errors. Nothing is written to the pipeline otherwise.
 
+Each request that Okta refused is an entry in Errors and, after the result, an error with one of these ids:
+
+- OktaSchemaNotFound: the schema of a user type could not be found, so its attributes are left as they are.
+- OktaSchemaNotUpdated: Okta refused the attributes of one schema. Those of the other schemas are not affected.
+
 ## NOTES
 
 Author: Jeffrey Stuhr

@@ -10,6 +10,9 @@
         already held apps named after real things (Google Workspace, a Postman client, an AD
         agent). A label-prefix match alone is the kind of rule that eventually deletes one.
 
+        Test-OktaSeededObject holds the proof, so that a seed step that finds the label of an app taken
+        asks the same question. What follows is why it accepts what it does.
+
         The second marker is not uniform, and finding that out cost a bug. Okta ACCEPTS a
         profile object on any app and then silently discards it for every sign-on mode except
         OPENID_CONNECT - the POST succeeds, the response omits it, and a follow-up PUT does not
@@ -66,54 +69,15 @@
 
     $apps = @(Invoke-OktaRequest -Method GET -Path '/api/v1/apps' -Query @{ q = $Prefix; limit = 200 } -Paginate)
 
-    $domain = $EmailDomain.TrimStart('@')
-
+    $proofArgs = @{ Type = 'Apps'; Connection = @{ Prefix = $Prefix; EmailDomain = $EmailDomain } }
     return @($apps | Where-Object {
-            if (-not $_.label) { return $false }
-
-            $isLabApp = $_.label.StartsWith("$Prefix-", [StringComparison]::OrdinalIgnoreCase)
-
-            if (-not $isLabApp) {
-                # The service app carries neither marker: it predates them, and its OIDC profile is
-                # not set. It is identified by its label alone, which is safe because the prefix is
-                # followed by a space rather than being an open-ended pattern.
-                if ($IncludeServiceApp) {
-                    return $_.label.StartsWith("$Prefix ", [StringComparison]::OrdinalIgnoreCase)
-                }
-                return $false
+            # The service app carries neither marker: it predates them, and its OIDC profile is
+            # not set. It is identified by its label alone, which is safe because the prefix is
+            # followed by a space rather than being an open-ended pattern.
+            $label = [string](Get-OktaObjectProperty -InputObject $_ -Path 'label')
+            if ($label.StartsWith("$Prefix ", [StringComparison]::OrdinalIgnoreCase)) {
+                return $IncludeServiceApp
             }
-
-            $tagged = $_.settings -and $_.profile -and
-            $_.profile.PSObject.Properties['labSeedTag'] -and
-            $_.profile.labSeedTag -eq (Get-OktaSeedTag -Prefix $Prefix)
-
-            if ($tagged) { return $true }
-
-            # Gather every URL the app exposes, whichever shape it uses.
-            $urls = @()
-            if ($_.settings) {
-                if ($_.settings.PSObject.Properties['app'] -and $_.settings.app -and
-                    $_.settings.app.PSObject.Properties['url']) {
-                    $urls += $_.settings.app.url
-                }
-                if ($_.settings.PSObject.Properties['oauthClient'] -and $_.settings.oauthClient) {
-                    $urls += @($_.settings.oauthClient.redirect_uris)
-                }
-            }
-
-            foreach ($url in ($urls | Where-Object { $_ })) {
-                $urlHost = $null
-                try { $urlHost = ([uri]$url).Host } catch { continue }
-                if (-not $urlHost) { continue }
-
-                # Suffix match on a dot boundary, or the domain exactly. A bare -like '*domain*'
-                # would match notoktalab.example.com.evil.test, the same trap the user lookup avoids.
-                if ($urlHost.Equals($domain, [StringComparison]::OrdinalIgnoreCase) -or
-                    $urlHost.EndsWith(".$domain", [StringComparison]::OrdinalIgnoreCase)) {
-                    return $true
-                }
-            }
-
-            return $false
+            Test-OktaSeededObject -InputObject $_ @proofArgs
         })
 }

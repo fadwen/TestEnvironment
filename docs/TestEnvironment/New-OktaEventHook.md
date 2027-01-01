@@ -183,6 +183,10 @@ This command does not accept pipeline input.
 
 Only when -PassThru is supplied: a summary with TotalHooks, CreatedHooks, ExistingHooks, Hooks and Errors. Each entry in Hooks is an OktaEventHook. Nothing is written to the pipeline otherwise.
 
+Each request that Okta refused is an entry in Errors and, after the result, an error with one of these ids:
+
+- OktaEventHookNotCreated: the event hook could not be created, or one of its name was not created by the seed. It is not in the result.
+
 ## NOTES
 
 Author: Jeffrey Stuhr

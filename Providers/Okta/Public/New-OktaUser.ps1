@@ -66,6 +66,8 @@
         PasswordFile = $null
         Errors = [System.Collections.Generic.List[string]]::new()
     }
+    # Written once the result is out: under -ErrorAction Stop an error ends the function where it is written.
+    $passOn = [System.Collections.Generic.List[System.Management.Automation.ErrorRecord]]::new()
 
     # Manager is a display name and managerId a login, so the whole file has to be in hand
     # before the first user is built, not just the first $UserCount rows.
@@ -156,6 +158,7 @@
 
         if (-not $PSCmdlet.ShouldProcess($login, "Create Okta user ($lifecycle)")) { continue }
 
+        $action = 'create'
         try {
             # Only a 404 says that there is no such user. After any other failure this one is left out,
             # because a user that is there would be sent for creation instead of being updated.
@@ -168,6 +171,7 @@
             $existing = Invoke-OktaRequest @existingArgs
 
             if ($existing) {
+                $action = 'update'
                 # A partial profile update. Okta merges rather than replaces here, which is
                 # what makes a re-run after a half-finished seed safe.
                 $requestArgs = @{
@@ -206,23 +210,39 @@
                 $result.CreatedUsers++
                 Write-Verbose "Created $login ($lifecycle)"
             }
+        } catch {
+            $errorArgs = @{
+                Message = "Failed to $action $login`: $($_.Exception.Message)"
+                ErrorId = 'OktaUserNotCreated'
+                TargetObject = $login
+                InnerException = $_.Exception
+            }
+            Add-TestStepError -ErrorList $result.Errors -RecordList $passOn @errorArgs
+            continue
+        }
 
-            if ($lifecycle -eq 'Suspended' -and $user.status -ne 'SUSPENDED') {
+        if ($lifecycle -eq 'Suspended' -and $user.status -ne 'SUSPENDED') {
+            try {
                 $null = Invoke-OktaRequest -Method POST -Path "/api/v1/users/$($user.id)/lifecycle/suspend"
                 $user.status = 'SUSPENDED'
+            } catch {
+                $errorArgs = @{
+                    Message = "User '$login' exists, but could not be suspended: $($_.Exception.Message)"
+                    ErrorId = 'OktaUserNotSuspended'
+                    TargetObject = $login
+                    InnerException = $_.Exception
+                }
+                Add-TestStepError -ErrorList $result.Errors -RecordList $passOn @errorArgs
             }
-
-            $created.Add([PSCustomObject]@{
-                    PSTypeName = 'OktaUser'
-                    Id = $user.id
-                    Login = $login
-                    DisplayName = $row.DisplayName
-                    Status = $user.status
-                })
-        } catch {
-            $message = "Failed to create $login`: $($_.Exception.Message)"
-            $result.Errors.Add($message)
         }
+
+        $created.Add([PSCustomObject]@{
+                PSTypeName = 'OktaUser'
+                Id = $user.id
+                Login = $login
+                DisplayName = $row.DisplayName
+                Status = $user.status
+            })
     }
 
     $result.Users = $created.ToArray()
@@ -241,12 +261,6 @@
     Write-Verbose ("Users: $($result.CreatedUsers) created, $($result.UpdatedUsers) updated, " +
         "$($result.Errors.Count) failed")
 
-    $userErrors = $result.Errors.ToArray()
     if ($PassThru) { Complete-TestResult -Result $result }
-
-    # Written last: a caller whose error preference is Stop ends the command at the first of them,
-    # and by then every user was tried and the password is kept.
-    foreach ($message in $userErrors) {
-        Write-Error $message
-    }
+    foreach ($errorRecord in $passOn) { $PSCmdlet.WriteError($errorRecord) }
 }

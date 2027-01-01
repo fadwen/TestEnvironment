@@ -39,6 +39,8 @@
         Skipped = [System.Collections.Generic.List[string]]::new()
         Errors = [System.Collections.Generic.List[string]]::new()
     }
+    # Written once the result is out: under -ErrorAction Stop an error ends the function where it is written.
+    $passOn = [System.Collections.Generic.List[System.Management.Automation.ErrorRecord]]::new()
 
     # A user type's schema is INDEPENDENT, not an extension of the default one. So an attribute
     # with no UserType has to be written to every type's schema, not just the default - a
@@ -90,8 +92,13 @@
                 Write-Verbose "Skipping schema for '$userTypeKey': $($_.Exception.Message)"
                 continue
             }
-            $result.Errors.Add($_.Exception.Message)
-            Write-Error $_.Exception.Message
+            $errorArgs = @{
+                Message = $_.Exception.Message
+                ErrorId = 'OktaSchemaNotFound'
+                TargetObject = $userTypeKey
+                InnerException = $_.Exception
+            }
+            Add-TestStepError -ErrorList $result.Errors -RecordList $passOn @errorArgs
             continue
         }
 
@@ -179,11 +186,16 @@
                 Write-Verbose "Applied $($properties.Count) attributes to $schemaPath"
             }
         } catch {
-            $message = "Schema update failed for $typeLabel : $($_.Exception.Message)"
-            $result.Errors.Add($message)
-            Write-Error $message
+            $errorArgs = @{
+                Message = "Failed to update the ${typeLabel}: $($_.Exception.Message)"
+                ErrorId = 'OktaSchemaNotUpdated'
+                TargetObject = $typeLabel
+                InnerException = $_.Exception
+            }
+            Add-TestStepError -ErrorList $result.Errors -RecordList $passOn @errorArgs
         }
     }
 
-    if ($PassThru) { return Complete-TestResult -Result $result }
+    if ($PassThru) { Complete-TestResult -Result $result }
+    foreach ($errorRecord in $passOn) { $PSCmdlet.WriteError($errorRecord) }
 }

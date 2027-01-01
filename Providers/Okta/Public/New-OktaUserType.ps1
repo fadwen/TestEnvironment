@@ -33,6 +33,8 @@
         Types = @()
         Errors = [System.Collections.Generic.List[string]]::new()
     }
+    # Written once the result is out: under -ErrorAction Stop an error ends the function where it is written.
+    $passOn = [System.Collections.Generic.List[System.Management.Automation.ErrorRecord]]::new()
 
     try {
         $existingTypes = @(Invoke-OktaRequest -Method GET -Path '/api/v1/meta/types/user' -ErrorAction Stop)
@@ -119,12 +121,18 @@
                 'attributes and the two users that need it, reusing everything already there.'
             }
 
-            $result.Errors.Add($message)
-            Write-Error $message
+            $errorArgs = @{
+                Message = $message
+                ErrorId = 'OktaUserTypeNotCreated'
+                TargetObject = $userTypeName
+                InnerException = $_.Exception
+            }
+            Add-TestStepError -ErrorList $result.Errors -RecordList $passOn @errorArgs
         }
     }
 
     $result.Types = $types.ToArray()
 
-    if ($PassThru) { return Complete-TestResult -Result $result }
+    if ($PassThru) { Complete-TestResult -Result $result }
+    foreach ($errorRecord in $passOn) { $PSCmdlet.WriteError($errorRecord) }
 }

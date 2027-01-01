@@ -492,13 +492,13 @@ enumerates `OU=TestData` and claims password settings objects and DNS zones by t
 by their names - it used to match password policies on `EdgeCase*` alone, which would have
 deleted a real policy that happened to share the name; Okta reads the seed tag, takes a
 linked object definition only with the prefix on both its names and the marker on both its
-descriptions, and asks `Test-OktaSeededObject` about the six types that had only a name: a policy
-and the user type by the marker in the description, an event hook, trusted origin and network zone
-by holding exactly what their seed row holds, and a group rule by filling seeded groups alone (a
-rule whose groups are gone, by its expression). The seed steps ask it too, through
-`Select-OktaSeededObject`, because reusing an object makes it teardown's to delete, and so does
-`Get-OktaSchemaPath`, because the attribute step writes to a user type's schema and teardown deletes
-from it; Authentik
+descriptions, and asks `Test-OktaSeededObject` about the rest: a group, a policy and the user type by
+the marker in the description, an app by the tag in its profile or an address under the seed's email
+domain, an event hook, trusted origin and network zone by holding exactly what their seed row holds,
+and a group rule by filling seeded groups alone (a rule whose groups are gone, by its expression). The
+seed steps ask it too, through `Select-OktaSeededObject`, because reusing an object makes it teardown's
+to delete, and so does `Get-OktaSchemaPath`, because the attribute step writes to a user type's schema
+and teardown deletes from it; Authentik
 lists the users under the seed path and requires the tag on everything that can carry one; FreeIPA
 filters users and hosts on the tag in `userclass` server-side and requires the bracketed marker in
 the description of everything else, and asks for staged and preserved users separately because
@@ -564,26 +564,23 @@ does, and the group, device, application and guest steps also to the lookup of m
 assignees. `Add-EntraSeedContainment` places the objects for the six Entra steps that have any to place. It
 ends with one error, which the step adds to `$passOn`.
 
-Not all of the module is under this rule yet. A contract test holds every AD seed command to writing
-its result outside the `try`, a second one holds every step of Entra, Authentik and FreeIPA to writing its
-errors in the last statement of the function, and nothing enforces the rest. The AD steps that
-`New-ADEnvironment` runs, the steps and the orchestrator of Entra, and the steps of Authentik and FreeIPA
-follow the rule. `New-ADTestOU`, which makes one unit, writes no error at all: it answers with a failure
-record, and its caller reports that.
+A contract test holds every AD seed command to writing its result outside the `try`, and a second one holds
+every step of Entra, Authentik, FreeIPA and Okta to writing its errors in the last statement of the function.
+Nothing enforces it for the steps of OneLogin and PingOne, which only warn: they keep what was refused through
+`Add-TestStepFailure`, and a warning does not end a step. `New-ADTestOU`, which makes one unit, writes no
+error at all: it answers with a failure record, and its caller reports that.
 The Authentik, FreeIPA, Okta, OneLogin and PingOne orchestrators run each step through
 `Invoke-TestSeedStep` in `Core/`, which keeps a step's failures as error records for the orchestrator to
-write after its result. A step of Authentik or FreeIPA keeps what was refused through `Add-TestStepError` in
-`Core/`, which adds it to the `Errors` of the result and to the list that the step writes last.
+write after its result. A step of Authentik, FreeIPA or Okta keeps what was refused through
+`Add-TestStepError` in `Core/`, which adds it to the `Errors` of the result and to the list that the step
+writes last.
 An object is in the result as soon as it stands, and each later request about it has a `try`, a
 message and an error id of its own, because "not created" of an object that exists sends a person to look for
 the wrong thing. The steps of FreeIPA send two kinds of later request through a function that has the `try`
 and takes the two lists: `Add-FreeIPAMember` adds members, and `Set-FreeIPARuleState` enables or disables a
 rule. The second answers nothing when the realm refused, and the result then has no answer either, because a
-rule that was to be disabled and is not is in force. `RefusedWrite.Tests.ps1` of each provider refuses the
-first write of each step, each kind of later write, and each update. The steps of
-Okta still write an error where the object fails, apart from `New-OktaUser`, so under `Stop` such a
-step ends there and gives the orchestrator no result, and the steps after it run. That work is #80; this
-paragraph goes when it lands.
+rule that was to be disabled and is not is in force. `RefusedWrite.Tests.ps1` of each of the three providers
+refuses the first write of each step, each kind of later write, and each update.
 
 ### Entra lists an object after it was deleted, so a seed step does not take the listing's word
 
@@ -637,16 +634,14 @@ goes into the `Errors` of the result and into a warning or an error, because `Er
 `-PassThru`. The steps of OneLogin and PingOne keep every failure through `Add-TestStepFailure` in `Core/`,
 which does both, and a contract test refuses an entry added to the list by itself. The teardowns of the two
 go through it as well. The steps of Okta, Authentik, FreeIPA and AD use it for what they skip, a row, a parent
-or a manager that is not there, and write an error for what was refused, on Authentik and FreeIPA
-through `Add-TestStepError`, which keeps the entry and the error together. For the first three a contract test
-accepts an entry of the step's own only when its error is the next statement, or when the step writes its whole
-list as errors at its end, as `New-OktaUser` does. Another names, for every provider, the
-steps that write a warning themselves, because a caller that reads the result would not see it. On FreeIPA the
-two say that the realm has no DNS, and that the hosts get no address because the seed's zone is not there. A
-seed can skip DNS, and when the zone was refused, the step that makes the zones has that in its `Errors`. On AD
-an owner who is not seeded is no failure, because `-Tier Core` leaves most owners out: the steps for groups,
-service accounts and devices name the objects in `OwnersNotFound`. OneLogin does the same for a manager whom
-`-Tier` or `-Username` left out, in `ManagersNotFound`.
+or a manager that is not there. For what was refused the first three use `Add-TestStepError`, which keeps the
+entry and the error together, and the contract test refuses an entry of their own as well. Another names, for
+every provider, the steps that write a warning themselves, because a caller that reads the result would not
+see it. On FreeIPA the two say that the realm has no DNS, and that the hosts get no address because the seed's
+zone is not there. A seed can skip DNS, and when the zone was refused, the step that makes the zones has that
+in its `Errors`. On AD an owner who is not seeded is no failure, because `-Tier Core` leaves most owners out:
+the steps for groups, service accounts and devices name the objects in `OwnersNotFound`. OneLogin does the
+same for a manager whom `-Tier` or `-Username` left out, in `ManagersNotFound`.
 An Entra step has no `Errors`. What the data names and the tenant does not hold is an error record there,
 through `Add-EntraMissingReference`, which only warns in a preview, because a preview has seeded nothing. A
 policy or an eligibility is then not made at all: one without its excluded group means something else, and no

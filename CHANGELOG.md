@@ -415,6 +415,23 @@ All notable changes to this module are recorded here. Format follows
 
 ### Fixed
 
+- **A step of Okta goes on past a refused object under `-ErrorAction Stop`.** Each of the commands, such as
+  `New-OktaGroup` and `New-OktaApp`, ended at the first object that Okta refused and returned no result, so the
+  objects after it were not made, also in a seed. Only `New-OktaUser` went on. Each now does the rest of its
+  work, writes its result and then one error for each failure, with an id that the help of the command explains.
+  Under `Continue` the errors therefore come after the result, and no longer while the step runs. (#80)
+
+- **An Okta step no longer says that an object which exists was not created.** An object that was made and then
+  refused something, such as a member, an assignment or its rule, was reported as not created and was missing
+  from the result. It is in the result now, the other members and assignments are still sent, and the error has
+  an id of its own that says what is missing. `Active` of a group rule that could not be activated is no longer
+  `True`. (#80)
+
+- **`New-OktaGroup` and `New-OktaApp` leave a group or an app of somebody else alone.** A group that only had the
+  name of a seeded one was updated with the description of the seed, which `Remove-TestEnvironment` takes for
+  proof, so the next teardown deleted it. An app with the label of a seeded one got the seed's groups and users.
+  Each is now an error, as it was already for a policy, zone, origin, hook, rule or user type. (#80)
+
 - **A step of FreeIPA goes on past a refused object under `-ErrorAction Stop`.** Each of the 20 commands, such as
   `New-FreeIPAUser`, ended at the first object that the realm refused and returned no result, so the objects
   after it were not made, also in a seed. Each now does the rest of its work, writes its result and then one

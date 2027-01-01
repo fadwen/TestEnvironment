@@ -38,6 +38,14 @@ BeforeAll {
                 '{"id":"z1","name":"ZZ-TEST-Corporate-Egress","usage":"POLICY","proxies":null,"gateways":' +
                 '[{"type":"CIDR","value":"203.0.113.0/24"},{"type":"CIDR","value":"198.51.100.0/24"}]}'
             }
+            'Groups' {
+                '{"id":"g1","type":"OKTA_GROUP","profile":{"name":"ZZ-TEST-Engineering",' +
+                '"description":"Engineering [ZZ-TEST-seed]"}}'
+            }
+            'Apps' {
+                '{"id":"a1","name":"bookmark","label":"ZZ-TEST-Intranet Portal","profile":null,' +
+                '"settings":{"app":{"url":"https://intranet.zz-test.example.com/"}}}'
+            }
             'GroupRules' {
                 '{"id":"r1","name":"ZZ-TEST-Rule-Contractors",' +
                 '"conditions":{"expression":{"value":"user.labIsContractor == true"}},' +
@@ -62,7 +70,9 @@ Describe 'Test-OktaSeededObject' -Tag 'Unit', 'Private', 'Safety' {
 
     BeforeEach {
         InModuleScope TestEnvironment {
-            $script:Tenant = @{ Prefix = 'ZZ-TEST'; SeedMarker = '[ZZ-TEST-seed]' }
+            $script:Tenant = @{
+                Prefix = 'ZZ-TEST'; SeedMarker = '[ZZ-TEST-seed]'; EmailDomain = 'zz-test.example.com'
+            }
             # g1 is seeded, g2 is somebody else's, g9 is gone and g5 may not be read.
             Mock Get-OktaSeededGroup { @([PSCustomObject]@{ id = 'g1' }) }
             Mock Invoke-OktaRequest {
@@ -82,6 +92,8 @@ Describe 'Test-OktaSeededObject' -Tag 'Unit', 'Private', 'Safety' {
             @{ Type = 'TrustedOrigins' }
             @{ Type = 'NetworkZones' }
             @{ Type = 'GroupRules' }
+            @{ Type = 'Groups' }
+            @{ Type = 'Apps' }
         ) {
             InModuleScope TestEnvironment -Parameters @{ Kind = $Type; Item = (Get-TestOktaObject -Type $Type) } {
                 param($Kind, $Item)
@@ -162,6 +174,21 @@ Describe 'Test-OktaSeededObject' -Tag 'Unit', 'Private', 'Safety' {
             @{ Type = 'GroupRules'; Case = 'the name lacks -Rule-'
                 Change = { $args[0].name = 'ZZ-TEST-Contractors' }
             }
+            @{ Type = 'Groups'; Case = 'the description has no marker'
+                Change = { $args[0].profile.description = 'A real group' }
+            }
+            @{ Type = 'Groups'; Case = 'it was imported from an app'
+                Change = { $args[0].type = 'APP_GROUP' }
+            }
+            @{ Type = 'Apps'; Case = 'its address is a real one'
+                Change = { $args[0].settings.app.url = 'https://real.contoso.com' }
+            }
+            @{ Type = 'Apps'; Case = 'the seed domain ends its host, and not at a dot'
+                Change = { $args[0].settings.app.url = 'https://notzz-test.example.com' }
+            }
+            @{ Type = 'Apps'; Case = 'the label has no prefix'
+                Change = { $args[0].label = 'Intranet Portal' }
+            }
         ) {
             $changed = Get-TestOktaObject -Type $Type
             & $Change $changed
@@ -170,6 +197,35 @@ Describe 'Test-OktaSeededObject' -Tag 'Unit', 'Private', 'Safety' {
                 param($Kind, $Item)
                 Test-OktaSeededObject -Type $Kind -InputObject $Item -Connection $script:Tenant
             } | Should-BeFalse
+        }
+
+        It 'answers <Expected> for an OIDC app <Case>' -ForEach @(
+            @{
+                Case = 'without the tag that redirects under the seed domain'; Tag = $null
+                Redirect = 'https://analytics.zz-test.example.com/cb'; Expected = $true
+            }
+            @{
+                Case = 'without the tag that redirects to a real address'; Tag = $null
+                Redirect = 'https://real.contoso.com/cb'; Expected = $false
+            }
+            @{
+                # The tag says who made the app, whatever it points at now.
+                Case = 'with the tag that redirects to a real address'; Tag = 'ZZ-TEST-seed'
+                Redirect = 'https://real.contoso.com/cb'; Expected = $true
+            }
+        ) {
+            $app = [PSCustomObject]@{
+                id = 'a2'; label = 'ZZ-TEST-Analytics Console'; profile = $null
+                settings = [PSCustomObject]@{
+                    oauthClient = [PSCustomObject]@{ redirect_uris = @($Redirect) }
+                }
+            }
+            if ($Tag) { $app.profile = [PSCustomObject]@{ labSeedTag = $Tag } }
+
+            InModuleScope TestEnvironment -Parameters @{ Item = $app } {
+                param($Item)
+                Test-OktaSeededObject -Type Apps -InputObject $Item -Connection $script:Tenant
+            } | Should-Be $Expected
         }
 
         It 'still proves a rule when <Case>' -ForEach @(

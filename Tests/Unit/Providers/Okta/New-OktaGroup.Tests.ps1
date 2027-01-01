@@ -135,7 +135,10 @@ Describe 'New-OktaGroup' -Tag 'Unit', 'Public' {
                     if ($Method -eq 'GET') {
                         return @([PSCustomObject]@{
                                 id = 'grp-existing'
-                                profile = [PSCustomObject]@{ name = 'OKTALAB-Finance' }
+                                type = 'OKTA_GROUP'
+                                profile = [PSCustomObject]@{
+                                    name = 'OKTALAB-Finance'; description = 'As it was [OktaEnvironment]'
+                                }
                             })
                     }
                     return [PSCustomObject]@{ id = 'grp-existing' }
@@ -253,6 +256,32 @@ Describe 'New-OktaGroup' -Tag 'Unit', 'Public' {
                     $r.CreatedGroups | Should-Be 1
                     $r.MembersAdded | Should-Be 1
                     @($r.Errors) | Should-BeCollection -Count 2
+                }
+            }
+        }
+
+        It 'leaves a group of somebody else as it is and says so, and makes the others' {
+            # The update would write the marker that proves a group to teardown, which then deletes it.
+            InModuleScope TestEnvironment {
+                Mock Invoke-OktaRequest -ParameterFilter { $Method -eq 'GET' } -MockWith {
+                    [PSCustomObject]@{
+                        id = 'grp-real'
+                        type = 'OKTA_GROUP'
+                        profile = [PSCustomObject]@{ name = 'OKTALAB-Finance'; description = 'A real group' }
+                    }
+                }
+                $stepArgs = @{ GroupName = 'Dept-Finance', 'Dept-Sales'; PassThru = $true; Confirm = $false }
+
+                $output = @(New-OktaGroup @stepArgs -ErrorAction Continue 2>&1)
+
+                $output | Should-BeCollection -Count 2
+                $output[0].Groups | Should-BeCollection -Count 1
+                $output[0].Groups[0].Key | Should-Be 'Dept-Sales'
+                $output[1].FullyQualifiedErrorId | Should-Be 'OktaGroupNotCreated,New-OktaGroup'
+                "$($output[1])" | Should-BeLikeString "*'OKTALAB-Finance'*was not created by the seed*"
+                Should-NotInvoke Invoke-OktaRequest -ParameterFilter {
+                    $Method -ne 'GET' -and
+                    ($Path -like '*grp-real*' -or ($Body -and $Body.profile.name -eq 'OKTALAB-Finance'))
                 }
             }
         }
