@@ -303,16 +303,26 @@ Describe 'New-EntraGuestUser' -Tag 'Unit', 'Safety' {
                 }
             }
 
-            It 'warns, and writes no error, for a group that was not seeded' {
-                InModuleScope TestEnvironment {
+            It 'returns every guest, then an error for each group not seeded, under <Preference>' -ForEach @(
+                @{ Preference = 'Stop'; Errors = 1 }
+                @{ Preference = 'Continue'; Errors = 3 }
+            ) {
+                InModuleScope TestEnvironment -Parameters @{ Preference = $Preference; Errors = $Errors } {
+                    param($Preference, $Errors)
                     Mock Resolve-EntraSeededId { }
 
-                    $output = @(New-EntraGuestUser -PassThru -ErrorAction Continue -WarningVariable warnings -WarningAction SilentlyContinue 2>&1)
+                    $received = [System.Collections.Generic.List[object]]::new()
+                    try {
+                        New-EntraGuestUser -PassThru -ErrorAction $Preference 2>&1 |
+                            ForEach-Object { $received.Add($_) }
+                    } catch {
+                        $received.Add($_)
+                    }
 
-                    $output | Should-BeCollection -Count 4
-                    $output | Should-All { $_ -isnot [System.Management.Automation.ErrorRecord] }
-                    $warnings | Should-BeCollection -Count 3
-                    "$($warnings[0])" | Should-BeLikeString "Guest '*' names group '*', which does not exist. Skipping it."
+                    $received | Should-BeCollection -Count (4 + $Errors)
+                    $received[0..3] | Should-All { $_ -isnot [System.Management.Automation.ErrorRecord] }
+                    $received[4].FullyQualifiedErrorId | Should-BeLikeString 'EntraGuestGroupNotFound,*'
+                    "$($received[4])" | Should-BeLikeString "Guest '*' names group '*', which does not exist*"
                     Should-Invoke -CommandName Invoke-EntraBatch -Times 0 -Exactly
                 }
             }

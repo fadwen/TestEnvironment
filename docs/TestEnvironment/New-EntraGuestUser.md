@@ -66,7 +66,8 @@ which still starts with the prefix, and is therefore still found by the same tea
 other seeded user.
 
 An identity that exists already is reused. When Graph does not answer the look for it, the identity is
-neither reused nor created, and that is an error: a create could make a second one.
+neither reused nor created, and that is an error: a create could make a second one. A group in the data
+that does not exist is an error too, and the identity is created without it.
 
 Every error is written once the step's work and its result are done, so under -ErrorAction Stop the
 other identities are still created, added to their groups and placed in their administrative unit.

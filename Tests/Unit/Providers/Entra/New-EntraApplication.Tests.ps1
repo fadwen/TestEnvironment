@@ -2,8 +2,9 @@
 
 <#
     An application whose service principal or assignment Graph refuses is an error the seed
-    counts as a failed step. An assignment that is already there is a re-run, and an assignee
-    nobody seeded is a gap in the data the step warns about and goes on from.
+    counts as a failed step, and so is an assignee nobody seeded, which is written after the
+    result. An assignment that is already there is a re-run, and an application that exists gets
+    the service principal and the assignments that it lacks.
 
     The service principal is asked for moments after its application is created, and Graph
     answers that race in three wordings. The retry matches the message, so a change to any of
@@ -22,7 +23,8 @@ AfterAll {
     # so that the file the shuffle runs next does not meet them.
     InModuleScope TestEnvironment {
         Remove-Variable -Scope Script -ErrorAction SilentlyContinue -Name @(
-            'TestAssignmentRefusal', 'TestPrincipalRequests', 'TestUnseeded'
+            'TestAssignmentRefusal', 'TestPrincipalRequests', 'TestUnseeded',
+            'TestFoundPrincipal'
         )
     }
 }
@@ -130,16 +132,78 @@ Describe 'New-EntraApplication' -Tag 'Unit', 'Public' {
             }
         }
 
-        It 'warns, and writes no error, for an assignee that was not seeded' {
-            InModuleScope TestEnvironment {
+        It 'returns the application, then an error for an assignee not seeded, under <Preference>' -ForEach @(
+            @{ Preference = 'Stop' }
+            @{ Preference = 'Continue' }
+        ) {
+            InModuleScope TestEnvironment -Parameters @{ Preference = $Preference } {
+                param($Preference)
                 $script:TestUnseeded = @('praghunathan')
 
-                $output = @(New-EntraApplication -PassThru -ErrorAction Continue -WarningVariable warnings -WarningAction SilentlyContinue 2>&1)
+                $received = [System.Collections.Generic.List[object]]::new()
+                try {
+                    New-EntraApplication -PassThru -ErrorAction $Preference 2>&1 |
+                        ForEach-Object { $received.Add($_) }
+                } catch {
+                    $received.Add($_)
+                }
+
+                $received | Should-BeCollection -Count 2
+                $received[0] | Should-HaveType 'EntraApplication'
+                $received[1].FullyQualifiedErrorId | Should-BeLikeString 'EntraAssigneeNotFound,*'
+                "$($received[1])" | Should-BeLikeString "*assigns 'praghunathan', which matches no seeded user*"
+            }
+        }
+
+        It 'assigns to an application that exists with <Principal>, and creates no second one' -ForEach @(
+            @{ Principal = 'its service principal'; Found = 'sp-9'; Creates = 0; Expected = 'sp-9' }
+            @{ Principal = 'no service principal'; Found = $null; Creates = 1; Expected = 'sp-1' }
+        ) {
+            $case = @{ Found = $Found; Creates = $Creates; Expected = $Expected }
+            InModuleScope TestEnvironment -Parameters $case {
+                param($Found, $Creates, $Expected)
+                $script:TestFoundPrincipal = $Found
+                Mock Get-EntraSeededObject {
+                    [PSCustomObject]@{
+                        id = 'app-9'; appId = 'appid-9'; displayName = 'ZZ-TEST-Expense Portal'
+                        tags = @('ZZ-TEST-seed')
+                    }
+                } -ParameterFilter { $Type -eq 'Applications' }
+                Mock Invoke-EntraRequest {
+                    if ($script:TestFoundPrincipal) { [PSCustomObject]@{ id = $script:TestFoundPrincipal } }
+                } -ParameterFilter { $Method -eq 'GET' -and $Path -eq '/servicePrincipals' }
+
+                $output = @(New-EntraApplication -PassThru -Confirm:$false -ErrorAction Continue 2>&1)
 
                 $output | Should-BeCollection -Count 1
-                $output[0] | Should-HaveType 'EntraApplication'
-                $warnings | Should-BeCollection -Count 1
-                "$($warnings[0])" | Should-BeLikeString "*assigns 'praghunathan', which matches no seeded user*"
+                $output[0].Id | Should-Be 'app-9'
+                $output[0].ServicePrincipalId | Should-Be $Expected
+                Should-NotInvoke Invoke-EntraRequest -ParameterFilter { $Path -eq '/applications' }
+                Should-Invoke Invoke-EntraRequest -Times $Creates -Exactly -ParameterFilter {
+                    $Method -eq 'POST' -and $Path -eq '/servicePrincipals' -and $Body.appId -eq 'appid-9'
+                }
+                foreach ($assignee in 'id-dept-finance', 'id-praghunathan') {
+                    Should-Invoke Invoke-EntraRequest -Times 1 -Exactly -ParameterFilter {
+                        $Path -eq "/servicePrincipals/$Expected/appRoleAssignedTo" -and
+                        $Body.principalId -eq $assignee
+                    }
+                }
+            }
+        }
+
+        It 'sends nothing for an application that exists under -WhatIf, and returns it' {
+            InModuleScope TestEnvironment {
+                Mock Get-EntraSeededObject {
+                    [PSCustomObject]@{
+                        id = 'app-9'; appId = 'appid-9'; displayName = 'ZZ-TEST-Expense Portal'; tags = @()
+                    }
+                } -ParameterFilter { $Type -eq 'Applications' }
+                Mock Invoke-EntraRequest { } -ParameterFilter { $Method -eq 'GET' }
+
+                $output = @(New-EntraApplication -PassThru -WhatIf -ErrorAction Continue 2>&1)
+
+                $output | Should-BeCollection -Count 1
+                Should-NotInvoke Invoke-EntraRequest -ParameterFilter { $Method -ne 'GET' }
             }
         }
 
@@ -186,6 +250,8 @@ Describe 'New-EntraApplication' -Tag 'Unit', 'Public' {
                 $received[0].ServicePrincipalId | Should-BeNull
                 $received[1].FullyQualifiedErrorId | Should-BeLikeString 'EntraApplicationPrincipalLookupFailed,*'
                 "$($received[1])" | Should-BeLikeString "*'ZZ-TEST-Expense Portal'*HTTP 503 from Graph"
+                # Nothing is known of the principal, so none is made and nothing is assigned.
+                Should-NotInvoke Invoke-EntraRequest -ParameterFilter { $Method -eq 'POST' }
                 Should-Invoke Add-EntraUnitMember -Times 1 -Exactly -ParameterFilter {
                     $ObjectId -contains 'app-9'
                 }
@@ -403,8 +469,9 @@ Describe 'New-EntraApplication' -Tag 'Unit', 'Public' {
                 $received[1].ServicePrincipalId | Should-Be 'sp-1'
                 $received[2].FullyQualifiedErrorId |
                     Should-BeLikeString 'EntraApplicationPrincipalNotCreated,*'
-                "$($received[2])" | Should-BeLikeString ("Created application 'ZZ-TEST-refused' but its " +
-                    'service principal failed: *Authorization_RequestDenied*Nothing can be assigned to it*')
+                "$($received[2])" | Should-BeLikeString ("The service principal of application " +
+                    "'ZZ-TEST-refused' could not be created: *Authorization_RequestDenied*" +
+                    'Nothing can be assigned to it*')
                 # Only the other application has something to assign to, and both are in the unit.
                 Should-Invoke Invoke-EntraRequest -Times 1 -Exactly -ParameterFilter {
                     $Path -like '*/appRoleAssignedTo'

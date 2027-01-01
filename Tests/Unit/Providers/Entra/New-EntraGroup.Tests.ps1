@@ -34,7 +34,7 @@ AfterAll {
     # so that the file the shuffle runs next does not meet them.
     InModuleScope TestEnvironment {
         Remove-Variable -Scope Script -ErrorAction SilentlyContinue -Name @(
-            'CreateBodies', 'MemberRefs', 'Placed'
+            'CreateBodies', 'MemberRefs', 'Placed', 'TestNested'
         )
     }
 
@@ -223,7 +223,7 @@ Describe 'New-EntraGroup' -Tag 'Unit', 'Safety' {
                         return @()
                     }
 
-                    New-EntraGroup -GroupKey 'dept-engineering' -WarningAction SilentlyContinue | Out-Null
+                    New-EntraGroup -GroupKey 'dept-engineering' -ErrorAction Continue 2>$null | Out-Null
 
                     # The group is still created; only its unresolvable members are dropped.
                     $script:CreateBodies.Count | Should-Be 1
@@ -238,18 +238,74 @@ Describe 'New-EntraGroup' -Tag 'Unit', 'Safety' {
                 }
             }
 
-            It 'warns, and writes no error, for members that were not seeded' {
-                InModuleScope TestEnvironment {
+            It 'names the members not seeded in one error after the result, under <Preference>' -ForEach @(
+                @{ Preference = 'Stop' }
+                @{ Preference = 'Continue' }
+            ) {
+                InModuleScope TestEnvironment -Parameters @{ Preference = $Preference } {
+                    param($Preference)
                     Mock Get-EntraSeededObject {
                         if ($Type -eq 'AdministrativeUnits') { return @([PSCustomObject]@{ id = 'au-groups'; displayName = 'ENTRALAB-Groups' }) }
                         return @()
                     }
 
-                    $output = @(New-EntraGroup -GroupKey 'dept-engineering' -ErrorAction Continue -WarningVariable warnings -WarningAction SilentlyContinue 2>&1)
+                    $received = [System.Collections.Generic.List[object]]::new()
+                    try {
+                        New-EntraGroup -GroupKey 'dept-engineering' -PassThru -ErrorAction $Preference 2>&1 |
+                            ForEach-Object { $received.Add($_) }
+                    } catch {
+                        $received.Add($_)
+                    }
 
+                    $received | Should-BeCollection -Count 2
+                    $received[0].Key | Should-Be 'dept-engineering'
+                    $received[1].FullyQualifiedErrorId | Should-BeLikeString 'EntraGroupMemberNotFound,*'
+                    "$($received[1])" |
+                    Should-BeLikeString "*member(s) in the seed data do not exist*jnino in dept-engineering, *"
+                    # Contained, although the members were refused.
+                    Should-Invoke Add-EntraUnitMember -Times 1 -Exactly
+                }
+            }
+
+            It 'nests a group that was not selected when it exists, and takes one that does not for no fault' {
+                InModuleScope TestEnvironment {
+                    $script:TestNested = @()
+                    Mock Get-EntraSeededObject -ParameterFilter { $Type -eq 'Groups' } { $script:TestNested }
+
+                    $output = @(New-EntraGroup -GroupKey 'nested-tier2' -ErrorAction Continue 2>&1)
                     $output | Should-BeCollection -Count 0
-                    $warnings | Should-BeCollection -Count 1
-                    "$($warnings[0])" | Should-BeLikeString '*group member reference(s) named an object that does not exist*'
+                    $script:MemberRefs | Should-BeCollection -Count 0
+
+                    $childName = 'ENTRALAB-Nested Tier 3'
+                    $script:TestNested = [PSCustomObject]@{ id = 'child-1'; displayName = $childName }
+                    $output = @(New-EntraGroup -GroupKey 'nested-tier2' -ErrorAction Continue 2>&1)
+                    $output | Should-BeCollection -Count 0
+                    $script:MemberRefs | Should-BeCollection -Count 1
+                    $script:MemberRefs[0].Body.'@odata.id' | Should-BeLikeString '*/child-1'
+                }
+            }
+
+            It 'writes an error for a nested group that was selected and could not be created' {
+                InModuleScope TestEnvironment {
+                    Mock Invoke-EntraBatch {
+                        foreach ($item in $Request) {
+                            $isRefused = $item.Reference -eq 'nested-tier3'
+                            [PSCustomObject]@{
+                                PSTypeName = 'EntraBatchResult'
+                                Reference = $item.Reference
+                                Success = -not $isRefused
+                                Status = 201
+                                Body = [PSCustomObject]@{ id = "created-$($item.Reference)" }
+                                Error = 'refused'
+                            }
+                        }
+                    }
+
+                    $output = @(New-EntraGroup -GroupKey 'nested-tier2', 'nested-tier3' -ErrorAction Continue 2>&1)
+
+                    @($output.FullyQualifiedErrorId -replace ',.*') |
+                        Should-BeCollection @('EntraGroupNotCreated', 'EntraGroupMemberNotFound')
+                    $output[1].TargetObject | Should-BeCollection @('nested-tier3 in nested-tier2')
                 }
             }
 
@@ -308,9 +364,8 @@ Describe 'New-EntraGroup' -Tag 'Unit', 'Safety' {
                 @($received[0..1].Key) | Should-BeCollection @('nested-tier1', 'nested-tier2') -IgnoreOrder
                 $received[2].FullyQualifiedErrorId | Should-BeLikeString 'EntraGroupUserLookupFailed,*'
                 "$($received[2])" | Should-BeLikeString '*no user was added to a group*HTTP 503 reading users'
-                # nested-tier3 is not asked for here. Nobody else is said not to exist.
-                @($warned | ForEach-Object { "$_" }) | Should-BeCollection @(
-                    '1 group member reference(s) named an object that does not exist and were skipped.')
+                # nested-tier3 is not asked for here, and nobody is said not to exist.
+                @($warned) | Should-BeCollection @()
                 # The group inside a group needs no user, and both groups are in their unit.
                 @($script:MemberRefs.Reference) | Should-BeCollection @('nested-tier1/created-nested-tier2')
                 @($script:Placed) |

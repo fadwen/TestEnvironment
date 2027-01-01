@@ -3,9 +3,8 @@
 <#
     Graph creates a device only for Microsoft's own applications, so the step creates none: it
     reuses the seeded devices that exist and skips the rest with one warning. An owner Graph
-    refuses is an error the seed counts as a failed step. A device that names an owner nobody
-    seeded is a gap in the data the step warns about and goes on from, and an owner that is
-    already set is a re-run.
+    refuses is an error the seed counts as a failed step, and so is one that nobody seeded, which
+    is written after the result. An owner that is already set is a re-run.
 #>
 
 BeforeAll {
@@ -115,17 +114,27 @@ Describe 'New-EntraDevice' -Tag 'Unit', 'Public' {
             }
         }
 
-        It 'warns, and writes no error, for a device whose owner was not seeded' {
-            InModuleScope TestEnvironment {
+        It 'returns both devices, then an error for the owner not seeded, under <Preference>' -ForEach @(
+            @{ Preference = 'Stop' }
+            @{ Preference = 'Continue' }
+        ) {
+            InModuleScope TestEnvironment -Parameters @{ Preference = $Preference } {
+                param($Preference)
                 $script:TestSeededUsers = @('jnino')
 
-                $output = @(New-EntraDevice -PassThru -ErrorAction Continue -WarningVariable warnings -WarningAction SilentlyContinue 2>&1)
+                $received = [System.Collections.Generic.List[object]]::new()
+                try {
+                    New-EntraDevice -PassThru -ErrorAction $Preference 2>&1 | ForEach-Object { $received.Add($_) }
+                } catch {
+                    $received.Add($_)
+                }
 
-                @($output | Where-Object { $_ -is [System.Management.Automation.ErrorRecord] }) |
-                    Should-BeCollection -Count 0
-                $output | Should-BeCollection -Count 2
-                $warnings | Should-BeCollection -Count 1
-                "$($warnings[0])" | Should-BeLikeString '1 device(s) named an owner that does not exist*'
+                $received | Should-BeCollection -Count 3
+                $received[0..1] | Should-All { $_ -isnot [System.Management.Automation.ErrorRecord] }
+                $received[2].FullyQualifiedErrorId | Should-BeLikeString 'EntraDeviceOwnerNotFound,*'
+                "$($received[2])" |
+                    Should-BeLikeString '1 device(s) named an owner that does not exist*: zmueller of phone.'
+                $received[2].TargetObject | Should-BeCollection @('zmueller of phone')
             }
         }
 
@@ -140,7 +149,8 @@ Describe 'New-EntraDevice' -Tag 'Unit', 'Public' {
                 $output | Should-BeCollection -Count 1
                 $output[0].Key | Should-Be 'laptop'
                 $warnings | Should-BeCollection -Count 1
-                "$($warnings[0])" | Should-BeLikeString "Skipping 1 seeded device(s) that do not exist: 'ZZ-TEST-Device phone'. Graph creates a device only for Microsoft's own applications*"
+                "$($warnings[0])" | Should-BeLikeString ('Skipping 1 seeded device(s) that do not exist: ' +
+                    "ZZ-TEST-Device phone. Graph creates a device only for Microsoft's own applications*")
                 Should-Invoke -CommandName Invoke-EntraBatch -Times 0 -Exactly -ParameterFilter {
                     @($Request | Where-Object { $_.Url -eq '/devices' }).Count -gt 0
                 }
@@ -159,7 +169,8 @@ Describe 'New-EntraDevice' -Tag 'Unit', 'Public' {
 
                 $output | Should-BeCollection -Count 0
                 $warnings | Should-BeCollection -Count 1
-                "$($warnings[0])" | Should-BeLikeString "Skipping 5 seeded device(s) that do not exist: 'ZZ-TEST-Device a', 'ZZ-TEST-Device b', 'ZZ-TEST-Device c' and 2 more. *"
+                "$($warnings[0])" | Should-BeLikeString ('Skipping 5 seeded device(s) that do not exist: ' +
+                    'ZZ-TEST-Device a, ZZ-TEST-Device b, ZZ-TEST-Device c and 2 more. *')
                 Should-Invoke -CommandName Invoke-EntraBatch -Times 0 -Exactly
                 Should-Invoke -CommandName Add-EntraUnitMember -Times 0 -Exactly
             }

@@ -48,8 +48,8 @@ because a seeding module that fails on a tenant with a different subscription mi
 Anything with no free units is skipped, since assigning from an exhausted SKU fails for a reason
 that has nothing to do with this module.
 
-A licence group or user that was not seeded is skipped with a warning. One that Graph refuses to look
-up is an error, because nobody knows then whether it exists.
+A licence group or user that was not seeded is an error, and so is one that Graph refuses to look up. The
+other assignments are still made. Under -WhatIf it is a warning, because a preview has seeded nothing.
 
 Every error is written once the step's work and its result are done, so under -ErrorAction Stop the
 other assignments are still made. The first error then ends the command: a pipeline or -OutVariable has

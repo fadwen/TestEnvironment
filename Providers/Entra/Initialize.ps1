@@ -51,7 +51,9 @@ $script:EntraRepairStep = @{
     # user who was not created also has no manager, no membership and no value. Any other error, such as
     # one about a tag or an administrative unit, says nothing about the check. Nor does one about a lookup
     # that failed, or about a UPN held by a user that is not listed yet: the object, or its membership, can
-    # be there from before. An error that is not here only costs the wait.
+    # be there from before. The same holds for a member of a group, or a group of a guest, that the step did
+    # not find: it read a listing that can be behind, and one that was not created is settled by the error of
+    # its own step. An error that is not here only costs the wait.
     SettledBy = & {
         $noUser = @('EntraUserNotCreated')
         $noGroup = @(

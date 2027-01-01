@@ -92,7 +92,13 @@
     if (-not $groupKnown) {
         Write-Verbose 'The licence group is not known to exist or to be missing, so it is left alone.'
     } elseif (-not $groupId) {
-        Write-Warning "The seeded licence group does not exist, so no group-based assignment was made."
+        $missingArgs = @{
+            ErrorList = $passOn
+            Message = 'The seeded licence group does not exist, so no group-based assignment was made.'
+            ErrorId = 'EntraLicenseTargetNotFound'
+            TargetObject = 'lic-powerbi'
+        }
+        Add-EntraMissingReference @missingArgs
     } elseif ($PSCmdlet.ShouldProcess("Group lic-powerbi", "Assign $($sku.skuPartNumber)")) {
         Write-TestProgress -Activity 'Assigning licences' -Status 'group-based' -PercentComplete 33 -ShowProgress:$ShowProgress
         $groupAssignment = $null
@@ -175,7 +181,13 @@
             continue
         }
         if (-not $userId) {
-            Write-Warning "Seeded user '$($target.Key)' does not exist; skipping its direct licence."
+            $missingArgs = @{
+                ErrorList = $passOn
+                Message = "Seeded user '$($target.Key)' does not exist, so it was given no direct licence."
+                ErrorId = 'EntraLicenseTargetNotFound'
+                TargetObject = $target.Key
+            }
+            Add-EntraMissingReference @missingArgs
             continue
         }
 

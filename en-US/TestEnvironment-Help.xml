@@ -6956,6 +6956,10 @@ App role assignments use the default access role, an all-zero GUID. That is how 
 "assigned to the application without a specific role" and it is what the portal creates when an app
 defines no roles of its own.
 
+An assignment to a user or group that does not exist is an error, and the application is still made.
+An application that exists is reused, and a run adds the service principal and the assignments that it
+lacks. So seed what is missing and run the command again.
+
 Every error is written once the step's work and its result are done, so under -ErrorAction Stop the
 other applications are still created, assigned and placed in their administrative unit. The first
 error then ends the command: a pipeline or -OutVariable has the result by then, while a variable
@@ -7637,6 +7641,8 @@ skipped with one warning that names the first three, rather than refused one by 
 
 A device found under its seeded name, for example one created before Graph closed this, or by
 other means, is reused, so its owner and unit stay as the data describes them.
+
+A device whose owner in the data does not exist is left unowned, which is an error.
 
 Every error is written once the step's work and its result are done, so under -ErrorAction Stop the
 other devices still get their owner and their administrative unit. The first error then ends the
@@ -8357,6 +8363,10 @@ Dynamic groups are created with their rule already on, and every rule is require
 the seed prefix. That is not defensive tidiness. The first live run used (user.userType -eq "Guest")
 and Entra immediately put two real external accounts into a seeded group.
 
+A member that the data names and the tenant does not hold is an error, because the group is then not as
+described. A nested group that -Tier or -GroupKey left out is none: it is added when it exists from an
+earlier run, and passed over when it does not.
+
 Every error is written once the step's work and its result are done, so under -ErrorAction Stop the
 other groups are still created, filled and placed in their administrative unit. The first error then
 ends the command: a pipeline or -OutVariable has the result by then, while a variable assigned from
@@ -8634,7 +8644,8 @@ which still starts with the prefix, and is therefore still found by the same tea
 other seeded user.
 
 An identity that exists already is reused. When Graph does not answer the look for it, the identity is
-neither reused nor created, and that is an error: a create could make a second one.
+neither reused nor created, and that is an error: a create could make a second one. A group in the data
+that does not exist is an error too, and the identity is created without it.
 
 Every error is written once the step's work and its result are done, so under -ErrorAction Stop the
 other identities are still created, added to their groups and placed in their administrative unit.
@@ -20695,8 +20706,8 @@ because a seeding module that fails on a tenant with a different subscription mi
 Anything with no free units is skipped, since assigning from an exhausted SKU fails for a reason
 that has nothing to do with this module.
 
-A licence group or user that was not seeded is skipped with a warning. One that Graph refuses to look
-up is an error, because nobody knows then whether it exists.
+A licence group or user that was not seeded is an error, and so is one that Graph refuses to look up. The
+other assignments are still made. Under -WhatIf it is a warning, because a preview has seeded nothing.
 
 Every error is written once the step's work and its result are done, so under -ErrorAction Stop the
 other assignments are still made. The first error then ends the command: a pipeline or -OutVariable has

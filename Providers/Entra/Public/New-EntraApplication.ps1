@@ -71,10 +71,15 @@
         }
         Write-TestProgress @progressArgs
 
+        # An application that exists goes through the same service principal and the same assignments as a
+        # new one, so a run completes what an earlier one could not write.
+        $application = $null
+        $servicePrincipalId = $null
+        $needsPrincipal = [bool]::Parse($definition.CreateServicePrincipal)
         if ($existingByName.ContainsKey($displayName)) {
             Write-Verbose "Application '$displayName' already exists; reusing it"
-            $existingApp = $existingByName[$displayName]
-            $existingPrincipal = $null
+            $application = $existingByName[$displayName]
+            $tags = @($application.tags)
             try {
                 $requestArgs = @{
                     Method = 'GET'
@@ -82,14 +87,19 @@
                     Connection = $connection
                     Paginate = $true
                     ConsistencyLevel = $true
-                    Query = @{ '$filter' = "appId eq '$($existingApp.appId)'"; '$select' = 'id' }
+                    Query = @{ '$filter' = "appId eq '$($application.appId)'"; '$select' = 'id' }
                 }
-                $existingPrincipal = @(Invoke-EntraRequest @requestArgs) |
-                    Select-Object -First 1
+                $existingPrincipal = @(Invoke-EntraRequest @requestArgs) | Select-Object -First 1
+                if ($null -ne $existingPrincipal) { $servicePrincipalId = $existingPrincipal.id }
+                $needsPrincipal = $needsPrincipal -and -not $servicePrincipalId -and
+                $PSCmdlet.ShouldProcess($displayName, 'Create service principal')
             } catch {
+                # Not known to be missing, so none is created.
+                $needsPrincipal = $false
                 $errorArgs = @{
                     Message = ("Could not look up the service principal of '$displayName', which exists, so " +
-                        "the result does not name it: $(Get-TestErrorMessage -ErrorRecord $_)")
+                        'the result does not name it and nothing was assigned to it: ' +
+                        (Get-TestErrorMessage -ErrorRecord $_))
                     ErrorId = 'EntraApplicationPrincipalLookupFailed'
                     Category = [System.Management.Automation.ErrorCategory]::ReadError
                     TargetObject = $definition.Key
@@ -97,62 +107,51 @@
                 }
                 $passOn.Add((New-TestErrorRecord @errorArgs))
             }
+        } else {
+            if (-not $PSCmdlet.ShouldProcess($displayName, 'Create application')) { continue }
 
-            $created.Add([PSCustomObject]@{
-                    PSTypeName = 'EntraApplication'
-                    Key = $definition.Key
-                    Id = $existingApp.id
-                    AppId = $existingApp.appId
-                    ServicePrincipalId = $existingPrincipal.id
-                    DisplayName = $displayName
-                    Tags = @($existingApp.tags)
-                    Assignments = @($definition.AppRoleAssignments -split ';' | Where-Object { $_ })
-                    Purpose = $definition.Purpose
-                })
-            continue
-        }
+            # tags is the ownership marker for applications, and unlike the user seed tag it is
+            # both writable at create time and returned on read. The extra tags from the CSV are
+            # appended, so HideApp works without displacing the marker.
+            $tags = @($marker.Tag) + @($definition.Tags -split ';' | Where-Object { $_ })
 
-        if (-not $PSCmdlet.ShouldProcess($displayName, 'Create application')) { continue }
-
-        # tags is the ownership marker for applications, and unlike the user seed tag it is
-        # both writable at create time and returned on read. The extra tags from the CSV are
-        # appended, so HideApp works without displacing the marker.
-        $tags = @($marker.Tag) + @($definition.Tags -split ';' | Where-Object { $_ })
-
-        $body = @{
-            displayName = $displayName
-            signInAudience = $definition.SignInAudience
-            tags = $tags
-            notes = $marker.Description
-        }
-
-        # Reply URLs are the nearest thing Entra has to Okta's trusted origins, and the two
-        # collections are not interchangeable: a URL under `web` is a redirect target for a
-        # confidential client, while one under `spa` additionally makes Entra emit the CORS
-        # headers a browser needs for the token request. Putting a single-page app's URL in
-        # `web` produces an app that redirects correctly and then fails at the token call.
-        $webUris = @($definition.WebRedirectUris -split ';' | Where-Object { $_ } | ForEach-Object { $_.Trim() })
-        $spaUris = @($definition.SpaRedirectUris -split ';' | Where-Object { $_ } | ForEach-Object { $_.Trim() })
-
-        if ($webUris) { $body.web = @{ redirectUris = $webUris; homePageUrl = $webUris[0] } }
-        if ($spaUris) { $body.spa = @{ redirectUris = $spaUris } }
-
-        try {
-            $application = Invoke-EntraRequest -Method POST -Path '/applications' -Body $body
-        } catch {
-            $errorArgs = @{
-                Message = "Failed to create application '${displayName}': $($_.Exception.Message)"
-                ErrorId = 'EntraApplicationNotCreated'
-                Category = [System.Management.Automation.ErrorCategory]::WriteError
-                TargetObject = $definition.Key
-                InnerException = $_.Exception
+            $body = @{
+                displayName = $displayName
+                signInAudience = $definition.SignInAudience
+                tags = $tags
+                notes = $marker.Description
             }
-            $passOn.Add((New-TestErrorRecord @errorArgs))
-            continue
+
+            # Reply URLs are the nearest thing Entra has to Okta's trusted origins, and the two
+            # collections are not interchangeable: a URL under `web` is a redirect target for a
+            # confidential client, while one under `spa` additionally makes Entra emit the CORS
+            # headers a browser needs for the token request. Putting a single-page app's URL in
+            # `web` produces an app that redirects correctly and then fails at the token call.
+            $webUris = @($definition.WebRedirectUris -split ';' | Where-Object { $_ } |
+                    ForEach-Object { $_.Trim() })
+            $spaUris = @($definition.SpaRedirectUris -split ';' | Where-Object { $_ } |
+                    ForEach-Object { $_.Trim() })
+
+            if ($webUris) { $body.web = @{ redirectUris = $webUris; homePageUrl = $webUris[0] } }
+            if ($spaUris) { $body.spa = @{ redirectUris = $spaUris } }
+
+            try {
+                $application = Invoke-EntraRequest -Method POST -Path '/applications' -Body $body
+            } catch {
+                $errorArgs = @{
+                    Message = "Failed to create application '${displayName}': $($_.Exception.Message)"
+                    ErrorId = 'EntraApplicationNotCreated'
+                    Category = [System.Management.Automation.ErrorCategory]::WriteError
+                    TargetObject = $definition.Key
+                    InnerException = $_.Exception
+                }
+                $passOn.Add((New-TestErrorRecord @errorArgs))
+                continue
+            }
+            Write-Verbose "Created application '$displayName' ($($application.id))"
         }
 
-        $servicePrincipalId = $null
-        if ([bool]::Parse($definition.CreateServicePrincipal)) {
+        if ($needsPrincipal) {
             try {
                 # This is the call that loses the race with replication most reliably of any
                 # in the module, and it does so as a 400 rather than a 404 - Graph says the
@@ -176,7 +175,7 @@
                 Write-Verbose "Created service principal for '$displayName' ($servicePrincipalId)"
             } catch {
                 $errorArgs = @{
-                    Message = ("Created application '$displayName' but its service principal failed: " +
+                    Message = ("The service principal of application '$displayName' could not be created: " +
                         "$(Get-TestErrorMessage -ErrorRecord $_). " +
                         'Nothing can be assigned to it until one exists.')
                     ErrorId = 'EntraApplicationPrincipalNotCreated'
@@ -217,8 +216,14 @@
                     continue
                 }
                 if (-not $principalId) {
-                    Write-Warning ("Application '$($definition.Key)' assigns '$key', which matches no seeded user " +
-                        "or group. Skipping it.")
+                    $missingArgs = @{
+                        ErrorList = $passOn
+                        Message = ("Application '$($definition.Key)' assigns '$key', which matches no seeded " +
+                            'user or group, so it was not assigned.')
+                        ErrorId = 'EntraAssigneeNotFound'
+                        TargetObject = $key
+                    }
+                    Add-EntraMissingReference @missingArgs
                     continue
                 }
 
@@ -259,8 +264,6 @@
                 Assignments = @($definition.AppRoleAssignments -split ';' | Where-Object { $_ })
                 Purpose = $definition.Purpose
             })
-
-        Write-Verbose "Created application '$displayName' ($($application.id))"
     }
 
     # Applications go in an administrative unit like everything else. Their service principals
