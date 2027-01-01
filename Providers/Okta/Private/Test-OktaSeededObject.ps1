@@ -71,7 +71,8 @@ function Test-OktaSeededObject {
     param(
         [Parameter(Mandatory)]
         [ValidateSet(
-            'EventHooks', 'TrustedOrigins', 'Policies', 'NetworkZones', 'GroupRules', 'UserTypes', 'Groups', 'Apps')]
+            'EventHooks', 'TrustedOrigins', 'Policies', 'NetworkZones', 'GroupRules', 'UserTypes', 'Groups',
+            'Apps')]
         [string]$Type,
 
         [Parameter(Mandatory)]

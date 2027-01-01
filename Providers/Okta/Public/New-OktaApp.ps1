@@ -217,8 +217,8 @@
                             ForEach-Object { $_.id })
                 } catch {
                     $errorArgs = @{
-                        Message = ("App '$label' exists, but its users could not be read, so this run assigned none: " +
-                            $_.Exception.Message)
+                        Message = ("App '$label' exists, but its users could not be read, so this run " +
+                            "assigned none: $($_.Exception.Message)")
                         ErrorId = 'OktaAppUserNotAssigned'
                         TargetObject = $label
                         InnerException = $_.Exception
