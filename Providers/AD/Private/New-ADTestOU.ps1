@@ -4,7 +4,10 @@
         Creates an Active Directory OU with WhatIf support
 
     .DESCRIPTION
-        Helper function to create OUs with consistent error handling and WhatIf support
+        Helper function to create OUs with consistent error handling and WhatIf support. A unit that
+        could not be created is answered with a record whose Action is Failed, and one that could not
+        be looked up with LookupFailed, because it may be there. Neither is an error: the caller
+        decides when it is reported, so a caller that makes several units tries them all.
 
     .PARAMETER Name
         Name of the OU to create
@@ -41,9 +44,10 @@
     .OUTPUTS
         System.Collections.Hashtable
 
-        Success, Action ('Created', 'Skipped', 'WhatIf' or 'Failed'), Message, and
+        Success, Action ('Created', 'Skipped', 'WhatIf', 'Failed' or 'LookupFailed'), Message, and
         DistinguishedName. DistinguishedName is returned whatever the action, so a caller
-        that needs the path does not have to rebuild it.
+        that needs the path does not have to rebuild it. Exception is there as well when Success is
+        false. WhatIf is also the answer for a unit that the caller declined under -Confirm.
 
     .NOTES
         Author: Jeffrey Stuhr
@@ -72,7 +76,18 @@
             Filter = "DistinguishedName -eq '$fullPath'"
             ErrorAction = 'Stop'
         }
-        if (-not (Get-ADOrganizationalUnit @adOrganizationalUnitArgs)) {
+        $existingUnit = Get-ADOrganizationalUnit @adOrganizationalUnitArgs
+    } catch {
+        return @{
+            Success = $false; Action = 'LookupFailed'
+            Message = ("Could not look up OU '$Name', so it is not known whether it exists: " +
+                $_.Exception.Message)
+            DistinguishedName = $fullPath; Exception = $_.Exception
+        }
+    }
+
+    try {
+        if (-not $existingUnit) {
             if ($PSCmdlet.ShouldProcess($fullPath, "Create OU")) {
                 $ouParam = @{
                     Name = $Name
@@ -110,11 +125,10 @@
             }
         }
     } catch {
-        Write-Error "Failed to create OU '$Name': $($_.Exception.Message)"
         return @{
             Success = $false; Action = 'Failed'
             Message = "Failed to create OU '$Name': $($_.Exception.Message)"
-            DistinguishedName = $fullPath
+            DistinguishedName = $fullPath; Exception = $_.Exception
         }
     }
 }

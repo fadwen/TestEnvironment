@@ -567,10 +567,8 @@ ends with one error, which the step adds to `$passOn`.
 Not all of the module is under this rule yet. A contract test holds every AD seed command to writing
 its result outside the `try`, a second one holds every Entra step to writing its errors in the last
 statement of the function, and nothing enforces the rest. The AD steps that `New-ADEnvironment`
-runs, and the steps and the orchestrator of Entra, follow the rule, apart from `New-ADTestOU`, which
-makes one unit and writes the error before it returns its failure record, so under `Stop` its caller
-gets the error and not the record, and `New-ADTestOUStructure`, which ends at the first unit that
-fails.
+runs, and the steps and the orchestrator of Entra, follow the rule. `New-ADTestOU`, which makes one
+unit, writes no error at all: it answers with a failure record, and its caller reports that.
 The Authentik, FreeIPA, Okta, OneLogin and PingOne orchestrators run each step through
 `Invoke-TestSeedStep` in `Core/`, which keeps a step's failures as error records for the orchestrator to
 write after its result. The steps of Authentik, FreeIPA and Okta still write an error where the object

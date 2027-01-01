@@ -333,7 +333,12 @@ Describe 'New-ADTestEdgeCase' -Tag 'Unit', 'Public', 'Safety' {
                 # One error, the step's own, and none from the function that makes the unit.
                 $received | Should-BeCollection -Count 2
                 $received[0].Errors | Should-BeCollection -Count 1
-                $received[0].Errors[0] | Should-Be "${EdgeCase}: Failed to create OU '$Unit': Access is denied."
+                $said = if ($Command -eq 'New-ADOrganizationalUnit') {
+                    "Failed to create OU '$Unit'"
+                } else {
+                    "Could not look up OU '$Unit', so it is not known whether it exists"
+                }
+                $received[0].Errors[0] | Should-Be "${EdgeCase}: ${said}: Access is denied."
                 @($received[0].Created) | Should-BeCollection -Count 0
                 $received[1].FullyQualifiedErrorId | Should-BeLikeString 'ADTestEdgeOUNotCreated*'
             }

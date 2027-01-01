@@ -132,25 +132,38 @@ Describe 'New-ADTestOU' -Tag 'Unit', 'Private' {
                 Mock Get-ADOrganizationalUnit { $null }
                 Mock New-ADOrganizationalUnit { throw 'Access is denied' }
 
-                $newADTestOUArgs1 = @{
-                    Name = 'Widgets'
-                    Path = 'OU=Test,DC=contoso,DC=com'
-                    Description = 'd'
-                    ErrorAction = 'SilentlyContinue'
-                }
-                $result = New-ADTestOU @newADTestOUArgs1
+                # Under both preferences the answer is the record and nothing else: its callers make
+                # several units, and an error here would end them at the first.
+                foreach ($preference in 'Stop', 'Continue') {
+                    $ouArgs = @{
+                        Name = 'Widgets'
+                        Path = 'OU=Test,DC=contoso,DC=com'
+                        Description = 'd'
+                        ErrorAction = $preference
+                    }
+                    $result = @(New-ADTestOU @ouArgs 2>&1)
 
-                $result.Success | Should-BeFalse
-                $result.Action | Should-Be 'Failed'
+                    $result | Should-BeCollection -Count 1
+                    $result[0].Success | Should-BeFalse
+                    $result[0].Action | Should-Be 'Failed'
+                    $result[0].Exception.Message | Should-Be 'Access is denied'
+                }
             }
         }
 
-        It 'reports Failed when <Command> writes its refusal without ending' -ForEach @(
-            @{ Command = 'Get-ADOrganizationalUnit'; Created = 0 }
-            @{ Command = 'New-ADOrganizationalUnit'; Created = 1 }
+        It 'reports <Action> when <Command> writes its refusal without ending' -ForEach @(
+            @{
+                Command = 'Get-ADOrganizationalUnit'; Created = 0; Action = 'LookupFailed'
+                Message = "Could not look up OU 'Widgets', so it is not known whether it exists: Access is denied"
+            }
+            @{
+                Command = 'New-ADOrganizationalUnit'; Created = 1; Action = 'Failed'
+                Message = "Failed to create OU 'Widgets': Access is denied"
+            }
         ) {
-            InModuleScope TestEnvironment -Parameters @{ Command = $Command; Created = $Created } {
-                param($Command, $Created)
+            $case = @{ Command = $Command; Created = $Created; Action = $Action; Message = $Message }
+            InModuleScope TestEnvironment -Parameters $case {
+                param($Command, $Created, $Action, $Message)
                 Mock Get-ADOrganizationalUnit { $null }
                 Mock New-ADOrganizationalUnit { }
                 Mock $Command { Write-Error 'Access is denied' }
@@ -159,13 +172,14 @@ Describe 'New-ADTestOU' -Tag 'Unit', 'Private' {
                     Name = 'Widgets'
                     Path = 'OU=Test,DC=contoso,DC=com'
                     Description = 'd'
-                    ErrorAction = 'SilentlyContinue'
+                    ErrorAction = 'Continue'
                 }
                 $result = New-ADTestOU @ouArgs
 
                 $result.Success | Should-BeFalse
-                $result.Action | Should-Be 'Failed'
-                $result.Message | Should-BeLikeString '*Access is denied*'
+                $result.Action | Should-Be $Action
+                $result.Message | Should-Be $Message
+                $result.Exception.Message | Should-Be 'Access is denied'
                 Should-Invoke New-ADOrganizationalUnit -Times $Created -Exactly
             }
         }

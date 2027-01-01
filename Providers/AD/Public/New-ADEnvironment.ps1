@@ -24,9 +24,7 @@
         This command's own error for each failed step is written once every step has run and after
         the result, so -ErrorAction Stop changes nothing about which steps run. A step that wrote
         its result and then failed keeps that result, with the passwords the service account step
-        generated. The organisational unit step is the exception: under Stop it ends at the first
-        unit it cannot create and returns no result, and the later steps run against the units
-        that exist. Under Continue a step also writes its own error for each object as it runs, so
+        generated. Under Continue a step also writes its own error for each object as it runs, so
         a failed object is named there and again in this command's error.
 
         Under Stop the first error ends the command once the result has gone: a pipeline or a

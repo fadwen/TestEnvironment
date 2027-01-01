@@ -415,6 +415,14 @@ All notable changes to this module are recorded here. Format follows
 
 ### Fixed
 
+- **`New-ADTestOUStructure` tries every unit under `-ErrorAction Stop`.** It ended at the first unit it could
+  not create and returned no result, so the units after it were missing and the later steps of the seed ran
+  without them. It now writes its result and then one error for each unit that failed. The units inside one
+  that could not be created are not tried, and its message says so, where each was reported as a failure of its
+  own. A unit that could not be looked up is reported as that, and the units in it are tried, because it may
+  exist. The units inside one that was declined under `-Confirm` are no longer tried. A missing `ADUsers.csv`
+  ends the command before a unit is made, where every department unit was left out without an error. (#80)
+
 - **`New-EntraConditionalAccessPolicy` and `New-EntraRoleEligibility` refuse a row whose references do not
   exist.** A policy lost a missing group, user or location with a warning and was created without it, and one
   that needed an authentication strength the tenant did not have got a plain MFA grant. Such a policy meant
@@ -1109,10 +1117,8 @@ All notable changes to this module are recorded here. Format follows
   or record ended its step before the rest of its rows and its result, and a deny-logon policy
   that could not be written lost its result as well. Each now finishes, writes its result, and
   then writes its errors, and `New-ADEnvironment` runs every step and writes its own error for each
-  failed step after its result. Two limits remain. The organisational unit step still ends at the
-  first unit it cannot create under Stop, and the later steps run against the units that exist.
-  Under Continue a step's own errors are written as it runs, so a failed object is named there and
-  again in the seed's error. (#311)
+  failed step after its result. One limit remains: under Continue a step's own errors are written as
+  it runs, so a failed object is named there and again in the seed's error. (#311)
 
 - **The AD seed steps no longer report something other than what happened.** A password policy
   that was created and could not be applied to its group was reported as not created; it is now
