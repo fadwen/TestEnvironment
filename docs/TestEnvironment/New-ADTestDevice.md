@@ -30,7 +30,8 @@ appropriate type OUs (Workstations, Servers, etc.).
 
 A device whose type has no OU under the seed OU is not created. Errors names the device and the OU, and
 so does a warning. A later run creates the device once New-ADTestOUStructure has made the OU. A preview
-of a domain without a seed has no OU yet and lists every device.
+of a domain without a seed has no OU yet and counts every device as one that would be created. A preview
+names the devices only with -Verbose.
 
 A device that lost the connection to the directory while it was created, or while its owner was set,
 is tried once more after the batches. What still failed is in Errors. A device whose owner is not in
@@ -63,7 +64,7 @@ $results = New-ADTestDevice -PassThru -BatchSize 15
 
 ### -BatchSize
 
-Number of devices to process in each batch. Default is 10. Larger batches improve performance but
+Number of devices to process in each batch. Larger batches improve performance but
 may consume more resources.
 
 ```yaml
@@ -128,7 +129,7 @@ HelpMessage: ''
 
 ### -ThrottleLimit
 
-Maximum number of concurrent batch operations. Default is 5. Adjust based on your domain
+Maximum number of concurrent batch operations. Adjust based on your domain
 controller's capacity.
 
 ```yaml
