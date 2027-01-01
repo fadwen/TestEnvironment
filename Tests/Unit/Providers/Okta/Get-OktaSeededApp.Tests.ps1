@@ -123,6 +123,22 @@ Describe 'Get-OktaSeededApp' -Tag 'Unit', 'Private', 'Destructive', 'Safety' {
             }
         }
 
+        It 'warns about the lab apps that only have the name when asked, and not about the service app' {
+            InModuleScope TestEnvironment {
+                $appArgs = @{ Prefix = 'OKTALAB'; EmailDomain = 'oktalab.example.com' }
+
+                $asked = @(Get-OktaSeededApp @appArgs -WarnUnproven 3>&1)
+                $notAsked = @(Get-OktaSeededApp @appArgs 3>&1)
+
+                $notAsked.id | Should-BeCollection @('a1', 'a5')
+                $warnings = @($asked | Where-Object { $_ -is [System.Management.Automation.WarningRecord] })
+                $asked | Should-BeCollection -Count 4
+                $warnings | Should-BeCollection -Count 2
+                $warnings[0].Message | Should-BeLikeString "The app 'OKTALAB-Real Production App' *left alone*"
+                $warnings[1].Message | Should-BeLikeString "The app 'OKTALAB-Impostor' *left alone*"
+            }
+        }
+
         It 'never returns an unrelated app' {
             InModuleScope TestEnvironment {
                 @((Get-OktaSeededApp -Prefix 'OKTALAB' -EmailDomain 'oktalab.example.com' -IncludeServiceApp).id) |

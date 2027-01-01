@@ -27,6 +27,11 @@
     .PARAMETER SeedMarker
         The description suffix that confirms ownership
 
+    .PARAMETER WarnUnproven
+        Writes a warning for each group that has the prefix in its name and not the proof, saying that it is left
+        alone. The teardown, the report and the verifier ask for it. A seed step does not, because it
+        names one that is in its way itself.
+
     .INPUTS
         None.
 
@@ -47,7 +52,10 @@
         [string]$Prefix,
 
         [Parameter(Mandatory = $true)]
-        [string]$SeedMarker
+        [string]$SeedMarker,
+
+        [Parameter()]
+        [switch]$WarnUnproven
     )
 
     $requestArgs = @{
@@ -59,5 +67,16 @@
     $groups = @(Invoke-OktaRequest @requestArgs)
 
     $proofArgs = @{ Type = 'Groups'; Connection = @{ Prefix = $Prefix; SeedMarker = $SeedMarker } }
-    return @($groups | Where-Object { Test-OktaSeededObject -InputObject $_ @proofArgs })
+    return @(foreach ($group in $groups) {
+            if ($null -eq $group) { continue }
+            if (Test-OktaSeededObject -InputObject $group @proofArgs) {
+                $group
+                continue
+            }
+
+            $name = [string](Get-OktaObjectProperty -InputObject $group -Path 'profile.name')
+            if ($WarnUnproven -and (Test-OktaSeedName -Name $name @proofArgs)) {
+                Write-OktaUnprovedWarning -Type Groups -Name $name
+            }
+        })
 }

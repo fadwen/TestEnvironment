@@ -212,7 +212,7 @@ Active of a rule says whether it is active, and not whether the data wants it to
 
 Each request that Okta refused is an entry in Errors and, after the result, an error with one of these ids:
 
-- OktaGroupRuleNotCreated: the rule could not be created or updated, or one of its name was not created by the seed. It is not in the result. Okta updates only an inactive rule, so one that was deactivated first and then refused is left inactive, and the message says so.
+- OktaGroupRuleNotCreated: the rule could not be created or updated, or one of its name was not created by the seed. It is not in the result. Okta updates only an inactive rule, so one that was deactivated first and then refused is left inactive, and the message says so. When the deactivation was refused too, the message names both refusals.
 - OktaGroupRuleNotActivated: the rule stands and is in the result, and is not active.
 
 ## NOTES

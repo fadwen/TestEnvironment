@@ -117,13 +117,15 @@ function Test-OktaEnvironment {
 
     # --- Groups and applications -----------------------------------------------------------
     $groupRows = & $read 'OktaGroups.csv'
-    $groups = @(Get-OktaSeededGroup -Prefix $connection.Prefix -SeedMarker $connection.SeedMarker)
+    $groupArgs = @{ Prefix = $connection.Prefix; SeedMarker = $connection.SeedMarker; WarnUnproven = $true }
+    $groups = @(Get-OktaSeededGroup @groupArgs)
     $expected = @($groupRows | ForEach-Object { & $named $_.DisplayName })
     $found = @($groups | ForEach-Object { [string]$_.profile.name })
     $checks.Add((New-TestEnvironmentCheck -Name 'Groups' -Expected $expected -Found $found))
 
     $appRows = & $read 'OktaApps.csv'
-    $apps = @(Get-OktaSeededApp -Prefix $connection.Prefix -EmailDomain $connection.EmailDomain)
+    $appArgs = @{ Prefix = $connection.Prefix; EmailDomain = $connection.EmailDomain; WarnUnproven = $true }
+    $apps = @(Get-OktaSeededApp @appArgs)
     $expected = @($appRows | ForEach-Object { & $named $_.Label })
     $found = @($apps | ForEach-Object { [string]$_.label })
     $checks.Add((New-TestEnvironmentCheck -Name 'Applications' -Expected $expected -Found $found))

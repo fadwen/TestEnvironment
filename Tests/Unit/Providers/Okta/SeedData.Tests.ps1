@@ -280,6 +280,27 @@ Describe 'Okta seed data' -Tag 'Unit', 'Contract' {
         (@($dangling) -join ', ') | Should-Be ''
     }
 
+    It 'has an app with a direct user who is <Case>' -ForEach @(
+        @{ Case = 'in an assigned group as well, so a report has to tell the two apart'; InGroup = $true }
+        @{ Case = 'in no assigned group, so a report of the groups alone misses them'; InGroup = $false }
+    ) {
+        # The help of New-OktaApp names both shapes. Payroll claimed the first for a user who was not
+        # in its group, so nobody in the org had both assignments.
+        $membersByGroup = @{}
+        foreach ($group in $script:Groups) {
+            $membersByGroup[$group.Name] = @($group.Members -split ';' | Where-Object { $_ })
+        }
+        $pairs = @(foreach ($app in $script:Apps) {
+                $members = @($app.Groups -split ';' | Where-Object { $_ } | ForEach-Object { $membersByGroup[$_] })
+                foreach ($login in @($app.DirectUsers -split ';' | Where-Object { $_ })) {
+                    if (($members -contains $login) -eq $InGroup) { "$($app.Name):$login" }
+                }
+            })
+
+        $expected = if ($InGroup) { 'Payroll:praghunathan' } else { 'Wiki:mbell' }
+        $pairs | Should-ContainCollection $expected
+    }
+
     It 'points every app at an https address on the seed domain, which the app step rewrites' {
         # New-OktaApp replaces the seed domain with the connection's email domain, and teardown
         # finds an app by that URL. An app on any other host, even another example.com one,
