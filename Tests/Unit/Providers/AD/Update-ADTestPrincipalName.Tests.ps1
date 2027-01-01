@@ -1,10 +1,10 @@
 #Requires -Modules @{ ModuleName = 'Pester'; ModuleVersion = '6.3.0' }
 
 <#
-    A service account is kept when the domain refuses its constrained delegation, so the next run finds
-    an account that exists. These cover the function that writes the delegation then: what it adds, that
-    it takes nothing away, that it never writes an account the seed did not make, and that a failure
-    comes back as data whatever the preference.
+    A service account can exist without its principal names or without its constrained delegation, which
+    the domain can refuse. These cover the function that writes either then: what it adds, that it takes
+    nothing away, that it never writes an account the seed did not make, and that a failure comes back
+    as data whatever the preference.
 #>
 
 BeforeAll {
@@ -21,29 +21,35 @@ AfterAll {
     # so that the file the shuffle runs next does not meet them.
     InModuleScope TestEnvironment {
         Remove-Variable -Scope Script -ErrorAction SilentlyContinue -Name @(
-            'TestAccount', 'UpdateArgs', 'Written'
+            'TestAccount', 'TestAttribute', 'UpdateArgs', 'Written'
         )
     }
 }
 
 
-Describe 'Update-ADTestDelegation' -Tag 'Unit', 'Private', 'Safety' {
+Describe 'Update-ADTestPrincipalName for <Attribute>' -Tag 'Unit', 'Private', 'Safety' -ForEach @(
+    @{ Attribute = 'servicePrincipalName'; Failed = 'Could not add the service principal names of' }
+    @{ Attribute = 'msDS-AllowedToDelegateTo'; Failed = 'Could not set constrained delegation on' }
+) {
 
     BeforeEach {
-        InModuleScope TestEnvironment {
+        InModuleScope TestEnvironment -Parameters @{ Attribute = $Attribute } {
+            param($Attribute)
+            $script:TestAttribute = $Attribute
             Mock Get-ADTestDomain { @{ DNSName = 'contoso.com'; DomainDN = 'DC=contoso,DC=com' } }
             $script:TestAccount = [PSCustomObject]@{
                 DistinguishedName = 'CN=web,DC=contoso,DC=com'
                 adminDescription = 'ZZ-TEST-seed'
-                'msDS-AllowedToDelegateTo' = @()
+                $Attribute = @()
             }
             Mock Get-ADUser { $script:TestAccount }
             $script:Written = [System.Collections.Generic.List[string]]::new()
             Mock Set-ADUser {
-                foreach ($name in $Add['msDS-AllowedToDelegateTo']) { $script:Written.Add("$Identity|$name") }
+                foreach ($name in $Add[$script:TestAttribute]) { $script:Written.Add("$Identity|$name") }
             }
             $script:UpdateArgs = @{
-                SamAccountName = 'svc-webapp'; Target = 'MSSQLSvc/one:1433', 'MSSQLSvc/two:1433'; Confirm = $false
+                SamAccountName = 'svc-webapp'; Attribute = $Attribute; Confirm = $false
+                PrincipalName = 'MSSQLSvc/one:1433', 'MSSQLSvc/two:1433'
             }
         }
     }
@@ -53,39 +59,38 @@ Describe 'Update-ADTestDelegation' -Tag 'Unit', 'Private', 'Safety' {
         It 'adds what an account lacks that holds <Held>, and no more' -ForEach @(
             @{ Held = 'nothing'; Targets = $null; Added = 'MSSQLSvc/one:1433', 'MSSQLSvc/two:1433' }
             @{
-                Held = 'one target and another'
+                Held = 'one of them and another'
                 Targets = 'mssqlsvc/ONE:1433', 'http/by-hand'
                 Added = @('MSSQLSvc/two:1433')
             }
         ) {
             InModuleScope TestEnvironment -Parameters @{ Targets = $Targets; Added = $Added } {
                 param($Targets, $Added)
-                $script:TestAccount.'msDS-AllowedToDelegateTo' = $Targets
+                $script:TestAccount.$script:TestAttribute = $Targets
 
-                $r = Update-ADTestDelegation @UpdateArgs
+                $r = Update-ADTestPrincipalName @UpdateArgs
 
                 $r.Updated | Should-BeTrue
                 $r.Failure | Should-BeNull
                 $script:Written |
                     Should-BeCollection @($Added | ForEach-Object { "CN=web,DC=contoso,DC=com|$_" })
                 Should-Invoke Get-ADUser -Times 1 -Exactly -ExclusiveFilter {
-                    $SearchBase -eq 'OU=ZZ-TEST-TestData,DC=contoso,DC=com'
+                    $SearchBase -eq 'OU=ZZ-TEST-TestData,DC=contoso,DC=com' -and
+                    $Properties -contains $script:TestAttribute
                 }
             }
         }
 
         It 'writes nothing for <Case>' -ForEach @(
-            @{ Case = 'an account that holds every target'; Change = @{
-                    'msDS-AllowedToDelegateTo' = 'MSSQLSvc/one:1433', 'MSSQLSvc/two:1433'
-                }
-            }
-            @{ Case = 'an account without the seed tag'; Change = @{ adminDescription = $null } }
+            @{ Case = 'an account that holds every name'; Held = 'MSSQLSvc/one:1433', 'MSSQLSvc/two:1433'; Tag = 'ZZ-TEST-seed' }
+            @{ Case = 'an account without the seed tag'; Held = @(); Tag = $null }
         ) {
-            InModuleScope TestEnvironment -Parameters @{ Change = $Change } {
-                param($Change)
-                foreach ($name in $Change.Keys) { $script:TestAccount.$name = $Change[$name] }
+            InModuleScope TestEnvironment -Parameters @{ Held = $Held; Tag = $Tag } {
+                param($Held, $Tag)
+                $script:TestAccount.$script:TestAttribute = $Held
+                $script:TestAccount.adminDescription = $Tag
 
-                $r = Update-ADTestDelegation @UpdateArgs
+                $r = Update-ADTestPrincipalName @UpdateArgs
 
                 $r.Updated | Should-BeFalse
                 $r.Failure | Should-BeNull
@@ -95,7 +100,7 @@ Describe 'Update-ADTestDelegation' -Tag 'Unit', 'Private', 'Safety' {
 
         It 'writes a new account without a lookup' {
             InModuleScope TestEnvironment {
-                $r = Update-ADTestDelegation @UpdateArgs -NewAccount 'CN=new,DC=contoso,DC=com'
+                $r = Update-ADTestPrincipalName @UpdateArgs -NewAccount 'CN=new,DC=contoso,DC=com'
 
                 $r.Updated | Should-BeTrue
                 Should-NotInvoke Get-ADUser
@@ -107,7 +112,7 @@ Describe 'Update-ADTestDelegation' -Tag 'Unit', 'Private', 'Safety' {
 
         It 'writes nothing under -WhatIf' {
             InModuleScope TestEnvironment {
-                $r = Update-ADTestDelegation @UpdateArgs -WhatIf
+                $r = Update-ADTestPrincipalName @UpdateArgs -WhatIf
 
                 $r.Updated | Should-BeFalse
                 Should-NotInvoke Set-ADUser
@@ -121,21 +126,22 @@ Describe 'Update-ADTestDelegation' -Tag 'Unit', 'Private', 'Safety' {
             @{ Missing = 'seed OU'; Command = 'Get-ADUser'; Outcome = 'says nothing'; Said = $null }
             @{
                 Missing = 'account'; Command = 'Set-ADUser'; Outcome = 'gives back the message'
-                Said = 'Could not set constrained delegation on svc-webapp: Directory object not found'
+                Said = 'svc-webapp: Directory object not found'
             }
         ) {
-            InModuleScope TestEnvironment -Parameters @{ Command = $Command; Said = $Said } {
-                param($Command, $Said)
+            InModuleScope TestEnvironment -Parameters @{ Command = $Command; Said = $Said; Failed = $Failed } {
+                param($Command, $Said, $Failed)
                 Mock $Command {
                     throw [System.Management.Automation.ErrorRecord]::new(
                         [System.InvalidOperationException]::new('Directory object not found'), 'NotThere',
                         [System.Management.Automation.ErrorCategory]::ObjectNotFound, $null)
                 }
 
-                $r = Update-ADTestDelegation @UpdateArgs -ErrorAction Stop
+                $r = Update-ADTestPrincipalName @UpdateArgs -ErrorAction Stop
 
                 $r.Updated | Should-BeFalse
-                $r.Failure | Should-Be $Said
+                $expected = if ($Said) { "$Failed $Said" }
+                $r.Failure | Should-Be $expected
                 $script:Written | Should-BeCollection -Count 0
             }
         }
@@ -146,16 +152,15 @@ Describe 'Update-ADTestDelegation' -Tag 'Unit', 'Private', 'Safety' {
             @{ Command = 'Set-ADUser'; Preference = 'Stop' }
             @{ Command = 'Set-ADUser'; Preference = 'Continue' }
         ) {
-            InModuleScope TestEnvironment -Parameters @{ Command = $Command; Preference = $Preference } {
-                param($Command, $Preference)
+            InModuleScope TestEnvironment -Parameters @{ Command = $Command; Preference = $Preference; Failed = $Failed } {
+                param($Command, $Preference, $Failed)
                 Mock $Command { throw 'Access is denied' }
 
-                $output = @(Update-ADTestDelegation @UpdateArgs -ErrorAction $Preference 2>&1)
+                $output = @(Update-ADTestPrincipalName @UpdateArgs -ErrorAction $Preference 2>&1)
 
                 $output | Should-BeCollection -Count 1
                 $output[0].Updated | Should-BeFalse
-                $output[0].Failure |
-                    Should-Be 'Could not set constrained delegation on svc-webapp: Access is denied'
+                $output[0].Failure | Should-Be "$Failed svc-webapp: Access is denied"
             }
         }
     }
