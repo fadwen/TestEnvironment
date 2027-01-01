@@ -439,12 +439,22 @@ All notable changes to this module are recorded here. Format follows
   `New-EntraApplication`, the owner of `New-EntraDevice` and the address of a FreeIPA host that got none. The
   users in the result of `New-OktaUser` no longer have `Groups`, because that command places nobody in a
   group: `New-OktaGroup` returns the members of each group. The other way round, `New-OktaApp` left a direct
-  user who was already assigned out of `DirectUsers`, and names them now. (#550)
+  user who was already assigned out of `DirectUsers`, and names them now. The address of a FreeIPA host that
+  exists is now the one in its DNS record, and no longer the one in the data. (#550)
 
-- **`Test-TestEnvironment` checks the constrained delegation of the AD service accounts.** A domain can refuse
-  the delegation of an account that it accepts, and the account then passed verification without it. The new
-  check `Service account delegations` names the target that is missing, and `Repair-TestEnvironment` sets it.
-  A target that somebody added is not reported. (#549)
+- **`New-OktaApp` assigns a direct user who has the app only through a group.** A run that found the app skipped
+  such a user as one who was already assigned, so the direct assignment in the data was never made. (#550)
+
+- **`New-AuthentikUser -SkipGroups` leaves the groups of a user who exists alone.** It sent an empty list of
+  groups with the update, which took the user out of every group. (#550)
+
+- **`Test-TestEnvironment` checks the principal names and the constrained delegation of the AD service
+  accounts.** A domain can refuse the delegation of an account that it accepts, and version 1.0.0 created the
+  accounts without principal names, which no later run added. Such an account passed verification. The new
+  checks `Service account principal names` and `Service account delegations` name what is missing, and
+  `Repair-TestEnvironment` sets it. `New-ADTestServiceAccount` now gives an existing seeded account the
+  principal names it lacks, and `PrincipalNamesUpdated` in the result counts those accounts. A name or a target
+  that somebody added is kept and not reported. (#549)
 
 - **`New-ADTestUser` no longer puts users into the domain's `CN=Users` container.** When the organizational
   unit of a department did not exist, its users were created there, and nothing said so. No later step found

@@ -184,7 +184,7 @@ HelpMessage: ''
 
 ### -SkipGroups
 
-Creates the users with no group membership.
+Creates the users with no group membership. A user who exists keeps the groups that they have.
 
 ```yaml
 Type: System.Management.Automation.SwitchParameter
@@ -287,7 +287,7 @@ This command does not accept pipeline input.
 
 Only when -PassThru is supplied: TotalUsers, CreatedUsers, UpdatedUsers, PasswordsSet, one AuthentikUser per user under Users with its primary key, username, email, type and memberships, and Errors. Nothing is written to the pipeline otherwise.
 
-Groups of a user holds the keys of the groups that Authentik has the user in. A group that does not exist is not among them, and with -SkipGroups it is empty.
+Groups of a user holds the keys of the groups that Authentik has the user in. A group that does not exist is not among them. With -SkipGroups it is empty, also for a user who existed and has groups, because the command does not read them then.
 
 Each request that Authentik refused is an entry in Errors and, after the result, an error with one of these ids:
 

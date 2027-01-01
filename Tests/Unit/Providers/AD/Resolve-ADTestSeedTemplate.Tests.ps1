@@ -1,8 +1,8 @@
 #Requires -Modules @{ ModuleName = 'Pester'; ModuleVersion = '6.3.0' }
 
 <#
-    The service account step writes these names and the verification compares them, so a template that
-    came out wrong would be wrong in both and pass. These hold the names themselves.
+    The steps write these names and the verification compares them, so a template that came out wrong
+    would be wrong in both and pass. These hold the names themselves.
 #>
 
 BeforeAll {
@@ -14,7 +14,7 @@ BeforeAll {
 }
 
 
-Describe 'Resolve-ADTestServicePrincipal' -Tag 'Unit', 'Private' {
+Describe 'Resolve-ADTestSeedTemplate' -Tag 'Unit', 'Private' {
 
     Context 'Core Functionality' {
         It 'gives <Count> name(s) for <Case>' -ForEach @(
@@ -32,7 +32,7 @@ Describe 'Resolve-ADTestServicePrincipal' -Tag 'Unit', 'Private' {
                 param($Template, $Names)
                 $spnArgs = @{ Prefix = 'ZZ-TEST-'; ZoneName = 'zz-test-lab.contoso.com' }
 
-                $resolved = @(Resolve-ADTestServicePrincipal -Template $Template @spnArgs)
+                $resolved = @(Resolve-ADTestSeedTemplate -Template $Template @spnArgs)
 
                 $resolved | Should-BeCollection $Names
             }

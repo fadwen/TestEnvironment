@@ -241,23 +241,44 @@ Describe 'New-FreeIPAHost' -Tag 'Unit', 'Public', 'Safety' {
             }
         }
 
-        It 'modifies a host that exists without forcing' {
-            InModuleScope TestEnvironment {
+        It 'modifies a host that exists without forcing, and names the address it <Has>' -ForEach @(
+            @{ Has = 'has'; Held = @('10.213.0.11'); Zones = @('Forward', 'Reverse'); Address = '10.213.0.11' }
+            @{ Has = 'was given by hand'; Held = @('10.213.9.9'); Zones = @('Forward', 'Reverse'); Address = '10.213.9.9' }
+            @{ Has = 'does not have'; Held = @(); Zones = @('Forward', 'Reverse'); Address = $null }
+            @{ Has = 'cannot have without the zone'; Held = @(); Zones = @('Reverse'); Address = $null }
+        ) {
+            InModuleScope TestEnvironment -Parameters @{ Held = $Held; Zones = $Zones; Address = $Address } {
+                param($Held, $Zones, $Address)
+                $script:Zones = $Zones
+                $script:Records = @(
+                    [PSCustomObject]@{
+                        zonename = '213.10.in-addr.arpa.'; ptrrecord = @('zz-test-web01.zz-test-lab.ipa.example.com.')
+                        idnsname = @([PSCustomObject]@{ __dns_name__ = '11.0' })
+                    }
+                    foreach ($value in $Held) {
+                        [PSCustomObject]@{
+                            zonename = 'zz-test-lab.ipa.example.com.'; arecord = @($value)
+                            idnsname = @([PSCustomObject]@{ __dns_name__ = 'zz-test-web01' })
+                        }
+                    }
+                )
                 Mock Get-FreeIPASeededObject -ParameterFilter { $Type -eq 'Hosts' } {
                     [PSCustomObject]@{
                         fqdn = @('zz-test-web01.zz-test-lab.ipa.example.com')
                         userclass = @('ZZ-TEST-seed', 'server')
                     }
                 }
-                $r = New-FreeIPAHost -HostName web01 -PassThru -Confirm:$false
+                $r = New-FreeIPAHost -HostName web01 -PassThru -Confirm:$false -WarningVariable warnings
                 $r.UpdatedHosts | Should-Be 1
+                $r.Hosts[0].IPAddress | Should-Be $Address
+                $r.Errors | Should-BeCollection -Count 0
+                $warnings | Should-BeCollection -Count 0
                 $changes = @($script:Calls | Where-Object { $_.Method -eq 'host_mod' })
                 $changes | Should-BeCollection -Count 1
                 $changes[0].IgnoreError | Should-ContainCollection 'EmptyModlist'
-                # Its records are not looked at, and an address is given to a new host alone.
+                # An address is given to a new host alone.
                 $changes[0].Options.Keys | Should-NotContainCollection @('force')
                 $changes[0].Options.Keys | Should-NotContainCollection @('ip_address')
-                Should-NotInvoke Get-FreeIPASeededObject -ParameterFilter { $Type -like 'Dns*' }
                 Should-NotInvoke Invoke-FreeIPARequest -ParameterFilter { $Method -eq 'host_add' }
             }
         }

@@ -767,10 +767,10 @@ The AD owner checks read who should own an object from the data, not from what
 exists, because the directory clears `managedBy` and `manager` with the person: the first verification
 then names them beside the missing person, and one repair puts both back. `Update-ADTestOwner` writes
 them, for the devices, groups and service accounts steps alike, and only on an object with the tag.
-`Update-ADTestDelegation` does the same for the constrained delegation of a service account, which is kept when
-the domain refuses its delegation: it adds what is missing and takes nothing away, and the check
-`Service account delegations` judges what is missing only. The principal names of the accounts are not compared:
-they go with the creation, so an account without them was not created, and no step writes them later.
+`Update-ADTestPrincipalName` does the same for the principal names of a service account and for its constrained
+delegation: it adds what is missing and takes nothing away, and the two checks judge what is missing only. An
+account can stand without either, because it is kept when the domain refuses its delegation and version 1.0.0
+made it without names. A delegation to a name that no account holds would pass a check of the delegation alone.
 `Parameter` names the password options of the seed that a repair passes on. An option that the map does
 not name is refused before the first verification, because ignored it would be missed only when the
 accounts exist, and no later run gives those a password. Okta's map leaves out the vault options although

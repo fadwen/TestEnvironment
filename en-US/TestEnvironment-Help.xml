@@ -3320,9 +3320,12 @@ OwnersNotFound.
 A row is not created when its organizational unit is not there, or when the unit, the account or the
 manager could not be looked up. It is in Errors, and the next run creates it.
 
-A constrained delegation that the domain refused is in Errors too. The account is kept, and the next run
-sets the delegation: an account that exists and carries the seed tag is given the targets in the data
-that it lacks, and keeps the others that it has. DelegationsUpdated in the result counts them.
+A constrained delegation that the domain refused is in Errors too, and the account is kept. An account
+that exists and carries the seed tag is given the service principal names and the delegation targets in
+the data that it lacks, and keeps the others that it has. So the next run sets a delegation that was
+refused, and gives a name to an account that lost it or that an earlier version of the module created
+without one. What the domain refuses then is in Errors. PrincipalNamesUpdated and DelegationsUpdated in the result count the
+accounts that were given one.
 
 An account the domain refuses does not stop the run. Whatever it left behind is removed, when it
 carries the seed tag, so that the next run can make it again, and the remaining accounts are still
@@ -3521,7 +3524,7 @@ get one.</maml:para>
           <maml:name>ADTestServiceAccountResult</maml:name>
         </dev:type>
         <maml:description>
-          <maml:para>Only when -PassThru is supplied: creation results and statistics. Its PasswordData holds one entry for each account that was created, with ServiceAccountName, Password (a SecureString), CreatedDate and Description. The entries are there whether or not the passwords also went to the vault or the file, so treat the object accordingly. CreatedAccounts and SkippedAccounts count the accounts made and those that already existed; one that could not be made is in Errors and in neither. PasswordsKept is true only when every password went to the vault or to the file, and PasswordsStored is how many the vault took. OwnersUpdated counts the existing accounts that were given the manager in the data, OwnersNotFound names the new ones whose manager is not seeded, DelegationsUpdated counts the existing accounts that were given a delegation target they lacked, and Errors holds one message for each row or delegation that failed.</maml:para>
+          <maml:para>Only when -PassThru is supplied: creation results and statistics. Its PasswordData holds one entry for each account that was created, with ServiceAccountName, Password (a SecureString), CreatedDate and Description. The entries are there whether or not the passwords also went to the vault or the file, so treat the object accordingly. CreatedAccounts and SkippedAccounts count the accounts made and those that already existed; one that could not be made is in Errors and in neither. PasswordsKept is true only when every password went to the vault or to the file, and PasswordsStored is how many the vault took. OwnersUpdated counts the existing accounts that were given the manager in the data, OwnersNotFound names the new ones whose manager is not seeded, PrincipalNamesUpdated counts the existing accounts that were given a service principal name they lacked, DelegationsUpdated those that were given a delegation target, and Errors holds one message for each row, set of names or delegation that failed.</maml:para>
         </maml:description>
       </command:returnValue>
     </command:returnValues>
@@ -3840,8 +3843,9 @@ A manager left out by the tier is not set, rather than looked for and reported m
           <maml:para>Only when -PassThru is supplied: one object for the whole run. CreatedUsers and SkippedUsers count
 the accounts made and those that already existed, of TotalUsers; ManagersSet and PhotosAdded count
 the managers and photos written. Errors holds one message for each user, manager or photo that
-could not be written, and for each user whose OU does not exist; the step succeeded when it is empty. CorrelationId identifies the run, and
-BatchesProcessed, BatchSize and ThrottleLimit record how the users were divided among the jobs.</maml:para>
+could not be written, and for each user whose OU does not exist; the step succeeded when it is empty.
+CorrelationId identifies the run, and BatchesProcessed, BatchSize and ThrottleLimit record how the
+users were divided among the jobs.</maml:para>
         </maml:description>
       </command:returnValue>
     </command:returnValues>
@@ -6682,7 +6686,7 @@ exists keeps the password it has, or stays without one.</maml:para>
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="false" position="Named" aliases="none">
         <maml:name>SkipGroups</maml:name>
         <maml:description>
-          <maml:para>Creates the users with no group membership.</maml:para>
+          <maml:para>Creates the users with no group membership. A user who exists keeps the groups that they have.</maml:para>
         </maml:description>
         <dev:type>
           <maml:name>System.Management.Automation.SwitchParameter</maml:name>
@@ -6737,7 +6741,7 @@ the AD provider). Defaults to both.</maml:para>
         <maml:description>
           <maml:para>Only when -PassThru is supplied: TotalUsers, CreatedUsers, UpdatedUsers, PasswordsSet, one AuthentikUser per user under Users with its primary key, username, email, type and memberships, and Errors. Nothing is written to the pipeline otherwise.
 
-Groups of a user holds the keys of the groups that Authentik has the user in. A group that does not exist is not among them, and with -SkipGroups it is empty.
+Groups of a user holds the keys of the groups that Authentik has the user in. A group that does not exist is not among them. With -SkipGroups it is empty, also for a user who existed and has groups, because the command does not read them then.
 
 Each request that Authentik refused is an entry in Errors and, after the result, an error with one of these ids:
 
@@ -7943,7 +7947,7 @@ is not assigned.</maml:para>
           <maml:name>EntraDevice</maml:name>
         </dev:type>
         <maml:description>
-          <maml:para>One object per seeded device found in the tenant. RegisteredOwner is the key of the owner that the device has from this seed, and is empty when the owner could not be set. They are written only when -PassThru is supplied. Nothing is written to the pipeline otherwise.</maml:para>
+          <maml:para>One object per seeded device found in the tenant. RegisteredOwner is the key of the owner that the device has from this seed, and is empty when the owner could not be set. It is empty for every device with -SkipOwners, which reads no owner. They are written only when -PassThru is supplied. Nothing is written to the pipeline otherwise.</maml:para>
         </maml:description>
       </command:returnValue>
     </command:returnValues>
@@ -11574,7 +11578,7 @@ the AD provider). Defaults to both.</maml:para>
         <maml:description>
           <maml:para>Only when -PassThru is supplied: TotalHosts, CreatedHosts, UpdatedHosts, MembershipsApplied, one entry per host under Hosts with its CSV key, fully qualified name, class, address and host groups, and Errors. Nothing is written to the pipeline otherwise.
 
-IPAddress is the address that a new host was given. It is empty for a host that existed, and for every host when the seed's DNS zone is not there. Hostgroups holds the keys of the host groups that this run put the host in, or found it in, and is empty with -SkipHostgroups.
+IPAddress is the address that the host has in the seed's DNS zone: the one that a new host was given, or the one in the record of a host that existed. It is empty for a host without such a record, and for every host when the zone is not there. Hostgroups holds the keys of the host groups that this run put the host in, or found it in, and is empty with -SkipHostgroups.
 
 Each request that the realm refused is an entry in Errors and, after the result, an error with one of these ids:
 
@@ -21226,10 +21230,10 @@ full lists of missing and unexpected names, so a script can act on them and a di
 is about the directory. The console shows one line per check and a verdict.
 
 On Active Directory that includes the owners of computers and groups, the managers of users and
-service accounts, the constrained delegation of the service accounts, the password policies, the group each
-one applies to, and the DNS zones with the records in them. A delegation target that somebody added is not
-reported. Where the DnsServer module is not available, the two checks of DNS are Unread and a
-warning says why. Reading password policies takes an account with the right to: for one without it, all
+service accounts, the principal names and the constrained delegation of the service accounts, the password
+policies, the group each one applies to, and the DNS zones with the records in them. A principal name or a
+delegation target that somebody added is not reported. Where the DnsServer module is not available, the two
+checks of DNS are Unread and a warning says why. Reading password policies takes an account with the right to: for one without it, all
 of them and the groups they apply to are reported missing. A domain that was seeded with
 `-Skip PasswordPolicies` or `-Skip Dns` fails those checks, as it does for any other step left out.
 

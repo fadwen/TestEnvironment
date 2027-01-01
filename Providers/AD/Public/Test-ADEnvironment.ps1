@@ -18,9 +18,10 @@ function Test-ADEnvironment {
         group, is compared as well. The directory clears all four when that person is deleted, so an
         object can be there and belong to nobody.
 
-        The constrained delegation of each service account is compared with the data, on what is missing
-        only. The seed keeps an account whose delegation the domain refused, so an account can be there
-        without it.
+        The principal names of each service account, and its constrained delegation, are compared with
+        the data, on what is missing only. The seed keeps an account whose delegation the domain refused,
+        and a name can be taken away from one or moved to another, so an account can be there without
+        either.
 
         The DNS zones are the seed's when their directory object carries the tag. Every record the
         data describes should be in them, judged on what is missing only. The records of a zone that cannot
@@ -74,6 +75,7 @@ function Test-ADEnvironment {
 
     $domain = Get-ADTestDomain
     $marker = Get-ADTestSeedMarker
+    $zone = Get-ADTestSeedZone -Marker $marker -Domain $domain
     $dataPath = Get-ADTestDataPath
     $seedRoot = "OU=$($script:ADTestRootName),$($domain.DomainDN)"
     $checks = [System.Collections.Generic.List[object]]::new()
@@ -130,7 +132,7 @@ function Test-ADEnvironment {
 
     $serviceRows = & $read 'ADServiceAccounts.csv'
     $serviceAccounts = & $search Get-ADUser 'ServiceAccounts' 'service account' @(
-        'Manager', 'msDS-AllowedToDelegateTo')
+        'Manager', 'servicePrincipalName', 'msDS-AllowedToDelegateTo')
     $expected = @($serviceRows | ForEach-Object { $_.SamAccountName })
     $found = @($serviceAccounts | ForEach-Object { [string]$_.SamAccountName })
     $checks.Add((New-TestEnvironmentCheck -Name 'Service accounts' -Expected $expected -Found $found -IgnoreCase))
@@ -200,22 +202,34 @@ function Test-ADEnvironment {
     }
     $checks.Add((New-TestEnvironmentCheck -Name 'Service account managers' @pairs))
 
-    # Judged on what is missing only, because the seed keeps a target that somebody added.
-    $spnArgs = @{
-        Prefix = $marker.Prefix
-        ZoneName = (Get-ADTestSeedZone -Marker $marker -Domain $domain).Forward
+    # Judged on what is missing only, because the seed keeps a name that somebody added.
+    $spnArgs = @{ Prefix = $marker.Prefix; ZoneName = $zone.Forward }
+    $expectedPrincipal = {
+        param($Column, $Format)
+        foreach ($row in $serviceRows) {
+            foreach ($name in @(Resolve-ADTestSeedTemplate -Template $row.$Column @spnArgs)) {
+                $Format -f $row.SamAccountName, $name
+            }
+        }
+    }
+    $foundPrincipal = {
+        param($Attribute, $Format)
+        foreach ($account in $serviceAccounts) {
+            foreach ($name in @($account.$Attribute | Where-Object { $_ })) {
+                $Format -f $account.SamAccountName, $name
+            }
+        }
     }
     $pairs = @{
-        Expected = @(foreach ($row in $serviceRows) {
-                foreach ($target in @(Resolve-ADTestServicePrincipal -Template $row.DelegateTo @spnArgs)) {
-                    '{0} -> {1}' -f $row.SamAccountName, $target
-                }
-            })
-        Found = @(foreach ($account in $serviceAccounts) {
-                foreach ($target in @($account.'msDS-AllowedToDelegateTo' | Where-Object { $_ })) {
-                    '{0} -> {1}' -f $account.SamAccountName, $target
-                }
-            })
+        Expected = @(& $expectedPrincipal 'ServicePrincipalNames' '{0}: {1}')
+        Found = @(& $foundPrincipal 'servicePrincipalName' '{0}: {1}')
+        IgnoreCase = $true
+        MissingOnly = $true
+    }
+    $checks.Add((New-TestEnvironmentCheck -Name 'Service account principal names' @pairs))
+    $pairs = @{
+        Expected = @(& $expectedPrincipal 'DelegateTo' '{0} -> {1}')
+        Found = @(& $foundPrincipal 'msDS-AllowedToDelegateTo' '{0} -> {1}')
         IgnoreCase = $true
         MissingOnly = $true
     }
@@ -285,7 +299,6 @@ function Test-ADEnvironment {
         $checks.Add((New-TestEnvironmentCheck -Name 'DNS records' -Unread))
     }
     if ($dnsAvailable) {
-        $zone = Get-ADTestSeedZone -Marker $marker -Domain $domain
         $dnsTarget = @{}
         if ($script:ADConnection -and $script:ADConnection.PSObject.Properties['Server'] -and
             $script:ADConnection.Server) {
