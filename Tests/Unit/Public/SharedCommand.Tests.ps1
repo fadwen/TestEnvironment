@@ -96,7 +96,8 @@ Describe 'The commands every provider shares' -Tag 'Unit', 'Public' {
                         $exception, 'Refused', 'PermissionDenied', $null)
                 }
 
-                { Connect-TestEnvironment -Provider AD -ErrorAction $Preference } |
+                $connectArgs = @{ Provider = 'AD'; ErrorAction = $Preference }
+                { Connect-TestEnvironment @connectArgs } |
                     Should-Throw -FullyQualifiedErrorId 'Refused,*' -ExceptionMessage 'The token was refused.'
 
                 $script:ActiveProvider | Should-BeNull
