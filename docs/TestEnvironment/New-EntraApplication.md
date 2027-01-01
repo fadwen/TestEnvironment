@@ -245,7 +245,7 @@ This command does not accept pipeline input.
 
 ### EntraApplication
 
-One object per application that this run created or found already present. They are written only when -PassThru is supplied; nothing is written to the pipeline otherwise.
+One object per application that this run created or found already present. Assignments holds the keys of the users and groups that are assigned to it, and is empty with -SkipAssignment. They are written only when -PassThru is supplied; nothing is written to the pipeline otherwise.
 
 ## NOTES
 

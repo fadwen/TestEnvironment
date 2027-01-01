@@ -221,7 +221,7 @@ This command does not accept pipeline input.
 
 ### FreeIPAHostgroupResult
 
-Only when -PassThru is supplied: TotalHostgroups, CreatedHostgroups, UpdatedHostgroups, NestingsApplied, one entry per host group under Hostgroups with its CSV key, name and parents, and Errors. Nothing is written to the pipeline otherwise.
+Only when -PassThru is supplied: TotalHostgroups, CreatedHostgroups, UpdatedHostgroups, NestingsApplied, one entry per host group under Hostgroups with its CSV key, name and parents, and Errors. Nothing is written to the pipeline otherwise. Parents holds the keys of the host groups that the host group is a member of, and not one that does not exist or refused it.
 
 ## NOTES
 

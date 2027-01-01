@@ -468,6 +468,8 @@ Describe 'Add-FreeIPAMember' -Tag 'Unit', 'Private' {
                 $added | Should-HaveType 'FreeIPAMemberResult'
                 $added.Completed | Should-Be 1
                 $added.Errors | Should-BeCollection -Count 0
+                # Already a member is a member.
+                $added.Refused.Count | Should-Be 0
             }
         }
 
@@ -508,6 +510,27 @@ Describe 'Add-FreeIPAMember' -Tag 'Unit', 'Private' {
 
                 @($added.Errors) | Should-BeCollection -Count 1
                 @($added.Errors)[0] | Should-BeLikeString 'group_add_member on zz-test-all-staff: *ghost*no such entry*'
+                @($added.Refused) | Should-BeCollection @('ghost')
+            }
+        }
+
+        It 'gives the name alone of a refused member, for <Case>' -ForEach @(
+            @{ Case = 'a reason with a colon'; Pair = '["web01.example.com", "refused: not now"]' }
+            @{ Case = 'no reason'; Pair = '["web01.example.com"]' }
+        ) {
+            InModuleScope TestEnvironment -Parameters @{ Pair = $Pair } {
+                param($Pair)
+                $script:Answer = '{"completed": 0, "failed": {"member": {"host": [' + $Pair + ']}}}'
+                Mock Invoke-FreeIPARequest { $script:Answer | ConvertFrom-Json }
+                $memberArgs = @{
+                    Method = 'hostgroup_add_member'
+                    Name = 'zz-test-all-servers'
+                    Members = @{ host = @('web01.example.com') }
+                    Connection = @{ BaseUrl = 'https://ipa.example.com' }
+                }
+                $added = Add-FreeIPAMember @memberArgs
+
+                @($added.Refused) | Should-BeCollection @('web01.example.com')
             }
         }
     }

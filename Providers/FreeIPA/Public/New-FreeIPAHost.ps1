@@ -91,7 +91,14 @@ function New-FreeIPAHost {
             if ($row.MacAddress) { $options['macaddress'] = [object[]]@(& $split $row.MacAddress) }
             if ($row.SshPublicKey) { $options['ipasshpubkey'] = [object[]]@(& $split $row.SshPublicKey) }
             if ($row.AuthIndicator) { $options['krbprincipalauthind'] = [object[]]@(& $split $row.AuthIndicator) }
-            $plan = [PSCustomObject]@{ Row = $row; Fqdn = $fqdn; Method = 'host_add'; Options = $options; IgnoreError = @() }
+            $plan = [PSCustomObject]@{
+                Row = $row
+                Fqdn = $fqdn
+                Method = 'host_add'
+                Options = $options
+                IgnoreError = @()
+                IPAddress = $null
+            }
             if ($existing.ContainsKey($fqdn)) {
                 $plan.Method = 'host_mod'
                 $plan.IgnoreError = @('EmptyModlist')
@@ -152,6 +159,7 @@ function New-FreeIPAHost {
                     Write-Error $message
                     continue
                 }
+                $plan.IPAddress = $plan.Row.IPAddress
                 foreach ($key in $address.Options.Keys) { $plan.Options[$key] = $address.Options[$key] }
                 if ($address.Pointer) { $reversePointers.Add($address.Pointer) }
             }
@@ -160,6 +168,8 @@ function New-FreeIPAHost {
 
     # A host the realm refused fails alone and takes no further part.
     $failed = @{}
+    # The host groups that the realm put each host in, by its name.
+    $placedIn = @{}
     if ($plans.Count -gt 0) {
         $commands = @($plans | ForEach-Object { @{ Method = $_.Method; Arguments = @($_.Fqdn); Options = $_.Options; IgnoreError = $_.IgnoreError; Tag = $_.Fqdn } })
         foreach ($answer in @(Invoke-FreeIPABatch -Command $commands -Connection $connection)) {
@@ -190,9 +200,10 @@ function New-FreeIPAHost {
                 Key = $row.Name
                 Name = $fqdn
                 Class = $row.Class
-                IPAddress = $row.IPAddress
-                Hostgroups = @(& $split $row.Hostgroups)
+                IPAddress = $plan.IPAddress
+                Hostgroups = @()
             })
+        $placedIn[$fqdn] = [System.Collections.Generic.List[string]]::new()
     }
 
     # The address record of a host outlived it and its reverse record did not. FreeIPA writes the two
@@ -236,6 +247,9 @@ function New-FreeIPAHost {
                 continue
             }
             $result.MembershipsApplied += $added.Completed
+            foreach ($member in $chunk) {
+                if (-not $added.Refused.Contains($member)) { $placedIn[$member].Add($groupKey) }
+            }
             foreach ($problem in $added.Errors) {
                 $message = "Could not add to host group '$groupName': $problem"
                 $result.Errors.Add($message)
@@ -274,6 +288,7 @@ function New-FreeIPAHost {
         }
     }
 
+    foreach ($entry in $hosts) { $entry.Hostgroups = $placedIn[$entry.Name].ToArray() }
     $result.Hosts = $hosts.ToArray()
 
     Write-Verbose ("Hosts: $($result.CreatedHosts) created, $($result.UpdatedHosts) updated, " +

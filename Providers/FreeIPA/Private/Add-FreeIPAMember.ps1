@@ -32,7 +32,8 @@ function Add-FreeIPAMember {
         None.
 
     .OUTPUTS
-        FreeIPAMemberResult with Completed and Errors.
+        FreeIPAMemberResult with Completed, Refused and Errors. Refused holds the names that are not a
+        member after the call, so that a step can say who is.
 
     .EXAMPLE
         $members = @{ group = @('zz-test-all-staff') }
@@ -77,6 +78,7 @@ function Add-FreeIPAMember {
     $result = [PSCustomObject]@{
         PSTypeName = 'FreeIPAMemberResult'
         Completed = 0
+        Refused = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
         Errors = [System.Collections.Generic.List[string]]::new()
     }
     if ($options.Count -eq 0) { return Complete-TestResult -Result $result }
@@ -90,6 +92,8 @@ function Add-FreeIPAMember {
         # A repeat on a re-run: the member, or the host an ID view applies to, is already there.
         if ($failure -like '*already a member*' -or $failure -like '*ID View already applied*') { continue }
         $result.Errors.Add(('{0} on {1}: {2}' -f $Method, $Name, $failure))
+        # A line is the kind, the name and the reason: 'user jnino: no such entry'.
+        $null = $result.Refused.Add(($failure -replace '^\S+ ', '' -replace ': .*$', ''))
     }
     return Complete-TestResult -Result $result
 }

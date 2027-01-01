@@ -242,7 +242,7 @@ This command does not accept pipeline input.
 
 ### FreeIPAGroupResult
 
-Only when -PassThru is supplied: TotalGroups, CreatedGroups, UpdatedGroups, NestingsApplied, one entry per group under Groups with its CSV key, name, type, parents and category, and Errors. Nothing is written to the pipeline otherwise.
+Only when -PassThru is supplied: TotalGroups, CreatedGroups, UpdatedGroups, NestingsApplied, one entry per group under Groups with its CSV key, name, type, parents and category, and Errors. Nothing is written to the pipeline otherwise. Parents holds the keys of the groups that the group is a member of, and not one that does not exist or refused it.
 
 ## NOTES
 

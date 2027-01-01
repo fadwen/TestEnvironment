@@ -287,6 +287,8 @@ This command does not accept pipeline input.
 
 Only when -PassThru is supplied: TotalUsers, CreatedUsers, UpdatedUsers, PasswordsSet, one AuthentikUser per user under Users with its primary key, username, email, type and memberships, and Errors. Nothing is written to the pipeline otherwise.
 
+Groups of a user holds the keys of the groups that Authentik has the user in. A group that does not exist is not among them, and with -SkipGroups it is empty.
+
 Each request that Authentik refused is an entry in Errors and, after the result, an error with one of these ids:
 
 - AuthentikUserNotCreated: the user could not be created, or not updated when it existed. It is not in the result.

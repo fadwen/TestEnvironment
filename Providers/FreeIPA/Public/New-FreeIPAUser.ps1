@@ -275,8 +275,11 @@ function New-FreeIPAUser {
         }
     }
 
+    # What the realm answered, and not what the row asks for: a group that refused the user is not here.
+    $placedIn = @{}
     foreach ($plan in $done) {
         $row = $plan.Row
+        $placedIn[$plan.Login] = [System.Collections.Generic.List[string]]::new()
         if (-not $plan.IsStaged -and -not $plan.LeftPreserved -and -not $SkipGroups) {
             foreach ($groupKey in (& $split $row.Groups)) {
                 if (-not $membersOf.ContainsKey($groupKey)) { $membersOf[$groupKey] = [System.Collections.Generic.List[string]]::new() }
@@ -288,7 +291,7 @@ function New-FreeIPAUser {
                 Name = $row.DisplayName
                 Lifecycle = $row.Lifecycle
                 Class = $row.Class
-                Groups = @(& $split $row.Groups)
+                Groups = @()
                 Preserve = $plan.Preserve
             })
     }
@@ -315,6 +318,9 @@ function New-FreeIPAUser {
                 continue
             }
             $result.MembershipsApplied += $added.Completed
+            foreach ($login in $chunk) {
+                if (-not $added.Refused.Contains($login)) { $placedIn[$login].Add($groupKey) }
+            }
             foreach ($problem in $added.Errors) {
                 $message = "Could not add to group '$groupName': $problem"
                 $result.Errors.Add($message)
@@ -363,12 +369,19 @@ function New-FreeIPAUser {
     if ($preserving.Count -gt 0) {
         $commands = @($preserving | ForEach-Object { @{ Method = 'user_del'; Arguments = @($_.Username); Options = @{ preserve = $true }; Tag = $_.Username } })
         foreach ($answer in @(Invoke-FreeIPABatch -Command $commands -Connection $connection)) {
-            if ($answer.Success) { $result.PreservedUsers++; Write-Verbose "Preserved user $($answer.Command.Tag)"; continue }
+            if ($answer.Success) {
+                $result.PreservedUsers++
+                # Preserving strips every membership.
+                $placedIn[[string]$answer.Command.Tag].Clear()
+                Write-Verbose "Preserved user $($answer.Command.Tag)"
+                continue
+            }
             $message = "Failed to preserve user '$($answer.Command.Tag)': $($answer.ErrorMessage)"
             $result.Errors.Add($message)
             Write-Error $message
         }
     }
+    foreach ($user in $users) { $user.Groups = $placedIn[$user.Username].ToArray() }
     $result.Users = @($users | Select-Object -Property Username, Name, Lifecycle, Class, Groups)
 
     Write-Verbose ("Users: $($result.CreatedUsers) created, $($result.UpdatedUsers) updated, $($result.StagedUsers) staged, " +

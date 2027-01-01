@@ -21,6 +21,13 @@ BeforeAll {
     }
 }
 
+AfterAll {
+    # The variables these tests write into the module's scope, which every test file shares.
+    InModuleScope TestEnvironment {
+        Remove-Variable -Scope Script -ErrorAction SilentlyContinue -Name @('Listed', 'Seeded')
+    }
+}
+
 
 Describe 'New-OktaPolicy' -Tag 'Unit', 'Public', 'Safety' {
 
@@ -154,6 +161,64 @@ Describe 'New-OktaPolicy' -Tag 'Unit', 'Public', 'Safety' {
                     $Method -eq 'POST' -and $Path -eq '/api/v1/policies'
                 }
                 (@($r.Errors) -join ' ') | Should-MatchString 'whole org'
+            }
+        }
+
+        It 'names in the result the groups a policy is scoped to, when it <State>' -ForEach @(
+            @{ State = 'is created without the group that does not exist' }
+            @{ State = 'existed and is reused as it is' }
+        ) {
+            InModuleScope TestEnvironment -Parameters @{ IsReused = $State -like 'existed*' } {
+                param($IsReused)
+                # No policy of the seed names two groups, so the data here is a copy in which one does.
+                $keys = 'App-Admins', 'All-Employees'
+                $source = Get-OktaDataPath
+                $null = New-Item -Path 'TestDrive:\okta' -ItemType Directory -Force
+                Get-ChildItem -LiteralPath $source -Filter '*.csv' |
+                    Copy-Item -Destination 'TestDrive:\okta' -Force
+                $policyFile = Join-Path -Path $source -ChildPath 'OktaPolicies.csv'
+                $row = Import-Csv -LiteralPath $policyFile -Encoding UTF8 | Select-Object -First 1
+                $row.Groups = $keys -join ';'
+                $row | Export-Csv -LiteralPath 'TestDrive:\okta\OktaPolicies.csv' -Encoding UTF8
+                $groupFile = Join-Path -Path $source -ChildPath 'OktaGroups.csv'
+                Mock Get-OktaDataPath { 'TestDrive:\okta' }
+                $script:Seeded = @(
+                    foreach ($group in (Import-Csv -LiteralPath $groupFile -Encoding UTF8)) {
+                        if (-not $IsReused -and $group.Name -eq $keys[1]) { continue }
+                        [PSCustomObject]@{
+                            id = "00g$($group.Name)"
+                            profile = [PSCustomObject]@{ name = "OKTALAB-$($group.DisplayName)" }
+                        }
+                    }
+                )
+                Mock Get-OktaSeededGroup { $script:Seeded }
+                $script:Listed = @(
+                    if ($IsReused) {
+                        $groups = [PSCustomObject]@{ include = @("00g$($keys[1])", '00gForeign') }
+                        $people = [PSCustomObject]@{ groups = $groups }
+                        [PSCustomObject]@{
+                            id = '00pOld'
+                            name = "OKTALAB-$($row.Name)"
+                            description = 'x [OKTALAB-seed]'
+                            priority = 1
+                            conditions = [PSCustomObject]@{ people = $people }
+                        }
+                    }
+                )
+                $isListing = { $Method -eq 'GET' -and $Path -eq '/api/v1/policies' }
+                Mock Invoke-OktaRequest -ParameterFilter $isListing -MockWith { $script:Listed }
+
+                $runArgs = @{ PolicyName = $row.Name; PassThru = $true; Confirm = $false }
+                $r = New-OktaPolicy @runArgs -WarningAction SilentlyContinue
+
+                $r.Policies | Should-BeCollection -Count 1
+                if ($IsReused) {
+                    $r.ExistingPolicies | Should-Be 1
+                    $r.Policies[0].Groups | Should-BeCollection @($keys[1], '00gForeign')
+                } else {
+                    $r.CreatedPolicies | Should-Be 1
+                    $r.Policies[0].Groups | Should-BeCollection @($keys | Where-Object { $_ -ne $keys[1] })
+                }
             }
         }
 

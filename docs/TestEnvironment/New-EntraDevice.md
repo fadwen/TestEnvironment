@@ -247,7 +247,7 @@ This command does not accept pipeline input.
 
 ### EntraDevice
 
-One object per seeded device found in the tenant, only when -PassThru is supplied. Nothing is written to the pipeline otherwise.
+One object per seeded device found in the tenant. RegisteredOwner is the key of the owner that the device has from this seed, and is empty when the owner could not be set. They are written only when -PassThru is supplied. Nothing is written to the pipeline otherwise.
 
 ## NOTES
 

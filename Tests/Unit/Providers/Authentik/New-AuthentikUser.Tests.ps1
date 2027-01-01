@@ -302,6 +302,28 @@ Describe 'New-AuthentikUser' -Tag 'Unit', 'Public' {
                 $r.CreatedUsers | Should-Be 1
                 @($r.Errors).Count | Should-Be 3
                 $script:TestCreated[0].groups | Should-BeCollection -Count 0
+                @($r.Users[0].Groups) | Should-BeCollection -Count 0
+            }
+        }
+
+        It 'names in the result the groups that exist and not the one that does not' {
+            InModuleScope TestEnvironment {
+                $script:SeededGroupKeys = @('All-Staff', 'Team-Platform')
+
+                $r = New-AuthentikUser -UserName jnino -PassThru -Confirm:$false -WarningAction SilentlyContinue
+
+                $script:TestCreated[0].groups | Should-BeCollection @('pk-All-Staff', 'pk-Team-Platform')
+                $r.Users[0].Groups | Should-BeCollection @('All-Staff', 'Team-Platform')
+                $r.Errors | Should-BeCollection -Count 1
+            }
+        }
+
+        It 'names no group of a user in the result under -SkipGroups' {
+            InModuleScope TestEnvironment {
+                $r = New-AuthentikUser -UserName jnino -SkipGroups -PassThru -Confirm:$false
+
+                $r.Users | Should-BeCollection -Count 1
+                @($r.Users[0].Groups) | Should-BeCollection -Count 0
             }
         }
     }

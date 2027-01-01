@@ -415,6 +415,14 @@ All notable changes to this module are recorded here. Format follows
 
 ### Fixed
 
+- **The result of a seed step names the memberships an object has, not the ones in the data.** With
+  `-SkipGroups`, or when a group did not exist or refused the member, the results of `New-AuthentikUser`,
+  `New-AuthentikGroup`, `New-FreeIPAUser`, `New-FreeIPAGroup`, `New-FreeIPAHost`, `New-FreeIPAHostgroup` and
+  `New-OktaPolicy` still listed the groups or parents of the data. The same went for the assignments of
+  `New-EntraApplication`, the owner of `New-EntraDevice` and the address of a FreeIPA host that got none. The
+  users in the result of `New-OktaUser` no longer have `Groups`, because that command places nobody in a
+  group: `New-OktaGroup` returns the members of each group. (#550)
+
 - **`Test-TestEnvironment` checks the constrained delegation of the AD service accounts.** A domain can refuse
   the delegation of an account that it accepts, and the account then passed verification without it. The new
   check `Service account delegations` names the target that is missing, and `Repair-TestEnvironment` sets it.

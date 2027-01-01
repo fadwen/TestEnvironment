@@ -74,6 +74,8 @@ function New-FreeIPAHostgroup {
     $split = { param($value) @([string]$value -split ';' | Where-Object { $_ }) }
     $hostgroups = [System.Collections.Generic.List[object]]::new()
     $created = @{}
+    # The parents that the realm put each one under, by its name.
+    $nestedIn = @{}
     $index = 0
 
     foreach ($row in $rows) {
@@ -116,10 +118,11 @@ function New-FreeIPAHostgroup {
             }
 
             $created[$row.Name] = $name
+            $nestedIn[$name] = [System.Collections.Generic.List[string]]::new()
             $hostgroups.Add([PSCustomObject]@{
                     Key = $row.Name
                     Name = $name
-                    Parents = @($parentsOf[$row.Name])
+                    Parents = @()
                 })
         } catch {
             $message = "Failed to create host group '$name': $($_.Exception.Message)"
@@ -131,6 +134,7 @@ function New-FreeIPAHostgroup {
     Write-TestProgress -Activity 'Seeding host groups' -Completed -ShowProgress:$ShowProgress
 
     $childrenOf = @{}
+    $keyOfParent = @{}
     foreach ($row in $rows) {
         if (-not $created.ContainsKey($row.Name)) { continue }
         foreach ($parentKey in $parentsOf[$row.Name]) {
@@ -143,6 +147,7 @@ function New-FreeIPAHostgroup {
             }
             if (-not $childrenOf.ContainsKey($parentName)) { $childrenOf[$parentName] = [System.Collections.Generic.List[string]]::new() }
             $childrenOf[$parentName].Add($created[$row.Name])
+            $keyOfParent[$parentName] = $parentKey
         }
     }
 
@@ -163,6 +168,9 @@ function New-FreeIPAHostgroup {
             continue
         }
         $result.NestingsApplied += $added.Completed
+        foreach ($child in $childrenOf[$parentName]) {
+            if (-not $added.Refused.Contains($child)) { $nestedIn[$child].Add($keyOfParent[$parentName]) }
+        }
         foreach ($problem in $added.Errors) {
             $message = "Could not nest under '$parentName': $problem"
             $result.Errors.Add($message)
@@ -204,6 +212,7 @@ function New-FreeIPAHostgroup {
         }
     }
 
+    foreach ($entry in $hostgroups) { $entry.Parents = $nestedIn[$entry.Name].ToArray() }
     $result.Hostgroups = $hostgroups.ToArray()
 
     Write-Verbose ("Host groups: $($result.CreatedHostgroups) created, $($result.UpdatedHostgroups) updated, " +

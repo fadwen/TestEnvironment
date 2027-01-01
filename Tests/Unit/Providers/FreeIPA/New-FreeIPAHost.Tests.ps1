@@ -124,6 +124,42 @@ Describe 'New-FreeIPAHost' -Tag 'Unit', 'Public', 'Safety' {
             }
         }
 
+        It 'names in the result the host groups that took the host, and the address it was given' {
+            InModuleScope TestEnvironment {
+                Mock Invoke-FreeIPARequest -ParameterFilter { $Arguments[0] -eq 'zz-test-db-servers' } -MockWith {
+                    $pairs = @(, @('zz-test-db01.zz-test-lab.ipa.example.com', 'refused'))
+                    [PSCustomObject]@{
+                        completed = 0
+                        failed = [PSCustomObject]@{ member = [PSCustomObject]@{ host = $pairs } }
+                    }
+                }
+
+                $runArgs = @{ HostName = 'web01', 'db01'; PassThru = $true; Confirm = $false }
+                $output = @(New-FreeIPAHost @runArgs -ErrorAction Continue 2>&1)
+                $r = $output | Where-Object { $_ -isnot [System.Management.Automation.ErrorRecord] }
+
+                $r.Errors | Should-BeCollection -Count 1
+                $web = @($r.Hosts | Where-Object { $_.Key -eq 'web01' })
+                $web.Hostgroups | Should-BeCollection @('web-servers')
+                $web.IPAddress | Should-Be '10.213.0.11'
+                $database = $r.Hosts | Where-Object { $_.Key -eq 'db01' }
+                @($database.Hostgroups) | Should-BeCollection -Count 0
+            }
+        }
+
+        It 'names neither host groups nor an address that the host did not get' {
+            InModuleScope TestEnvironment {
+                $script:Zones = @('Reverse')
+                $runArgs = @{ HostName = 'web01'; SkipHostgroups = $true; PassThru = $true; Confirm = $false }
+
+                $r = New-FreeIPAHost @runArgs -WarningAction SilentlyContinue
+
+                $r.Hosts | Should-BeCollection -Count 1
+                @($r.Hosts[0].Hostgroups) | Should-BeCollection -Count 0
+                $r.Hosts[0].IPAddress | Should-BeNull
+            }
+        }
+
         It 'creates the hosts without addresses, with one warning, when the seed zone is not there' {
             InModuleScope TestEnvironment {
                 $script:Zones = @('Reverse')

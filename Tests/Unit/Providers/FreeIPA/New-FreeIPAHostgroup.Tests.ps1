@@ -72,6 +72,29 @@ Describe 'New-FreeIPAHostgroup' -Tag 'Unit', 'Public' {
                 $r.Errors | Should-BeCollection -Count 1
                 $r.Errors[0] | Should-BeLikeString "Host group 'zz-test-web-servers' names parent 'all-servers'*"
                 @($warnings | ForEach-Object { $_.Message }) | Should-BeCollection @($r.Errors)
+                @($r.Hostgroups[0].Parents) | Should-BeCollection -Count 0
+            }
+        }
+
+        It 'names in the result the parent that took the host group, and not one that refused it' {
+            InModuleScope TestEnvironment {
+                Mock Invoke-FreeIPARequest -ParameterFilter { $Method -eq 'hostgroup_add_member' } -MockWith {
+                    $pairs = @(, @('zz-test-db-servers', 'refused'))
+                    [PSCustomObject]@{
+                        completed = 1
+                        failed = [PSCustomObject]@{ member = [PSCustomObject]@{ hostgroup = $pairs } }
+                    }
+                }
+
+                $runArgs = @{ HostgroupName = 'all-servers', 'web-servers', 'db-servers' }
+                $output = @(New-FreeIPAHostgroup @runArgs -PassThru -Confirm:$false -ErrorAction Continue 2>&1)
+                $r = $output | Where-Object { $_ -isnot [System.Management.Automation.ErrorRecord] }
+
+                $r.Errors | Should-BeCollection -Count 1
+                $database = $r.Hostgroups | Where-Object { $_.Key -eq 'db-servers' }
+                @($database.Parents) | Should-BeCollection -Count 0
+                @($r.Hostgroups | Where-Object { $_.Key -eq 'web-servers' }).Parents |
+                    Should-BeCollection @('all-servers')
             }
         }
 

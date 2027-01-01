@@ -126,6 +126,10 @@ Describe 'New-AuthentikGroup' -Tag 'Unit', 'Public' {
                 $r.Errors[0] | Should-BeLikeString "Group '*' names parent 'testdomainadmins'*"
                 $r.Errors[1] | Should-BeLikeString "Group '*' names parent 'testaccountoperators'*"
                 ($script:TestCreated | Where-Object { $_.attributes.labKey -eq 'testprintoperators' }).parents | Should-BeCollection @('pk-testserveroperators')
+                $print = @($r.Groups | Where-Object { $_.Key -eq 'testprintoperators' })
+                $print.Parent | Should-Be 'testserveroperators'
+                $server = @($r.Groups | Where-Object { $_.Key -eq 'testserveroperators' })
+                $server.Parent | Should-Be ''
             }
         }
 

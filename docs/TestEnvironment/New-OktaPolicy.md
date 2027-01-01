@@ -181,6 +181,8 @@ This command does not accept pipeline input.
 
 Only when -PassThru is supplied: a summary with TotalPolicies, CreatedPolicies, ExistingPolicies, RulesCreated, Policies and Errors. Each entry in Policies is an OktaPolicy. Nothing is written to the pipeline otherwise.
 
+Groups of a policy holds the keys of the groups that the policy is scoped to, and not one that does not exist. For a policy that existed they are read from Okta, and a group that is not one of the seed's is named by its id.
+
 ## NOTES
 
 Author: Jeffrey Stuhr

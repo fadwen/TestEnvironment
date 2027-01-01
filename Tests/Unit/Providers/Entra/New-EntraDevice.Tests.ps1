@@ -111,6 +111,7 @@ Describe 'New-EntraDevice' -Tag 'Unit', 'Public' {
                 @($output | Where-Object { $_ -is [System.Management.Automation.ErrorRecord] }) |
                     Should-BeCollection -Count 0
                 $output | Should-BeCollection -Count 2
+                @($output.RegisteredOwner) | Should-BeCollection @('jnino', 'zmueller') -IgnoreOrder
             }
         }
 
@@ -135,6 +136,8 @@ Describe 'New-EntraDevice' -Tag 'Unit', 'Public' {
                 "$($received[2])" |
                     Should-BeLikeString '1 device(s) named an owner that does not exist*: zmueller of phone.'
                 $received[2].TargetObject | Should-BeCollection @('zmueller of phone')
+                @($received[0..1] | Where-Object { $_.Key -eq 'laptop' }).RegisteredOwner | Should-Be 'jnino'
+                @($received[0..1] | Where-Object { $_.Key -eq 'phone' }).RegisteredOwner | Should-BeNull
             }
         }
 
@@ -252,6 +255,7 @@ Describe 'New-EntraDevice' -Tag 'Unit', 'Public' {
                 $ended | Should-Be ($Preference -eq 'Stop')
                 $received | Should-BeCollection -Count 3
                 $received[2].FullyQualifiedErrorId | Should-BeLikeString 'EntraDeviceOwnerNotSet,*'
+                @($received[0..1]) | Should-All { $null -eq $_.RegisteredOwner }
                 Should-Invoke Add-EntraUnitMember -Times 1 -Exactly -ParameterFilter { @($ObjectId).Count -eq 2 }
             }
         }

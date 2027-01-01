@@ -200,6 +200,52 @@ Describe 'New-FreeIPAUser' -Tag 'Unit', 'Public', 'Safety' {
             }
         }
 
+        It 'names in the result the groups a user was put in, and none under -SkipGroups' {
+            InModuleScope TestEnvironment {
+                $r = New-FreeIPAUser -UserName jnino, lchen, rokafor -PassThru -Confirm:$false
+                $groupsOf = @{}
+                foreach ($user in $r.Users) { $groupsOf[$user.Username] = @($user.Groups) }
+                $groupsOf['jnino'] |
+                    Should-BeCollection @('all-staff', 'dept-engineering', 'team-platform') -IgnoreOrder
+                # The staged user joins none, and preserving strips every one.
+                $groupsOf['lchen'] | Should-BeCollection -Count 0
+                $groupsOf['rokafor'] | Should-BeCollection -Count 0
+
+                $r = New-FreeIPAUser -UserName jnino -SkipGroups -PassThru -Confirm:$false
+                $r.Users | Should-BeCollection -Count 1
+                @($r.Users[0].Groups) | Should-BeCollection -Count 0
+            }
+        }
+
+        It 'names no group in the result that refused the user, or whose request failed' {
+            InModuleScope TestEnvironment {
+                Mock Invoke-FreeIPARequest {
+                    switch ($Arguments[0]) {
+                        'zz-test-all-staff' {
+                            $pairs = @(, @('jnino', 'no such entry'))
+                            return [PSCustomObject]@{
+                                completed = 1
+                                failed = [PSCustomObject]@{ member = [PSCustomObject]@{ user = $pairs } }
+                            }
+                        }
+                        'zz-test-team-platform' { throw 'HTTP 503' }
+                    }
+                    [PSCustomObject]@{ completed = 1; failed = $null }
+                }
+
+                $runArgs = @{ UserName = 'jnino', 'zmueller'; PassThru = $true; Confirm = $false }
+                $output = @(New-FreeIPAUser @runArgs -ErrorAction Continue 2>&1)
+                $r = $output | Where-Object { $_ -isnot [System.Management.Automation.ErrorRecord] }
+
+                # The third is the member manager of the group whose requests fail.
+                $r.Errors | Should-BeCollection -Count 3
+                $jose = @($r.Users | Where-Object { $_.Username -eq 'jnino' })
+                $jose.Groups | Should-BeCollection @('dept-engineering')
+                $zoe = @($r.Users | Where-Object { $_.Username -eq 'zmueller' })
+                $zoe.Groups | Should-BeCollection @('all-staff', 'dept-engineering', 'site-zurich') -IgnoreOrder
+            }
+        }
+
         It 'modifies a user who exists and leaves a preserved one preserved' {
             InModuleScope TestEnvironment {
                 Mock Get-FreeIPASeededObject {
