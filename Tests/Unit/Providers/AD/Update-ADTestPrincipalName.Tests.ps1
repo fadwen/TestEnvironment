@@ -82,7 +82,10 @@ Describe 'Update-ADTestPrincipalName for <Attribute>' -Tag 'Unit', 'Private', 'S
         }
 
         It 'writes nothing for <Case>' -ForEach @(
-            @{ Case = 'an account that holds every name'; Held = 'MSSQLSvc/one:1433', 'MSSQLSvc/two:1433'; Tag = 'ZZ-TEST-seed' }
+            @{
+                Case = 'an account that holds every name'
+                Held = 'MSSQLSvc/one:1433', 'MSSQLSvc/two:1433'; Tag = 'ZZ-TEST-seed'
+            }
             @{ Case = 'an account without the seed tag'; Held = @(); Tag = $null }
         ) {
             InModuleScope TestEnvironment -Parameters @{ Held = $Held; Tag = $Tag } {
@@ -152,7 +155,8 @@ Describe 'Update-ADTestPrincipalName for <Attribute>' -Tag 'Unit', 'Private', 'S
             @{ Command = 'Set-ADUser'; Preference = 'Stop' }
             @{ Command = 'Set-ADUser'; Preference = 'Continue' }
         ) {
-            InModuleScope TestEnvironment -Parameters @{ Command = $Command; Preference = $Preference; Failed = $Failed } {
+            $case = @{ Command = $Command; Preference = $Preference; Failed = $Failed }
+            InModuleScope TestEnvironment -Parameters $case {
                 param($Command, $Preference, $Failed)
                 Mock $Command { throw 'Access is denied' }
 
