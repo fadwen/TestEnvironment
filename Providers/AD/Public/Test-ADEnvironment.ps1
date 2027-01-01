@@ -18,6 +18,10 @@ function Test-ADEnvironment {
         group, is compared as well. The directory clears all four when that person is deleted, so an
         object can be there and belong to nobody.
 
+        The constrained delegation of each service account is compared with the data, on what is missing
+        only. The seed keeps an account whose delegation the domain refused, so an account can be there
+        without it.
+
         The DNS zones are the seed's when their directory object carries the tag. Every record the
         data describes should be in them, judged on what is missing only. The records of a zone that cannot
         be read are not judged, and a warning gives the reason. Where the DnsServer module
@@ -95,7 +99,7 @@ function Test-ADEnvironment {
         $query = @{
             Filter = '*'
             SearchBase = "OU=$Container,$seedRoot"
-            Properties = @('adminDescription', 'DisplayName', $ExtraProperty | Where-Object { $_ })
+            Properties = @('adminDescription', 'DisplayName') + @($ExtraProperty | Where-Object { $_ })
             ErrorAction = 'Stop'
         }
         @(& $Command @query |
@@ -125,7 +129,8 @@ function Test-ADEnvironment {
     $checks.Add((New-TestEnvironmentCheck -Name 'User display names' -Compared $compared -Mismatch @($mismatch)))
 
     $serviceRows = & $read 'ADServiceAccounts.csv'
-    $serviceAccounts = & $search Get-ADUser 'ServiceAccounts' 'service account' 'Manager'
+    $serviceAccounts = & $search Get-ADUser 'ServiceAccounts' 'service account' @(
+        'Manager', 'msDS-AllowedToDelegateTo')
     $expected = @($serviceRows | ForEach-Object { $_.SamAccountName })
     $found = @($serviceAccounts | ForEach-Object { [string]$_.SamAccountName })
     $checks.Add((New-TestEnvironmentCheck -Name 'Service accounts' -Expected $expected -Found $found -IgnoreCase))
@@ -194,6 +199,27 @@ function Test-ADEnvironment {
         MissingOnly = $true
     }
     $checks.Add((New-TestEnvironmentCheck -Name 'Service account managers' @pairs))
+
+    # Judged on what is missing only, because the seed keeps a target that somebody added.
+    $spnArgs = @{
+        Prefix = $marker.Prefix
+        ZoneName = (Get-ADTestSeedZone -Marker $marker -Domain $domain).Forward
+    }
+    $pairs = @{
+        Expected = @(foreach ($row in $serviceRows) {
+                foreach ($target in @(Resolve-ADTestServicePrincipal -Template $row.DelegateTo @spnArgs)) {
+                    '{0} -> {1}' -f $row.SamAccountName, $target
+                }
+            })
+        Found = @(foreach ($account in $serviceAccounts) {
+                foreach ($target in @($account.'msDS-AllowedToDelegateTo' | Where-Object { $_ })) {
+                    '{0} -> {1}' -f $account.SamAccountName, $target
+                }
+            })
+        IgnoreCase = $true
+        MissingOnly = $true
+    }
+    $checks.Add((New-TestEnvironmentCheck -Name 'Service account delegations' @pairs))
 
     # Contacts are counted, not judged: the seed makes one only with -IncludeEdgeCase. The count
     # is what shows a contact left behind after a teardown, which no other check here can see.

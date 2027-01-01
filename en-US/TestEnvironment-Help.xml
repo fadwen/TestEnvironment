@@ -21081,8 +21081,9 @@ full lists of missing and unexpected names, so a script can act on them and a di
 is about the directory. The console shows one line per check and a verdict.
 
 On Active Directory that includes the owners of computers and groups, the managers of users and
-service accounts, the password policies, the group each one applies to, and the DNS zones with the records in
-them. Where the DnsServer module is not available, the two checks of DNS are Unread and a
+service accounts, the constrained delegation of the service accounts, the password policies, the group each
+one applies to, and the DNS zones with the records in them. A delegation target that somebody added is not
+reported. Where the DnsServer module is not available, the two checks of DNS are Unread and a
 warning says why. Reading password policies takes an account with the right to: for one without it, all
 of them and the groups they apply to are reported missing. A domain that was seeded with
 `-Skip PasswordPolicies` or `-Skip Dns` fails those checks, as it does for any other step left out.

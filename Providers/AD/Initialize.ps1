@@ -40,6 +40,7 @@ $script:ADRepairStep = @{
         'User managers' = 'Users'
         'Service accounts' = 'ServiceAccounts'
         'Service account managers' = 'ServiceAccounts'
+        'Service account delegations' = 'ServiceAccounts'
         'Computers' = 'Devices'
         'Computer owners' = 'Devices'
         'Groups' = 'Groups'

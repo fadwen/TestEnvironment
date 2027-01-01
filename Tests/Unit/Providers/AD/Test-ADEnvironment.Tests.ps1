@@ -89,7 +89,17 @@ Describe 'Test-ADEnvironment' -Tag 'Unit', 'Public' {
                 $script:Users[$i] | Add-Member -NotePropertyName Manager -NotePropertyValue $managerDn
             }
             $script:ServiceAccounts = @($serviceRows | ForEach-Object {
-                    [PSCustomObject]@{ SamAccountName = $_.SamAccountName; DisplayName = $_.Name; DistinguishedName = "CN=$($_.Name),OU=ServiceAccounts,$seedRoot"; adminDescription = 'ZZ-TEST-seed'; Manager = $dnByName[($_.Manager -replace '^CN=', '')] }
+                    [PSCustomObject]@{
+                        SamAccountName = $_.SamAccountName
+                        DisplayName = $_.Name
+                        DistinguishedName = "CN=$($_.Name),OU=ServiceAccounts,$seedRoot"
+                        adminDescription = 'ZZ-TEST-seed'
+                        Manager = $dnByName[($_.Manager -replace '^CN=', '')]
+                        # Written out and not resolved, so that the verifier is compared with the name itself.
+                        'msDS-AllowedToDelegateTo' = @(
+                            if ($_.DelegateTo) { 'MSSQLSvc/zz-test-sea-sql-001.zz-test-lab.contoso.com:1433' }
+                        )
+                    }
                 })
             $script:Computers = @($deviceRows | ForEach-Object {
                     [PSCustomObject]@{ Name = 'ZZ-TEST-{0}' -f $_.DeviceName; DistinguishedName = "CN=ZZ-TEST-$($_.DeviceName),OU=Devices,$seedRoot"; adminDescription = 'ZZ-TEST-seed'; ManagedBy = if ($_.AssignedUser) { $dnByName[$_.AssignedUser] } }
@@ -200,6 +210,9 @@ Describe 'Test-ADEnvironment' -Tag 'Unit', 'Public' {
                 Should-Invoke Get-ADUser -Times 2 -Exactly -ParameterFilter { $SearchBase -like '*,OU=ZZ-TEST-TestData,DC=contoso,DC=com' }
                 # The directory leaves out a property nobody asked for, and the mock does not.
                 Should-Invoke Get-ADUser -Times 2 -Exactly -ParameterFilter { $Properties -contains 'Manager' }
+                Should-Invoke Get-ADUser -Times 1 -Exactly -ParameterFilter {
+                    $Properties -contains 'msDS-AllowedToDelegateTo' -and $SearchBase -like 'OU=ServiceAccounts,*'
+                }
                 Should-Invoke Get-ADComputer -Times 1 -Exactly -ParameterFilter { $SearchBase -eq 'OU=Devices,OU=ZZ-TEST-TestData,DC=contoso,DC=com' }
                 Should-Invoke Get-ADGroup -Times 1 -Exactly -ParameterFilter { $SearchBase -eq 'OU=Groups,OU=ZZ-TEST-TestData,DC=contoso,DC=com' }
                 # Once for every row of the groups file, rule or not, and every one under the seed
@@ -312,6 +325,35 @@ Describe 'Test-ADEnvironment' -Tag 'Unit', 'Public' {
                 @($check.Missing) | Should-BeCollection -Count 1
                 $check.Missing[0] | Should-BeLikeString 'svc-sqlengine <- *'
                 $check.Passed | Should-BeFalse
+            }
+        }
+
+        It 'judges the delegation of a service account that has <Has>' -ForEach @(
+            @{ Has = 'none'; Targets = @(); Passed = $false }
+            @{ Has = 'another target only'; Targets = @('http/by-hand.contoso.com'); Passed = $false }
+            @{
+                Has = 'the target in another case, and one more'
+                Targets = 'mssqlsvc/ZZ-TEST-sea-sql-001.zz-test-lab.contoso.com:1433', 'http/by-hand.contoso.com'
+                Passed = $true
+            }
+        ) {
+            InModuleScope TestEnvironment -Parameters @{ Targets = $Targets; Passed = $Passed } {
+                param($Targets, $Passed)
+                $account = @($script:ServiceAccounts | Where-Object { $_.SamAccountName -eq 'svc-webapp' })[0]
+                $account.'msDS-AllowedToDelegateTo' = $Targets
+
+                $check = (Test-ADEnvironment -SkipMembership -Quiet).Checks |
+                    Where-Object { $_.Name -eq 'Service account delegations' }
+
+                $check.Expected | Should-Be 1
+                $check.Passed | Should-Be $Passed
+                @($check.Unexpected) | Should-BeCollection -Count 0
+                $missing = @(
+                    if (-not $Passed) {
+                        'svc-webapp -> MSSQLSvc/zz-test-sea-sql-001.zz-test-lab.contoso.com:1433'
+                    }
+                )
+                @($check.Missing) | Should-BeCollection $missing
             }
         }
 

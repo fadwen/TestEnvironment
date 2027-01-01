@@ -415,6 +415,11 @@ All notable changes to this module are recorded here. Format follows
 
 ### Fixed
 
+- **`Test-TestEnvironment` checks the constrained delegation of the AD service accounts.** A domain can refuse
+  the delegation of an account that it accepts, and the account then passed verification without it. The new
+  check `Service account delegations` names the target that is missing, and `Repair-TestEnvironment` sets it.
+  A target that somebody added is not reported. (#549)
+
 - **`New-ADTestUser` no longer puts users into the domain's `CN=Users` container.** When the organizational
   unit of a department did not exist, its users were created there, and nothing said so. No later step found
   them, so they had no group and managed nobody, and `Remove-TestEnvironment` only warned about them and left

@@ -64,12 +64,7 @@
     process {
         # {prefix} and {zone} in an SPN become the session's prefix and the seed's forward
         # DNS zone, so a principal name resolves to a computer this module created.
-        $spnZone = Get-ADTestSeedZone
-        $spnPrefix = (Get-ADTestSeedMarker).Prefix.ToLowerInvariant()
-        $resolveSpn = {
-            param($template)
-            ([string]$template).Replace('{prefix}', $spnPrefix).Replace('{zone}', $spnZone.Forward)
-        }
+        $spnArgs = @{ Prefix = (Get-ADTestSeedMarker).Prefix; ZoneName = (Get-ADTestSeedZone).Forward }
 
         # The error for each account that failed, written once the passwords are kept and the
         # result is out. Written where it happened, it ended the step there for a caller whose
@@ -134,8 +129,8 @@
                         if ($serviceAccount.DelegateTo) {
                             $delegationArgs = @{
                                 SamAccountName = $serviceAccount.SamAccountName
-                                Target = @($serviceAccount.DelegateTo -split ';' |
-                                        Where-Object { $_ } | ForEach-Object { & $resolveSpn $_ })
+                                Target = @(
+                                    Resolve-ADTestServicePrincipal -Template $serviceAccount.DelegateTo @spnArgs)
                             }
                             $delegation = Update-ADTestDelegation @delegationArgs
                             if ($delegation.Updated) { $delegationsUpdated++ }
@@ -282,11 +277,9 @@
                     # a real domain has and gives a review something to discriminate on. The
                     # host part names a seeded server inside the seed's own DNS zone.
                     if ($serviceAccount.ServicePrincipalNames) {
+                        $template = $serviceAccount.ServicePrincipalNames
                         $accountParams.ServicePrincipalNames = @(
-                            $serviceAccount.ServicePrincipalNames -split ';' |
-                                Where-Object { $_ } |
-                                ForEach-Object { & $resolveSpn $_ }
-                        )
+                            Resolve-ADTestServicePrincipal -Template $template @spnArgs)
                     }
 
                     # Add manager if found (only add parameter if manager exists)
@@ -324,8 +317,8 @@
                         if ($serviceAccount.DelegateTo) {
                             $delegationArgs = @{
                                 SamAccountName = $serviceAccount.SamAccountName
-                                Target = @($serviceAccount.DelegateTo -split ';' |
-                                        Where-Object { $_ } | ForEach-Object { & $resolveSpn $_ })
+                                Target = @(
+                                    Resolve-ADTestServicePrincipal -Template $serviceAccount.DelegateTo @spnArgs)
                                 NewAccount = $newAccount.DistinguishedName
                                 # Asked for with the account.
                                 Confirm = $false
