@@ -89,6 +89,7 @@ function New-AuthentikPolicy {
 
         if (-not $PSCmdlet.ShouldProcess($name, "Create Authentik $type policy")) { continue }
 
+        $action = if ($existingByName.ContainsKey($name)) { 'update' } else { 'create' }
         try {
             $body = @{ name = $name; execution_logging = $false }
             if ($type -eq 'Expression') {
@@ -125,54 +126,65 @@ function New-AuthentikPolicy {
                 $result.CreatedPolicies++
                 Write-Verbose "Created $type policy $name"
             }
-
-            $boundTo = $null
-            $bound = $false
-            if (-not $SkipBinding -and $row.Target) {
-                $targetSlug = '{0}-{1}' -f $marker.SlugPrefix, $row.Target
-                if (-not $targetBySlug.ContainsKey($targetSlug)) {
-                    $message = ("Policy '$name' targets application '$targetSlug', which does not exist. " +
-                        'Created unbound.')
-                    Add-TestStepFailure -ErrorList $result.Errors -Message $message
-                } else {
-                    $target = $targetBySlug[$targetSlug]
-                    $requestArgs = @{
-                        Method = 'GET'
-                        Path = '/policies/bindings/'
-                        Query = @{ policy = [string]$policy.pk; target = $target }
-                        Connection = $connection
-                        Paginate = $true
-                    }
-                    $existingBindings = @(Invoke-AuthentikRequest @requestArgs)
-                    if ($existingBindings.Count -eq 0) {
-                        $requestArgs = @{ Method = 'POST'; Path = '/policies/bindings/'; Connection = $connection }
-                        $null = Invoke-AuthentikRequest @requestArgs -Body @{
-                            policy = [string]$policy.pk
-                            target = $target
-                            order = [int]$row.Order
-                            enabled = ($row.Enabled -eq 'TRUE')
-                            negate = ($row.Negate -eq 'TRUE')
-                        }
-                        $result.BindingsCreated++
-                    }
-                    $boundTo = $targetSlug
-                    $bound = $true
-                }
-            }
-
-            $policies.Add([PSCustomObject]@{
-                    PSTypeName = 'AuthentikPolicy'
-                    Id = [string]$policy.pk
-                    Key = $row.Name
-                    Name = $name
-                    Type = $type
-                    Target = $boundTo
-                    Bound = $bound
-                    Order = $(if ($row.Order -match '^\d+$') { [int]$row.Order } else { $null })
-                    Enabled = ($row.Enabled -eq 'TRUE')
-                })
         } catch {
-            $message = "Failed to create policy '$name': $($_.Exception.Message)"
+            $message = "Failed to $action policy '$name': $($_.Exception.Message)"
+            $result.Errors.Add($message)
+            Write-Error $message
+            continue
+        }
+
+        # The policy stands from here on, so it is in the result whatever becomes of its binding. Authentik
+        # answers how many objects a policy is bound to: one that existed can be bound already.
+        $boundTo = $policy.PSObject.Properties['bound_to']
+        $isBound = $null -ne $boundTo -and [int]$boundTo.Value -gt 0
+        $seededPolicy = [PSCustomObject]@{
+            PSTypeName = 'AuthentikPolicy'
+            Id = [string]$policy.pk
+            Key = $row.Name
+            Name = $name
+            Type = $type
+            Target = $null
+            Bound = $isBound
+            Order = $(if ($row.Order -match '^\d+$') { [int]$row.Order } else { $null })
+            Enabled = ($row.Enabled -eq 'TRUE')
+        }
+        $policies.Add($seededPolicy)
+        if ($SkipBinding -or -not $row.Target) { continue }
+
+        $targetSlug = '{0}-{1}' -f $marker.SlugPrefix, $row.Target
+        if (-not $targetBySlug.ContainsKey($targetSlug)) {
+            $outcome = if ($isBound) { 'It keeps the bindings it had.' } else { 'It is not bound to anything.' }
+            $message = "Policy '$name' targets application '$targetSlug', which does not exist. $outcome"
+            Add-TestStepFailure -ErrorList $result.Errors -Message $message
+            continue
+        }
+
+        try {
+            $target = $targetBySlug[$targetSlug]
+            $requestArgs = @{
+                Method = 'GET'
+                Path = '/policies/bindings/'
+                Query = @{ policy = [string]$policy.pk; target = $target }
+                Connection = $connection
+                Paginate = $true
+            }
+            $existingBindings = @(Invoke-AuthentikRequest @requestArgs)
+            if ($existingBindings.Count -eq 0) {
+                $requestArgs = @{ Method = 'POST'; Path = '/policies/bindings/'; Connection = $connection }
+                $null = Invoke-AuthentikRequest @requestArgs -Body @{
+                    policy = [string]$policy.pk
+                    target = $target
+                    order = [int]$row.Order
+                    enabled = ($row.Enabled -eq 'TRUE')
+                    negate = ($row.Negate -eq 'TRUE')
+                }
+                $result.BindingsCreated++
+            }
+            $seededPolicy.Target = $targetSlug
+            $seededPolicy.Bound = $true
+        } catch {
+            $message = ("Policy '$name' was ${action}d, but could not be bound to '${targetSlug}': " +
+                $_.Exception.Message)
             $result.Errors.Add($message)
             Write-Error $message
         }
