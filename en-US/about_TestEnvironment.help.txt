@@ -94,10 +94,11 @@ WHAT EACH PROVIDER CREATES
         the outposts that would serve them and a self-signed signing
         certificate, flows and stages attached only to seeded providers, custom
         scope mappings and entitlements, policies of five types bound to
-        applications by expression and to groups and users directly, user
-        tokens in every expiry state, enrolment invitations that are
-        single-use, reusable or valid for a year, and notification rules with
-        webhook transports. New-Authentik*.
+        applications, to a notification rule or to nothing, groups and users
+        bound directly to applications and entitlements, user tokens in every
+        expiry state, enrolment invitations that are single-use, reusable or
+        valid for a year, and notification rules with webhook transports.
+        New-Authentik*.
 
     FreeIPA
         Users in every lifecycle state FreeIPA has - active, disabled, staged
