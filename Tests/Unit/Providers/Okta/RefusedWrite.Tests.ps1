@@ -288,10 +288,9 @@ Describe 'A write that Okta refused' -Tag 'Unit', 'Safety' {
             $received[0].Errors | Should-BeCollection -Count 1
             $received[0].Errors[0] | Should-BeLikeString $Said
             $received[1].FullyQualifiedErrorId | Should-Be "$Id,$Step"
-            # Nothing is made a second time.
-            @($script:OrgWrite | Where-Object {
-                    $_.Request -in '/apps', '/groups', '/groups/rules', '/policies', '/users'.ForEach({ "POST /api/v1$_" })
-                }) | Should-BeCollection @()
+            # Nothing is made a second time. An update of a user is a POST to the user, and activating is one too.
+            @($script:OrgWrite | ForEach-Object { $_.Request } |
+                    Where-Object { $_ -match '^POST (?!/api/v1/users/|.*/lifecycle/)' }) | Should-BeCollection @()
         }
     }
 

@@ -202,7 +202,7 @@
             # this, a re-run reports a conflict for every user already assigned.
             $alreadyAssigned = @()
             $loginPrefixes = @($row.DirectUsers -split ';' | Where-Object { $_ })
-            if ($existing.Count -gt 0) {
+            if ($existing.Count -gt 0 -and $loginPrefixes.Count -gt 0) {
                 $requestArgs = @{
                     Method = 'GET'
                     Path = "/api/v1/apps/$($app.id)/users"
