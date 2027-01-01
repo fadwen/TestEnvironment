@@ -415,6 +415,13 @@ All notable changes to this module are recorded here. Format follows
 
 ### Fixed
 
+- **`New-ADTestUser` no longer puts users into the domain's `CN=Users` container.** When the organizational
+  unit of a department did not exist, its users were created there, and nothing said so. No later step found
+  them, so they had no group and managed nobody, and `Remove-TestEnvironment` only warned about them and left
+  them behind. Such a user is now skipped, as a group or service account without a unit is, and `Errors` and a
+  warning name the user and the unit. A user that an earlier version left in `CN=Users` has `ZZ-TEST-seed` in
+  `adminDescription`; delete it by hand, or the command skips that user as one that exists. (#540)
+
 - **The help of `New-AuthentikInvitation` says which flow can redeem an invitation.** It said that the
   reusable invitation is tied to the flow that only refuses, and a paragraph later that no invitation is tied
   to a flow. The first is so. The help now also says what the command does when that flow does not exist.

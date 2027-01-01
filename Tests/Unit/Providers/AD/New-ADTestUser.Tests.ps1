@@ -276,16 +276,6 @@ Describe 'New-ADTestUser' -Tag 'Unit', 'Public' {
             }
         }
 
-        It 'falls back to the Users container only for an OU that is not there' {
-            InModuleScope TestEnvironment {
-                Set-TestUserSeed
-                Mock Get-ADOrganizationalUnit { Write-Error -Message 'not found' -Category ObjectNotFound -ErrorAction Stop }
-
-                $null = New-ADTestUser -PassThru -Confirm:$false
-
-                Should-Invoke New-ADUser -Times 1 -Exactly -ParameterFilter { $Path -eq 'CN=Users,DC=lab,DC=local' }
-            }
-        }
     }
 
     Context 'Error Handling' {
@@ -354,6 +344,91 @@ Describe 'New-ADTestUser' -Tag 'Unit', 'Public' {
                     Should-Throw -ExceptionMessage '*could not be started*'
 
                 Should-Invoke Write-TestUserPasswordWarning -Times 1 -Exactly
+            }
+        }
+
+        It 'skips a user whose unit does not exist, and creates the others, under <Preference>' -ForEach @(
+            @{ Preference = 'Stop' }
+            @{ Preference = 'Continue' }
+        ) {
+            InModuleScope TestEnvironment -Parameters @{ Preference = $Preference } {
+                param($Preference)
+                Set-TestUserSeed
+                Mock Select-ADTestSeedUser {
+                    $rows = foreach ($name in 'Ada Byron', 'Grace Hopper') {
+                        [PSCustomObject]@{
+                            Name = $name; SamAccountName = $name.Replace(' ', '.'); Manager = 'CN=Alan Turing'
+                            Department = $name.Split(' ')[0]; Enabled = 'TRUE'
+                        }
+                    }
+                    [PSCustomObject]@{ Users = @($rows); ManagerAssignments = @($rows) }
+                }
+                # The unit of the first user is not there, and a lost connection hides that at first.
+                $script:FailuresLeft = @{ 'Get-ADOrganizationalUnit' = 1 }
+                Mock Get-ADOrganizationalUnit {
+                    & $script:FailOnce 'Get-ADOrganizationalUnit'
+                    Write-Error -Message 'not found' -Category ObjectNotFound -ErrorAction Stop
+                } -ParameterFilter { $Identity -like 'OU=Ada,*' }
+
+                $runArgs = @{ PassThru = $true; Confirm = $false; ErrorAction = $Preference }
+                $r = New-ADTestUser @runArgs -WarningVariable warned -WarningAction SilentlyContinue
+
+                $said = ('OU not found: OU=Ada,OU=Users,OU=ZZ-TEST-TestData,DC=lab,DC=local. Skipping user ' +
+                    'creation for Ada Byron. Please ensure OU structure is created first.')
+                @($r.Errors) | Should-BeCollection @($said)
+                @($warned | Where-Object { "$_" -ceq $said }) | Should-BeCollection -Count 1
+                $r.CreatedUsers | Should-Be 1
+                $r.ManagersSet | Should-Be 1
+                Should-Invoke New-ADUser -Times 1 -Exactly -ExclusiveFilter {
+                    $Path -eq 'OU=Grace,OU=Users,OU=ZZ-TEST-TestData,DC=lab,DC=local'
+                }
+                Should-Invoke Set-ADUser -Times 1 -Exactly -ExclusiveFilter { $Identity -eq 'Grace.Hopper' }
+            }
+        }
+
+        It 'keeps no password for a run in which no user has a unit' {
+            InModuleScope TestEnvironment {
+                Set-TestUserSeed
+                Mock Write-TestUserPasswordWarning { }
+                Mock Select-ADTestSeedUser {
+                    $rows = foreach ($name in 'Ada', 'Grace') {
+                        [PSCustomObject]@{
+                            Name = $name; SamAccountName = $name; Manager = ''; Department = 'IT'; Enabled = 'TRUE'
+                        }
+                    }
+                    [PSCustomObject]@{ Users = @($rows); ManagerAssignments = @() }
+                }
+                Mock Get-ADOrganizationalUnit {
+                    Write-Error -Message 'not found' -Category ObjectNotFound -ErrorAction Stop
+                }
+
+                # One job at a time, so that the first is received while the second waits for its place.
+                $runArgs = @{
+                    PassThru = $true; ExportPasswordFile = $true; Confirm = $false; BatchSize = 1; ThrottleLimit = 1
+                }
+                $r = New-ADTestUser @runArgs -WarningAction SilentlyContinue
+
+                @($r.Errors) | Should-BeCollection -Count 2
+                $r.CreatedUsers | Should-Be 0
+                $r.GeneratedPassword | Should-BeNull
+                $r.PasswordFile | Should-BeNull
+                Should-NotInvoke New-ADUser
+                Should-NotInvoke Export-TestPasswordDocumentation
+            }
+        }
+
+        It 'counts every user in a preview of a domain that has no unit yet' {
+            InModuleScope TestEnvironment {
+                Set-TestUserSeed
+                Mock Get-ADOrganizationalUnit {
+                    Write-Error -Message 'not found' -Category ObjectNotFound -ErrorAction Stop
+                }
+
+                $r = New-ADTestUser -PassThru -WhatIf
+
+                $r.CreatedUsers | Should-Be 1
+                @($r.Errors) | Should-BeCollection -Count 0
+                Should-NotInvoke New-ADUser
             }
         }
 

@@ -92,6 +92,8 @@
         $usersSkipped = 0
         $photosAdded = 0
         $managersSet = 0
+        # The users whose unit does not exist, by sAMAccountName. They are not created.
+        $unitMissing = [ordered]@{}
         $errors = [System.Collections.Generic.List[string]]::new()
         # Untyped, so a suite can stand a recorded object in for a job.
         $processingJobs = [System.Collections.Generic.List[object]]::new()
@@ -183,6 +185,7 @@
                             $usersCreated += $result.Created
                             $usersSkipped += $result.Skipped
                             $photosAdded += $result.PhotosAdded
+                            foreach ($row in $result.UnitMissing) { $unitMissing[$row.SamAccountName] = $row }
 
                             $completedBatches++
                         }
@@ -219,6 +222,7 @@
                             Created = 0
                             Skipped = 0
                             PhotosAdded = 0
+                            UnitMissing = [System.Collections.Generic.List[object]]::new()
                             Errors = [System.Collections.Generic.List[string]]::new()
                         }
 
@@ -257,11 +261,18 @@
                                 try {
                                     Get-ADOrganizationalUnit -Identity $ouPath -ErrorAction Stop | Out-Null
                                 } catch {
-                                    # Only an OU that is not there. A lost connection would otherwise
-                                    # put the user outside the seed's own tree.
                                     if ($_.CategoryInfo.Category -ne 'ObjectNotFound') { throw }
-                                    Write-Verbose "OU not found: $ouPath. Using default Users container."
-                                    $ouPath = "CN=Users,$($Domain.DomainDN)"
+                                    # The user goes nowhere else: no later step looks for one outside
+                                    # the seed OU, and teardown would leave it behind. A preview of a
+                                    # domain that has no seed yet has no unit either.
+                                    if (-not $WhatIfPreference) {
+                                        $batchResults.UnitMissing.Add(@{
+                                                Name = $user.Name
+                                                SamAccountName = $user.SamAccountName
+                                                Unit = $ouPath
+                                            })
+                                        continue
+                                    }
                                 }
 
                                 # Generate domain-dependent fields dynamically
@@ -393,6 +404,7 @@
                         $usersCreated += $result.Created
                         $usersSkipped += $result.Skipped
                         $photosAdded += $result.PhotosAdded
+                        foreach ($row in $result.UnitMissing) { $unitMissing[$row.SamAccountName] = $row }
 
                         $completedBatches++
                     }
@@ -405,8 +417,8 @@
             }
 
             # Read before the retry, which counts a user it finds as skipped although the first
-            # attempt may have created it.
-            if ($usersSkipped -ge $totalUsers) {
+            # attempt may have created it. A user without a unit was never sent.
+            if ($usersSkipped + $unitMissing.Count -ge $totalUsers) {
                 $passwordInUse = $false
                 $keepPassword = $false
             }
@@ -430,7 +442,14 @@
                     $usersCreated += $retry.Result.Created
                     $usersSkipped += $retry.Result.Skipped
                     $photosAdded += $retry.Result.PhotosAdded
+                    foreach ($row in $retry.Result.UnitMissing) { $unitMissing[$row.SamAccountName] = $row }
                 }
+            }
+            # After the retry, which takes the list of errors apart and builds it again.
+            foreach ($row in $unitMissing.Values) {
+                $message = ("OU not found: $($row.Unit). Skipping user creation for $($row.Name). " +
+                    'Please ensure OU structure is created first.')
+                Add-TestStepFailure -ErrorList $errors -Message $message
             }
 
             # Before the manager pass, so that a failure there does not cost the password of
@@ -455,7 +474,8 @@
                     "relationships") -PercentComplete 85
 
                 # Filter users that need manager assignments
-                $usersWithManagers = @($selection.ManagerAssignments)
+                $usersWithManagers = @($selection.ManagerAssignments |
+                        Where-Object { -not $unitMissing.Contains($_.SamAccountName) })
 
                 if ($usersWithManagers.Count -gt 0) {
                     Write-Verbose "Processing manager assignments for $($usersWithManagers.Count) users"
