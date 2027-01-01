@@ -70,6 +70,8 @@ function New-FreeIPAUser {
         Users = @()
         Errors = [System.Collections.Generic.List[string]]::new()
     }
+    # Written once the result is out: under -ErrorAction Stop an error ends the function where it is written.
+    $passOn = [System.Collections.Generic.List[System.Management.Automation.ErrorRecord]]::new()
 
     $split = { param($value) @([string]$value -split ';' | Where-Object { $_ }) }
 
@@ -196,9 +198,13 @@ function New-FreeIPAUser {
             }
             $plans.Add($plan)
         } catch {
-            $message = "Failed to create user '$login': $($_.Exception.Message)"
-            $result.Errors.Add($message)
-            Write-Error $message
+            $errorArgs = @{
+                Message = "Failed to create user '$login': $($_.Exception.Message)"
+                ErrorId = 'FreeIPAUserNotCreated'
+                TargetObject = $login
+                InnerException = $_.Exception
+            }
+            Add-TestStepError -ErrorList $result.Errors -RecordList $passOn @errorArgs
         }
     }
 
@@ -213,9 +219,13 @@ function New-FreeIPAUser {
         foreach ($answer in @(Invoke-FreeIPABatch -Command $commands -Connection $connection)) {
             if ($answer.Success) { continue }
             $failed[[string]$answer.Command.Tag] = $true
-            $message = "Failed to create user '$($answer.Command.Tag)': $($answer.ErrorMessage)"
-            $result.Errors.Add($message)
-            Write-Error $message
+            $action = if ($answer.Command.Method -like '*_mod') { 'update' } else { 'create' }
+            $errorArgs = @{
+                Message = "Failed to $action user '$($answer.Command.Tag)': $($answer.ErrorMessage)"
+                ErrorId = 'FreeIPAUserNotCreated'
+                TargetObject = $answer.Command.Tag
+            }
+            Add-TestStepError -ErrorList $result.Errors -RecordList $passOn @errorArgs
         }
     }
     $done = @($plans | Where-Object { -not $failed.ContainsKey($_.Login) })
@@ -246,21 +256,43 @@ function New-FreeIPAUser {
             }
             $result.PasswordsSet++
         } catch {
-            $message = "Failed to set the password of '$($plan.Login)': $($_.Exception.Message)"
-            $result.Errors.Add($message)
-            Write-Error $message
+            $errorArgs = @{
+                Message = ("User '$($plan.Login)' was created with a password that nobody knows, because the " +
+                    "one of -AccountPassword could not be set: $(Get-TestErrorMessage -ErrorRecord $_). A later " +
+                    'run leaves the password of a user that exists alone, so set it in the realm.')
+                ErrorId = 'FreeIPAUserPasswordNotSet'
+                TargetObject = $plan.Login
+                InnerException = $_.Exception
+            }
+            Add-TestStepError -ErrorList $result.Errors -RecordList $passOn @errorArgs
         }
     }
 
     # Certificate mapping data and the disabled state, batched the same way.
     $follow = [System.Collections.Generic.List[object]]::new()
     foreach ($plan in $done) {
-        if ($plan.Method -eq 'user_add' -and $plan.Row.CertMapData) {
+        # For a user who exists as well: the realm can have refused the data of a new one. The listing of
+        # the users does not hold it, so it is sent, and the realm says when it is there already.
+        if ($plan.Method -in 'user_add', 'user_mod' -and $plan.Row.CertMapData) {
             $issuer, $subject = $plan.Row.CertMapData -split '\|'
-            $follow.Add(@{ Method = 'user_add_certmapdata'; Arguments = @($plan.Login); Options = @{ issuer = $issuer; subject = $subject }; Tag = "add certificate mapping data to '$($plan.Login)'"; Disables = $false })
+            $follow.Add(@{
+                    Method = 'user_add_certmapdata'
+                    Arguments = @($plan.Login)
+                    Options = @{ issuer = $issuer; subject = $subject }
+                    IgnoreError = @('AlreadyContainsValueError')
+                    Tag = 'be given its certificate mapping data'
+                    Disables = $false
+                })
         }
         if ($plan.IsDisabled -and -not $plan.IsStaged -and -not $plan.LeftPreserved) {
-            $follow.Add(@{ Method = 'user_disable'; Arguments = @($plan.Login); Options = @{}; IgnoreError = @('AlreadyInactive'); Tag = "disable '$($plan.Login)'"; Disables = $true })
+            $follow.Add(@{
+                    Method = 'user_disable'
+                    Arguments = @($plan.Login)
+                    Options = @{}
+                    IgnoreError = @('AlreadyInactive')
+                    Tag = 'be disabled'
+                    Disables = $true
+                })
         }
     }
     if ($follow.Count -gt 0) {
@@ -269,9 +301,13 @@ function New-FreeIPAUser {
                 if ($answer.Command.Disables) { $result.DisabledUsers++ }
                 continue
             }
-            $message = "Failed to $($answer.Command.Tag): $($answer.ErrorMessage)"
-            $result.Errors.Add($message)
-            Write-Error $message
+            $errorArgs = @{
+                Message = ("User '$($answer.Command.Arguments[0])' exists, but could not " +
+                    "$($answer.Command.Tag): $($answer.ErrorMessage)")
+                ErrorId = 'FreeIPAUserNotCompleted'
+                TargetObject = $answer.Command.Arguments[0]
+            }
+            Add-TestStepError -ErrorList $result.Errors -RecordList $passOn @errorArgs
         }
     }
 
@@ -303,28 +339,18 @@ function New-FreeIPAUser {
         if (-not $PSCmdlet.ShouldProcess($groupName, "Add $($members.Count) member user(s)")) { continue }
         for ($start = 0; $start -lt $members.Count; $start += 100) {
             $chunk = @($members[$start..([Math]::Min($start + 99, $members.Count - 1))])
-            try {
-                $memberArgs = @{
-                    Method = 'group_add_member'
-                    Name = $groupName
-                    Members = @{ user = $chunk }
-                    Connection = $connection
-                }
-                $added = Add-FreeIPAMember @memberArgs
-            } catch {
-                $message = "Failed to add members to group '$groupName': $($_.Exception.Message)"
-                $result.Errors.Add($message)
-                Write-Error $message
-                continue
+            $memberArgs = @{
+                Method = 'group_add_member'
+                Name = $groupName
+                Members = @{ user = $chunk }
+                Action = "add members to group '$groupName'"
+                ErrorId = 'FreeIPAUserMemberNotAdded'
+                Connection = $connection
             }
+            $added = Add-FreeIPAMember -ErrorList $result.Errors -RecordList $passOn @memberArgs
             $result.MembershipsApplied += $added.Completed
             foreach ($login in $chunk) {
                 if (-not $added.Refused.Contains($login)) { $placedIn[$login].Add($groupKey) }
-            }
-            foreach ($problem in $added.Errors) {
-                $message = "Could not add to group '$groupName': $problem"
-                $result.Errors.Add($message)
-                Write-Error $message
             }
         }
     }
@@ -341,26 +367,16 @@ function New-FreeIPAUser {
             if ($managers.Count -eq 0) { continue }
             $groupName = Resolve-FreeIPASeedName -Key $groupRow.Name -Marker $marker -Connection $connection
             if (-not $PSCmdlet.ShouldProcess($groupName, "Add $($managers.Count) member manager(s)")) { continue }
-            try {
-                $managerArgs = @{
-                    Method = 'group_add_member_manager'
-                    Name = $groupName
-                    Members = @{ user = $managers }
-                    Connection = $connection
-                }
-                $added = Add-FreeIPAMember @managerArgs
-            } catch {
-                $message = "Failed to add member managers to group '$groupName': $($_.Exception.Message)"
-                $result.Errors.Add($message)
-                Write-Error $message
-                continue
+            $memberArgs = @{
+                Method = 'group_add_member_manager'
+                Name = $groupName
+                Members = @{ user = $managers }
+                Action = "add member managers to group '$groupName'"
+                ErrorId = 'FreeIPAUserManagerNotAdded'
+                Connection = $connection
             }
+            $added = Add-FreeIPAMember -ErrorList $result.Errors -RecordList $passOn @memberArgs
             $result.ManagersApplied += $added.Completed
-            foreach ($problem in $added.Errors) {
-                $message = "Could not add a member manager to group '$groupName': $problem"
-                $result.Errors.Add($message)
-                Write-Error $message
-            }
         }
     }
 
@@ -376,9 +392,12 @@ function New-FreeIPAUser {
                 Write-Verbose "Preserved user $($answer.Command.Tag)"
                 continue
             }
-            $message = "Failed to preserve user '$($answer.Command.Tag)': $($answer.ErrorMessage)"
-            $result.Errors.Add($message)
-            Write-Error $message
+            $errorArgs = @{
+                Message = "Failed to preserve user '$($answer.Command.Tag)': $($answer.ErrorMessage)"
+                ErrorId = 'FreeIPAUserNotPreserved'
+                TargetObject = $answer.Command.Tag
+            }
+            Add-TestStepError -ErrorList $result.Errors -RecordList $passOn @errorArgs
         }
     }
     foreach ($user in $users) { $user.Groups = $placedIn[$user.Username].ToArray() }
@@ -388,5 +407,6 @@ function New-FreeIPAUser {
         "$($result.PreservedUsers) preserved, $($result.DisabledUsers) disabled, $($result.PasswordsSet) passwords set, " +
         "$($result.MembershipsApplied) memberships, $($result.Errors.Count) problems")
 
-    if ($PassThru) { return Complete-TestResult -Result $result }
+    if ($PassThru) { Complete-TestResult -Result $result }
+    foreach ($errorRecord in $passOn) { $PSCmdlet.WriteError($errorRecord) }
 }

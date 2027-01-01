@@ -9882,7 +9882,15 @@ of them.</maml:para>
           <maml:name>FreeIPAAutomemberRuleResult</maml:name>
         </dev:type>
         <maml:description>
-          <maml:para>Only when -PassThru is supplied: TotalRules, CreatedRules, UpdatedRules, ConditionsApplied, EntriesRebuilt, one entry per rule under Rules with its CSV key, name, kind and conditions, and Errors. Nothing is written to the pipeline otherwise.</maml:para>
+          <maml:para>Only when -PassThru is supplied: TotalRules, CreatedRules, UpdatedRules, ConditionsApplied, EntriesRebuilt, one entry per rule under Rules with its CSV key, name, kind and conditions, and Errors. Nothing is written to the pipeline otherwise.
+
+Conditions holds the conditions that the rule has, and not one that the realm refused.
+
+Each request that the realm refused is an entry in Errors and, after the result, an error with one of these ids:
+
+- FreeIPAAutomemberRuleNotCreated: the rule could not be created or updated. It is not in the result.
+- FreeIPAAutomemberConditionNotAdded: the rule stands and is in the result, without one of its conditions.
+- FreeIPAAutomemberNotRebuilt: the rules stand, and the seeded users or hosts could not be listed or could not be put into their groups by them.</maml:para>
         </maml:description>
       </command:returnValue>
     </command:returnValues>
@@ -10052,7 +10060,13 @@ never named.</maml:para>
           <maml:name>FreeIPAAutomountResult</maml:name>
         </dev:type>
         <maml:description>
-          <maml:para>Only when -PassThru is supplied: LocationsCreated, MapsCreated, MapsUpdated, KeysCreated, KeysUpdated, one entry per key under Keys with its location, map, key and mount information as written, and Errors. Nothing is written to the pipeline otherwise.</maml:para>
+          <maml:para>Only when -PassThru is supplied: LocationsCreated, MapsCreated, MapsUpdated, KeysCreated, KeysUpdated, one entry per key under Keys with its location, map, key and mount information as written, and Errors. Nothing is written to the pipeline otherwise.
+
+Each request that the realm refused is an entry in Errors and, after the result, an error with one of these ids:
+
+- FreeIPAAutomountLocationNotCreated: the location could not be created.
+- FreeIPAAutomountMapNotCreated: the map could not be created or updated.
+- FreeIPAAutomountKeyNotCreated: the key could not be created or updated. It is not in the result.</maml:para>
         </maml:description>
       </command:returnValue>
     </command:returnValues>
@@ -10243,7 +10257,15 @@ description, and the stock rule is never named.</maml:para>
           <maml:name>FreeIPACaAclResult</maml:name>
         </dev:type>
         <maml:description>
-          <maml:para>Only when -PassThru is supplied: TotalAcls, CreatedAcls, UpdatedAcls, MembershipsApplied, one entry per rule under Acls with its CSV key, name and whether it is enabled, and Errors. Nothing is written to the pipeline otherwise.</maml:para>
+          <maml:para>Only when -PassThru is supplied: TotalAcls, CreatedAcls, UpdatedAcls, MembershipsApplied, one entry per rule under Acls with its CSV key, name and whether it is enabled, and Errors. Nothing is written to the pipeline otherwise.
+
+Enabled is empty for a rule that the realm refused to enable or to disable: a rule that was to be disabled can be in force.
+
+Each request that the realm refused is an entry in Errors and, after the result, an error with one of these ids:
+
+- FreeIPACaAclNotCreated: the rule could not be created or updated. It is not in the result.
+- FreeIPACaAclMemberNotAdded: the rule stands and is in the result, without some of its members.
+- FreeIPACaAclStateNotSet: the rule stands and is in the result, and could not be enabled or disabled.</maml:para>
         </maml:description>
       </command:returnValue>
     </command:returnValues>
@@ -10439,7 +10461,12 @@ continue.</maml:para>
           <maml:name>FreeIPACertificateResult</maml:name>
         </dev:type>
         <maml:description>
-          <maml:para>Only when -PassThru is supplied: TotalCertificates, Issued, Revoked, Existing, one entry per row under Certificates with its key, principal, serial number, subject, state and expiry, and Errors. No private key is in it; none is kept. Nothing is written to the pipeline otherwise.</maml:para>
+          <maml:para>Only when -PassThru is supplied: TotalCertificates, Issued, Revoked, Existing, one entry per row under Certificates with its key, principal, serial number, subject, state and expiry, and Errors. No private key is in it; none is kept. Nothing is written to the pipeline otherwise.
+
+Each request that the realm refused is an entry in Errors and, after the result, an error with one of these ids:
+
+- FreeIPACertificateNotIssued: the CA issued no certificate for the row. It is not in the result.
+- FreeIPACertificateNotRevoked: the certificate was issued and is in the result with the state Valid, because it could not be revoked. The message has its serial number. A later run issues another and does not revoke this one.</maml:para>
         </maml:description>
       </command:returnValue>
     </command:returnValues>
@@ -10625,7 +10652,14 @@ on its name and the seed marker at the end of its description.</maml:para>
           <maml:name>FreeIPACertMapRuleResult</maml:name>
         </dev:type>
         <maml:description>
-          <maml:para>Only when -PassThru is supplied: TotalRules, CreatedRules, UpdatedRules, one entry per rule under Rules with its CSV key, name, priority and whether it is enabled, and Errors. Nothing is written to the pipeline otherwise.</maml:para>
+          <maml:para>Only when -PassThru is supplied: TotalRules, CreatedRules, UpdatedRules, one entry per rule under Rules with its CSV key, name, priority and whether it is enabled, and Errors. Nothing is written to the pipeline otherwise.
+
+Enabled is empty for a rule that the realm refused to enable or to disable: a rule that was to be disabled can be in force.
+
+Each request that the realm refused is an entry in Errors and, after the result, an error with one of these ids:
+
+- FreeIPACertMapRuleNotCreated: the rule could not be created or updated. It is not in the result.
+- FreeIPACertMapRuleStateNotSet: the rule stands and is in the result, and could not be enabled or disabled.</maml:para>
         </maml:description>
       </command:returnValue>
     </command:returnValues>
@@ -10819,7 +10853,12 @@ hosts without addresses, as it always could.</maml:para>
           <maml:name>FreeIPADnsZoneResult</maml:name>
         </dev:type>
         <maml:description>
-          <maml:para>Only when -PassThru is supplied: DnsEnabled, ZonesCreated, ZonesExisting, RecordsCreated, RecordsUpdated, one entry per zone under Zones with its name and kind, and Errors. Nothing is written to the pipeline otherwise.</maml:para>
+          <maml:para>Only when -PassThru is supplied: DnsEnabled, ZonesCreated, ZonesExisting, RecordsCreated, RecordsUpdated, one entry per zone under Zones with its name and kind, and Errors. Nothing is written to the pipeline otherwise.
+
+Each request that the realm refused is an entry in Errors and, after the result, an error with one of these ids:
+
+- FreeIPADnsZoneNotCreated: the zone could not be created, or one of its name belongs to somebody else. It is not in the result, and none of its records is written.
+- FreeIPADnsRecordNotCreated: the record could not be created or updated.</maml:para>
         </maml:description>
       </command:returnValue>
     </command:returnValues>
@@ -11057,7 +11096,13 @@ the AD provider). Defaults to both.</maml:para>
           <maml:name>FreeIPAGroupResult</maml:name>
         </dev:type>
         <maml:description>
-          <maml:para>Only when -PassThru is supplied: TotalGroups, CreatedGroups, UpdatedGroups, NestingsApplied, one entry per group under Groups with its CSV key, name, type, parents and category, and Errors. Nothing is written to the pipeline otherwise. Parents holds the keys of the groups that the group is a member of, and not one that does not exist or refused it.</maml:para>
+          <maml:para>Only when -PassThru is supplied: TotalGroups, CreatedGroups, UpdatedGroups, NestingsApplied, one entry per group under Groups with its CSV key, name, type, parents and category, and Errors. Nothing is written to the pipeline otherwise. Parents holds the keys of the groups that the group is a member of, and not one that does not exist or refused it.
+
+Each request that the realm refused is an entry in Errors and, after the result, an error with one of these ids:
+
+- FreeIPAGroupNotCreated: the group could not be created or updated. It is not in the result.
+- FreeIPAGroupNotNested: the groups stand and are in the result, and could not be made members of their parent.
+- FreeIPAGroupManagerNotAdded: the group stands and is in the result, without some of its member managers.</maml:para>
         </maml:description>
       </command:returnValue>
     </command:returnValues>
@@ -11266,7 +11311,17 @@ all of them.</maml:para>
           <maml:name>FreeIPAHbacRuleResult</maml:name>
         </dev:type>
         <maml:description>
-          <maml:para>Only when -PassThru is supplied: TotalRules, CreatedRules, UpdatedRules, ServicesCreated, ServiceGroupsCreated, MembershipsApplied, one entry per rule under Rules with its CSV key, name and whether it is enabled, and Errors. Nothing is written to the pipeline otherwise.</maml:para>
+          <maml:para>Only when -PassThru is supplied: TotalRules, CreatedRules, UpdatedRules, ServicesCreated, ServiceGroupsCreated, MembershipsApplied, one entry per rule under Rules with its CSV key, name and whether it is enabled, and Errors. Nothing is written to the pipeline otherwise.
+
+Enabled is empty for a rule that the realm refused to enable or to disable: a rule that was to be disabled can be in force.
+
+Each request that the realm refused is an entry in Errors and, after the result, an error with one of these ids:
+
+- FreeIPAHbacServiceNotCreated: the service could not be created or updated.
+- FreeIPAHbacServiceGroupNotCreated: the service group could not be created or updated, and its members are not added.
+- FreeIPAHbacRuleNotCreated: the rule could not be created or updated. It is not in the result.
+- FreeIPAHbacMemberNotAdded: the rule or the service group stands, without some of its members.
+- FreeIPAHbacRuleStateNotSet: the rule stands and is in the result, and could not be enabled or disabled.</maml:para>
         </maml:description>
       </command:returnValue>
     </command:returnValues>
@@ -11523,7 +11578,14 @@ the AD provider). Defaults to both.</maml:para>
         <maml:description>
           <maml:para>Only when -PassThru is supplied: TotalHosts, CreatedHosts, UpdatedHosts, MembershipsApplied, one entry per host under Hosts with its CSV key, fully qualified name, class, address and host groups, and Errors. Nothing is written to the pipeline otherwise.
 
-IPAddress is the address that the host has in the seed's DNS zone: the one that a new host was given, or the one in the record of a host that existed. It is empty for a host without such a record, and for every host when the zone is not there. Hostgroups holds the keys of the host groups that this run put the host in, or found it in, and is empty with -SkipHostgroups.</maml:para>
+IPAddress is the address that the host has in the seed's DNS zone: the one that a new host was given, or the one in the record of a host that existed. It is empty for a host without such a record, and for every host when the zone is not there. Hostgroups holds the keys of the host groups that this run put the host in, or found it in, and is empty with -SkipHostgroups.
+
+Each request that the realm refused is an entry in Errors and, after the result, an error with one of these ids:
+
+- FreeIPAHostNotCreated: the host could not be created or updated, or a DNS record gives its name another address. It is not in the result.
+- FreeIPAHostPointerNotCreated: the host stands and is in the result, without a reverse record. A later run sends it again.
+- FreeIPAHostMemberNotAdded: the hosts stand and are in the result, and are not in one of their host groups.
+- FreeIPAHostManagerNotSet: the host stands and is in the result, without the host that manages it.</maml:para>
         </maml:description>
       </command:returnValue>
     </command:returnValues>
@@ -11750,7 +11812,13 @@ not in the selection and does not already exist is skipped, with a warning and a
           <maml:name>FreeIPAHostgroupResult</maml:name>
         </dev:type>
         <maml:description>
-          <maml:para>Only when -PassThru is supplied: TotalHostgroups, CreatedHostgroups, UpdatedHostgroups, NestingsApplied, one entry per host group under Hostgroups with its CSV key, name and parents, and Errors. Nothing is written to the pipeline otherwise. Parents holds the keys of the host groups that the host group is a member of, and not one that does not exist or refused it.</maml:para>
+          <maml:para>Only when -PassThru is supplied: TotalHostgroups, CreatedHostgroups, UpdatedHostgroups, NestingsApplied, one entry per host group under Hostgroups with its CSV key, name and parents, and Errors. Nothing is written to the pipeline otherwise. Parents holds the keys of the host groups that the host group is a member of, and not one that does not exist or refused it.
+
+Each request that the realm refused is an entry in Errors and, after the result, an error with one of these ids:
+
+- FreeIPAHostgroupNotCreated: the host group could not be created or updated. It is not in the result.
+- FreeIPAHostgroupNotNested: the host groups stand and are in the result, and could not be made members of their parent.
+- FreeIPAHostgroupManagerNotAdded: the host group stands and is in the result, without some of its member managers.</maml:para>
         </maml:description>
       </command:returnValue>
     </command:returnValues>
@@ -11941,7 +12009,11 @@ in its description, and a provider, which has no description, is owned by its pr
           <maml:name>FreeIPAIdentityProviderResult</maml:name>
         </dev:type>
         <maml:description>
-          <maml:para>Only when -PassThru is supplied: TotalProviders, CreatedProxies, UpdatedProxies, CreatedIdps, UpdatedIdps, one entry per row under Providers with its CSV key, name and kind, and Errors. No secret is in it. Nothing is written to the pipeline otherwise.</maml:para>
+          <maml:para>Only when -PassThru is supplied: TotalProviders, CreatedProxies, UpdatedProxies, CreatedIdps, UpdatedIdps, one entry per row under Providers with its CSV key, name and kind, and Errors. No secret is in it. Nothing is written to the pipeline otherwise.
+
+Each request that the realm refused is an entry in Errors and, after the result, an error with one of these ids:
+
+- FreeIPAIdentityProviderNotCreated: the RADIUS proxy or the identity provider could not be created or updated. It is not in the result.</maml:para>
         </maml:description>
       </command:returnValue>
     </command:returnValues>
@@ -12128,7 +12200,15 @@ named, and the seed data test pins that no row does.</maml:para>
           <maml:name>FreeIPAIdViewResult</maml:name>
         </dev:type>
         <maml:description>
-          <maml:para>Only when -PassThru is supplied: TotalViews, CreatedViews, UpdatedViews, OverridesCreated, OverridesUpdated, HostsApplied, one entry per view under Views with its CSV key, name and override count, and Errors. Nothing is written to the pipeline otherwise.</maml:para>
+          <maml:para>Only when -PassThru is supplied: TotalViews, CreatedViews, UpdatedViews, OverridesCreated, OverridesUpdated, HostsApplied, one entry per view under Views with its CSV key, name and override count, and Errors. Nothing is written to the pipeline otherwise.
+
+Overrides is the number of overrides in the data that the view has. One that the realm refused to create, or to look up, is not counted. One that exists and could not be updated is, with the values that it had.
+
+Each request that the realm refused is an entry in Errors and, after the result, an error with one of these ids:
+
+- FreeIPAIdViewNotCreated: the view could not be created or updated. It is not in the result.
+- FreeIPAIdOverrideNotCreated: the view stands and is in the result. One of its overrides could not be created, or not be looked up, or exists and could not be updated; the message says which.
+- FreeIPAIdViewNotApplied: the view stands and is in the result, and is not applied to some of its hosts.</maml:para>
         </maml:description>
       </command:returnValue>
     </command:returnValues>
@@ -12319,7 +12399,12 @@ description, which together are what teardown proves ownership by.</maml:para>
           <maml:name>FreeIPANetgroupResult</maml:name>
         </dev:type>
         <maml:description>
-          <maml:para>Only when -PassThru is supplied: TotalNetgroups, CreatedNetgroups, UpdatedNetgroups, MembershipsApplied, one entry per netgroup under Netgroups with its CSV key and name, and Errors. Nothing is written to the pipeline otherwise.</maml:para>
+          <maml:para>Only when -PassThru is supplied: TotalNetgroups, CreatedNetgroups, UpdatedNetgroups, MembershipsApplied, one entry per netgroup under Netgroups with its CSV key and name, and Errors. Nothing is written to the pipeline otherwise.
+
+Each request that the realm refused is an entry in Errors and, after the result, an error with one of these ids:
+
+- FreeIPANetgroupNotCreated: the netgroup could not be created or updated. It is not in the result.
+- FreeIPANetgroupMemberNotAdded: the netgroup stands and is in the result, without some of its members.</maml:para>
         </maml:description>
       </command:returnValue>
     </command:returnValues>
@@ -12509,7 +12594,11 @@ description, which together are what teardown proves ownership by.</maml:para>
           <maml:name>FreeIPAOtpTokenResult</maml:name>
         </dev:type>
         <maml:description>
-          <maml:para>Only when -PassThru is supplied: TotalTokens, CreatedTokens, UpdatedTokens, one entry per token under Tokens with its CSV key, identifier, owner, type and whether it is enabled or expired, and Errors. The token secret is never in it. Nothing is written to the pipeline otherwise.</maml:para>
+          <maml:para>Only when -PassThru is supplied: TotalTokens, CreatedTokens, UpdatedTokens, one entry per token under Tokens with its CSV key, identifier, owner, type and whether it is enabled or expired, and Errors. The token secret is never in it. Nothing is written to the pipeline otherwise.
+
+Each request that the realm refused is an entry in Errors and, after the result, an error with one of these ids:
+
+- FreeIPAOtpTokenNotCreated: the token could not be created or updated. It is not in the result.</maml:para>
         </maml:description>
       </command:returnValue>
     </command:returnValues>
@@ -12700,7 +12789,11 @@ satisfy, which is the state a report has to describe.</maml:para>
           <maml:name>FreeIPAPasswordPolicyResult</maml:name>
         </dev:type>
         <maml:description>
-          <maml:para>Only when -PassThru is supplied: TotalPolicies, CreatedPolicies, UpdatedPolicies, one entry per policy under Policies with its group key, the group's name in the realm and its priority, and Errors. Nothing is written to the pipeline otherwise.</maml:para>
+          <maml:para>Only when -PassThru is supplied: TotalPolicies, CreatedPolicies, UpdatedPolicies, one entry per policy under Policies with its group key, the group's name in the realm and its priority, and Errors. Nothing is written to the pipeline otherwise.
+
+Each request that the realm refused is an entry in Errors and, after the result, an error with one of these ids:
+
+- FreeIPAPasswordPolicyNotCreated: the policy could not be created or updated. It is not in the result.</maml:para>
         </maml:description>
       </command:returnValue>
     </command:returnValues>
@@ -12891,7 +12984,16 @@ all of them.</maml:para>
           <maml:name>FreeIPARoleResult</maml:name>
         </dev:type>
         <maml:description>
-          <maml:para>Only when -PassThru is supplied: TotalRoles, CreatedRoles, UpdatedRoles, PermissionsCreated, PrivilegesCreated, MembershipsApplied, one entry per role under Roles with its CSV key, name and privileges, and Errors. Nothing is written to the pipeline otherwise.</maml:para>
+          <maml:para>Only when -PassThru is supplied: TotalRoles, CreatedRoles, UpdatedRoles, PermissionsCreated, PrivilegesCreated, MembershipsApplied, one entry per role under Roles with its CSV key, name and privileges, and Errors. Nothing is written to the pipeline otherwise.
+
+Privileges holds the keys of the privileges that the role has, and not one that the realm refused.
+
+Each request that the realm refused is an entry in Errors and, after the result, an error with one of these ids:
+
+- FreeIPAPermissionNotCreated: the permission could not be created or updated.
+- FreeIPAPrivilegeNotCreated: the privilege could not be created or updated, and its permissions are not added.
+- FreeIPARoleNotCreated: the role could not be created or updated. It is not in the result.
+- FreeIPARoleMemberNotAdded: the role or the privilege stands, without some of its privileges, members or permissions.</maml:para>
         </maml:description>
       </command:returnValue>
     </command:returnValues>
@@ -13079,7 +13181,15 @@ description.</maml:para>
           <maml:name>FreeIPASelinuxUserMapResult</maml:name>
         </dev:type>
         <maml:description>
-          <maml:para>Only when -PassThru is supplied: TotalMaps, CreatedMaps, UpdatedMaps, MembershipsApplied, one entry per map under Maps with its CSV key, name, SELinux user and whether it is enabled, and Errors. Nothing is written to the pipeline otherwise.</maml:para>
+          <maml:para>Only when -PassThru is supplied: TotalMaps, CreatedMaps, UpdatedMaps, MembershipsApplied, one entry per map under Maps with its CSV key, name, SELinux user and whether it is enabled, and Errors. Nothing is written to the pipeline otherwise.
+
+Enabled is empty for a map that the realm refused to enable or to disable: a map that was to be disabled can be in force.
+
+Each request that the realm refused is an entry in Errors and, after the result, an error with one of these ids:
+
+- FreeIPASelinuxUserMapNotCreated: the map could not be created or updated. It is not in the result.
+- FreeIPASelinuxMemberNotAdded: the map stands and is in the result, without some of its members.
+- FreeIPASelinuxUserMapStateNotSet: the map stands and is in the result, and could not be enabled or disabled.</maml:para>
         </maml:description>
       </command:returnValue>
     </command:returnValues>
@@ -13270,7 +13380,14 @@ Defaults to all of them.</maml:para>
           <maml:name>FreeIPAServiceResult</maml:name>
         </dev:type>
         <maml:description>
-          <maml:para>Only when -PassThru is supplied: TotalServices, CreatedServices, UpdatedServices, DelegationRulesCreated, DelegationTargetsCreated, MembershipsApplied, one entry per service under Services with its CSV key and principal, and Errors. Nothing is written to the pipeline otherwise.</maml:para>
+          <maml:para>Only when -PassThru is supplied: TotalServices, CreatedServices, UpdatedServices, DelegationRulesCreated, DelegationTargetsCreated, MembershipsApplied, one entry per service under Services with its CSV key and principal, and Errors. Nothing is written to the pipeline otherwise.
+
+Each request that the realm refused is an entry in Errors and, after the result, an error with one of these ids:
+
+- FreeIPAServiceNotCreated: the service could not be created or updated. It is not in the result.
+- FreeIPADelegationTargetNotCreated: the delegation target could not be created, and its members are not added.
+- FreeIPADelegationRuleNotCreated: the delegation rule could not be created, and its members and targets are not added.
+- FreeIPAServiceMemberNotAdded: the service, the delegation target or the delegation rule stands, without some of the hosts that manage it, its members or its targets.</maml:para>
         </maml:description>
       </command:returnValue>
     </command:returnValues>
@@ -13465,7 +13582,18 @@ all of them.</maml:para>
           <maml:name>FreeIPASudoRuleResult</maml:name>
         </dev:type>
         <maml:description>
-          <maml:para>Only when -PassThru is supplied: TotalRules, CreatedRules, UpdatedRules, CommandsCreated, CommandsReused, CommandGroupsCreated, MembershipsApplied, one entry per rule under Rules with its CSV key, name, order and whether it is enabled, and Errors. Nothing is written to the pipeline otherwise.</maml:para>
+          <maml:para>Only when -PassThru is supplied: TotalRules, CreatedRules, UpdatedRules, CommandsCreated, CommandsReused, CommandGroupsCreated, MembershipsApplied, one entry per rule under Rules with its CSV key, name, order and whether it is enabled, and Errors. Nothing is written to the pipeline otherwise.
+
+Enabled is empty for a rule that the realm refused to enable or to disable: a rule that was to be disabled can be in force.
+
+Each request that the realm refused is an entry in Errors and, after the result, an error with one of these ids:
+
+- FreeIPASudoCommandNotCreated: the command could not be created or updated.
+- FreeIPASudoCommandGroupNotCreated: the command group could not be created or updated, and its members are not added.
+- FreeIPASudoRuleNotCreated: the rule could not be created or updated. It is not in the result.
+- FreeIPASudoMemberNotAdded: the rule or the command group stands, without some of its members.
+- FreeIPASudoOptionNotAdded: the rule stands and is in the result, without one of its options.
+- FreeIPASudoRuleStateNotSet: the rule stands and is in the result, and could not be enabled or disabled.</maml:para>
         </maml:description>
       </command:returnValue>
     </command:returnValues>
@@ -13745,7 +13873,16 @@ the AD provider). Defaults to both.</maml:para>
         <maml:description>
           <maml:para>Only when -PassThru is supplied: TotalUsers, CreatedUsers, UpdatedUsers, StagedUsers, PreservedUsers, DisabledUsers, PasswordsSet, MembershipsApplied, one entry per user under Users with its login, name, lifecycle, class and memberships, and Errors. Nothing is written to the pipeline otherwise.
 
-Groups of a user holds the keys of the groups that this run put the user in, or found them in. It is empty with -SkipGroups, for a staged user, and for a preserved one, who loses every membership.</maml:para>
+Groups of a user holds the keys of the groups that this run put the user in, or found them in. It is empty with -SkipGroups, for a staged user, and for a preserved one, who loses every membership.
+
+Each request that the realm refused is an entry in Errors and, after the result, an error with one of these ids:
+
+- FreeIPAUserNotCreated: the user could not be created or updated. They are not in the result.
+- FreeIPAUserPasswordNotSet: the user was created and is in the result, with a password that nobody knows. A later run leaves the password of a user that exists alone.
+- FreeIPAUserNotCompleted: the user stands and is in the result, without their certificate mapping data, or was to be disabled and is not. A later run sends it again.
+- FreeIPAUserMemberNotAdded: the users stand and are in the result, and are not in one of their groups.
+- FreeIPAUserManagerNotAdded: the users stand, and do not manage the members of a group that they are to manage.
+- FreeIPAUserNotPreserved: the user stands and is in the result, and is not preserved. They keep their memberships.</maml:para>
         </maml:description>
       </command:returnValue>
     </command:returnValues>
@@ -19886,7 +20023,7 @@ The result is written before the errors the steps passed on. Under -ErrorAction 
         <maml:description>
           <maml:para>The FreeIPA seed result, when -PassThru is mirrored through and supplied: CorrelationId, BaseUrl, Prefix, StartTime, EndTime, Duration, Summary with the operation counts, and Operations with each step's Attempted, Success and Results. Nothing is written to the pipeline without -PassThru.
 
-Every step is run, also under -ErrorAction Stop, and an error for each failure of a step is written after the result. A step itself ends at the first object it cannot create under Stop and has no result then, so its Results in Operations is the text of the error. Under Continue a step also writes its own error for each object as it runs, so a failed object is named there and again in the seed's error. The same rule about -OutVariable and a pipeline applies as for EntraEnvironmentResult above.</maml:para>
+Every step is run, also under -ErrorAction Stop, and an error for each failure of a step is written after the result. A step goes on past an object it cannot create, under Stop as well, so its result is in Operations with what it could do and an entry in Errors for each failure. Under Continue a step also writes its own error for each such object when it is done, so a failed object is named there and again in the seed's error. The same rule about -OutVariable and a pipeline applies as for EntraEnvironmentResult above.</maml:para>
         </maml:description>
       </command:returnValue>
       <command:returnValue>

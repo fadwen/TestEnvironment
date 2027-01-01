@@ -32,6 +32,8 @@ function New-FreeIPADnsZone {
         Zones = @()
         Errors = [System.Collections.Generic.List[string]]::new()
     }
+    # Written once the result is out: under -ErrorAction Stop an error ends the function where it is written.
+    $passOn = [System.Collections.Generic.List[System.Management.Automation.ErrorRecord]]::new()
 
     $listArgs = @{ Connection = $connection; ErrorAction = 'Stop' }
     try {
@@ -74,9 +76,13 @@ function New-FreeIPADnsZone {
             $ready[$entry.Kind] = $entry.Name
             $zones.Add([PSCustomObject]@{ Name = $entry.Name; Kind = $entry.Kind })
         } catch {
-            $message = "Failed to create DNS zone '$($entry.Name)': $($_.Exception.Message)"
-            $result.Errors.Add($message)
-            Write-Error $message
+            $errorArgs = @{
+                Message = "Failed to create DNS zone '$($entry.Name)': $($_.Exception.Message)"
+                ErrorId = 'FreeIPADnsZoneNotCreated'
+                TargetObject = $entry.Name
+                InnerException = $_.Exception
+            }
+            Add-TestStepError -ErrorList $result.Errors -RecordList $passOn @errorArgs
         }
     }
 
@@ -104,9 +110,12 @@ function New-FreeIPADnsZone {
                 $record = $approved[$answer.Command.Tag]
                 if (-not $answer.Success) {
                     $state[$record.Index] = 'failed'
-                    $message = "Failed to create DNS record $($record.Label): $($answer.ErrorMessage)"
-                    $result.Errors.Add($message)
-                    Write-Error $message
+                    $errorArgs = @{
+                        Message = "Failed to create DNS record $($record.Label): $($answer.ErrorMessage)"
+                        ErrorId = 'FreeIPADnsRecordNotCreated'
+                        TargetObject = $record.Row.Name
+                    }
+                    Add-TestStepError -ErrorList $result.Errors -RecordList $passOn @errorArgs
                     continue
                 }
                 if (-not $answer.Ignored -and $answer.Result -and $answer.Result.result) { $state[$record.Index] = 'present' }
@@ -122,9 +131,13 @@ function New-FreeIPADnsZone {
             foreach ($answer in @(Invoke-FreeIPABatch -Command $writes -Connection $connection)) {
                 $record = $approved[$answer.Command.Tag]
                 if (-not $answer.Success) {
-                    $message = "Failed to create DNS record $($record.Label): $($answer.ErrorMessage)"
-                    $result.Errors.Add($message)
-                    Write-Error $message
+                    $action = if ($answer.Command.Updates) { 'update' } else { 'create' }
+                    $errorArgs = @{
+                        Message = "Failed to $action DNS record $($record.Label): $($answer.ErrorMessage)"
+                        ErrorId = 'FreeIPADnsRecordNotCreated'
+                        TargetObject = $record.Row.Name
+                    }
+                    Add-TestStepError -ErrorList $result.Errors -RecordList $passOn @errorArgs
                     continue
                 }
                 if ($answer.Command.Updates) { $result.RecordsUpdated++ } else {
@@ -137,5 +150,6 @@ function New-FreeIPADnsZone {
 
     $result.Zones = $zones.ToArray()
     Write-Verbose "DNS: $($result.ZonesCreated) zones created, $($result.RecordsCreated) records created, $($result.RecordsUpdated) updated, $($result.Errors.Count) problems"
-    if ($PassThru) { return Complete-TestResult -Result $result }
+    if ($PassThru) { Complete-TestResult -Result $result }
+    foreach ($errorRecord in $passOn) { $PSCmdlet.WriteError($errorRecord) }
 }

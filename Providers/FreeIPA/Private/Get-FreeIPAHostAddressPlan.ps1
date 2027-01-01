@@ -18,8 +18,9 @@ function Get-FreeIPAHostAddressPlan {
 
         An address that a record of another name holds is not looked for here. The realm refuses it.
 
-        A host that exists is asked about as well, for the addresses that it has. host_mod takes no
-        address, so nothing of Options applies to it.
+        A host that exists is asked about as well, for the addresses that it has and for a reverse record
+        that it lacks. host_mod takes no address, so nothing of Options applies to it, and a Problem does
+        not keep it from being updated.
 
     .PARAMETER Fqdn
         The full name of the host, under the seed's forward zone.

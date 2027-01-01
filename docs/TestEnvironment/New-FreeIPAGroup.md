@@ -244,6 +244,12 @@ This command does not accept pipeline input.
 
 Only when -PassThru is supplied: TotalGroups, CreatedGroups, UpdatedGroups, NestingsApplied, one entry per group under Groups with its CSV key, name, type, parents and category, and Errors. Nothing is written to the pipeline otherwise. Parents holds the keys of the groups that the group is a member of, and not one that does not exist or refused it.
 
+Each request that the realm refused is an entry in Errors and, after the result, an error with one of these ids:
+
+- FreeIPAGroupNotCreated: the group could not be created or updated. It is not in the result.
+- FreeIPAGroupNotNested: the groups stand and are in the result, and could not be made members of their parent.
+- FreeIPAGroupManagerNotAdded: the group stands and is in the result, without some of its member managers.
+
 ## NOTES
 
 Author: Jeffrey Stuhr

@@ -223,6 +223,12 @@ This command does not accept pipeline input.
 
 Only when -PassThru is supplied: TotalHostgroups, CreatedHostgroups, UpdatedHostgroups, NestingsApplied, one entry per host group under Hostgroups with its CSV key, name and parents, and Errors. Nothing is written to the pipeline otherwise. Parents holds the keys of the host groups that the host group is a member of, and not one that does not exist or refused it.
 
+Each request that the realm refused is an entry in Errors and, after the result, an error with one of these ids:
+
+- FreeIPAHostgroupNotCreated: the host group could not be created or updated. It is not in the result.
+- FreeIPAHostgroupNotNested: the host groups stand and are in the result, and could not be made members of their parent.
+- FreeIPAHostgroupManagerNotAdded: the host group stands and is in the result, without some of its member managers.
+
 ## NOTES
 
 Author: Jeffrey Stuhr

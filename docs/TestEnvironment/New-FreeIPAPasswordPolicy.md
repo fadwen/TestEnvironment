@@ -178,6 +178,10 @@ This command does not accept pipeline input.
 
 Only when -PassThru is supplied: TotalPolicies, CreatedPolicies, UpdatedPolicies, one entry per policy under Policies with its group key, the group's name in the realm and its priority, and Errors. Nothing is written to the pipeline otherwise.
 
+Each request that the realm refused is an entry in Errors and, after the result, an error with one of these ids:
+
+- FreeIPAPasswordPolicyNotCreated: the policy could not be created or updated. It is not in the result.
+
 ## NOTES
 
 Author: Jeffrey Stuhr

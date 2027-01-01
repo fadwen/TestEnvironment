@@ -178,6 +178,13 @@ This command does not accept pipeline input.
 
 Only when -PassThru is supplied: TotalServices, CreatedServices, UpdatedServices, DelegationRulesCreated, DelegationTargetsCreated, MembershipsApplied, one entry per service under Services with its CSV key and principal, and Errors. Nothing is written to the pipeline otherwise.
 
+Each request that the realm refused is an entry in Errors and, after the result, an error with one of these ids:
+
+- FreeIPAServiceNotCreated: the service could not be created or updated. It is not in the result.
+- FreeIPADelegationTargetNotCreated: the delegation target could not be created, and its members are not added.
+- FreeIPADelegationRuleNotCreated: the delegation rule could not be created, and its members and targets are not added.
+- FreeIPAServiceMemberNotAdded: the service, the delegation target or the delegation rule stands, without some of the hosts that manage it, its members or its targets.
+
 ## NOTES
 
 Author: Jeffrey Stuhr

@@ -28,7 +28,7 @@ AfterAll {
     # so that the file the shuffle runs next does not meet them.
     InModuleScope TestEnvironment {
         Remove-Variable -Scope Script -ErrorAction SilentlyContinue -Name @(
-            'AddedManager', 'Answer', 'MemberMethod', 'RealImport', 'Sent'
+            'AddedManager', 'Answer', 'Asked', 'Kept', 'MemberMethod', 'RealImport', 'Sent'
         )
     }
 
@@ -185,8 +185,8 @@ Describe 'Test-FreeIPAPrerequisite' -Tag 'Unit', 'Private' {
 Describe 'The steps that fill groups' -Tag 'Unit', 'Public' {
 
     BeforeDiscovery {
-        # Each loop that adds members through Add-FreeIPAMember and puts its own words before what
-        # the helper reports. Count is the tally the loop keeps. Extra gives a second object the
+        # Each loop that adds members through Add-FreeIPAMember and gives it the words that stand before
+        # what the realm answered. Count is the tally the loop keeps. Extra gives a second object the
         # value that brings it into the loop, where the seed data has only one.
         $script:MemberStep = @(
             @{
@@ -203,7 +203,7 @@ Describe 'The steps that fill groups' -Tag 'Unit', 'Public' {
                 Method = 'group_add_member_manager'
                 Count = 'ManagersApplied'
                 Extra = @{ Name = 'all-staff'; Column = 'ManagerGroups'; Value = 'lab-admins' }
-                Refused = 'Could not add a member manager to group ''zz-test-*'': '
+                Refused = 'Could not add member managers to group ''zz-test-*'': '
                 Failed = 'Failed to add member managers to group ''zz-test-*'': '
             }
             @{
@@ -219,7 +219,7 @@ Describe 'The steps that fill groups' -Tag 'Unit', 'Public' {
                 Arguments = @{ HostgroupName = 'all-servers', 'web-servers' }
                 Method = 'hostgroup_add_member_manager'
                 Count = 'ManagersApplied'
-                Refused = 'Could not add a member manager to host group ''zz-test-*'': '
+                Refused = 'Could not add member managers to host group ''zz-test-*'': '
                 Failed = 'Failed to add member managers to host group ''zz-test-*'': '
             }
             @{
@@ -227,7 +227,7 @@ Describe 'The steps that fill groups' -Tag 'Unit', 'Public' {
                 Arguments = @{ HostName = 'web01' }
                 Method = 'hostgroup_add_member'
                 Count = 'MembershipsApplied'
-                Refused = 'Could not add to host group ''zz-test-*'': '
+                Refused = 'Could not add members to host group ''zz-test-*'': '
                 Failed = 'Failed to add members to host group ''zz-test-*'': '
             }
             @{
@@ -243,7 +243,7 @@ Describe 'The steps that fill groups' -Tag 'Unit', 'Public' {
                 Arguments = @{ UserName = 'awhitfield' }
                 Method = 'group_add_member'
                 Count = 'MembershipsApplied'
-                Refused = 'Could not add to group ''zz-test-*'': '
+                Refused = 'Could not add members to group ''zz-test-*'': '
                 Failed = 'Failed to add members to group ''zz-test-*'': '
             }
             @{
@@ -251,7 +251,7 @@ Describe 'The steps that fill groups' -Tag 'Unit', 'Public' {
                 Arguments = @{ UserName = 'awhitfield' }
                 Method = 'group_add_member_manager'
                 Count = 'ManagersApplied'
-                Refused = 'Could not add a member manager to group ''zz-test-*'': '
+                Refused = 'Could not add member managers to group ''zz-test-*'': '
                 Failed = 'Failed to add member managers to group ''zz-test-*'': '
             }
         )
@@ -344,8 +344,7 @@ Describe 'The steps that fill groups' -Tag 'Unit', 'Public' {
     }
 
     It 'ends on the refusal itself when <Method> in <Step> is refused, under Stop' -ForEach $script:MemberStep {
-        # Recorded inside the try that guards the call, the refusal is caught there and reported a
-        # second time, as a call that failed.
+        # The refusal is written after the work, and not as a call that failed.
         $stepCase = @{ Step = $Step; Arguments = $Arguments; Method = $Method; Refused = $Refused }
         InModuleScope TestEnvironment -Parameters @{ Case = $stepCase } {
             param($Case)
@@ -448,6 +447,18 @@ Describe 'The steps that fill groups' -Tag 'Unit', 'Public' {
 
 Describe 'Add-FreeIPAMember' -Tag 'Unit', 'Private' {
 
+    BeforeEach {
+        InModuleScope TestEnvironment {
+            # What a step gives it beside the request.
+            $script:Kept = @{
+                Action = 'do it'
+                ErrorId = 'NotDone'
+                ErrorList = [System.Collections.Generic.List[string]]::new()
+                RecordList = [System.Collections.Generic.List[System.Management.Automation.ErrorRecord]]::new()
+            }
+        }
+    }
+
     Context 'Core Functionality' {
 
         It 'counts the completed changes and drops a repeat from the errors' {
@@ -463,11 +474,11 @@ Describe 'Add-FreeIPAMember' -Tag 'Unit', 'Private' {
                     Members = @{ user = @('jnino', 'awhitfield') }
                     Connection = $connection
                 }
-                $added = Add-FreeIPAMember @memberArgs
+                $added = Add-FreeIPAMember @memberArgs @script:Kept
 
                 $added | Should-HaveType 'FreeIPAMemberResult'
                 $added.Completed | Should-Be 1
-                $added.Errors | Should-BeCollection -Count 0
+                $script:Kept.ErrorList | Should-BeCollection -Count 0
                 # Already a member is a member.
                 $added.Refused.Count | Should-Be 0
             }
@@ -485,9 +496,10 @@ Describe 'Add-FreeIPAMember' -Tag 'Unit', 'Private' {
                     Members = @{ host = @('zz-test-legacy01.zz-test-lab.example.com') }
                     Connection = @{ BaseUrl = 'https://ipa.example.com' }
                 }
-                $applied = Add-FreeIPAMember @memberArgs
+                $applied = Add-FreeIPAMember @memberArgs @script:Kept
 
-                @($applied.Errors) | Should-BeCollection -Count 0
+                $applied.Refused.Count | Should-Be 0
+                $script:Kept.ErrorList | Should-BeCollection -Count 0
             }
         }
     }
@@ -506,11 +518,36 @@ Describe 'Add-FreeIPAMember' -Tag 'Unit', 'Private' {
                     Members = @{ user = @('ghost') }
                     Connection = @{ BaseUrl = 'https://ipa.example.com' }
                 }
-                $added = Add-FreeIPAMember @memberArgs
+                $added = Add-FreeIPAMember @memberArgs @script:Kept
 
-                @($added.Errors) | Should-BeCollection -Count 1
-                @($added.Errors)[0] | Should-BeLikeString 'group_add_member on zz-test-all-staff: *ghost*no such entry*'
                 @($added.Refused) | Should-BeCollection @('ghost')
+                $script:Kept.ErrorList | Should-BeCollection -Count 1
+                $said = 'Could not do it: group_add_member on zz-test-all-staff: *ghost*no such entry*'
+                $script:Kept.ErrorList[0] | Should-BeLikeString $said
+                $script:Kept.RecordList | Should-BeCollection -Count 1
+                "$($script:Kept.RecordList[0])" | Should-Be $script:Kept.ErrorList[0]
+                $script:Kept.RecordList[0].FullyQualifiedErrorId | Should-Be 'NotDone'
+                $script:Kept.RecordList[0].TargetObject | Should-Be 'zz-test-all-staff'
+            }
+        }
+
+        It 'answers a request that failed, with every member refused and one error for them all' {
+            InModuleScope TestEnvironment {
+                Mock Invoke-FreeIPARequest { throw 'The realm did not answer.' }
+                $memberArgs = @{
+                    Method = 'netgroup_add_member'
+                    Name = 'zz-test-eng-nfs'
+                    Members = @{ user = @('jnino', 'awhitfield'); group = @('zz-test-all-staff') }
+                    Connection = @{ BaseUrl = 'https://ipa.example.com' }
+                }
+                $added = Add-FreeIPAMember @memberArgs @script:Kept
+
+                $added.Completed | Should-Be 0
+                @($added.Refused | Sort-Object) |
+                    Should-BeCollection @('awhitfield', 'jnino', 'zz-test-all-staff')
+                $script:Kept.ErrorList | Should-BeCollection @('Failed to do it: The realm did not answer.')
+                $script:Kept.RecordList | Should-BeCollection -Count 1
+                $script:Kept.RecordList[0].Exception.InnerException.Message | Should-Be 'The realm did not answer.'
             }
         }
 
@@ -528,9 +565,77 @@ Describe 'Add-FreeIPAMember' -Tag 'Unit', 'Private' {
                     Members = @{ host = @('web01.example.com') }
                     Connection = @{ BaseUrl = 'https://ipa.example.com' }
                 }
-                $added = Add-FreeIPAMember @memberArgs
+                $added = Add-FreeIPAMember @memberArgs @script:Kept
 
                 @($added.Refused) | Should-BeCollection @('web01.example.com')
+            }
+        }
+    }
+}
+
+Describe 'Set-FreeIPARuleState' -Tag 'Unit', 'Private' {
+
+    BeforeEach {
+        InModuleScope TestEnvironment {
+            $script:Kept = @{
+                ErrorId = 'NotSet'
+                ErrorList = [System.Collections.Generic.List[string]]::new()
+                RecordList = [System.Collections.Generic.List[System.Management.Automation.ErrorRecord]]::new()
+            }
+        }
+    }
+
+    Context 'Core Functionality' {
+        It 'sends <Sent>, and answers <Expected>, for new=<IsNew> and disabled=<Disable>' -ForEach @(
+            @{ IsNew = $true; Disable = $false; Sent = 'nothing'; Expected = $true }
+            @{ IsNew = $true; Disable = $true; Sent = 'hbacrule_disable'; Expected = $false }
+            @{ IsNew = $false; Disable = $false; Sent = 'hbacrule_enable'; Expected = $true }
+            @{ IsNew = $false; Disable = $true; Sent = 'hbacrule_disable'; Expected = $false }
+        ) {
+            $case = @{ IsNew = $IsNew; Disable = $Disable; Sent = $Sent; Expected = $Expected }
+            InModuleScope TestEnvironment -Parameters $case {
+                param($IsNew, $Disable, $Sent, $Expected)
+                $script:Asked = 'nothing'
+                Mock Invoke-FreeIPARequest {
+                    $script:Asked = $Method
+                    # Another answer taken for a repeat would hide a refusal.
+                    $repeat = @{ enable = 'AlreadyActive'; disable = 'AlreadyInactive' }
+                    $IgnoreError | Should-Be $repeat[($Method -split '_')[1]]
+                }
+                $stateArgs = @{
+                    Noun = 'hbacrule'; Name = 'zz-test-rule'; What = "HBAC rule 'zz-test-rule'"
+                    IsNew = $IsNew; Disable = $Disable; Connection = @{}; Confirm = $false
+                }
+
+                $state = Set-FreeIPARuleState @stateArgs @script:Kept
+
+                $state | Should-Be $Expected
+                $script:Asked | Should-Be $Sent
+                $script:Kept.ErrorList | Should-BeCollection -Count 0
+            }
+        }
+    }
+
+    Context 'Error Handling' {
+        It 'answers nothing and keeps one error when the realm refuses to <Verb> the rule' -ForEach @(
+            @{ Verb = 'enable'; Disable = $false }
+            @{ Verb = 'disable'; Disable = $true }
+        ) {
+            InModuleScope TestEnvironment -Parameters @{ Verb = $Verb; Disable = $Disable } {
+                param($Verb, $Disable)
+                Mock Invoke-FreeIPARequest { throw 'The realm refused it.' }
+                $stateArgs = @{
+                    Noun = 'hbacrule'; Name = 'zz-test-rule'; What = "HBAC rule 'zz-test-rule'"
+                    Disable = $Disable; Connection = @{}; Confirm = $false
+                }
+
+                $state = Set-FreeIPARuleState @stateArgs @script:Kept
+
+                $state | Should-BeNull
+                $said = "HBAC rule 'zz-test-rule' exists, but could not be ${Verb}d: The realm refused it."
+                $script:Kept.ErrorList | Should-BeCollection @($said)
+                $script:Kept.RecordList | Should-BeCollection -Count 1
+                $script:Kept.RecordList[0].FullyQualifiedErrorId | Should-Be 'NotSet'
             }
         }
     }

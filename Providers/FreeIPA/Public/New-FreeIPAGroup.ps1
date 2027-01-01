@@ -64,6 +64,8 @@ function New-FreeIPAGroup {
         Groups = @()
         Errors = [System.Collections.Generic.List[string]]::new()
     }
+    # Written once the result is out: under -ErrorAction Stop an error ends the function where it is written.
+    $passOn = [System.Collections.Generic.List[System.Management.Automation.ErrorRecord]]::new()
 
     $listArgs = @{ Connection = $connection; ErrorAction = 'Stop' }
     try {
@@ -94,6 +96,7 @@ function New-FreeIPAGroup {
         Write-TestProgress @progressArgs
 
         if (-not $PSCmdlet.ShouldProcess($name, 'Create FreeIPA group')) { continue }
+        $action = if ($existing.ContainsKey($name)) { 'update' } else { 'create' }
 
         try {
             $description = ('{0} {1}' -f $row.Description, $marker.Marker).Trim()
@@ -131,9 +134,13 @@ function New-FreeIPAGroup {
                     Category = $row.Category
                 })
         } catch {
-            $message = "Failed to create group '$name': $($_.Exception.Message)"
-            $result.Errors.Add($message)
-            Write-Error $message
+            $errorArgs = @{
+                Message = "Failed to $action group '$name': $($_.Exception.Message)"
+                ErrorId = 'FreeIPAGroupNotCreated'
+                TargetObject = $name
+                InnerException = $_.Exception
+            }
+            Add-TestStepError -ErrorList $result.Errors -RecordList $passOn @errorArgs
         }
     }
 
@@ -161,31 +168,20 @@ function New-FreeIPAGroup {
 
     foreach ($parentName in ($childrenOf.Keys | Sort-Object)) {
         if (-not $PSCmdlet.ShouldProcess($parentName, "Nest $($childrenOf[$parentName].Count) member group(s)")) { continue }
-        try {
-            $memberArgs = @{
-                Method = 'group_add_member'
-                Name = $parentName
-                Members = @{ group = $childrenOf[$parentName] }
-                Connection = $connection
-            }
-            $added = Add-FreeIPAMember @memberArgs
-        } catch {
-            $message = "Failed to nest under '$parentName': $($_.Exception.Message)"
-            $result.Errors.Add($message)
-            Write-Error $message
-            continue
+        $memberArgs = @{
+            Method = 'group_add_member'
+            Name = $parentName
+            Members = @{ group = $childrenOf[$parentName] }
+            Action = "nest under '$parentName'"
+            ErrorId = 'FreeIPAGroupNotNested'
+            Connection = $connection
         }
+        $added = Add-FreeIPAMember -ErrorList $result.Errors -RecordList $passOn @memberArgs
         $result.NestingsApplied += $added.Completed
         foreach ($child in $childrenOf[$parentName]) {
             if (-not $added.Refused.Contains($child)) { $nestedIn[$child].Add($keyOfParent[$parentName]) }
         }
-        foreach ($problem in $added.Errors) {
-            $message = "Could not nest under '$parentName': $problem"
-            $result.Errors.Add($message)
-            Write-Error $message
-        }
     }
-
 
     # Member managers: the users and groups who may change the membership without being
     # administrators. The groups are applied here, after every group exists; the users are
@@ -201,26 +197,16 @@ function New-FreeIPAGroup {
         if (($managers.user.Count + $managers.group.Count) -eq 0) { continue }
         $name = $created[$row.Name]
         if (-not $PSCmdlet.ShouldProcess($name, "Add $($managers.user.Count + $managers.group.Count) member manager(s)")) { continue }
-        try {
-            $managerArgs = @{
-                Method = 'group_add_member_manager'
-                Name = $name
-                Members = $managers
-                Connection = $connection
-            }
-            $added = Add-FreeIPAMember @managerArgs
-        } catch {
-            $message = "Failed to add member managers to group '$name': $($_.Exception.Message)"
-            $result.Errors.Add($message)
-            Write-Error $message
-            continue
+        $memberArgs = @{
+            Method = 'group_add_member_manager'
+            Name = $name
+            Members = $managers
+            Action = "add member managers to group '$name'"
+            ErrorId = 'FreeIPAGroupManagerNotAdded'
+            Connection = $connection
         }
+        $added = Add-FreeIPAMember -ErrorList $result.Errors -RecordList $passOn @memberArgs
         $result.ManagersApplied += $added.Completed
-        foreach ($problem in $added.Errors) {
-            $message = "Could not add a member manager to group '$name': $problem"
-            $result.Errors.Add($message)
-            Write-Error $message
-        }
     }
 
     foreach ($entry in $groups) { $entry.Parents = $nestedIn[$entry.Name].ToArray() }
@@ -229,5 +215,6 @@ function New-FreeIPAGroup {
     Write-Verbose ("Groups: $($result.CreatedGroups) created, $($result.UpdatedGroups) updated, " +
         "$($result.NestingsApplied) nestings, $($result.Errors.Count) problems")
 
-    if ($PassThru) { return Complete-TestResult -Result $result }
+    if ($PassThru) { Complete-TestResult -Result $result }
+    foreach ($errorRecord in $passOn) { $PSCmdlet.WriteError($errorRecord) }
 }

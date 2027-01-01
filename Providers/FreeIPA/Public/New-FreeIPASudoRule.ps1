@@ -41,11 +41,12 @@ function New-FreeIPASudoRule {
         Rules = @()
         Errors = [System.Collections.Generic.List[string]]::new()
     }
+    # Written once the result is out: under -ErrorAction Stop an error ends the function where it is written.
+    $passOn = [System.Collections.Generic.List[System.Management.Automation.ErrorRecord]]::new()
 
     $split = { param($value) @([string]$value -split ';' | Where-Object { $_ }) }
     $resolve = { param($keys, $kind) @(& $split $keys | ForEach-Object { Resolve-FreeIPASeedName -Key $_ -Kind $kind -Marker $marker -Connection $connection }) }
     $describe = { param($text) ('{0} {1}' -f $text, $marker.Marker).Trim() }
-    $record = { param($problem) $result.Errors.Add($problem); Write-Error $problem }
 
     $listArgs = @{ Connection = $connection; ErrorAction = 'Stop' }
     try {
@@ -70,6 +71,7 @@ function New-FreeIPASudoRule {
     foreach ($row in ($commandRows | Where-Object -Property Kind -EQ -Value 'Command')) {
         $path = $row.Name
         if (-not $PSCmdlet.ShouldProcess($path, 'Create FreeIPA sudo command')) { continue }
+        $action = if ($existingCommands.ContainsKey($path)) { 'update' } else { 'create' }
         try {
             if ($existingCommands.ContainsKey($path)) {
                 $null = Invoke-FreeIPARequest -Method 'sudocmd_mod' -Arguments $path -Options @{ description = & $describe $row.Description } -Connection $connection -IgnoreError 'EmptyModlist'
@@ -83,12 +85,21 @@ function New-FreeIPASudoRule {
             }
             $null = Invoke-FreeIPARequest -Method 'sudocmd_add' -Arguments $path -Options @{ description = & $describe $row.Description } -Connection $connection
             $result.CommandsCreated++
-        } catch { & $record "Failed to create sudo command '$path': $($_.Exception.Message)" }
+        } catch {
+            $errorArgs = @{
+                Message = "Failed to $action sudo command '$path': $($_.Exception.Message)"
+                ErrorId = 'FreeIPASudoCommandNotCreated'
+                TargetObject = $path
+                InnerException = $_.Exception
+            }
+            Add-TestStepError -ErrorList $result.Errors -RecordList $passOn @errorArgs
+        }
     }
 
     foreach ($row in ($commandRows | Where-Object -Property Kind -EQ -Value 'Group')) {
         $name = Resolve-FreeIPASeedName -Key $row.Name -Marker $marker -Connection $connection
         if (-not $PSCmdlet.ShouldProcess($name, 'Create FreeIPA sudo command group')) { continue }
+        $action = if ($existingGroups.ContainsKey($name)) { 'update' } else { 'create' }
         try {
             $options = @{ description = & $describe $row.Description }
             if ($existingGroups.ContainsKey($name)) {
@@ -97,10 +108,26 @@ function New-FreeIPASudoRule {
                 $null = Invoke-FreeIPARequest -Method 'sudocmdgroup_add' -Arguments $name -Options $options -Connection $connection
                 $result.CommandGroupsCreated++
             }
-            $outcome = Add-FreeIPAMember -Method 'sudocmdgroup_add_member' -Name $name -Members @{ sudocmd = @(& $split $row.Members) } -Connection $connection
-            $result.MembershipsApplied += $outcome.Completed
-            foreach ($problem in $outcome.Errors) { & $record $problem }
-        } catch { & $record "Failed to create sudo command group '$name': $($_.Exception.Message)" }
+        } catch {
+            $errorArgs = @{
+                Message = "Failed to $action sudo command group '$name': $($_.Exception.Message)"
+                ErrorId = 'FreeIPASudoCommandGroupNotCreated'
+                TargetObject = $name
+                InnerException = $_.Exception
+            }
+            Add-TestStepError -ErrorList $result.Errors -RecordList $passOn @errorArgs
+            continue
+        }
+        $memberArgs = @{
+            Method = 'sudocmdgroup_add_member'
+            Name = $name
+            Members = @{ sudocmd = @(& $split $row.Members) }
+            Action = "add members to sudo command group '$name'"
+            ErrorId = 'FreeIPASudoMemberNotAdded'
+            Connection = $connection
+        }
+        $added = Add-FreeIPAMember -ErrorList $result.Errors -RecordList $passOn @memberArgs
+        $result.MembershipsApplied += $added.Completed
     }
 
     # --- Rules ----------------------------------------------------------------------------------
@@ -108,6 +135,7 @@ function New-FreeIPASudoRule {
     foreach ($row in $ruleRows) {
         $name = Resolve-FreeIPASeedName -Key $row.Name -Marker $marker -Connection $connection
         if (-not $PSCmdlet.ShouldProcess($name, 'Create FreeIPA sudo rule')) { continue }
+        $action = if ($existingRules.ContainsKey($name)) { 'update' } else { 'create' }
         try {
             $options = @{ description = & $describe $row.Description }
             if ($row.Order -match '^\d+$') { $options['sudoorder'] = [int]$row.Order }
@@ -124,35 +152,94 @@ function New-FreeIPASudoRule {
                 $result.CreatedRules++
                 Write-Verbose "Created sudo rule $name"
             }
-
-            $clauses = @(
-                @{ Method = 'sudorule_add_user'; Members = @{ user = @(& $split $row.Users); group = @(& $resolve $row.Groups 'Name') } }
-                @{ Method = 'sudorule_add_host'; Members = @{ host = @(& $resolve $row.Hosts 'Host'); hostgroup = @(& $resolve $row.Hostgroups 'Name') } }
-                @{ Method = 'sudorule_add_allow_command'; Members = @{ sudocmd = @(& $split $row.AllowCommands); sudocmdgroup = @(& $resolve $row.AllowCommandGroups 'Name') } }
-                @{ Method = 'sudorule_add_deny_command'; Members = @{ sudocmd = @(& $split $row.DenyCommands) } }
-                @{ Method = 'sudorule_add_runasuser'; Members = @{ user = @(& $split $row.RunAsUsers) } }
-            )
-            foreach ($clause in $clauses) {
-                $outcome = Add-FreeIPAMember -Method $clause.Method -Name $name -Members $clause.Members -Connection $connection
-                $result.MembershipsApplied += $outcome.Completed
-                foreach ($problem in $outcome.Errors) { & $record $problem }
+        } catch {
+            $errorArgs = @{
+                Message = "Failed to $action sudo rule '$name': $($_.Exception.Message)"
+                ErrorId = 'FreeIPASudoRuleNotCreated'
+                TargetObject = $name
+                InnerException = $_.Exception
             }
+            Add-TestStepError -ErrorList $result.Errors -RecordList $passOn @errorArgs
+            continue
+        }
 
-            foreach ($option in (& $split $row.Options)) {
-                $null = Invoke-FreeIPARequest -Method 'sudorule_add_option' -Arguments $name -Options @{ ipasudoopt = $option } -Connection $connection -IgnoreError 'DuplicateEntry'
+        $clauses = @(
+            @{
+                Method = 'sudorule_add_user'
+                Members = @{
+                    user = @(& $split $row.Users)
+                    group = @(& $resolve $row.Groups 'Name')
+                }
             }
-
-            if ($row.Enabled -eq 'FALSE') {
-                $null = Invoke-FreeIPARequest -Method 'sudorule_disable' -Arguments $name -Connection $connection -IgnoreError 'AlreadyInactive'
-            } elseif ($existingRules.ContainsKey($name)) {
-                $null = Invoke-FreeIPARequest -Method 'sudorule_enable' -Arguments $name -Connection $connection -IgnoreError 'AlreadyActive'
+            @{
+                Method = 'sudorule_add_host'
+                Members = @{
+                    host = @(& $resolve $row.Hosts 'Host')
+                    hostgroup = @(& $resolve $row.Hostgroups 'Name')
+                }
             }
+            @{
+                Method = 'sudorule_add_allow_command'
+                Members = @{
+                    sudocmd = @(& $split $row.AllowCommands)
+                    sudocmdgroup = @(& $resolve $row.AllowCommandGroups 'Name')
+                }
+            }
+            @{ Method = 'sudorule_add_deny_command'; Members = @{ sudocmd = @(& $split $row.DenyCommands) } }
+            @{ Method = 'sudorule_add_runasuser'; Members = @{ user = @(& $split $row.RunAsUsers) } }
+        )
+        foreach ($clause in $clauses) {
+            $memberArgs = @{
+                Method = $clause.Method
+                Name = $name
+                Members = $clause.Members
+                Action = "add members to sudo rule '$name'"
+                ErrorId = 'FreeIPASudoMemberNotAdded'
+                Connection = $connection
+            }
+            $added = Add-FreeIPAMember -ErrorList $result.Errors -RecordList $passOn @memberArgs
+            $result.MembershipsApplied += $added.Completed
+        }
 
-            $rules.Add([PSCustomObject]@{ Key = $row.Name; Name = $name; Enabled = ($row.Enabled -ne 'FALSE'); Order = $row.Order })
-        } catch { & $record "Failed to create sudo rule '$name': $($_.Exception.Message)" }
+        foreach ($option in (& $split $row.Options)) {
+            try {
+                $requestArgs = @{
+                    Method = 'sudorule_add_option'
+                    Arguments = $name
+                    Options = @{ ipasudoopt = $option }
+                    IgnoreError = 'DuplicateEntry'
+                    Connection = $connection
+                }
+                $null = Invoke-FreeIPARequest @requestArgs
+            } catch {
+                $errorArgs = @{
+                    Message = ("Sudo rule '$name' exists, but option '$option' could not be added: " +
+                        $_.Exception.Message)
+                    ErrorId = 'FreeIPASudoOptionNotAdded'
+                    TargetObject = $name
+                    InnerException = $_.Exception
+                }
+                Add-TestStepError -ErrorList $result.Errors -RecordList $passOn @errorArgs
+            }
+        }
+
+        $stateArgs = @{
+            Noun = 'sudorule'
+            Name = $name
+            Disable = $row.Enabled -eq 'FALSE'
+            IsNew = $action -eq 'create'
+            What = "Sudo rule '$name'"
+            ErrorId = 'FreeIPASudoRuleStateNotSet'
+            Connection = $connection
+            # Asked for with the rule.
+            Confirm = $false
+        }
+        $isEnabled = Set-FreeIPARuleState -ErrorList $result.Errors -RecordList $passOn @stateArgs
+        $rules.Add([PSCustomObject]@{ Key = $row.Name; Name = $name; Enabled = $isEnabled; Order = $row.Order })
     }
 
     $result.Rules = $rules.ToArray()
     Write-Verbose "Sudo: $($result.CreatedRules) rules created, $($result.UpdatedRules) updated, $($result.CommandsCreated) commands created, $($result.CommandsReused) reused, $($result.CommandGroupsCreated) groups, $($result.Errors.Count) problems"
-    if ($PassThru) { return Complete-TestResult -Result $result }
+    if ($PassThru) { Complete-TestResult -Result $result }
+    foreach ($errorRecord in $passOn) { $PSCmdlet.WriteError($errorRecord) }
 }

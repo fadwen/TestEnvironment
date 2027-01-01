@@ -34,6 +34,8 @@ function New-FreeIPAOtpToken {
         Tokens = @()
         Errors = [System.Collections.Generic.List[string]]::new()
     }
+    # Written once the result is out: under -ErrorAction Stop an error ends the function where it is written.
+    $passOn = [System.Collections.Generic.List[System.Management.Automation.ErrorRecord]]::new()
 
     $listArgs = @{ Connection = $connection; ErrorAction = 'Stop' }
     try {
@@ -49,6 +51,7 @@ function New-FreeIPAOtpToken {
     foreach ($row in $rows) {
         $id = Resolve-FreeIPASeedName -Key $row.Id -Marker $marker -Connection $connection
         if (-not $PSCmdlet.ShouldProcess("$id for $($row.Owner)", 'Create FreeIPA OTP token')) { continue }
+        $action = if ($existing.ContainsKey($id)) { 'update' } else { 'create' }
         try {
             $mutable = @{
                 description = ('{0} {1}' -f $row.Description, $marker.Marker).Trim()
@@ -87,13 +90,18 @@ function New-FreeIPAOtpToken {
                     Expired = ($row.ExpiresInDays -match '^-\d+$')
                 })
         } catch {
-            $message = "Failed to create OTP token '$id': $($_.Exception.Message)"
-            $result.Errors.Add($message)
-            Write-Error $message
+            $errorArgs = @{
+                Message = "Failed to $action OTP token '$id': $($_.Exception.Message)"
+                ErrorId = 'FreeIPAOtpTokenNotCreated'
+                TargetObject = $id
+                InnerException = $_.Exception
+            }
+            Add-TestStepError -ErrorList $result.Errors -RecordList $passOn @errorArgs
         }
     }
 
     $result.Tokens = $tokens.ToArray()
     Write-Verbose "OTP tokens: $($result.CreatedTokens) created, $($result.UpdatedTokens) updated, $($result.Errors.Count) problems"
-    if ($PassThru) { return Complete-TestResult -Result $result }
+    if ($PassThru) { Complete-TestResult -Result $result }
+    foreach ($errorRecord in $passOn) { $PSCmdlet.WriteError($errorRecord) }
 }

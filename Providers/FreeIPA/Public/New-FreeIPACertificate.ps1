@@ -35,6 +35,8 @@ function New-FreeIPACertificate {
         Certificates = @()
         Errors = [System.Collections.Generic.List[string]]::new()
     }
+    # Written once the result is out: under -ErrorAction Stop an error ends the function where it is written.
+    $passOn = [System.Collections.Generic.List[System.Management.Automation.ErrorRecord]]::new()
 
     if ([string]::IsNullOrWhiteSpace($connection.Realm)) {
         throw 'The connection carries no realm, so a certificate subject cannot be built.'
@@ -72,8 +74,13 @@ function New-FreeIPACertificate {
         try {
             $target = & $describe $row
         } catch {
-            $result.Errors.Add($_.Exception.Message)
-            Write-Error $_.Exception.Message
+            $errorArgs = @{
+                Message = "Failed to issue certificate '$($row.Key)': $($_.Exception.Message)"
+                ErrorId = 'FreeIPACertificateNotIssued'
+                TargetObject = $row.Key
+                InnerException = $_.Exception
+            }
+            Add-TestStepError -ErrorList $result.Errors -RecordList $passOn @errorArgs
             continue
         }
         if (-not $PSCmdlet.ShouldProcess("$($target.Principal) ($($row.State))", 'Issue FreeIPA certificate')) { continue }
@@ -117,26 +124,55 @@ function New-FreeIPACertificate {
             $serial = & $first $issued.result.serial_number
             Write-Verbose "Issued certificate $serial to $($target.Principal)"
 
-            if ($wanted -eq 'REVOKED') {
-                $reason = if ($row.RevocationReason -match '^\d+$') { [int]$row.RevocationReason } else { 0 }
-                $null = Invoke-FreeIPARequest -Method 'cert_revoke' -Arguments $serial -Options @{ revocation_reason = $reason } -Connection $connection
+        } catch {
+            $errorArgs = @{
+                Message = ("Failed to issue certificate '$($row.Key)' to $($target.Principal): " +
+                    $_.Exception.Message)
+                ErrorId = 'FreeIPACertificateNotIssued'
+                TargetObject = $row.Key
+                InnerException = $_.Exception
+            }
+            Add-TestStepError -ErrorList $result.Errors -RecordList $passOn @errorArgs
+            continue
+        }
+
+        # The state that the CA has it in, and not the one that the row asks for.
+        $state = 'Valid'
+        if ($wanted -eq 'REVOKED') {
+            $reason = if ($row.RevocationReason -match '^\d+$') { [int]$row.RevocationReason } else { 0 }
+            try {
+                $requestArgs = @{
+                    Method = 'cert_revoke'
+                    Arguments = $serial
+                    Options = @{ revocation_reason = $reason }
+                    Connection = $connection
+                }
+                $null = Invoke-FreeIPARequest @requestArgs
+                $state = $row.State
                 $result.Revoked++
                 Write-Verbose "Revoked certificate $serial (reason $reason)"
+            } catch {
+                $errorArgs = @{
+                    Message = ("Certificate '$($row.Key)' was issued to $($target.Principal) with serial number " +
+                        "$serial, but could not be revoked: $(Get-TestErrorMessage -ErrorRecord $_). " +
+                        'It is valid, and a later run issues another and does not revoke this one.')
+                    ErrorId = 'FreeIPACertificateNotRevoked'
+                    TargetObject = $row.Key
+                    InnerException = $_.Exception
+                }
+                Add-TestStepError -ErrorList $result.Errors -RecordList $passOn @errorArgs
             }
-
-            $certificates.Add([PSCustomObject]@{
-                    Key = $row.Key; Principal = $target.Principal; Serial = $serial
-                    Subject = (& $first $issued.result.subject); State = $row.State
-                    NotAfter = (ConvertFrom-FreeIPACertificateDate -Value $issued.result.valid_not_after)
-                })
-        } catch {
-            $message = "Failed to issue certificate '$($row.Key)' to $($target.Principal): $($_.Exception.Message)"
-            $result.Errors.Add($message)
-            Write-Error $message
         }
+
+        $certificates.Add([PSCustomObject]@{
+                Key = $row.Key; Principal = $target.Principal; Serial = $serial
+                Subject = (& $first $issued.result.subject); State = $state
+                NotAfter = (ConvertFrom-FreeIPACertificateDate -Value $issued.result.valid_not_after)
+            })
     }
 
     $result.Certificates = $certificates.ToArray()
     Write-Verbose "Certificates: $($result.Issued) issued, $($result.Revoked) revoked, $($result.Existing) already there, $($result.Errors.Count) problems"
-    if ($PassThru) { return Complete-TestResult -Result $result }
+    if ($PassThru) { Complete-TestResult -Result $result }
+    foreach ($errorRecord in $passOn) { $PSCmdlet.WriteError($errorRecord) }
 }

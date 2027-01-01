@@ -178,6 +178,14 @@ This command does not accept pipeline input.
 
 Only when -PassThru is supplied: TotalAcls, CreatedAcls, UpdatedAcls, MembershipsApplied, one entry per rule under Acls with its CSV key, name and whether it is enabled, and Errors. Nothing is written to the pipeline otherwise.
 
+Enabled is empty for a rule that the realm refused to enable or to disable: a rule that was to be disabled can be in force.
+
+Each request that the realm refused is an entry in Errors and, after the result, an error with one of these ids:
+
+- FreeIPACaAclNotCreated: the rule could not be created or updated. It is not in the result.
+- FreeIPACaAclMemberNotAdded: the rule stands and is in the result, without some of its members.
+- FreeIPACaAclStateNotSet: the rule stands and is in the result, and could not be enabled or disabled.
+
 ## NOTES
 
 Author: Jeffrey Stuhr

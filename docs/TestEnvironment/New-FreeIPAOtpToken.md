@@ -177,6 +177,10 @@ This command does not accept pipeline input.
 
 Only when -PassThru is supplied: TotalTokens, CreatedTokens, UpdatedTokens, one entry per token under Tokens with its CSV key, identifier, owner, type and whether it is enabled or expired, and Errors. The token secret is never in it. Nothing is written to the pipeline otherwise.
 
+Each request that the realm refused is an entry in Errors and, after the result, an error with one of these ids:
+
+- FreeIPAOtpTokenNotCreated: the token could not be created or updated. It is not in the result.
+
 ## NOTES
 
 Author: Jeffrey Stuhr

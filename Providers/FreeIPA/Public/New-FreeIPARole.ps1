@@ -42,11 +42,12 @@ function New-FreeIPARole {
         Roles = @()
         Errors = [System.Collections.Generic.List[string]]::new()
     }
+    # Written once the result is out: under -ErrorAction Stop an error ends the function where it is written.
+    $passOn = [System.Collections.Generic.List[System.Management.Automation.ErrorRecord]]::new()
 
     $split = { param($value) @([string]$value -split ';' | Where-Object { $_ }) }
     $resolve = { param($keys, $kind) @(& $split $keys | ForEach-Object { Resolve-FreeIPASeedName -Key $_ -Kind $kind -Marker $marker -Connection $connection }) }
     $describe = { param($text) ('{0} {1}' -f $text, $marker.Marker).Trim() }
-    $record = { param($problem) $result.Errors.Add($problem); Write-Error $problem }
 
     $listArgs = @{ Connection = $connection; ErrorAction = 'Stop' }
     try {
@@ -70,6 +71,7 @@ function New-FreeIPARole {
     foreach ($row in $permissionRows) {
         $name = Resolve-FreeIPASeedName -Key $row.Name -Marker $marker -Connection $connection
         if (-not $PSCmdlet.ShouldProcess($name, 'Create FreeIPA permission')) { continue }
+        $action = if ($existingPermissions.ContainsKey($name)) { 'update' } else { 'create' }
         try {
             $options = @{
                 ipapermright = [object[]]@(& $split $row.Rights)
@@ -84,13 +86,22 @@ function New-FreeIPARole {
                 $null = Invoke-FreeIPARequest -Method 'permission_add' -Arguments $name -Options $options -Connection $connection
                 $result.PermissionsCreated++
             }
-        } catch { & $record "Failed to create permission '$name': $($_.Exception.Message)" }
+        } catch {
+            $errorArgs = @{
+                Message = "Failed to $action permission '$name': $($_.Exception.Message)"
+                ErrorId = 'FreeIPAPermissionNotCreated'
+                TargetObject = $name
+                InnerException = $_.Exception
+            }
+            Add-TestStepError -ErrorList $result.Errors -RecordList $passOn @errorArgs
+        }
     }
 
     # --- Privileges -----------------------------------------------------------------------------
     foreach ($row in $privilegeRows) {
         $name = Resolve-FreeIPASeedName -Key $row.Name -Marker $marker -Connection $connection
         if (-not $PSCmdlet.ShouldProcess($name, 'Create FreeIPA privilege')) { continue }
+        $action = if ($existingPrivileges.ContainsKey($name)) { 'update' } else { 'create' }
         try {
             $options = @{ description = & $describe $row.Description }
             if ($existingPrivileges.ContainsKey($name)) {
@@ -99,10 +110,26 @@ function New-FreeIPARole {
                 $null = Invoke-FreeIPARequest -Method 'privilege_add' -Arguments $name -Options $options -Connection $connection
                 $result.PrivilegesCreated++
             }
-            $outcome = Add-FreeIPAMember -Method 'privilege_add_permission' -Name $name -Members @{ permission = @(& $resolve $row.Permissions 'Name') } -Connection $connection
-            $result.MembershipsApplied += $outcome.Completed
-            foreach ($problem in $outcome.Errors) { & $record $problem }
-        } catch { & $record "Failed to create privilege '$name': $($_.Exception.Message)" }
+        } catch {
+            $errorArgs = @{
+                Message = "Failed to $action privilege '$name': $($_.Exception.Message)"
+                ErrorId = 'FreeIPAPrivilegeNotCreated'
+                TargetObject = $name
+                InnerException = $_.Exception
+            }
+            Add-TestStepError -ErrorList $result.Errors -RecordList $passOn @errorArgs
+            continue
+        }
+        $memberArgs = @{
+            Method = 'privilege_add_permission'
+            Name = $name
+            Members = @{ permission = @(& $resolve $row.Permissions 'Name') }
+            Action = "add permissions to privilege '$name'"
+            ErrorId = 'FreeIPARoleMemberNotAdded'
+            Connection = $connection
+        }
+        $added = Add-FreeIPAMember -ErrorList $result.Errors -RecordList $passOn @memberArgs
+        $result.MembershipsApplied += $added.Completed
     }
 
     # --- Roles ----------------------------------------------------------------------------------
@@ -110,6 +137,7 @@ function New-FreeIPARole {
     foreach ($row in $roleRows) {
         $name = Resolve-FreeIPASeedName -Key $row.Name -Marker $marker -Connection $connection
         if (-not $PSCmdlet.ShouldProcess($name, 'Create FreeIPA role')) { continue }
+        $action = if ($existingRoles.ContainsKey($name)) { 'update' } else { 'create' }
         try {
             $options = @{ description = & $describe $row.Description }
             if ($existingRoles.ContainsKey($name)) {
@@ -120,24 +148,51 @@ function New-FreeIPARole {
                 $result.CreatedRoles++
                 Write-Verbose "Created role $name"
             }
+        } catch {
+            $errorArgs = @{
+                Message = "Failed to $action role '$name': $($_.Exception.Message)"
+                ErrorId = 'FreeIPARoleNotCreated'
+                TargetObject = $name
+                InnerException = $_.Exception
+            }
+            Add-TestStepError -ErrorList $result.Errors -RecordList $passOn @errorArgs
+            continue
+        }
 
-            $outcome = Add-FreeIPAMember -Method 'role_add_privilege' -Name $name -Members @{ privilege = @(& $resolve $row.Privileges 'Name') } -Connection $connection
-            $result.MembershipsApplied += $outcome.Completed
-            foreach ($problem in $outcome.Errors) { & $record $problem }
+        $memberArgs = @{
+            Method = 'role_add_privilege'
+            Name = $name
+            Members = @{ privilege = @(& $resolve $row.Privileges 'Name') }
+            Action = "add privileges to role '$name'"
+            ErrorId = 'FreeIPARoleMemberNotAdded'
+            Connection = $connection
+        }
+        $privileges = Add-FreeIPAMember -ErrorList $result.Errors -RecordList $passOn @memberArgs
+        $result.MembershipsApplied += $privileges.Completed
 
-            $outcome = Add-FreeIPAMember -Method 'role_add_member' -Name $name -Connection $connection -Members @{
+        $memberArgs = @{
+            Method = 'role_add_member'
+            Name = $name
+            Members = @{
                 user = @(& $split $row.Users)
                 group = @(& $resolve $row.Groups 'Name')
                 host = @(& $resolve $row.Hosts 'Host')
             }
-            $result.MembershipsApplied += $outcome.Completed
-            foreach ($problem in $outcome.Errors) { & $record $problem }
+            Action = "add members to role '$name'"
+            ErrorId = 'FreeIPARoleMemberNotAdded'
+            Connection = $connection
+        }
+        $added = Add-FreeIPAMember -ErrorList $result.Errors -RecordList $passOn @memberArgs
+        $result.MembershipsApplied += $added.Completed
 
-            $roles.Add([PSCustomObject]@{ Key = $row.Name; Name = $name; Privileges = @(& $split $row.Privileges) })
-        } catch { & $record "Failed to create role '$name': $($_.Exception.Message)" }
+        $held = @(foreach ($key in (& $split $row.Privileges)) {
+                if (-not $privileges.Refused.Contains([string](& $resolve $key 'Name'))) { $key }
+            })
+        $roles.Add([PSCustomObject]@{ Key = $row.Name; Name = $name; Privileges = $held })
     }
 
     $result.Roles = $roles.ToArray()
     Write-Verbose "RBAC: $($result.PermissionsCreated) permissions, $($result.PrivilegesCreated) privileges, $($result.CreatedRoles) roles created, $($result.UpdatedRoles) updated, $($result.Errors.Count) problems"
-    if ($PassThru) { return Complete-TestResult -Result $result }
+    if ($PassThru) { Complete-TestResult -Result $result }
+    foreach ($errorRecord in $passOn) { $PSCmdlet.WriteError($errorRecord) }
 }

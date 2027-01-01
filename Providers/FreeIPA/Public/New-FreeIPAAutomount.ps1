@@ -28,6 +28,8 @@ function New-FreeIPAAutomount {
         Keys = @()
         Errors = [System.Collections.Generic.List[string]]::new()
     }
+    # Written once the result is out: under -ErrorAction Stop an error ends the function where it is written.
+    $passOn = [System.Collections.Generic.List[System.Management.Automation.ErrorRecord]]::new()
 
     $listArgs = @{ Connection = $connection; ErrorAction = 'Stop' }
     try {
@@ -56,18 +58,24 @@ function New-FreeIPAAutomount {
                 Write-Verbose "Created automount location $location"
             }
         } catch {
-            $message = "Failed to create automount location '$location': $($_.Exception.Message)"
-            $result.Errors.Add($message)
-            Write-Error $message
+            $errorArgs = @{
+                Message = "Failed to create automount location '$location': $($_.Exception.Message)"
+                ErrorId = 'FreeIPAAutomountLocationNotCreated'
+                TargetObject = $location
+                InnerException = $_.Exception
+            }
+            Add-TestStepError -ErrorList $result.Errors -RecordList $passOn @errorArgs
         }
     }
 
     foreach ($row in ($rows | Where-Object -Property Kind -EQ -Value 'Map')) {
         $location = Resolve-FreeIPASeedName -Key $row.Location -Marker $marker -Connection $connection
         if (-not $PSCmdlet.ShouldProcess("$($row.Map) in $location", 'Create FreeIPA automount map')) { continue }
+        $action = 'create'
         try {
             $shown = Invoke-FreeIPARequest -Method 'automountmap_show' -Arguments @($location, $row.Map) -Connection $connection -IgnoreError 'NotFound'
             if ($shown) {
+                $action = 'update'
                 $null = Invoke-FreeIPARequest -Method 'automountmap_mod' -Arguments @($location, $row.Map) -Options @{ description = $row.Description } -Connection $connection -IgnoreError 'EmptyModlist'
                 $result.MapsUpdated++
             } else {
@@ -81,9 +89,13 @@ function New-FreeIPAAutomount {
                 Write-Verbose "Created automount map $($row.Map) in $location"
             }
         } catch {
-            $message = "Failed to create automount map '$($row.Map)': $($_.Exception.Message)"
-            $result.Errors.Add($message)
-            Write-Error $message
+            $errorArgs = @{
+                Message = "Failed to $action automount map '$($row.Map)': $($_.Exception.Message)"
+                ErrorId = 'FreeIPAAutomountMapNotCreated'
+                TargetObject = $row.Map
+                InnerException = $_.Exception
+            }
+            Add-TestStepError -ErrorList $result.Errors -RecordList $passOn @errorArgs
         }
     }
 
@@ -91,10 +103,12 @@ function New-FreeIPAAutomount {
         $location = Resolve-FreeIPASeedName -Key $row.Location -Marker $marker -Connection $connection
         $info = & $substitute $row.Info
         if (-not $PSCmdlet.ShouldProcess("$($row.Key) in $($row.Map) ($location)", 'Create FreeIPA automount key')) { continue }
+        $action = 'create'
         try {
             # A missing key answers EmptyResult rather than NotFound, unlike every other show.
             $shown = Invoke-FreeIPARequest -Method 'automountkey_show' -Arguments @($location, $row.Map) -Options @{ automountkey = $row.Key } -Connection $connection -IgnoreError 'NotFound', 'EmptyResult'
             if ($shown) {
+                $action = 'update'
                 $null = Invoke-FreeIPARequest -Method 'automountkey_mod' -Arguments @($location, $row.Map) -Connection $connection -IgnoreError 'EmptyModlist' -Options @{
                     automountkey = $row.Key
                     automountinformation = $info
@@ -110,13 +124,18 @@ function New-FreeIPAAutomount {
             }
             $keys.Add([PSCustomObject]@{ Location = $location; Map = $row.Map; Key = $row.Key; Info = $info })
         } catch {
-            $message = "Failed to create automount key '$($row.Key)': $($_.Exception.Message)"
-            $result.Errors.Add($message)
-            Write-Error $message
+            $errorArgs = @{
+                Message = "Failed to $action automount key '$($row.Key)': $($_.Exception.Message)"
+                ErrorId = 'FreeIPAAutomountKeyNotCreated'
+                TargetObject = $row.Key
+                InnerException = $_.Exception
+            }
+            Add-TestStepError -ErrorList $result.Errors -RecordList $passOn @errorArgs
         }
     }
 
     $result.Keys = $keys.ToArray()
     Write-Verbose "Automount: $($result.LocationsCreated) locations, $($result.MapsCreated) maps created, $($result.KeysCreated) keys created, $($result.Errors.Count) problems"
-    if ($PassThru) { return Complete-TestResult -Result $result }
+    if ($PassThru) { Complete-TestResult -Result $result }
+    foreach ($errorRecord in $passOn) { $PSCmdlet.WriteError($errorRecord) }
 }

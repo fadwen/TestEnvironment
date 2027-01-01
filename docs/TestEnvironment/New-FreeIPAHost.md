@@ -258,6 +258,13 @@ Only when -PassThru is supplied: TotalHosts, CreatedHosts, UpdatedHosts, Members
 
 IPAddress is the address that the host has in the seed's DNS zone: the one that a new host was given, or the one in the record of a host that existed. It is empty for a host without such a record, and for every host when the zone is not there. Hostgroups holds the keys of the host groups that this run put the host in, or found it in, and is empty with -SkipHostgroups.
 
+Each request that the realm refused is an entry in Errors and, after the result, an error with one of these ids:
+
+- FreeIPAHostNotCreated: the host could not be created or updated, or a DNS record gives its name another address. It is not in the result.
+- FreeIPAHostPointerNotCreated: the host stands and is in the result, without a reverse record. A later run sends it again.
+- FreeIPAHostMemberNotAdded: the hosts stand and are in the result, and are not in one of their host groups.
+- FreeIPAHostManagerNotSet: the host stands and is in the result, without the host that manages it.
+
 ## NOTES
 
 Author: Jeffrey Stuhr

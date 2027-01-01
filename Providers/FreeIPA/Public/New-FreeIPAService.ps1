@@ -40,9 +40,10 @@ function New-FreeIPAService {
         Services = @()
         Errors = [System.Collections.Generic.List[string]]::new()
     }
+    # Written once the result is out: under -ErrorAction Stop an error ends the function where it is written.
+    $passOn = [System.Collections.Generic.List[System.Management.Automation.ErrorRecord]]::new()
 
     $split = { param($value) @([string]$value -split ';' | Where-Object { $_ }) }
-    $record = { param($problem) $result.Errors.Add($problem); Write-Error $problem }
 
     # 'HTTP/web01' -> 'HTTP/zz-test-web01.zz-test-lab.ipa.example.com', and with the realm for membership.
     $principalOf = {
@@ -76,6 +77,7 @@ function New-FreeIPAService {
     foreach ($row in $serviceRows) {
         $name = & $principalOf $row.Principal
         if (-not $PSCmdlet.ShouldProcess($name, 'Create FreeIPA service')) { continue }
+        $action = if ($existingServices.ContainsKey($name)) { 'update' } else { 'create' }
         try {
             $options = @{}
             if ($row.AuthIndicators) { $options['krbprincipalauthind'] = [object[]]@(& $split $row.AuthIndicators) }
@@ -92,16 +94,34 @@ function New-FreeIPAService {
                 $result.CreatedServices++
                 Write-Verbose "Created service $name"
             }
-
-            if ($row.ManagedBy) {
-                $managers = @(& $split $row.ManagedBy | ForEach-Object { Resolve-FreeIPASeedName -Key $_ -Kind Host -Marker $marker -Connection $connection })
-                $outcome = Add-FreeIPAMember -Method 'service_add_host' -Name $name -Members @{ host = $managers } -Connection $connection
-                $result.MembershipsApplied += $outcome.Completed
-                foreach ($problem in $outcome.Errors) { & $record $problem }
+        } catch {
+            $errorArgs = @{
+                Message = "Failed to $action service '$name': $($_.Exception.Message)"
+                ErrorId = 'FreeIPAServiceNotCreated'
+                TargetObject = $name
+                InnerException = $_.Exception
             }
+            Add-TestStepError -ErrorList $result.Errors -RecordList $passOn @errorArgs
+            continue
+        }
 
-            $services.Add([PSCustomObject]@{ Key = $row.Principal; Principal = $name })
-        } catch { & $record "Failed to create service '$name': $($_.Exception.Message)" }
+        if ($row.ManagedBy) {
+            $managers = @(& $split $row.ManagedBy | ForEach-Object {
+                    Resolve-FreeIPASeedName -Key $_ -Kind Host -Marker $marker -Connection $connection
+                })
+            $memberArgs = @{
+                Method = 'service_add_host'
+                Name = $name
+                Members = @{ host = $managers }
+                Action = "let hosts manage service '$name'"
+                ErrorId = 'FreeIPAServiceMemberNotAdded'
+                Connection = $connection
+            }
+            $added = Add-FreeIPAMember -ErrorList $result.Errors -RecordList $passOn @memberArgs
+            $result.MembershipsApplied += $added.Completed
+        }
+
+        $services.Add([PSCustomObject]@{ Key = $row.Principal; Principal = $name })
     }
 
     # --- Delegation: targets first, then the rules that name them -----------------------------
@@ -113,11 +133,27 @@ function New-FreeIPAService {
                 $null = Invoke-FreeIPARequest -Method 'servicedelegationtarget_add' -Arguments $name -Connection $connection
                 $result.DelegationTargetsCreated++
             }
-            $members = @(& $split $row.Members | ForEach-Object { & $qualified (& $principalOf $_) })
-            $outcome = Add-FreeIPAMember -Method 'servicedelegationtarget_add_member' -Name $name -Members @{ principal = $members } -Connection $connection
-            $result.MembershipsApplied += $outcome.Completed
-            foreach ($problem in $outcome.Errors) { & $record $problem }
-        } catch { & $record "Failed to create delegation target '$name': $($_.Exception.Message)" }
+        } catch {
+            $errorArgs = @{
+                Message = "Failed to create delegation target '$name': $($_.Exception.Message)"
+                ErrorId = 'FreeIPADelegationTargetNotCreated'
+                TargetObject = $name
+                InnerException = $_.Exception
+            }
+            Add-TestStepError -ErrorList $result.Errors -RecordList $passOn @errorArgs
+            continue
+        }
+        $members = @(& $split $row.Members | ForEach-Object { & $qualified (& $principalOf $_) })
+        $memberArgs = @{
+            Method = 'servicedelegationtarget_add_member'
+            Name = $name
+            Members = @{ principal = $members }
+            Action = "add members to delegation target '$name'"
+            ErrorId = 'FreeIPAServiceMemberNotAdded'
+            Connection = $connection
+        }
+        $added = Add-FreeIPAMember -ErrorList $result.Errors -RecordList $passOn @memberArgs
+        $result.MembershipsApplied += $added.Completed
     }
 
     foreach ($row in ($delegationRows | Where-Object -Property Kind -EQ -Value 'Rule')) {
@@ -128,19 +164,45 @@ function New-FreeIPAService {
                 $null = Invoke-FreeIPARequest -Method 'servicedelegationrule_add' -Arguments $name -Connection $connection
                 $result.DelegationRulesCreated++
             }
-            $members = @(& $split $row.Members | ForEach-Object { & $qualified (& $principalOf $_) })
-            $outcome = Add-FreeIPAMember -Method 'servicedelegationrule_add_member' -Name $name -Members @{ principal = $members } -Connection $connection
-            $result.MembershipsApplied += $outcome.Completed
-            foreach ($problem in $outcome.Errors) { & $record $problem }
+        } catch {
+            $errorArgs = @{
+                Message = "Failed to create delegation rule '$name': $($_.Exception.Message)"
+                ErrorId = 'FreeIPADelegationRuleNotCreated'
+                TargetObject = $name
+                InnerException = $_.Exception
+            }
+            Add-TestStepError -ErrorList $result.Errors -RecordList $passOn @errorArgs
+            continue
+        }
+        $members = @(& $split $row.Members | ForEach-Object { & $qualified (& $principalOf $_) })
+        $memberArgs = @{
+            Method = 'servicedelegationrule_add_member'
+            Name = $name
+            Members = @{ principal = $members }
+            Action = "add members to delegation rule '$name'"
+            ErrorId = 'FreeIPAServiceMemberNotAdded'
+            Connection = $connection
+        }
+        $added = Add-FreeIPAMember -ErrorList $result.Errors -RecordList $passOn @memberArgs
+        $result.MembershipsApplied += $added.Completed
 
-            $targets = @(& $split $row.Targets | ForEach-Object { Resolve-FreeIPASeedName -Key $_ -Marker $marker -Connection $connection })
-            $outcome = Add-FreeIPAMember -Method 'servicedelegationrule_add_target' -Name $name -Members @{ servicedelegationtarget = $targets } -Connection $connection
-            $result.MembershipsApplied += $outcome.Completed
-            foreach ($problem in $outcome.Errors) { & $record $problem }
-        } catch { & $record "Failed to create delegation rule '$name': $($_.Exception.Message)" }
+        $targets = @(& $split $row.Targets | ForEach-Object {
+                Resolve-FreeIPASeedName -Key $_ -Marker $marker -Connection $connection
+            })
+        $memberArgs = @{
+            Method = 'servicedelegationrule_add_target'
+            Name = $name
+            Members = @{ servicedelegationtarget = $targets }
+            Action = "add targets to delegation rule '$name'"
+            ErrorId = 'FreeIPAServiceMemberNotAdded'
+            Connection = $connection
+        }
+        $added = Add-FreeIPAMember -ErrorList $result.Errors -RecordList $passOn @memberArgs
+        $result.MembershipsApplied += $added.Completed
     }
 
     $result.Services = $services.ToArray()
     Write-Verbose "Services: $($result.CreatedServices) created, $($result.UpdatedServices) updated, $($result.DelegationTargetsCreated) targets, $($result.DelegationRulesCreated) rules, $($result.Errors.Count) problems"
-    if ($PassThru) { return Complete-TestResult -Result $result }
+    if ($PassThru) { Complete-TestResult -Result $result }
+    foreach ($errorRecord in $passOn) { $PSCmdlet.WriteError($errorRecord) }
 }
