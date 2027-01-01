@@ -303,7 +303,8 @@ Describe 'A write that Okta refused' -Tag 'Unit', 'Safety' {
         @{ Step = 'Policy'; Property = 'Rule'; Refused = 'POST */rules' }
         @{ Step = 'User'; Property = 'Status'; Refused = 'POST */lifecycle/suspend' }
     ) {
-        InModuleScope TestEnvironment -Parameters @{ Step = "New-Okta$Step"; Name = $Property; Refused = $Refused } {
+        $case = @{ Step = "New-Okta$Step"; Name = $Property; Refused = $Refused }
+        InModuleScope TestEnvironment -Parameters $case {
             param($Step, $Name, $Refused)
             # How many memberships, active rules, rules or suspended users the objects of a result hold.
             $count = {
