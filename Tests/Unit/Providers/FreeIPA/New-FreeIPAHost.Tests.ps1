@@ -243,7 +243,10 @@ Describe 'New-FreeIPAHost' -Tag 'Unit', 'Public', 'Safety' {
 
         It 'modifies a host that exists without forcing, and names the address it <Has>' -ForEach @(
             @{ Has = 'has'; Held = @('10.213.0.11'); Zones = @('Forward', 'Reverse'); Address = '10.213.0.11' }
-            @{ Has = 'was given by hand'; Held = @('10.213.9.9'); Zones = @('Forward', 'Reverse'); Address = '10.213.9.9' }
+            @{
+                Has = 'was given by hand'; Held = @('10.213.9.9'); Zones = @('Forward', 'Reverse')
+                Address = '10.213.9.9'
+            }
             @{ Has = 'does not have'; Held = @(); Zones = @('Forward', 'Reverse'); Address = $null }
             @{ Has = 'cannot have without the zone'; Held = @(); Zones = @('Reverse'); Address = $null }
         ) {
@@ -252,7 +255,8 @@ Describe 'New-FreeIPAHost' -Tag 'Unit', 'Public', 'Safety' {
                 $script:Zones = $Zones
                 $script:Records = @(
                     [PSCustomObject]@{
-                        zonename = '213.10.in-addr.arpa.'; ptrrecord = @('zz-test-web01.zz-test-lab.ipa.example.com.')
+                        zonename = '213.10.in-addr.arpa.'
+                        ptrrecord = @('zz-test-web01.zz-test-lab.ipa.example.com.')
                         idnsname = @([PSCustomObject]@{ __dns_name__ = '11.0' })
                     }
                     foreach ($value in $Held) {
