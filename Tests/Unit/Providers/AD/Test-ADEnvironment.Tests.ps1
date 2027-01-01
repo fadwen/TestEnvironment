@@ -97,7 +97,8 @@ Describe 'Test-ADEnvironment' -Tag 'Unit', 'Public' {
                         Manager = $dnByName[($_.Manager -replace '^CN=', '')]
                         servicePrincipalName = @(
                             foreach ($template in @($_.ServicePrincipalNames -split ';' | Where-Object { $_ })) {
-                                $template.Replace('{prefix}', 'zz-test-').Replace('{zone}', 'zz-test-lab.contoso.com')
+                                $named = $template.Replace('{prefix}', 'zz-test-')
+                                $named.Replace('{zone}', 'zz-test-lab.contoso.com')
                             }
                         )
                         # Written out and not resolved, so that the verifier is compared with the name itself.
@@ -384,7 +385,9 @@ Describe 'Test-ADEnvironment' -Tag 'Unit', 'Public' {
                 $check.Passed | Should-Be $Passed
                 @($check.Unexpected) | Should-BeCollection -Count 0
                 $missing = @(
-                    if (-not $Passed) { 'svc-sqlengine: MSSQLSvc/zz-test-sea-sql-001.zz-test-lab.contoso.com:1433' }
+                    if (-not $Passed) {
+                        'svc-sqlengine: MSSQLSvc/zz-test-sea-sql-001.zz-test-lab.contoso.com:1433'
+                    }
                 )
                 @($check.Missing) | Should-BeCollection $missing
                 # The delegation names the same target and is another attribute of another account.

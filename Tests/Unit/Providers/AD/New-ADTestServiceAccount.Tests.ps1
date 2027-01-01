@@ -574,7 +574,7 @@ Describe 'New-ADTestServiceAccount' -Tag 'Unit', 'Public', 'Safety' {
                 }
             }
 
-            It 'sets on the next run the names and the delegation an account lacks, or says that it could not, under <Preference>' -ForEach @(
+            It 'sets on the next run what an account lacks, or says that it could not, under <Preference>' -ForEach @(
                 @{ Preference = 'Stop' }
                 @{ Preference = 'Continue' }
             ) {
@@ -607,22 +607,22 @@ Describe 'New-ADTestServiceAccount' -Tag 'Unit', 'Public', 'Safety' {
                     @($script:Named[0].Names) |
                         Should-BeCollection @('MSSQLSvc/zz-test-sea-sql-001.zz-test-lab.contoso.com:1433')
                     # The web account holds a name of its own, which goes before its delegation.
-                    @($script:Named | Where-Object { $_.Names -contains 'HTTP/reports.zz-test-lab.contoso.com' }).After |
-                        Should-Be 0
+                    $ownName = 'HTTP/reports.zz-test-lab.contoso.com'
+                    @($script:Named | Where-Object { $_.Names -contains $ownName }).After | Should-Be 0
                     $allowed.PrincipalNamesUpdated | Should-Be 8
                     $allowed.DelegationsUpdated | Should-Be 1
                     @($allowed.Errors) | Should-BeCollection -Count 0
                     $refused.PrincipalNamesUpdated | Should-Be 0
                     $refused.DelegationsUpdated | Should-Be 0
                     @($refused.Errors) | Should-BeCollection -Count 9
-                    @($refused.Errors | Where-Object { $_ -like 'Could not add the service principal names of svc-*: Access is denied' }) |
-                        Should-BeCollection -Count 8
-                    $refused.Errors |
-                        Should-ContainCollection @('Could not set constrained delegation on svc-webapp: Access is denied')
+                    $unnamed = 'Could not add the service principal names of svc-*: Access is denied'
+                    @($refused.Errors | Where-Object { $_ -like $unnamed }) | Should-BeCollection -Count 8
+                    $undelegated = 'Could not set constrained delegation on svc-webapp: Access is denied'
+                    $refused.Errors | Should-ContainCollection @($undelegated)
                 }
             }
 
-            It 'says nothing of the names and the delegation of a foreign account in a domain without the seed, <Case>' -ForEach @(
+            It 'says nothing of what a foreign account lacks in a domain without the seed, <Case>' -ForEach @(
                 @{ Case = 'in a preview'; Preview = $true }
                 @{ Case = 'in a run'; Preview = $false }
             ) {
