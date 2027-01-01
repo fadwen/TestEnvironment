@@ -1420,7 +1420,8 @@ Describe 'Module layout' -Tag 'Unit', 'Contract' {
 
         $offending = @(
             foreach ($source in $sources) {
-                foreach ($function in $source.Ast.FindAll({ $args[0] -is "$language.FunctionDefinitionAst" }, $true)) {
+                $functions = $source.Ast.FindAll({ $args[0] -is "$language.FunctionDefinitionAst" }, $true)
+                foreach ($function in $functions) {
                     $function.Body.FindAll({
                             param($node)
                             $node -is "$language.ThrowStatementAst" -or
@@ -2803,6 +2804,7 @@ Describe 'Module layout' -Tag 'Unit', 'Contract' {
                 }
             }
         }
+        $callOperator = [System.Management.Automation.Language.TokenKind]::Ampersand
         $findResolvedFormat = {
             param($Function)
             $beginBlock = $Function.Body.BeginBlock
@@ -2819,10 +2821,12 @@ Describe 'Module layout' -Tag 'Unit', 'Contract' {
                 $runs = @($processBlock.FindAll({
                             param($node)
                             $node -is [System.Management.Automation.Language.CommandAst] -and
-                            $node.InvocationOperator -eq [System.Management.Automation.Language.TokenKind]::Ampersand -and
+                            $node.InvocationOperator -eq $callOperator -and
                             $node.CommandElements[0].Extent.Text -eq $variable
                         }, $true))
-                if ($runs.Count -gt 0) { [regex]::Match($assignment.Right.Extent.Text, "'([^']+)'").Groups[1].Value }
+                if ($runs.Count -gt 0) {
+                    [regex]::Match($assignment.Right.Extent.Text, "'([^']+)'").Groups[1].Value
+                }
             }
         }
 

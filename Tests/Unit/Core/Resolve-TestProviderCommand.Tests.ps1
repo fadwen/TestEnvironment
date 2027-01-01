@@ -20,7 +20,10 @@ Describe 'Resolve-TestProviderCommand' -Tag 'Unit', 'Private' {
     Context 'Core Functionality' {
 
         It 'takes <Case>' -ForEach @(
-            @{ Case = 'the provider the session is connected to'; Active = 'Okta'; ResolveArgs = @{}; Expected = 'New-OktaEnvironment' }
+            @{
+                Case = 'the provider the session is connected to'
+                Active = 'Okta'; ResolveArgs = @{}; Expected = 'New-OktaEnvironment'
+            }
             @{
                 Case = 'the provider it is given, also when another one is connected'
                 Active = 'Okta'; ResolveArgs = @{ Provider = 'Entra' }; Expected = 'New-EntraEnvironment'
@@ -30,7 +33,8 @@ Describe 'Resolve-TestProviderCommand' -Tag 'Unit', 'Private' {
                 Active = $null; ResolveArgs = @{ Provider = 'AD' }; Expected = 'New-ADEnvironment'
             }
         ) {
-            InModuleScope TestEnvironment -Parameters @{ Active = $Active; ResolveArgs = $ResolveArgs; Expected = $Expected } {
+            $values = @{ Active = $Active; ResolveArgs = $ResolveArgs; Expected = $Expected }
+            InModuleScope TestEnvironment -Parameters $values {
                 param($Active, $ResolveArgs, $Expected)
                 $script:ActiveProvider = $Active
 
@@ -47,9 +51,12 @@ Describe 'Resolve-TestProviderCommand' -Tag 'Unit', 'Private' {
                 { Resolve-TestProviderCommand -NameFormat 'New-{0}Environment' } |
                     Should-Throw -FullyQualifiedErrorId 'TestEnvironmentNotConnected,*'
 
+                $expected = @{
+                    FullyQualifiedErrorId = 'TestEnvironmentCommandNotImplemented,*'
+                    ExceptionMessage = 'The Okta provider does not implement Measure-OktaEnvironment.'
+                }
                 { Resolve-TestProviderCommand -NameFormat 'Measure-{0}Environment' -Provider 'Okta' } |
-                    Should-Throw -FullyQualifiedErrorId 'TestEnvironmentCommandNotImplemented,*' -ExceptionMessage (
-                        'The Okta provider does not implement Measure-OktaEnvironment.')
+                    Should-Throw @expected
             }
         }
     }

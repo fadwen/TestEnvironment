@@ -27,7 +27,7 @@ BeforeAll {
     if (-not (Get-Module TestEnvironment)) {
         Import-Module (Join-Path -Path $moduleRoot -ChildPath 'TestEnvironment.psd1')
     }
-    . (Join-Path -Path (Get-Module -Name TestEnvironment).ModuleBase -ChildPath 'Tests/Helpers/ModuleConnection.ps1')
+    . (Join-Path -Path $moduleRoot -ChildPath 'Tests/Helpers/ModuleConnection.ps1')
     # The suite calls Connect-TestEnvironment in the module the whole run shares; AfterAll puts it back.
     $script:SavedModuleConnection = Save-TestModuleConnection
     $script:SavedProvider = InModuleScope TestEnvironment { $script:ActiveProvider }
@@ -92,7 +92,8 @@ Describe 'The commands every provider shares' -Tag 'Unit', 'Public' {
                 param($Preference)
                 Mock Connect-ADEnvironment {
                     $exception = [System.InvalidOperationException]::new('The token was refused.')
-                    throw [System.Management.Automation.ErrorRecord]::new($exception, 'Refused', 'PermissionDenied', $null)
+                    throw [System.Management.Automation.ErrorRecord]::new(
+                        $exception, 'Refused', 'PermissionDenied', $null)
                 }
 
                 { Connect-TestEnvironment -Provider AD -ErrorAction $Preference } |
@@ -119,9 +120,11 @@ Describe 'The commands every provider shares' -Tag 'Unit', 'Public' {
                 try {
                     $script:TestEnvironmentProvider = @{ Okta = $loaded['Okta'] }
 
-                    { Connect-TestEnvironment -Provider AD -ErrorAction Continue } |
-                        Should-Throw -FullyQualifiedErrorId 'TestEnvironmentProviderNotLoaded,*' -ExceptionMessage (
-                            "No provider called 'AD' is loaded. Available: Okta")
+                    $expected = @{
+                        FullyQualifiedErrorId = 'TestEnvironmentProviderNotLoaded,*'
+                        ExceptionMessage = "No provider called 'AD' is loaded. Available: Okta"
+                    }
+                    { Connect-TestEnvironment -Provider AD -ErrorAction Continue } | Should-Throw @expected
                 } finally {
                     $script:TestEnvironmentProvider = $loaded
                 }
