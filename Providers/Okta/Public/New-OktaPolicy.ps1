@@ -161,7 +161,21 @@
             try {
                 $existingRules = @(Invoke-OktaRequest -Method GET -Path "/api/v1/policies/$($policy.id)/rules" |
                         Where-Object { $_.name -eq $ruleName })
-
+            } catch {
+                # Not "could not be created": on a later run the rule is normally there.
+                $errorArgs = @{
+                    Message = ("Policy '$name' exists, but its rules could not be read, so rule '$ruleName' was " +
+                        "neither found nor created: $($_.Exception.Message)")
+                    ErrorId = 'OktaPolicyRuleNotRead'
+                    TargetObject = $name
+                    InnerException = $_.Exception
+                }
+                Add-TestStepError -ErrorList $result.Errors -RecordList $passOn @errorArgs
+                $ruleName = $null
+            }
+        }
+        if ($ruleName) {
+            try {
                 if ($existingRules.Count -eq 0) {
                     $network = @{ connection = 'ANYWHERE' }
                     if ($row.RuleZone) {

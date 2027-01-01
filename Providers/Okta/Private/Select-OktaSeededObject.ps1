@@ -19,7 +19,7 @@ function Select-OktaSeededObject {
     The objects of the type that Okta lists.
 
     .PARAMETER Connection
-    The connection, for its Prefix and SeedMarker.
+    The connection, for its Prefix and what else Test-OktaSeededObject reads from it.
 
     .PARAMETER SeededGroupId
     The ids of the groups proved to be the seed's, which a group rule is judged by. Looked up when
@@ -47,7 +47,8 @@ function Select-OktaSeededObject {
     [OutputType([object])]
     param(
         [Parameter(Mandatory)]
-        [ValidateSet('EventHooks', 'TrustedOrigins', 'Policies', 'NetworkZones', 'GroupRules', 'UserTypes')]
+        [ValidateSet(
+            'EventHooks', 'TrustedOrigins', 'Policies', 'NetworkZones', 'GroupRules', 'UserTypes', 'Groups', 'Apps')]
         [string]$Type,
 
         [Parameter(Mandatory)]
@@ -71,8 +72,9 @@ function Select-OktaSeededObject {
         $proofArgs['SeededGroupId'] = $SeededGroupId
     }
 
+    $namePath = if ($script:OktaNamePath.ContainsKey($Type)) { $script:OktaNamePath[$Type] } else { 'name' }
     $sameName = @($Existing | Where-Object {
-            $null -ne $_ -and (Get-OktaObjectProperty -InputObject $_ -Path 'name') -eq $Name
+            $null -ne $_ -and (Get-OktaObjectProperty -InputObject $_ -Path $namePath) -eq $Name
         })
     foreach ($item in $sameName) {
         if (Test-OktaSeededObject -InputObject $item @proofArgs) {

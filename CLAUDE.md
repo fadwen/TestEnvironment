@@ -492,13 +492,13 @@ enumerates `OU=TestData` and claims password settings objects and DNS zones by t
 by their names - it used to match password policies on `EdgeCase*` alone, which would have
 deleted a real policy that happened to share the name; Okta reads the seed tag, takes a
 linked object definition only with the prefix on both its names and the marker on both its
-descriptions, and asks `Test-OktaSeededObject` about the six types that had only a name: a policy
-and the user type by the marker in the description, an event hook, trusted origin and network zone
-by holding exactly what their seed row holds, and a group rule by filling seeded groups alone (a
-rule whose groups are gone, by its expression). The seed steps ask it too, through
-`Select-OktaSeededObject`, because reusing an object makes it teardown's to delete, and so does
-`Get-OktaSchemaPath`, because the attribute step writes to a user type's schema and teardown deletes
-from it; Authentik
+descriptions, and asks `Test-OktaSeededObject` about the rest: a group, a policy and the user type by
+the marker in the description, an app by the tag in its profile or an address under the seed's email
+domain, an event hook, trusted origin and network zone by holding exactly what their seed row holds,
+and a group rule by filling seeded groups alone (a rule whose groups are gone, by its expression). The
+seed steps ask it too, through `Select-OktaSeededObject`, because reusing an object makes it teardown's
+to delete, and so does `Get-OktaSchemaPath`, because the attribute step writes to a user type's schema
+and teardown deletes from it; Authentik
 lists the users under the seed path and requires the tag on everything that can carry one; FreeIPA
 filters users and hosts on the tag in `userclass` server-side and requires the bracketed marker in
 the description of everything else, and asks for staged and preserved users separately because
@@ -637,12 +637,11 @@ go through it as well. The steps of Okta, Authentik, FreeIPA and AD use it for w
 or a manager that is not there. For what was refused the first three use `Add-TestStepError`, which keeps the
 entry and the error together, and the contract test refuses an entry of their own as well. Another names, for
 every provider, the steps that write a warning themselves, because a caller that reads the result would not
-see it. On FreeIPA the
-two say that the realm has no DNS, and that the hosts get no address because the seed's zone is not there. A
-seed can skip DNS, and when the zone was refused, the step that makes the zones has that in its `Errors`. On AD
-an owner who is not seeded is no failure, because `-Tier Core` leaves most owners out: the steps for groups,
-service accounts and devices name the objects in `OwnersNotFound`. OneLogin does the same for a manager whom
-`-Tier` or `-Username` left out, in `ManagersNotFound`.
+see it. On FreeIPA the two say that the realm has no DNS, and that the hosts get no address because the seed's
+zone is not there. A seed can skip DNS, and when the zone was refused, the step that makes the zones has that
+in its `Errors`. On AD an owner who is not seeded is no failure, because `-Tier Core` leaves most owners out:
+the steps for groups, service accounts and devices name the objects in `OwnersNotFound`. OneLogin does the
+same for a manager whom `-Tier` or `-Username` left out, in `ManagersNotFound`.
 An Entra step has no `Errors`. What the data names and the tenant does not hold is an error record there,
 through `Add-EntraMissingReference`, which only warns in a preview, because a preview has seeded nothing. A
 policy or an eligibility is then not made at all: one without its excluded group means something else, and no

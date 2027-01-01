@@ -91,15 +91,17 @@
                 Query = @{ q = $label; limit = 50 }
                 Paginate = $true
             }
-            $existing = @(Invoke-OktaRequest @requestArgs |
-                    Where-Object { $_.label -eq $label })
+            # An app of somebody else with the label would get the assignments below, so it is refused.
+            $listed = @(Invoke-OktaRequest @requestArgs)
+            $proofArgs = @{ Type = 'Apps'; Connection = $connection }
+            $existing = Select-OktaSeededObject -Name $label -Existing $listed @proofArgs
 
-            if ($existing.Count -gt 0) {
+            if ($null -ne $existing) {
                 # Reused rather than updated. An app's settings are bound up with its sign-on
                 # mode and, for OIDC, with a client secret already issued; rewriting them on a
                 # re-run would rotate credentials nobody asked to rotate. Assignments below are
                 # reapplied either way, which is the part that actually matters.
-                $app = $existing[0]
+                $app = $existing
                 $result.ExistingApps++
                 Write-Verbose "Reusing existing app $label"
             } else {
@@ -116,7 +118,7 @@
                     # Okta accepts this and then silently discards it for every sign-on mode
                     # except OPENID_CONNECT - verified against a live tenant, and a follow-up
                     # PUT does not help. It is still sent because it IS honoured for OIDC apps,
-                    # but Get-OktaSeededApp cannot rely on it and falls back to the URL.
+                    # but Test-OktaSeededObject cannot rely on it and falls back to the URL.
                     profile = @{ labSeedTag = $connection.SeedTag; labCategory = $row.Category }
                 }
 
@@ -203,7 +205,7 @@
             # who has the app through a group as well, and that one is still to be assigned.
             $alreadyAssigned = @()
             $loginPrefixes = @($row.DirectUsers -split ';' | Where-Object { $_ })
-            if ($existing.Count -gt 0 -and $loginPrefixes.Count -gt 0) {
+            if ($null -ne $existing -and $loginPrefixes.Count -gt 0) {
                 $requestArgs = @{
                     Method = 'GET'
                     Path = "/api/v1/apps/$($app.id)/users"
@@ -215,7 +217,7 @@
                             ForEach-Object { $_.id })
                 } catch {
                     $errorArgs = @{
-                        Message = ("App '$label' exists, but its users could not be read, so none was assigned: " +
+                        Message = ("App '$label' exists, but its users could not be read, so this run assigned none: " +
                             $_.Exception.Message)
                         ErrorId = 'OktaAppUserNotAssigned'
                         TargetObject = $label

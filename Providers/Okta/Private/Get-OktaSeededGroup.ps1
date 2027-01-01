@@ -11,6 +11,9 @@
         - the name starts with the prefix and a hyphen
         - the description ends with the seed marker
 
+        Test-OktaSeededObject holds the proof, so that a seed step that finds the name of a group taken
+        asks the same question.
+
         Requiring both is the point. A real group could plausibly be called OKTALAB-Something
         after somebody copies a naming convention, and a real group could plausibly carry a
         description mentioning the module. A group with both was written by this module.
@@ -55,11 +58,6 @@
     }
     $groups = @(Invoke-OktaRequest @requestArgs)
 
-    return @($groups | Where-Object {
-            $_.type -eq 'OKTA_GROUP' -and
-            $_.profile.name -and
-            $_.profile.name.StartsWith("$Prefix-", [StringComparison]::OrdinalIgnoreCase) -and
-            $_.profile.description -and
-            $_.profile.description.EndsWith($SeedMarker, [StringComparison]::OrdinalIgnoreCase)
-        })
+    $proofArgs = @{ Type = 'Groups'; Connection = @{ Prefix = $Prefix; SeedMarker = $SeedMarker } }
+    return @($groups | Where-Object { Test-OktaSeededObject -InputObject $_ @proofArgs })
 }

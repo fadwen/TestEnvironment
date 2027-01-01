@@ -38,6 +38,14 @@ BeforeAll {
                 '{"id":"z1","name":"ZZ-TEST-Corporate-Egress","usage":"POLICY","proxies":null,"gateways":' +
                 '[{"type":"CIDR","value":"203.0.113.0/24"},{"type":"CIDR","value":"198.51.100.0/24"}]}'
             }
+            'Groups' {
+                '{"id":"g1","type":"OKTA_GROUP","profile":{"name":"ZZ-TEST-Engineering",' +
+                '"description":"Engineering [ZZ-TEST-seed]"}}'
+            }
+            'Apps' {
+                '{"id":"a1","name":"bookmark","label":"ZZ-TEST-Intranet Portal","profile":null,' +
+                '"settings":{"app":{"url":"https://intranet.zz-test.example.com/"}}}'
+            }
             'GroupRules' {
                 '{"id":"r1","name":"ZZ-TEST-Rule-Contractors",' +
                 '"conditions":{"expression":{"value":"user.labIsContractor == true"}},' +
@@ -62,7 +70,9 @@ Describe 'Test-OktaSeededObject' -Tag 'Unit', 'Private', 'Safety' {
 
     BeforeEach {
         InModuleScope TestEnvironment {
-            $script:Tenant = @{ Prefix = 'ZZ-TEST'; SeedMarker = '[ZZ-TEST-seed]' }
+            $script:Tenant = @{
+                Prefix = 'ZZ-TEST'; SeedMarker = '[ZZ-TEST-seed]'; EmailDomain = 'zz-test.example.com'
+            }
             # g1 is seeded, g2 is somebody else's, g9 is gone and g5 may not be read.
             Mock Get-OktaSeededGroup { @([PSCustomObject]@{ id = 'g1' }) }
             Mock Invoke-OktaRequest {
@@ -82,6 +92,8 @@ Describe 'Test-OktaSeededObject' -Tag 'Unit', 'Private', 'Safety' {
             @{ Type = 'TrustedOrigins' }
             @{ Type = 'NetworkZones' }
             @{ Type = 'GroupRules' }
+            @{ Type = 'Groups' }
+            @{ Type = 'Apps' }
         ) {
             InModuleScope TestEnvironment -Parameters @{ Kind = $Type; Item = (Get-TestOktaObject -Type $Type) } {
                 param($Kind, $Item)
@@ -161,6 +173,21 @@ Describe 'Test-OktaSeededObject' -Tag 'Unit', 'Private', 'Safety' {
             }
             @{ Type = 'GroupRules'; Case = 'the name lacks -Rule-'
                 Change = { $args[0].name = 'ZZ-TEST-Contractors' }
+            }
+            @{ Type = 'Groups'; Case = 'the description has no marker'
+                Change = { $args[0].profile.description = 'A real group' }
+            }
+            @{ Type = 'Groups'; Case = 'it was imported from an app'
+                Change = { $args[0].type = 'APP_GROUP' }
+            }
+            @{ Type = 'Apps'; Case = 'its address is a real one'
+                Change = { $args[0].settings.app.url = 'https://real.contoso.com' }
+            }
+            @{ Type = 'Apps'; Case = 'the seed domain ends its host, and not at a dot'
+                Change = { $args[0].settings.app.url = 'https://notzz-test.example.com' }
+            }
+            @{ Type = 'Apps'; Case = 'the label has no prefix'
+                Change = { $args[0].label = 'Intranet Portal' }
             }
         ) {
             $changed = Get-TestOktaObject -Type $Type

@@ -203,7 +203,7 @@ Members of a group holds the logins that are members of it, and not one that Okt
 
 Each request that Okta refused is an entry in Errors and, after the result, an error with one of these ids:
 
-- OktaGroupNotCreated: the group could not be created or updated. It is not in the result.
+- OktaGroupNotCreated: the group could not be created or updated, or one of its name was not created by the seed. It is not in the result.
 - OktaGroupMemberNotAdded: the group stands and is in the result, without one of its members.
 
 ## NOTES

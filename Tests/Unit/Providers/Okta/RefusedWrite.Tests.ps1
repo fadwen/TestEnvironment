@@ -23,7 +23,10 @@ BeforeDiscovery {
     $steps = @(Get-ChildItem -LiteralPath $providerPath -File | ForEach-Object { $_.BaseName } |
             Where-Object { $_ -match '^New-Okta(?!Environment$|ServiceApp$)' })
     $script:StepCases = foreach ($step in $steps) {
-        foreach ($preference in 'Stop', 'Continue') { @{ Step = $step; Preference = $preference } }
+        $id = ($step -replace '^New-', '') + 'NotCreated'
+        # It makes nothing of its own: it adds attributes to the schemas that are there.
+        if ($step -eq 'New-OktaProfileAttribute') { $id = 'OktaSchemaNotUpdated' }
+        foreach ($preference in 'Stop', 'Continue') { @{ Step = $step; Id = $id; Preference = $preference } }
     }
 
     # Refused is the first request that matches.
@@ -140,6 +143,10 @@ Describe 'A write that Okta refused' -Tag 'Unit', 'Safety' {
                     $answer = [PSCustomObject]@{}
                     if ($Body) { $answer = $Body | ConvertTo-Json -Depth 12 | ConvertFrom-Json }
                     $id = "new-$($script:OrgWrite.Count)"
+                    # What Okta says of a group that is made in it, and a part of the seed's proof.
+                    if ($Path -eq '/api/v1/groups') {
+                        $answer | Add-Member -MemberType NoteProperty -Name 'type' -Value 'OKTA_GROUP'
+                    }
                     foreach ($pair in @('id', $id), @('status', 'ACTIVE'), @('priority', 1), @('_links', $null)) {
                         if (-not $answer.PSObject.Properties[$pair[0]]) {
                             $answer | Add-Member -MemberType NoteProperty -Name $pair[0] -Value $pair[1]
@@ -190,8 +197,8 @@ Describe 'A write that Okta refused' -Tag 'Unit', 'Safety' {
     It 'costs <Step> only the object it was for, and is written after the result, under <Preference>' -ForEach (
         $script:StepCases
     ) {
-        InModuleScope TestEnvironment -Parameters @{ Step = $Step; Preference = $Preference } {
-            param($Step, $Preference)
+        InModuleScope TestEnvironment -Parameters @{ Step = $Step; Id = $Id; Preference = $Preference } {
+            param($Step, $Id, $Preference)
             $whole = Invoke-OrgStep -Step $Step -Preference Stop
             $whole.Errors | Should-BeCollection -Count 0
 
@@ -206,7 +213,7 @@ Describe 'A write that Okta refused' -Tag 'Unit', 'Safety' {
 
             $received[1] | Should-HaveType ([System.Management.Automation.ErrorRecord])
             "$($received[1])" | Should-Be $result.Errors[0]
-            $received[1].FullyQualifiedErrorId | Should-BeLikeString "Okta*Not*ed,$Step"
+            $received[1].FullyQualifiedErrorId | Should-Be "$Id,$Step"
             $received[1].TargetObject | Should-NotBeNull
 
             # One object is missing and the rest are there. The data has one linked object and one user type.
@@ -268,11 +275,11 @@ Describe 'A write that Okta refused' -Tag 'Unit', 'Safety' {
         }
         @{
             Step = 'App'; Refused = 'GET */users'; Id = 'OktaAppUserNotAssigned'
-            Said = "App '*' exists, but its users could not be read, so none was assigned: *"
+            Said = "App '*' exists, but its users could not be read, so this run assigned none: *"
         }
         @{
-            Step = 'Policy'; Refused = 'GET */rules'; Id = 'OktaPolicyRuleNotCreated'
-            Said = "Policy '*' exists, but its rule '*' could not be created: *"
+            Step = 'Policy'; Refused = 'GET */rules'; Id = 'OktaPolicyRuleNotRead'
+            Said = "Policy '*' exists, but its rules could not be read, so rule '*' was neither found nor *"
         }
     ) {
         $case = @{ Step = "New-Okta$Step"; Refused = $Refused; Id = $Id; Said = $Said }

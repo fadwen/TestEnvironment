@@ -61,6 +61,16 @@ Describe 'New-OktaApp' -Tag 'Unit', 'Public' {
                     })
             }
 
+            # An app as Okta lists it. The seed's has an address under the seed's domain.
+            function script:New-TestOktaApp {
+                param($Label, $Url = 'https://app.oktalab.example.com')
+                [PSCustomObject]@{
+                    id = '0oaEXISTING'
+                    label = $Label
+                    settings = [PSCustomObject]@{ app = [PSCustomObject]@{ url = $Url } }
+                }
+            }
+
             Mock Invoke-OktaRequest {
                 if ($Method -eq 'GET' -and $Path -eq '/api/v1/apps') { return @() }
                 if ($Method -eq 'POST' -and $Path -eq '/api/v1/apps') {
@@ -69,6 +79,10 @@ Describe 'New-OktaApp' -Tag 'Unit', 'Public' {
                 return $null
             }
         }
+    }
+
+    AfterEach {
+        InModuleScope TestEnvironment { Remove-Item -LiteralPath 'function:script:New-TestOktaApp' }
     }
 
     Context 'Core Functionality' {
@@ -164,7 +178,7 @@ Describe 'New-OktaApp' -Tag 'Unit', 'Public' {
             InModuleScope TestEnvironment {
                 Mock Invoke-OktaRequest {
                     if ($Method -eq 'GET' -and $Path -eq '/api/v1/apps') {
-                        return @([PSCustomObject]@{ id = '0oaEXISTING'; label = 'OKTALAB-Intranet Portal' })
+                        return New-TestOktaApp -Label 'OKTALAB-Intranet Portal'
                     }
                     if ($Method -eq 'GET' -and $Path -like '*/users') { return @() }
                     return $null
@@ -181,7 +195,7 @@ Describe 'New-OktaApp' -Tag 'Unit', 'Public' {
             InModuleScope TestEnvironment {
                 Mock Invoke-OktaRequest {
                     if ($Method -eq 'GET' -and $Path -eq '/api/v1/apps') {
-                        return @([PSCustomObject]@{ id = '0oaEXISTING'; label = 'OKTALAB-Engineering Wiki' })
+                        return New-TestOktaApp -Label 'OKTALAB-Engineering Wiki'
                     }
                     if ($Method -eq 'GET' -and $Path -like '*/users') {
                         return @([PSCustomObject]@{ id = '00umbell'; scope = 'USER' })
@@ -200,7 +214,7 @@ Describe 'New-OktaApp' -Tag 'Unit', 'Public' {
             InModuleScope TestEnvironment {
                 Mock Invoke-OktaRequest {
                     if ($Method -eq 'GET' -and $Path -eq '/api/v1/apps') {
-                        return @([PSCustomObject]@{ id = '0oaEXISTING'; label = 'OKTALAB-Engineering Wiki' })
+                        return New-TestOktaApp -Label 'OKTALAB-Engineering Wiki'
                     }
                     if ($Method -eq 'GET' -and $Path -like '*/users') {
                         return @([PSCustomObject]@{ id = '00umbell'; scope = 'GROUP' })
@@ -227,6 +241,27 @@ Describe 'New-OktaApp' -Tag 'Unit', 'Public' {
                     $redirect = 'https://analytics.oktalab.example.com/authorization-code/callback'
                     $isAppCreate -and $Body.settings.oauthClient.redirect_uris -contains $redirect
                 }
+            }
+        }
+    }
+
+    Context 'Error Handling' {
+
+        It 'leaves an app of somebody else as it is and says so' {
+            # It has the label, and nobody of the seed is to get it.
+            InModuleScope TestEnvironment {
+                Mock Invoke-OktaRequest -ParameterFilter { $Method -eq 'GET' } -MockWith {
+                    New-TestOktaApp -Label 'OKTALAB-Intranet Portal' -Url 'https://real.contoso.com'
+                }
+
+                $output = @(New-OktaApp -AppName Intranet -PassThru -Confirm:$false -ErrorAction Continue 2>&1)
+
+                $output | Should-BeCollection -Count 2
+                $output[0].Apps | Should-BeCollection -Count 0
+                $output[0].ExistingApps | Should-Be 0
+                $output[1].FullyQualifiedErrorId | Should-Be 'OktaAppNotCreated,New-OktaApp'
+                "$($output[1])" | Should-BeLikeString "*'OKTALAB-Intranet Portal'*was not created by the seed*"
+                Should-NotInvoke Invoke-OktaRequest -ParameterFilter { $Method -ne 'GET' }
             }
         }
     }

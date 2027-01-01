@@ -229,7 +229,7 @@ promise the README makes, or a regression for a bug that reached a real director
 | `Providers\Entra\Split-EntraOwnedObject.Tests.ps1` | That an app the connected identity does not own is set aside before anything is deleted, and that one whose owners cannot be read is attempted |
 | `Providers\Entra\Remove-EntraEnvironment.Tests.ps1` | That `-WhatIf` beats `-Force`, the licence-before-group, untrust-before-delete and units-last ordering, and that the bin purge spares objects that are not ours |
 | `Providers\Entra\New-EntraEnvironment.Tests.ps1` | Step ordering, that the provider's README lists every step in that order, `-Skip`, failure isolation, and a backstop that fails loudly if any step escapes the mocks and reaches a real tenant |
-| `Providers\Okta\Test-OktaSeededObject.Tests.ps1` | The second proof of each Okta type that has no tag of its own: the object the seed makes is proved, and the same object with one thing changed to somebody else's is not; and that a group which cannot be read is an error, not a proof |
+| `Providers\Okta\Test-OktaSeededObject.Tests.ps1` | The second proof of each Okta type but the user and the linked object: the object the seed makes is proved, and the same object with one thing changed to somebody else's is not; and that a group which cannot be read is an error, not a proof |
 | `Providers\Okta\Get-OktaSeededObject.Tests.ps1` | That an object with only the name is left out, and named in a warning when asked |
 | `Providers\Okta\Select-OktaSeededObject.Tests.ps1` | That a name which belongs to somebody else is an error |
 | `Providers\Okta\Get-OktaSchemaPath.Tests.ps1` | That a user type which only has the name does not lend its schema |

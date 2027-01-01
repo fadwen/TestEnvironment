@@ -34,11 +34,11 @@
 
         Every step is run and the failures are written as errors after the result, so -ErrorAction Stop
         changes nothing about which steps run, and ends the command then. A pipeline or a variable named with
-        -OutVariable has received the result, and a variable assigned from the call has not. Under Stop
-        a step ends at the first object it cannot create and gives no result, apart from the users step,
-        which goes on to the end and keeps the password it generated. Under Continue a step also writes an
-        error of its own for each object as it runs, so a failed object is reported there and again after
-        the result.
+        -OutVariable has received the result, and a variable assigned from the call has not. A step goes
+        on past an object it cannot create, under Stop as well, and keeps its result, and with it the
+        password that the users step generated. Under Continue it also writes an error of its own for each
+        such object when it is done, so a failed object is reported there and again after the result of
+        this command.
 
     .PARAMETER Skip
         Components to skip. Valid values: UserTypes, Schema, Users, Groups, GroupRules, Apps,

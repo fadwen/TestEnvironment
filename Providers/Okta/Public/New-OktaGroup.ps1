@@ -79,14 +79,17 @@
                 Query = @{ q = $oktaName; limit = 50 }
                 Paginate = $true
             }
-            $existing = @(Invoke-OktaRequest @requestArgs |
-                    Where-Object { $_.profile.name -eq $oktaName })
+            # The update writes the marker, which is what proves a group to teardown, so a group of
+            # somebody else is refused here.
+            $listed = @(Invoke-OktaRequest @requestArgs)
+            $proofArgs = @{ Type = 'Groups'; Connection = $connection }
+            $existing = Select-OktaSeededObject -Name $oktaName -Existing $listed @proofArgs
 
-            if ($existing.Count -gt 0) {
+            if ($null -ne $existing) {
                 $action = 'update'
                 $requestArgs = @{
                     Method = 'PUT'
-                    Path = "/api/v1/groups/$($existing[0].id)"
+                    Path = "/api/v1/groups/$($existing.id)"
                     Body = @{ profile = @{ name = $oktaName; description = $description } }
                 }
                 $group = Invoke-OktaRequest @requestArgs

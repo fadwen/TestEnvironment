@@ -14102,14 +14102,15 @@ so pass the bare name.</maml:para>
         <maml:description>
           <maml:para>Only when -PassThru is supplied: a summary with TotalApps, CreatedApps, ExistingApps, GroupsAssigned, UsersAssigned, Apps and Errors. Each entry in Apps is an OktaApp. Nothing is written to the pipeline otherwise.
 
-Groups and DirectUsers of an app hold the groups and the users that are assigned to it, and not one that Okta
-refused.
+Groups and DirectUsers of an app hold the groups and the users of the data that are assigned to it, and not one
+that Okta refused. DirectUsers names direct assignments alone: a user who has the app only through a group is not
+in it.
 
 Each request that Okta refused is an entry in Errors and, after the result, an error with one of these ids:
 
-- OktaAppNotCreated: the app could not be created. It is not in the result.
+- OktaAppNotCreated: the app could not be created, or one of its label was not created by the seed. It is not in the result.
 - OktaAppGroupNotAssigned: the app stands and is in the result, and one of its groups is not assigned to it.
-- OktaAppUserNotAssigned: the app stands and is in the result, and one of its direct users is not assigned to it, or none is, because its users could not be read.</maml:para>
+- OktaAppUserNotAssigned: the app stands and is in the result, and one of its direct users is not assigned to it. When the users of an app that exists could not be read, this run assigned none of them, and DirectUsers is empty although an earlier run can have assigned them.</maml:para>
         </maml:description>
       </command:returnValue>
     </command:returnValues>
@@ -14527,7 +14528,7 @@ Members of a group holds the logins that are members of it, and not one that Okt
 
 Each request that Okta refused is an entry in Errors and, after the result, an error with one of these ids:
 
-- OktaGroupNotCreated: the group could not be created or updated. It is not in the result.
+- OktaGroupNotCreated: the group could not be created or updated, or one of its name was not created by the seed. It is not in the result.
 - OktaGroupMemberNotAdded: the group stands and is in the result, without one of its members.</maml:para>
         </maml:description>
       </command:returnValue>
@@ -15335,12 +15336,13 @@ and reported as an error.</maml:para>
 
 Groups of a policy holds the keys of the groups that the policy is scoped to, and not one that does not exist. For a policy that existed they are read from Okta, and a group that is not one of the seed's is named by its id.
 
-Rule of a policy is empty for one whose rule could not be created.
+Rule of a policy is empty for one whose rule could not be created, and for one whose rules could not be read.
 
 Each request that Okta refused is an entry in Errors and, after the result, an error with one of these ids:
 
 - OktaPolicyNotCreated: the policy could not be created, or one of its name was not created by the seed. It is not in the result.
-- OktaPolicyRuleNotCreated: the policy stands and is in the result, without its rule. A later run creates the rule.</maml:para>
+- OktaPolicyRuleNotCreated: the policy stands and is in the result, without its rule. A later run creates the rule.
+- OktaPolicyRuleNotRead: the policy stands and is in the result. Its rules could not be read, so whether it has its rule is not known, and none was created.</maml:para>
         </maml:description>
       </command:returnValue>
     </command:returnValues>
@@ -20094,7 +20096,7 @@ Every step is run, also under -ErrorAction Stop, and an error for each failure o
         <maml:description>
           <maml:para>The Okta seed result, when -PassThru is mirrored through and supplied: CorrelationId, OrgUrl, Prefix, StartTime, EndTime, Duration, Summary with the operation counts, and Operations with each step's Attempted, Success and Results. Nothing is written to the pipeline without -PassThru.
 
-Every step is run, also under -ErrorAction Stop, and an error for each failure of a step is written after the result. A step itself ends at the first object it cannot create under Stop and has no result then, so its Results in Operations is the text of the error; the step for the users goes on to the end and keeps its result, with the password it generated. Under Continue a step also writes its own error for each object as it runs, so a failed object is named there and again in the seed's error. The password that the users step generated is only in the result, and under Stop a variable assigned from the call does not receive it: use -OutVariable or -ExportPasswordFile. The same rule about -OutVariable and a pipeline applies as for EntraEnvironmentResult above.</maml:para>
+Every step is run, also under -ErrorAction Stop, and an error for each failure of a step is written after the result. A step goes on past an object it cannot create, under Stop as well, so its result is in Operations with what it could do and an entry in Errors for each failure. Under Continue a step also writes its own error for each such object when it is done, so a failed object is named there and again in the seed's error. The password that the users step generated is only in the result, and under Stop a variable assigned from the call does not receive it: use -OutVariable or -ExportPasswordFile. The same rule about -OutVariable and a pipeline applies as for EntraEnvironmentResult above.</maml:para>
         </maml:description>
       </command:returnValue>
       <command:returnValue>

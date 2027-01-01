@@ -40,7 +40,14 @@ $script:OktaRepairStep = @{
     Parameter = @('AccountPassword', 'ExportPasswordFile')
 }
 
-# What one object of each type Test-OktaSeededObject proves is called in a message.
+# Where an object has the name that the seed gave it, for the types that do not have it in name. The name
+# of an app is that of its template.
+$script:OktaNamePath = @{
+    Groups = 'profile.name'
+    Apps = 'label'
+}
+
+# What one object of each type Get-OktaSeededObject lists is called in a message.
 $script:OktaProvedTypeLabel = @{
     EventHooks = 'event hook'
     TrustedOrigins = 'trusted origin'
