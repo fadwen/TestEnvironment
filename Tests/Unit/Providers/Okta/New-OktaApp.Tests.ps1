@@ -177,6 +177,25 @@ Describe 'New-OktaApp' -Tag 'Unit', 'Public' {
             }
         }
 
+        It 'names a direct user who was already assigned, and does not count or send them again' {
+            InModuleScope TestEnvironment {
+                Mock Invoke-OktaRequest {
+                    if ($Method -eq 'GET' -and $Path -eq '/api/v1/apps') {
+                        return @([PSCustomObject]@{ id = '0oaEXISTING'; label = 'OKTALAB-Engineering Wiki' })
+                    }
+                    if ($Method -eq 'GET' -and $Path -like '*/users') {
+                        return @([PSCustomObject]@{ id = '00umbell' })
+                    }
+                }
+
+                $r = New-OktaApp -AppName Wiki -PassThru -Confirm:$false
+
+                $r.Apps[0].DirectUsers | Should-BeCollection @('mbell@oktalab.example.com')
+                $r.UsersAssigned | Should-Be 0
+                Should-Invoke Invoke-OktaRequest -Times 0 -Exactly -ParameterFilter { $Method -eq 'POST' }
+            }
+        }
+
         It 'sends a redirect URI for the OIDC app' {
             InModuleScope TestEnvironment {
                 $null = New-OktaApp -AppName Analytics -PassThru -Confirm:$false
