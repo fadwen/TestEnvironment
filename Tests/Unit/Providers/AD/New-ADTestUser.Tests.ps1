@@ -24,7 +24,7 @@ AfterAll {
     InModuleScope TestEnvironment {
         Remove-Variable -Scope Script -ErrorAction SilentlyContinue -Name @(
             'FailOnce', 'FailuresLeft', 'LookupFailuresLeft', 'SentPasswords', 'FailingJobName',
-            'UserExists'
+            'UnitAsked', 'UserExists'
         )
     }
 
@@ -410,6 +410,31 @@ Describe 'New-ADTestUser' -Tag 'Unit', 'Public' {
                 $r = New-ADTestUser @runArgs -WarningAction SilentlyContinue
 
                 @($r.Errors) | Should-BeCollection -Count 2
+                $r.CreatedUsers | Should-Be 0
+                $r.GeneratedPassword | Should-BeNull
+                $r.PasswordFile | Should-BeNull
+                Should-NotInvoke New-ADUser
+                Should-NotInvoke Export-TestPasswordDocumentation
+            }
+        }
+
+        It 'keeps no password when only the retry finds that no user has a unit' {
+            InModuleScope TestEnvironment {
+                Set-TestUserSeed
+                Mock Write-TestUserPasswordWarning { }
+                $script:UnitAsked = 0
+                Mock Get-ADOrganizationalUnit {
+                    $script:UnitAsked++
+                    if ($script:UnitAsked -eq 1) { throw 'This is likely a transient condition.' }
+                    Write-Error -Message 'not found' -Category ObjectNotFound -ErrorAction Stop
+                }
+
+                $runArgs = @{ PassThru = $true; ExportPasswordFile = $true; Confirm = $false }
+                $r = New-ADTestUser @runArgs -WarningAction SilentlyContinue
+
+                $script:UnitAsked | Should-Be 2
+                @($r.Errors) | Should-BeCollection -Count 1
+                $r.Errors[0] | Should-BeLikeString 'OU not found: *'
                 $r.CreatedUsers | Should-Be 0
                 $r.GeneratedPassword | Should-BeNull
                 $r.PasswordFile | Should-BeNull
