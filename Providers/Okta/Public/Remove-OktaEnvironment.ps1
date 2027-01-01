@@ -335,6 +335,7 @@
             $groupArgs = @{
                 Prefix = $connection.Prefix
                 SeedMarker = $connection.SeedMarker
+                WarnUnproven = $true
                 ErrorAction = 'Stop'
             }
             $groups = @(Get-OktaSeededGroup @groupArgs)
@@ -366,6 +367,7 @@
             $labAppArgs = @{
                 Prefix = $connection.Prefix
                 EmailDomain = $connection.EmailDomain
+                WarnUnproven = $true
                 ErrorAction = 'Stop'
             }
             $labApps = @(Get-OktaSeededApp @labAppArgs)

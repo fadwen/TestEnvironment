@@ -248,6 +248,16 @@ Describe 'Get-OktaEnvironmentReport' -Tag 'Unit', 'Public' {
             }
         }
 
+        It 'asks for a warning about a group and an app that it cannot prove' {
+            # Both listings leave such an object out, so without the warning nothing says that it is there.
+            InModuleScope TestEnvironment {
+                $null = Get-OktaEnvironmentReport -PassThru -WarningAction SilentlyContinue
+
+                Should-Invoke Get-OktaSeededGroup -Times 1 -Exactly -ParameterFilter { $WarnUnproven }
+                Should-Invoke Get-OktaSeededApp -Times 1 -Exactly -ParameterFilter { $WarnUnproven }
+            }
+        }
+
         It 'queries policies per type, since there is no all-policies listing' {
             InModuleScope TestEnvironment {
                 $null = Get-OktaEnvironmentReport -PassThru

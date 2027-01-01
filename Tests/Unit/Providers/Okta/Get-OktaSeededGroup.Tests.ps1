@@ -79,5 +79,34 @@ Describe 'Get-OktaSeededGroup' -Tag 'Unit', 'Private', 'Destructive', 'Safety' {
                 }
             }
         }
+
+        It 'warns about the group that only has the name when asked, and about no other' {
+            InModuleScope TestEnvironment {
+                $listed = [ordered]@{
+                    'ZZ-TEST-Engineering' = 'Engineering [ZZ-TEST-seed]'
+                    'ZZ-TEST-Sales' = 'Edited by somebody'
+                    'ZZ-TEST2-Sales' = 'Another lab'
+                }
+                $script:ListedGroup = foreach ($name in $listed.Keys) {
+                    [PSCustomObject]@{
+                        id = $name
+                        type = 'OKTA_GROUP'
+                        profile = [PSCustomObject]@{ name = $name; description = $listed[$name] }
+                    }
+                }
+                Mock Invoke-OktaRequest { $script:ListedGroup }
+                $groupArgs = @{ Prefix = 'ZZ-TEST'; SeedMarker = '[ZZ-TEST-seed]' }
+
+                $asked = @(Get-OktaSeededGroup @groupArgs -WarnUnproven 3>&1)
+                $notAsked = @(Get-OktaSeededGroup @groupArgs 3>&1)
+
+                $notAsked | Should-BeCollection -Count 1
+                $notAsked[0].id | Should-Be 'ZZ-TEST-Engineering'
+                $warnings = @($asked | Where-Object { $_ -is [System.Management.Automation.WarningRecord] })
+                $asked | Should-BeCollection -Count 2
+                $warnings | Should-BeCollection -Count 1
+                $warnings[0].Message | Should-BeLikeString "The group 'ZZ-TEST-Sales' *left alone*"
+            }
+        }
     }
 }

@@ -108,9 +108,7 @@ function Get-OktaSeededObject {
         if (Test-OktaSeededObject -InputObject $item @proofArgs) {
             $item
         } elseif ($WarnUnproven) {
-            $label = $script:OktaProvedTypeLabel[$Type]
-            Write-Warning ("The $label '$name' is named like a seeded one but is not proved to be the " +
-                "seed's, so it is left alone. Delete it by hand if it is.")
+            Write-OktaUnprovedWarning -Type $Type -Name $name
         }
     }
 }

@@ -323,6 +323,16 @@ Describe 'Test-OktaEnvironment' -Tag 'Unit', 'Public' {
             }
         }
 
+        It 'asks for a warning about a group and an app that it cannot prove' {
+            # Both listings leave such an object out, so without the warning nothing says that it is there.
+            InModuleScope TestEnvironment {
+                $null = Test-OktaEnvironment -SkipMembership -Quiet
+
+                Should-Invoke Get-OktaSeededGroup -Times 1 -Exactly -ParameterFilter { $WarnUnproven }
+                Should-Invoke Get-OktaSeededApp -Times 1 -Exactly -ParameterFilter { $WarnUnproven }
+            }
+        }
+
         It 'reads no memberships under -SkipMembership and prints nothing under -Quiet' {
             InModuleScope TestEnvironment {
                 $result = Test-OktaEnvironment -SkipMembership -Quiet

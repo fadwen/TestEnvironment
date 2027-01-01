@@ -47,7 +47,7 @@ $script:OktaNamePath = @{
     Apps = 'label'
 }
 
-# What one object of each type Get-OktaSeededObject lists is called in a message.
+# What one object of each type Test-OktaSeededObject proves is called in a message.
 $script:OktaProvedTypeLabel = @{
     EventHooks = 'event hook'
     TrustedOrigins = 'trusted origin'
@@ -55,6 +55,8 @@ $script:OktaProvedTypeLabel = @{
     NetworkZones = 'network zone'
     GroupRules = 'group rule'
     UserTypes = 'user type'
+    Groups = 'group'
+    Apps = 'app'
 }
 
 # What each -Keep type's step deletes, in the order the teardown runs them, for the one question
