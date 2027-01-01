@@ -1404,6 +1404,35 @@ Describe 'Module layout' -Tag 'Unit', 'Contract' {
         (@($throws | Where-Object { -not $_.Returns }).Place -join '; ') | Should-Be ''
     }
 
+    It 'ends a function in <Folder> only through $PSCmdlet.ThrowTerminatingError()' -ForEach @(
+        # The folders that are converted. Each one that #80 converts is added here.
+        @{ Folder = 'Public' }
+    ) {
+        # A throw is stepped over when a caller up the stack passed -ErrorAction SilentlyContinue, and the
+        # function then goes on as if it had worked. Write-Error -ErrorAction Stop ends the caller's
+        # script whatever the caller asked for, and has no id. A script block of its own has no $PSCmdlet,
+        # so a throw there is left out.
+        $language = 'System.Management.Automation.Language'
+        $sources = @($script:ModuleSource | Where-Object {
+                (Split-Path -Path $_.Path -Parent) -eq $Folder
+            })
+        $sources.Count | Should-BeGreaterThan 5
+
+        $offending = @(
+            foreach ($source in $sources) {
+                foreach ($function in $source.Ast.FindAll({ $args[0] -is "$language.FunctionDefinitionAst" }, $true)) {
+                    $function.Body.FindAll({
+                            param($node)
+                            $node -is "$language.ThrowStatementAst" -or
+                            ($node -is "$language.CommandAst" -and $node.GetCommandName() -eq 'Write-Error')
+                        }, $false) | ForEach-Object { '{0}:{1}' -f $source.Path, $_.Extent.StartLineNumber }
+                }
+            }
+        )
+
+        $offending | Should-BeCollection @()
+    }
+
     It 'never reads module scope inside a parallel worker' {
         # Invoke-TestParallel runs its block on a runspace that imported the module afresh: the
         # module's functions are there, the session's state is not. $script:AuthentikConnection
@@ -2747,8 +2776,8 @@ Describe 'Module layout' -Tag 'Unit', 'Contract' {
         #
         # What makes a function a dispatcher is read from its dynamicparam block, which asks
         # Get-TestProviderParameter for the parameters of '<pattern>' -f $script:ActiveProvider,
-        # and not from the process block that is then judged: a dispatcher whose process block
-        # stops formatting that pattern is a failure by name, not one fewer to look at. The
+        # and not from the call that is then judged: a dispatcher that stops asking
+        # Resolve-TestProviderCommand for that pattern is a failure by name, not one fewer to look at. The
         # dispatchers are also listed by name below, so one that stops asking the helper that way
         # fails the list; adding or removing a dispatcher means changing it.
         $findDispatcher = {
@@ -2774,17 +2803,27 @@ Describe 'Module layout' -Tag 'Unit', 'Contract' {
                 }
             }
         }
-        $findProcessFormat = {
+        $findResolvedFormat = {
             param($Function)
+            $beginBlock = $Function.Body.BeginBlock
             $processBlock = $Function.Body.ProcessBlock
-            if ($null -eq $processBlock) { return }
-            $processBlock.FindAll({
+            if ($null -eq $beginBlock -or $null -eq $processBlock) { return }
+            $assignments = $beginBlock.FindAll({
                     param($node)
-                    $node -is [System.Management.Automation.Language.BinaryExpressionAst] -and
-                    $node.Operator -eq [System.Management.Automation.Language.TokenKind]::Format -and
-                    $node.Left -is [System.Management.Automation.Language.StringConstantExpressionAst] -and
-                    $node.Right.Extent.Text -eq '$script:ActiveProvider'
-                }, $true) | ForEach-Object { $_.Left.Value }
+                    $node -is [System.Management.Automation.Language.AssignmentStatementAst] -and
+                    $node.Right.Extent.Text -cmatch '^Resolve-TestProviderCommand -NameFormat ''([^'']+)''$'
+                }, $true)
+            foreach ($assignment in $assignments) {
+                # The name that was found is the one that runs.
+                $variable = $assignment.Left.Extent.Text
+                $runs = @($processBlock.FindAll({
+                            param($node)
+                            $node -is [System.Management.Automation.Language.CommandAst] -and
+                            $node.InvocationOperator -eq [System.Management.Automation.Language.TokenKind]::Ampersand -and
+                            $node.CommandElements[0].Extent.Text -eq $variable
+                        }, $true))
+                if ($runs.Count -gt 0) { [regex]::Match($assignment.Right.Extent.Text, "'([^']+)'").Groups[1].Value }
+            }
         }
 
         $byName = @{}
@@ -2810,8 +2849,8 @@ Describe 'Module layout' -Tag 'Unit', 'Contract' {
                     $pattern = & $findDispatcher $dispatcher
                     if ($null -eq $pattern) { continue }
                     $judged.Add($dispatcher.Name)
-                    if (@(& $findProcessFormat $dispatcher) -cnotcontains $pattern) {
-                        "{0}: its process block does not call '{1}' -f `$script:ActiveProvider" -f
+                    if (@(& $findResolvedFormat $dispatcher) -cnotcontains $pattern) {
+                        "{0}: does not run what Resolve-TestProviderCommand finds for '{1}'" -f
                             $dispatcher.Name, $pattern
                     }
                     $expected = @(

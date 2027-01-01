@@ -168,6 +168,15 @@ Only when -PassThru is supplied: the connection object the chosen provider retur
 
 ## NOTES
 
+The command's own errors have these ids:
+
+- TestEnvironmentProviderNotLoaded: the module has no provider of that name.
+- TestEnvironmentCommandNotImplemented: the provider has no command for this.
+- TestEnvironmentNoConnection: the provider's own command ended without an error and returned no connection.
+
+Each of these ends the command. A script goes on after it unless it sets `$ErrorActionPreference` to
+`Stop` or makes the call in a `try`. -ErrorAction Stop on the call does not end the script.
+
 Author: Jeffrey Stuhr
 Blog: https://www.techbyjeff.net
 LinkedIn: https://www.linkedin.com/in/jeffrey-stuhr-034214aa/

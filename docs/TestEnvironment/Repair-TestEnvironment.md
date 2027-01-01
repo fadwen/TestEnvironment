@@ -386,6 +386,17 @@ end and none that failed before is Unread in After.
 
 ## NOTES
 
+The command's own errors have these ids:
+
+- TestEnvironmentNotConnected: the session is not connected to a provider.
+- TestEnvironmentCommandNotImplemented: the provider has no command for this.
+- RepairNotSupported: the provider does not say which seed step owns which check.
+- RepairParameterNotApplicable: a password option was given that the seed of the provider does not take in a repair.
+- RepairVaultWithoutSecretStore: -VaultName or -VaultPassword was given without -UseSecretStore.
+
+Each of these ends the command. A script goes on after it unless it sets `$ErrorActionPreference` to
+`Stop` or makes the call in a `try`. -ErrorAction Stop on the call does not end the script.
+
 Author: Jeffrey Stuhr
 Blog: https://www.techbyjeff.net
 LinkedIn: https://www.linkedin.com/in/jeffrey-stuhr-034214aa/

@@ -30,15 +30,20 @@
 
     begin {
         if (-not $script:TestEnvironmentProvider.ContainsKey($Provider)) {
-            Write-Error ("No provider called '$Provider' is loaded. Available: " +
-                (($script:TestEnvironmentProvider.Keys | Sort-Object) -join ', ')) -ErrorAction Stop
-            return
+            $loaded = ($script:TestEnvironmentProvider.Keys | Sort-Object) -join ', '
+            $errorArgs = @{
+                Message = "No provider called '$Provider' is loaded. Available: $loaded"
+                ErrorId = 'TestEnvironmentProviderNotLoaded'
+                Category = [System.Management.Automation.ErrorCategory]::ObjectNotFound
+                TargetObject = $Provider
+            }
+            $PSCmdlet.ThrowTerminatingError((New-TestErrorRecord @errorArgs))
         }
 
-        $target = 'Connect-{0}Environment' -f $Provider
-        if (-not (Get-Command -Name $target -ErrorAction SilentlyContinue)) {
-            Write-Error "The $Provider provider does not implement $target." -ErrorAction Stop
-            return
+        try {
+            $target = Resolve-TestProviderCommand -NameFormat 'Connect-{0}Environment' -Provider $Provider
+        } catch {
+            $PSCmdlet.ThrowTerminatingError($_)
         }
     }
 
@@ -64,13 +69,18 @@
             $connection = & $target @forward
         } catch {
             $script:ActiveProvider = $null
-            throw
+            $PSCmdlet.ThrowTerminatingError($_)
         }
 
         if (-not $connection) {
             $script:ActiveProvider = $null
-            Write-Error "The $Provider provider did not return a connection." -ErrorAction Stop
-            return
+            $errorArgs = @{
+                Message = "The $Provider provider did not return a connection."
+                ErrorId = 'TestEnvironmentNoConnection'
+                Category = [System.Management.Automation.ErrorCategory]::InvalidResult
+                TargetObject = $Provider
+            }
+            $PSCmdlet.ThrowTerminatingError((New-TestErrorRecord @errorArgs))
         }
 
         Write-Verbose "Connected through the $Provider provider"

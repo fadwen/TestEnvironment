@@ -21,19 +21,14 @@ function Get-TestEnvironmentReport {
     }
 
     begin {
-        if (-not $script:ActiveProvider) {
-            Write-Error 'Not connected. Run Connect-TestEnvironment -Provider <name> first.' -ErrorAction Stop
-            return
+        try {
+            $target = Resolve-TestProviderCommand -NameFormat 'Get-{0}EnvironmentReport'
+        } catch {
+            $PSCmdlet.ThrowTerminatingError($_)
         }
     }
 
     process {
-        $target = 'Get-{0}EnvironmentReport' -f $script:ActiveProvider
-        if (-not (Get-Command -Name $target -ErrorAction SilentlyContinue)) {
-            Write-Error "The $($script:ActiveProvider) provider does not implement $target." -ErrorAction Stop
-            return
-        }
-
         # The try is what stops a read that is refused. Without one up the stack, a caller who passes
         # -ErrorAction SilentlyContinue has the provider command go on past it and report nothing there.
         try {

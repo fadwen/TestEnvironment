@@ -27,19 +27,14 @@
     }
 
     begin {
-        if (-not $script:ActiveProvider) {
-            Write-Error 'Not connected. Run Connect-TestEnvironment -Provider <name> first.' -ErrorAction Stop
-            return
+        try {
+            $target = Resolve-TestProviderCommand -NameFormat 'Disconnect-{0}Environment'
+        } catch {
+            $PSCmdlet.ThrowTerminatingError($_)
         }
     }
 
     process {
-        $target = 'Disconnect-{0}Environment' -f $script:ActiveProvider
-        if (-not (Get-Command -Name $target -ErrorAction SilentlyContinue)) {
-            Write-Error "The $($script:ActiveProvider) provider does not implement $target." -ErrorAction Stop
-            return
-        }
-
         & $target @PSBoundParameters
     }
 }

@@ -334,6 +334,19 @@ after a refused next-page link it was the request to the other host. A `return` 
 `RequestFailure.Tests.ps1` uses a runspace of its own, and a contract test holds every `while` loop
 to the rule.
 
+### A shared command finds the provider's command in one place, and ends with `ThrowTerminatingError`
+
+Every command in `Public/` that hands its work to a provider asks `Core/Resolve-TestProviderCommand.ps1` for
+the name of the provider's command, in `begin`, and passes its error on. The helper is why "not connected" has
+one wording and one id. A contract test requires the pattern that the command asks for to be the one its
+`dynamicparam` mirrors.
+
+#80 replaces `throw` and `Write-Error -ErrorAction Stop` with `$PSCmdlet.ThrowTerminatingError()`, one folder
+at a time. A contract test in `Module.Contract.Tests.ps1` lists the folders that are done, and each conversion
+adds its own. It cannot be a search and replace: `ThrowTerminatingError` ends only the function that calls it,
+so a caller that has no `try` goes on with nothing in its hand, and in a teardown that is a proof of ownership
+that failed. Every call to a converted function is therefore in a `try`, or is the last thing its caller does.
+
 ### A credential goes only to the origin that was asked
 
 `Invoke-TestWebRequest` passes `-MaximumRedirection 0` and turns a 3xx into the error
