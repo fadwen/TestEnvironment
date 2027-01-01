@@ -415,6 +415,11 @@ All notable changes to this module are recorded here. Format follows
 
 ### Fixed
 
+- **The help of `New-AuthentikInvitation` says which flow can redeem an invitation.** It said that the
+  reusable invitation is tied to the flow that only refuses, and a paragraph later that no invitation is tied
+  to a flow. The first is so. The help now also says what the command does when that flow does not exist.
+  (#547)
+
 - **A step of Authentik goes on past a refused object under `-ErrorAction Stop`.** Each of the 13 commands,
   such as `New-AuthentikUser`, ended at the first object that Authentik refused and returned no result, so the
   objects after it were not made, also in a seed. Each now does the rest of its work, writes its result and

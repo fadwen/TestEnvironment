@@ -25,19 +25,23 @@ New-AuthentikInvitation [[-InvitationName] <string[]>] [-PassThru] [-WhatIf] [-C
 
 ## DESCRIPTION
 
-Creates three invitations: a live single-use one with the enrolment fields filled in, a reusable one
-that admits anyone holding the link, and one with a year to run, still valid long after the hire it
-was made for fell through. An invitation is a credential in everything but name, and the three
-states are what an onboarding report has to tell apart. None is seeded already expired, because
-Authentik hides and purges an expired invitation, and one that cannot be listed cannot be reported
-on or torn down. The reusable invitation is tied to the seeded enrolment flow that only refuses,
-by the Flow column, so the link everyone holds admits nobody; the others can be used by any
-enrolment flow.
+Creates three invitations: a live single-use one with the enrolment fields filled in, a reusable one,
+and a single-use one with a year to run, still valid long after the hire it was made for fell through.
+An invitation is a credential in everything but name, and the three states are what an onboarding
+report has to tell apart. None is seeded already expired, because Authentik hides and purges an
+expired invitation, and one that cannot be listed cannot be reported on or torn down.
+
+The Flow column says which flow can redeem an invitation. The reusable one is tied to the seeded
+enrolment flow that only refuses, so its link admits nobody. The two single-use ones are tied to no
+flow, and any enrolment flow of the instance that asks for an invitation can redeem them. The seed
+makes no such flow.
+
+When the flow that a row names does not exist, a new invitation is made without one, so any enrolment
+flow can redeem it, and an existing one keeps the flow it has. Errors says which of the two it is, and
+so does a warning. Create the flow with New-AuthentikFlow and run the command again to tie it.
 
 The fixed data an invitation carries is written into the enrolment prompt, and the seed tag is added
 to it, which together with the slug prefix on the name is the evidence teardown proves ownership by.
-No invitation is tied to a flow, so none of them can be redeemed unless an administrator points an
-enrolment flow at it.
 
 An object that Authentik refuses does not end the command: the others are still made. Every error is
 written once the work and the result are done, so under -ErrorAction Stop the first one ends the
