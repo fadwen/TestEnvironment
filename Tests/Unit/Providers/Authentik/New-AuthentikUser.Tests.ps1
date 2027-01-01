@@ -318,6 +318,27 @@ Describe 'New-AuthentikUser' -Tag 'Unit', 'Public' {
             }
         }
 
+        It 'sends the groups of a user who exists, and none of them under -SkipGroups' {
+            InModuleScope TestEnvironment {
+                Mock Get-AuthentikSeededObject -ParameterFilter { $Type -eq 'Users' } {
+                    [PSCustomObject]@{ pk = 42; username = 'jnino' }
+                }
+                $script:TestCreated = [System.Collections.Generic.List[object]]::new()
+                Mock Invoke-AuthentikRequest -ParameterFilter { $Method -eq 'PATCH' } {
+                    $script:TestCreated.Add($Body)
+                    [PSCustomObject]@{ pk = 42 }
+                }
+
+                $null = New-AuthentikUser -UserName jnino -Confirm:$false
+                $null = New-AuthentikUser -UserName jnino -SkipGroups -Confirm:$false
+
+                $script:TestCreated | Should-BeCollection -Count 2
+                @($script:TestCreated[0].groups).Count | Should-BeGreaterThan 0
+                # An empty list would take the user out of every group.
+                $script:TestCreated[1].ContainsKey('groups') | Should-BeFalse
+            }
+        }
+
         It 'names no group of a user in the result under -SkipGroups' {
             InModuleScope TestEnvironment {
                 $r = New-AuthentikUser -UserName jnino -SkipGroups -PassThru -Confirm:$false
