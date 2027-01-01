@@ -415,15 +415,22 @@ All notable changes to this module are recorded here. Format follows
 
 ### Fixed
 
-The FreeIPA seed steps, such as `New-FreeIPAUser`, `New-FreeIPAHbacRule` and `New-FreeIPACertificate`, go on
-  after an object that the realm refused, and write their result before their errors. With `-ErrorAction
-  Stop`, or in a session or a script that stops on errors, the first refusal ended the step: the objects after
-  it were not made, and there was no result. An object that was made and then refused something, such as its
-  members, is in the result now, and the error has an id of its own that says what is missing. Before, the
-  error said that the object was not created. The help of each command lists its ids. An HBAC, sudo, CA ACL,
-  SELinux or certificate mapping rule that could not be disabled no longer has `Enabled` as `False` in the
-  result, and a certificate that was issued and could not be revoked is in the result, as a valid one with its
-  serial number. (#80)
+- **A step of FreeIPA goes on past a refused object under `-ErrorAction Stop`.** Each of the 20 commands, such as
+  `New-FreeIPAUser`, ended at the first object that the realm refused and returned no result, so the objects
+  after it were not made, also in a seed. Each now does the rest of its work, writes its result and then one
+  error for each failure, with an id that the help of the command explains. Under `Continue` the errors
+  therefore come after the result, and no longer while the step runs. (#80)
+
+- **A FreeIPA step no longer says "Failed to create" of an object that exists.** An object that was made and
+  then refused something, such as its members, was reported as not created and was missing from the result. It
+  is in the result now, and the error says what it lacks and has an id of its own. A refused update is "Failed
+  to update". An HBAC, sudo, CA ACL, SELinux or certificate mapping rule that could not be disabled no longer
+  has `Enabled` as `False` in the result, and a certificate that was issued and could not be revoked is in the
+  result, as a valid one with its serial number. (#80)
+
+- **A second run of `New-FreeIPAUser` and `New-FreeIPAHost` completes what the first could not.** The certificate
+  mapping data of a user and the reverse record of a host were sent for a new one alone, so what the realm had
+  once refused stayed missing. (#80)
 
 - **The result of a seed step names the memberships an object has, not the ones in the data.** With
   `-SkipGroups`, or when a group did not exist or refused the member, the results of `New-AuthentikUser`,

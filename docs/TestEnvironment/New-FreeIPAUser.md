@@ -288,10 +288,10 @@ Each request that the realm refused is an entry in Errors and, after the result,
 
 - FreeIPAUserNotCreated: the user could not be created or updated. They are not in the result.
 - FreeIPAUserPasswordNotSet: the user was created and is in the result, with a password that nobody knows. A later run leaves the password of a user that exists alone.
-- FreeIPAUserNotCompleted: the user stands and is in the result, without their certificate mapping data, or was to be disabled and is not.
+- FreeIPAUserNotCompleted: the user stands and is in the result, without their certificate mapping data, or was to be disabled and is not. A later run sends it again.
 - FreeIPAUserMemberNotAdded: the users stand and are in the result, and are not in one of their groups.
 - FreeIPAUserManagerNotAdded: the users stand, and do not manage the members of a group that they are to manage.
-- FreeIPAUserNotPreserved: the user was created and is in the result, and is not preserved. They keep their memberships.
+- FreeIPAUserNotPreserved: the user stands and is in the result, and is not preserved. They keep their memberships.
 
 ## NOTES
 

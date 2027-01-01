@@ -271,12 +271,15 @@ function New-FreeIPAUser {
     # Certificate mapping data and the disabled state, batched the same way.
     $follow = [System.Collections.Generic.List[object]]::new()
     foreach ($plan in $done) {
-        if ($plan.Method -eq 'user_add' -and $plan.Row.CertMapData) {
+        # For a user who exists as well: the realm can have refused the data of a new one. The listing of
+        # the users does not hold it, so it is sent, and the realm says when it is there already.
+        if ($plan.Method -in 'user_add', 'user_mod' -and $plan.Row.CertMapData) {
             $issuer, $subject = $plan.Row.CertMapData -split '\|'
             $follow.Add(@{
                     Method = 'user_add_certmapdata'
                     Arguments = @($plan.Login)
                     Options = @{ issuer = $issuer; subject = $subject }
+                    IgnoreError = @('AlreadyContainsValueError')
                     Tag = 'be given its certificate mapping data'
                     Disables = $false
                 })

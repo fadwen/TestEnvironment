@@ -109,19 +109,24 @@ function New-FreeIPAIdView {
             if ($override.Description) { $fields['description'] = $override.Description }
 
             $noun = if ($isUser) { 'idoverrideuser' } else { 'idoverridegroup' }
+            $outcome = 'looked up'
             try {
                 $shown = Invoke-FreeIPARequest -Method "${noun}_show" -Arguments @($name, $anchor) -Connection $connection -IgnoreError 'NotFound'
                 if ($shown) {
+                    # Counted before the update, which can be refused and leaves the override as it was.
+                    $standing++
+                    $outcome = 'updated'
                     $null = Invoke-FreeIPARequest -Method "${noun}_mod" -Arguments @($name, $anchor) -Options $fields -Connection $connection -IgnoreError 'EmptyModlist'
                     $result.OverridesUpdated++
                 } else {
+                    $outcome = 'created'
                     $null = Invoke-FreeIPARequest -Method "${noun}_add" -Arguments @($name, $anchor) -Options $fields -Connection $connection
+                    $standing++
                     $result.OverridesCreated++
                 }
-                $standing++
             } catch {
                 $errorArgs = @{
-                    Message = ("ID view '$name' exists, but the $label could not be written: " +
+                    Message = ("ID view '$name' exists, but the $label could not be ${outcome}: " +
                         $_.Exception.Message)
                     ErrorId = 'FreeIPAIdOverrideNotCreated'
                     TargetObject = $anchor

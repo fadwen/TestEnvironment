@@ -12198,12 +12198,12 @@ named, and the seed data test pins that no row does.</maml:para>
         <maml:description>
           <maml:para>Only when -PassThru is supplied: TotalViews, CreatedViews, UpdatedViews, OverridesCreated, OverridesUpdated, HostsApplied, one entry per view under Views with its CSV key, name and override count, and Errors. Nothing is written to the pipeline otherwise.
 
-Overrides is the number of overrides that the view has, and does not count one that the realm refused.
+Overrides is the number of overrides in the data that the view has. One that the realm refused to create, or to look up, is not counted. One that exists and could not be updated is, with the values that it had.
 
 Each request that the realm refused is an entry in Errors and, after the result, an error with one of these ids:
 
 - FreeIPAIdViewNotCreated: the view could not be created or updated. It is not in the result.
-- FreeIPAIdOverrideNotCreated: the view stands and is in the result, without one of its overrides.
+- FreeIPAIdOverrideNotCreated: the view stands and is in the result. One of its overrides could not be created, or not be looked up, or exists and could not be updated; the message says which.
 - FreeIPAIdViewNotApplied: the view stands and is in the result, and is not applied to some of its hosts.</maml:para>
         </maml:description>
       </command:returnValue>
@@ -13875,10 +13875,10 @@ Each request that the realm refused is an entry in Errors and, after the result,
 
 - FreeIPAUserNotCreated: the user could not be created or updated. They are not in the result.
 - FreeIPAUserPasswordNotSet: the user was created and is in the result, with a password that nobody knows. A later run leaves the password of a user that exists alone.
-- FreeIPAUserNotCompleted: the user stands and is in the result, without their certificate mapping data, or was to be disabled and is not.
+- FreeIPAUserNotCompleted: the user stands and is in the result, without their certificate mapping data, or was to be disabled and is not. A later run sends it again.
 - FreeIPAUserMemberNotAdded: the users stand and are in the result, and are not in one of their groups.
 - FreeIPAUserManagerNotAdded: the users stand, and do not manage the members of a group that they are to manage.
-- FreeIPAUserNotPreserved: the user was created and is in the result, and is not preserved. They keep their memberships.</maml:para>
+- FreeIPAUserNotPreserved: the user stands and is in the result, and is not preserved. They keep their memberships.</maml:para>
         </maml:description>
       </command:returnValue>
     </command:returnValues>
@@ -20019,7 +20019,7 @@ The result is written before the errors the steps passed on. Under -ErrorAction 
         <maml:description>
           <maml:para>The FreeIPA seed result, when -PassThru is mirrored through and supplied: CorrelationId, BaseUrl, Prefix, StartTime, EndTime, Duration, Summary with the operation counts, and Operations with each step's Attempted, Success and Results. Nothing is written to the pipeline without -PassThru.
 
-Every step is run, also under -ErrorAction Stop, and an error for each failure of a step is written after the result. A step itself ends at the first object it cannot create under Stop and has no result then, so its Results in Operations is the text of the error. Under Continue a step also writes its own error for each object as it runs, so a failed object is named there and again in the seed's error. The same rule about -OutVariable and a pipeline applies as for EntraEnvironmentResult above.</maml:para>
+Every step is run, also under -ErrorAction Stop, and an error for each failure of a step is written after the result. A step goes on past an object it cannot create, under Stop as well, so its result is in Operations with what it could do and an entry in Errors for each failure. Under Continue a step also writes its own error for each such object when it is done, so a failed object is named there and again in the seed's error. The same rule about -OutVariable and a pipeline applies as for EntraEnvironmentResult above.</maml:para>
         </maml:description>
       </command:returnValue>
       <command:returnValue>
