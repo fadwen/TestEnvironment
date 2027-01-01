@@ -37,9 +37,8 @@ The assignments are the point, not the apps. They cover the shapes that break re
 
 - An app assigned to everyone, so a report returning nobody is obviously wrong.
 - An app reached through two overlapping groups, which a naive union double-counts.
-- A direct assignee who is NOT in the assigned group.
-Group-only reports miss them
-  entirely, and that is the most common access-review bug there is.
+- A direct assignee who is NOT in the assigned group. Group-only reports miss them entirely, and that is
+  the most common access-review bug there is.
 - A user assigned both directly and through a group, so the two scopes have to be
   told apart rather than merged.
 - An app assigned to nobody at all.
