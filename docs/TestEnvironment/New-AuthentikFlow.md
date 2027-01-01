@@ -46,6 +46,11 @@ than stacking another. The flow is then attached to each provider behind the app
 Applications column names, as the authentication, authorization or invalidation flow its designation
 dictates.
 
+An object that Authentik refuses does not end the command: the others are still made. Every error is
+written once the work and the result are done, so under -ErrorAction Stop the first one ends the
+command only then. A pipeline or -OutVariable has the result by that time, while a variable assigned
+from the call is not assigned.
+
 ## EXAMPLES
 
 ### Example 1: Creates every seeded stage and flow and attaches the flows to their providers
@@ -206,6 +211,13 @@ This command does not accept pipeline input.
 ### AuthentikFlowResult
 
 Only when -PassThru is supplied: TotalFlows, CreatedFlows, UpdatedFlows, StagesCreated, StagesUpdated, BindingsCreated, ProvidersUpdated, one AuthentikFlow per flow under Flows with its primary key, CSV key, name, slug, designation, the stages it binds in order and the applications whose providers it was attached to, and Errors. Nothing is written to the pipeline otherwise.
+
+Each request that Authentik refused is an entry in Errors and, after the result, an error with one of these ids:
+
+- AuthentikStageNotCreated: the stage could not be created, or not updated when it existed. A flow binds a stage that was not updated as it is. A flow that binds one that was not created, or that exists with another type, is made without it and has an entry of its own.
+- AuthentikFlowNotCreated: the flow could not be created, or not updated when it existed. It is not in the result.
+- AuthentikFlowStageNotBound: the flow stands and is in the result, and a stage is not bound to it, or not at its place.
+- AuthentikFlowProviderNotUpdated: the flow stands and is in the result, and the provider of an application does not use it.
 
 ## NOTES
 

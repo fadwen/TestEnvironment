@@ -40,6 +40,8 @@ function New-AuthentikRole {
         Roles = @()
         Errors = [System.Collections.Generic.List[string]]::new()
     }
+    # Written last, after the result: under an error preference of Stop the first of them ends the step.
+    $passOn = [System.Collections.Generic.List[System.Management.Automation.ErrorRecord]]::new()
 
     $listArgs = @{ Connection = $connection; ErrorAction = 'Stop' }
     try {
@@ -84,10 +86,32 @@ function New-AuthentikRole {
                 $result.CreatedRoles++
                 Write-Verbose "Created role $name"
             }
+        } catch {
+            $errorArgs = @{
+                Message = "Failed to create role '$name': $($_.Exception.Message)"
+                ErrorId = 'AuthentikRoleNotCreated'
+                TargetObject = $name
+                InnerException = $_.Exception
+            }
+            Add-TestStepError -ErrorList $result.Errors -RecordList $passOn @errorArgs
+            continue
+        }
 
-            # Global permissions, by codename. Assigning one already held is not an error.
-            $permissions = @($row.Permissions -split ';' | Where-Object { $_ })
-            if ($permissions.Count -gt 0) {
+        # The role stands from here on, so it is in the result whatever becomes of its permissions and groups.
+        $seededRole = [PSCustomObject]@{
+            PSTypeName = 'AuthentikRole'
+            Id = [string]$role.pk
+            Key = $row.Name
+            Name = $name
+            Permissions = @()
+            Groups = @()
+        }
+        $roles.Add($seededRole)
+
+        # Global permissions, by codename. Assigning one already held is not an error.
+        $permissions = @($row.Permissions -split ';' | Where-Object { $_ })
+        if ($permissions.Count -gt 0) {
+            try {
                 $requestArgs = @{
                     Method = 'POST'
                     Path = "/rbac/permissions/assigned_by_roles/$($role.pk)/assign/"
@@ -96,46 +120,55 @@ function New-AuthentikRole {
                 }
                 $null = Invoke-AuthentikRequest @requestArgs
                 $result.PermissionsAssigned += $permissions.Count
+                $seededRole.Permissions = $permissions
+            } catch {
+                $errorArgs = @{
+                    Message = ("Role '$name' exists, but its permissions could not be assigned: " +
+                        $_.Exception.Message)
+                    ErrorId = 'AuthentikRolePermissionNotAssigned'
+                    TargetObject = $name
+                    InnerException = $_.Exception
+                }
+                Add-TestStepError -ErrorList $result.Errors -RecordList $passOn @errorArgs
             }
+        }
 
-            $assigned = [System.Collections.Generic.List[string]]::new()
-            if (-not $SkipGroups) {
-                foreach ($key in @($row.Groups -split ';' | Where-Object { $_ })) {
-                    if (-not $groupByKey.ContainsKey($key)) {
-                        $message = "Role '$name' names group '$key', which does not exist. Skipped."
-                        Add-TestStepFailure -ErrorList $result.Errors -Message $message
-                        continue
+        if ($SkipGroups) { continue }
+        $assigned = [System.Collections.Generic.List[string]]::new()
+        foreach ($key in @($row.Groups -split ';' | Where-Object { $_ })) {
+            if (-not $groupByKey.ContainsKey($key)) {
+                $message = "Role '$name' names group '$key', which does not exist. Skipped."
+                Add-TestStepFailure -ErrorList $result.Errors -Message $message
+                continue
+            }
+            $group = $groupByKey[$key]
+            $current = @($group.roles | ForEach-Object { [string]$_ })
+            if ($current -notcontains [string]$role.pk) {
+                try {
+                    $requestArgs = @{
+                        Method = 'PATCH'
+                        Path = "/core/groups/$($group.pk)/"
+                        Body = @{ roles = @($current + [string]$role.pk) }
+                        Connection = $connection
                     }
-                    $group = $groupByKey[$key]
-                    $current = @($group.roles | ForEach-Object { [string]$_ })
-                    if ($current -notcontains [string]$role.pk) {
-                        $requestArgs = @{
-                            Method = 'PATCH'
-                            Path = "/core/groups/$($group.pk)/"
-                            Body = @{ roles = @($current + [string]$role.pk) }
-                            Connection = $connection
-                        }
-                        $null = Invoke-AuthentikRequest @requestArgs
-                        $group.roles = @($current + [string]$role.pk)
+                    $null = Invoke-AuthentikRequest @requestArgs
+                    $group.roles = @($current + [string]$role.pk)
+                } catch {
+                    $errorArgs = @{
+                        Message = ("Role '$name' exists, but could not be given to group '${key}': " +
+                            $_.Exception.Message)
+                        ErrorId = 'AuthentikRoleGroupNotAssigned'
+                        TargetObject = $name
+                        InnerException = $_.Exception
                     }
-                    $assigned.Add($key)
-                    $result.GroupsAssigned++
+                    Add-TestStepError -ErrorList $result.Errors -RecordList $passOn @errorArgs
+                    continue
                 }
             }
-
-            $roles.Add([PSCustomObject]@{
-                    PSTypeName = 'AuthentikRole'
-                    Id = [string]$role.pk
-                    Key = $row.Name
-                    Name = $name
-                    Permissions = $permissions
-                    Groups = $assigned.ToArray()
-                })
-        } catch {
-            $message = "Failed to create role '$name': $($_.Exception.Message)"
-            $result.Errors.Add($message)
-            Write-Error $message
+            $assigned.Add($key)
+            $result.GroupsAssigned++
         }
+        $seededRole.Groups = $assigned.ToArray()
     }
 
     $result.Roles = $roles.ToArray()
@@ -144,5 +177,6 @@ function New-AuthentikRole {
         "$($result.PermissionsAssigned) permissions, $($result.GroupsAssigned) group assignments, " +
         "$($result.Errors.Count) problems")
 
-    if ($PassThru) { return Complete-TestResult -Result $result }
+    if ($PassThru) { Complete-TestResult -Result $result }
+    foreach ($errorRecord in $passOn) { $PSCmdlet.WriteError($errorRecord) }
 }

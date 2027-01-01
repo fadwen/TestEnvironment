@@ -45,6 +45,11 @@ Group membership is set on the user, by resolving the CSV group keys to the grou
 New-AuthentikGroup created. A group that does not exist is reported and skipped rather than failing
 the user.
 
+An object that Authentik refuses does not end the command: the others are still made. Every error is
+written once the work and the result are done, so under -ErrorAction Stop the first one ends the
+command only then. A pipeline or -OutVariable has the result by that time, while a variable assigned
+from the call is not assigned.
+
 ## EXAMPLES
 
 ### Example 1: Creates every seeded user and places them in their groups
@@ -281,6 +286,12 @@ This command does not accept pipeline input.
 ### AuthentikUserResult
 
 Only when -PassThru is supplied: TotalUsers, CreatedUsers, UpdatedUsers, PasswordsSet, one AuthentikUser per user under Users with its primary key, username, email, type and memberships, and Errors. Nothing is written to the pipeline otherwise.
+
+Each request that Authentik refused is an entry in Errors and, after the result, an error with one of these ids:
+
+- AuthentikUserNotCreated: the user could not be created, or not updated when it existed. It is not in the result.
+- AuthentikUserPasswordNotSet: the user was created and is in the result, without the password of -AccountPassword. No later run sets it.
+- AuthentikUserWorkersFailed: the workers that send the requests ended early. The result names the users that they had answered for, and others may have been created. A new run finds those.
 
 ## NOTES
 

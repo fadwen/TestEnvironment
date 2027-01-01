@@ -35,6 +35,8 @@ function New-AuthentikOutpost {
         Outposts = @()
         Errors = [System.Collections.Generic.List[string]]::new()
     }
+    # Written last, after the result: under an error preference of Stop the first of them ends the step.
+    $passOn = [System.Collections.Generic.List[System.Management.Automation.ErrorRecord]]::new()
 
     $listArgs = @{ Connection = $connection; ErrorAction = 'Stop' }
     try {
@@ -71,6 +73,7 @@ function New-AuthentikOutpost {
     foreach ($row in $rows) {
         $name = '{0}{1}' -f $marker.Prefix, $row.Name
 
+        $action = if ($existingByName.ContainsKey($name)) { 'update' } else { 'create' }
         if (-not $PSCmdlet.ShouldProcess($name, "Create Authentik $($row.Type) outpost")) { continue }
 
         try {
@@ -136,9 +139,13 @@ function New-AuthentikOutpost {
                     Deployed = $false
                 })
         } catch {
-            $message = "Failed to create outpost '$name': $($_.Exception.Message)"
-            $result.Errors.Add($message)
-            Write-Error $message
+            $errorArgs = @{
+                Message = "Failed to $action outpost '$name': $($_.Exception.Message)"
+                ErrorId = 'AuthentikOutpostNotCreated'
+                TargetObject = $name
+                InnerException = $_.Exception
+            }
+            Add-TestStepError -ErrorList $result.Errors -RecordList $passOn @errorArgs
         }
     }
 
@@ -147,5 +154,6 @@ function New-AuthentikOutpost {
     Write-Verbose ("Outposts: $($result.CreatedOutposts) created, $($result.UpdatedOutposts) updated, " +
         "$($result.Errors.Count) problems")
 
-    if ($PassThru) { return Complete-TestResult -Result $result }
+    if ($PassThru) { Complete-TestResult -Result $result }
+    foreach ($errorRecord in $passOn) { $PSCmdlet.WriteError($errorRecord) }
 }

@@ -34,6 +34,11 @@ A rule references its transports by primary key, so the transport is created fir
 re-run. Neither type has attributes or a description, so the seed prefix on the name is the
 ownership evidence for both.
 
+An object that Authentik refuses does not end the command: the others are still made. Every error is
+written once the work and the result are done, so under -ErrorAction Stop the first one ends the
+command only then. A pipeline or -OutVariable has the result by that time, while a variable assigned
+from the call is not assigned.
+
 ## EXAMPLES
 
 ### Example 1: Creates both rules and their transports
@@ -172,6 +177,10 @@ This command does not accept pipeline input.
 ### AuthentikNotificationRuleResult
 
 Only when -PassThru is supplied: TotalRules, CreatedRules, UpdatedRules, TransportsCreated, one AuthentikNotificationRule per rule under Rules with its primary key, name, severity and transport, and Errors. Nothing is written to the pipeline otherwise.
+
+Each request that Authentik refused is an entry in Errors and, after the result, an error with one of these ids:
+
+- AuthentikNotificationRuleNotCreated: the rule could not be created, or not updated when it existed. It is not in the result. A transport that this run had made for it is named in the message, and a new run takes it.
 
 ## NOTES
 

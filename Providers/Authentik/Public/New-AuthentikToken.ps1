@@ -35,6 +35,8 @@ function New-AuthentikToken {
         Tokens = @()
         Errors = [System.Collections.Generic.List[string]]::new()
     }
+    # Written last, after the result: under an error preference of Stop the first of them ends the step.
+    $passOn = [System.Collections.Generic.List[System.Management.Automation.ErrorRecord]]::new()
 
     $listArgs = @{ Connection = $connection; ErrorAction = 'Stop' }
     try {
@@ -56,6 +58,7 @@ function New-AuthentikToken {
     foreach ($row in $rows) {
         $tokenIdentifier = '{0}-{1}' -f $marker.SlugPrefix, $row.Identifier
 
+        $action = if ($existingByIdentifier.ContainsKey($tokenIdentifier)) { 'update' } else { 'create' }
         if (-not $PSCmdlet.ShouldProcess("$tokenIdentifier for $($row.User)", 'Create Authentik token')) {
             continue
         }
@@ -115,9 +118,13 @@ function New-AuthentikToken {
                     Expired = ($null -ne $expires -and $expires -lt [DateTimeOffset]::UtcNow)
                 })
         } catch {
-            $message = "Failed to create token '$tokenIdentifier': $($_.Exception.Message)"
-            $result.Errors.Add($message)
-            Write-Error $message
+            $errorArgs = @{
+                Message = "Failed to $action token '$tokenIdentifier': $($_.Exception.Message)"
+                ErrorId = 'AuthentikTokenNotCreated'
+                TargetObject = $tokenIdentifier
+                InnerException = $_.Exception
+            }
+            Add-TestStepError -ErrorList $result.Errors -RecordList $passOn @errorArgs
         }
     }
 
@@ -126,5 +133,6 @@ function New-AuthentikToken {
     Write-Verbose ("Tokens: $($result.CreatedTokens) created, $($result.UpdatedTokens) updated, " +
         "$($result.Errors.Count) problems")
 
-    if ($PassThru) { return Complete-TestResult -Result $result }
+    if ($PassThru) { Complete-TestResult -Result $result }
+    foreach ($errorRecord in $passOn) { $PSCmdlet.WriteError($errorRecord) }
 }

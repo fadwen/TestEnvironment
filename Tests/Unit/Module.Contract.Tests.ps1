@@ -3968,17 +3968,21 @@ Contoso.Files\Get-Content -Path $eleven
         $offending | Should-BeCollection @()
     }
 
-    It 'writes the errors of an Entra step in the last statement of the function' {
+    It 'writes the errors of a step of <Provider> in the last statement of the function' -ForEach @(
+        @{ Provider = 'Entra'; Step = 14; Verb = 'New|Set|Update' }
+        @{ Provider = 'Authentik'; Step = 13; Verb = 'New' }
+    ) {
         # Under -ErrorAction Stop an error ends the function where it is written, so one written in the loop
         # cost every object after the failed one. Write-Error is accepted only as a terminating error. One of
         # those in a loop costs the later objects as well, and the errors that were kept with them.
-        # New-EntraServiceApp and the environment command are no steps.
+        # What the function catches itself does not end it. The service app and the environment command are no
+        # steps. A list that Add-TestStepError fills has to be the one that the last statement writes.
         $language = 'System.Management.Automation.Language'
         $steps = @($script:ModuleSource | Where-Object {
-                $_.Path -match '^Providers.Entra.Public.(New|Set|Update)-Entra' -and
-                $_.Path -notmatch 'New-EntraServiceApp|New-EntraEnvironment'
+                $_.Path -match "^Providers.$Provider.Public.($Verb)-$Provider" -and
+                $_.Path -notmatch "New-$Provider(ServiceApp|Environment)"
             })
-        $steps.Count | Should-Be 14
+        $steps.Count | Should-Be $Step
 
         $offending = @(
             foreach ($source in $steps) {
@@ -3999,6 +4003,13 @@ Contoso.Files\Get-Content -Path $eleven
                     Where-Object {
                         $_.GetCommandName() -eq 'Write-Error' -and $_.Extent.Text -notmatch '-ErrorAction Stop$'
                     } | ForEach-Object { '{0}:{1}' -f $source.Path, $_.Extent.StartLineNumber }
+                $written = $function.Body.EndBlock.Statements[-1]
+                $list = if ($written -is "$language.ForEachStatementAst") { $written.Condition.Extent.Text }
+                $source.Ast.FindAll({ param($node) $node -is "$language.CommandAst" }, $true) |
+                    Where-Object {
+                        $_.GetCommandName() -eq 'Add-TestStepError' -and
+                        (-not $list -or -not $_.Extent.Text.Contains("-RecordList $list "))
+                    } | ForEach-Object { '{0}:{1} is not written' -f $source.Path, $_.Extent.StartLineNumber }
                 $loops = @($function.FindAll({ param($node) $node -is "$language.LoopStatementAst" }, $true))
                 $ends = @($loops | ForEach-Object {
                         $_.FindAll({
@@ -4009,7 +4020,7 @@ Contoso.Files\Get-Content -Path $eleven
                                 ($node -is "$language.InvokeMemberExpressionAst" -and
                                 $node.Member.Extent.Text -eq 'ThrowTerminatingError')
                             }, $true)
-                    })
+                    } | Where-Object { -not (Test-TestCaughtNode -Node $_ -Root $source.Ast) })
                 $ends | ForEach-Object { '{0}:{1} in a loop' -f $source.Path, $_.Extent.StartLineNumber }
             }
         )

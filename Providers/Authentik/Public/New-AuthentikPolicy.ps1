@@ -57,6 +57,8 @@ function New-AuthentikPolicy {
         Policies = @()
         Errors = [System.Collections.Generic.List[string]]::new()
     }
+    # Written last, after the result: under an error preference of Stop the first of them ends the step.
+    $passOn = [System.Collections.Generic.List[System.Management.Automation.ErrorRecord]]::new()
 
     $listArgs = @{ Connection = $connection; ErrorAction = 'Stop' }
     try {
@@ -127,9 +129,13 @@ function New-AuthentikPolicy {
                 Write-Verbose "Created $type policy $name"
             }
         } catch {
-            $message = "Failed to $action policy '$name': $($_.Exception.Message)"
-            $result.Errors.Add($message)
-            Write-Error $message
+            $errorArgs = @{
+                Message = "Failed to $action policy '$name': $($_.Exception.Message)"
+                ErrorId = 'AuthentikPolicyNotCreated'
+                TargetObject = $name
+                InnerException = $_.Exception
+            }
+            Add-TestStepError -ErrorList $result.Errors -RecordList $passOn @errorArgs
             continue
         }
 
@@ -183,10 +189,14 @@ function New-AuthentikPolicy {
             $seededPolicy.Target = $targetSlug
             $seededPolicy.Bound = $true
         } catch {
-            $message = ("Policy '$name' was ${action}d, but could not be bound to '${targetSlug}': " +
-                $_.Exception.Message)
-            $result.Errors.Add($message)
-            Write-Error $message
+            $errorArgs = @{
+                Message = ("Policy '$name' was ${action}d, but could not be bound to '${targetSlug}': " +
+                    $_.Exception.Message)
+                ErrorId = 'AuthentikPolicyNotBound'
+                TargetObject = $name
+                InnerException = $_.Exception
+            }
+            Add-TestStepError -ErrorList $result.Errors -RecordList $passOn @errorArgs
         }
     }
 
@@ -195,5 +205,6 @@ function New-AuthentikPolicy {
     Write-Verbose ("Policies: $($result.CreatedPolicies) created, $($result.UpdatedPolicies) updated, " +
         "$($result.BindingsCreated) bindings, $($result.Errors.Count) problems")
 
-    if ($PassThru) { return Complete-TestResult -Result $result }
+    if ($PassThru) { Complete-TestResult -Result $result }
+    foreach ($errorRecord in $passOn) { $PSCmdlet.WriteError($errorRecord) }
 }

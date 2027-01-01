@@ -39,6 +39,8 @@ function New-AuthentikApplication {
         Applications = @()
         Errors = [System.Collections.Generic.List[string]]::new()
     }
+    # Written last, after the result: under an error preference of Stop the first of them ends the step.
+    $passOn = [System.Collections.Generic.List[System.Management.Automation.ErrorRecord]]::new()
 
     # The seed URLs are written against a placeholder domain, substituted with the
     # connection's own so redirect URIs and launch URLs belong to whatever domain the users do.
@@ -70,6 +72,8 @@ function New-AuthentikApplication {
 
         if (-not $PSCmdlet.ShouldProcess($name, 'Create Authentik application')) { continue }
 
+        $action = if ($existingBySlug.ContainsKey($slug)) { 'update' } else { 'create' }
+        $newProvider = $null
         try {
             $providerPk = $null
             $providerType = if ($SkipProvider) { 'None' } else { $row.ProviderType }
@@ -212,6 +216,7 @@ function New-AuthentikApplication {
                     }
                     $providerPk = [int]$provider.pk
                     $result.ProvidersCreated++
+                    $newProvider = $providerName
                     Write-Verbose "Created $providerType provider $providerName"
                 }
             }
@@ -263,9 +268,18 @@ function New-AuthentikApplication {
                     Hidden = ($row.Hidden -eq 'TRUE')
                 })
         } catch {
-            $message = "Failed to create application '$name': $($_.Exception.Message)"
-            $result.Errors.Add($message)
-            Write-Error $message
+            $message = "Failed to $action application '$name': $($_.Exception.Message)"
+            if ($newProvider) {
+                $message = $message.TrimEnd('.') + (". Its provider '$newProvider' was created and no " +
+                    'application uses it. A new run takes it.')
+            }
+            $errorArgs = @{
+                Message = $message
+                ErrorId = 'AuthentikApplicationNotCreated'
+                TargetObject = $name
+                InnerException = $_.Exception
+            }
+            Add-TestStepError -ErrorList $result.Errors -RecordList $passOn @errorArgs
         }
     }
 
@@ -275,5 +289,6 @@ function New-AuthentikApplication {
         "$($result.UpdatedApplications) updated, $($result.ProvidersCreated) providers, " +
         "$($result.Errors.Count) problems")
 
-    if ($PassThru) { return Complete-TestResult -Result $result }
+    if ($PassThru) { Complete-TestResult -Result $result }
+    foreach ($errorRecord in $passOn) { $PSCmdlet.WriteError($errorRecord) }
 }

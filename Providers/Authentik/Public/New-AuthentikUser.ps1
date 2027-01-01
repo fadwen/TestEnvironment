@@ -50,6 +50,8 @@ function New-AuthentikUser {
         Users = @()
         Errors = [System.Collections.Generic.List[string]]::new()
     }
+    # Written last, after the result: under an error preference of Stop the first of them ends the step.
+    $passOn = [System.Collections.Generic.List[System.Management.Automation.ErrorRecord]]::new()
 
     $listArgs = @{ Connection = $connection; ErrorAction = 'Stop' }
     try {
@@ -135,9 +137,13 @@ function New-AuthentikUser {
             }
             $plans.Add([PSCustomObject]@{ Row = $row; Email = $email; Body = $body; ExistingPk = $existingPk })
         } catch {
-            $message = "Failed to create user '$($row.Username)': $($_.Exception.Message)"
-            $result.Errors.Add($message)
-            Write-Error $message
+            $errorArgs = @{
+                Message = "Failed to create user '$($row.Username)': $($_.Exception.Message)"
+                ErrorId = 'AuthentikUserNotCreated'
+                TargetObject = $row.Username
+                InnerException = $_.Exception
+            }
+            Add-TestStepError -ErrorList $result.Errors -RecordList $passOn @errorArgs
         }
     }
     Write-TestProgress -Activity 'Seeding users' -Completed -ShowProgress:$ShowProgress
@@ -150,7 +156,13 @@ function New-AuthentikUser {
         ShowProgress = $ShowProgress
         Parameter = @{ Connection = $connection; Password = $plainPassword }
     }
-    $answers = @(Invoke-TestParallel @parallelArgs -ScriptBlock {
+    # In a try of its own, because a pool that cannot start must not cost the step its result and the errors
+    # that it holds by now.
+    # Taken from the pipeline, because an assignment gets nothing from a call that ends in an error, also
+    # not the answers that it had written.
+    $answers = [System.Collections.Generic.List[object]]::new()
+    try {
+        Invoke-TestParallel @parallelArgs -ScriptBlock {
             param($Item, $Parameter)
             $user = if ($Item.ExistingPk) {
                 $requestArgs = @{
@@ -189,13 +201,26 @@ function New-AuthentikUser {
                 }
             }
             [PSCustomObject]@{ Pk = [int]$user.pk; PasswordSet = $passwordSet; PasswordError = $passwordError }
-        })
+        } | ForEach-Object { $answers.Add($_) }
+    } catch {
+        $errorArgs = @{
+            Message = ("The workers that create the users ended early: $(Get-TestErrorMessage -ErrorRecord $_). " +
+                'Users may have been created that the result does not name. A new run finds those.')
+            ErrorId = 'AuthentikUserWorkersFailed'
+            InnerException = $_.Exception
+        }
+        Add-TestStepError -ErrorList $result.Errors -RecordList $passOn @errorArgs
+    }
     foreach ($answer in $answers) {
         $plan = $answer.Input
+        $action = if ($plan.ExistingPk) { 'update' } else { 'create' }
         if (-not $answer.Success) {
-            $message = "Failed to create user '$($plan.Row.Username)': $($answer.Error)"
-            $result.Errors.Add($message)
-            Write-Error $message
+            $errorArgs = @{
+                Message = "Failed to $action user '$($plan.Row.Username)': $($answer.Error)"
+                ErrorId = 'AuthentikUserNotCreated'
+                TargetObject = $plan.Row.Username
+            }
+            Add-TestStepError -ErrorList $result.Errors -RecordList $passOn @errorArgs
             continue
         }
         $made = @($answer.Output)[-1]
@@ -217,15 +242,19 @@ function New-AuthentikUser {
                 Contractor = ($plan.Row.LabIsContractor -eq 'TRUE')
             })
         if ($made.PasswordError) {
-            $message = ("User '$($plan.Row.Username)' was created without the password: " +
-                "$($made.PasswordError). A later run leaves a user that exists alone, so set it in Authentik.")
-            $result.Errors.Add($message)
-            Write-Error $message
+            $errorArgs = @{
+                Message = ("User '$($plan.Row.Username)' was created without the password: " +
+                    "$($made.PasswordError). A later run leaves a user that exists alone, so set it in Authentik.")
+                ErrorId = 'AuthentikUserPasswordNotSet'
+                TargetObject = $plan.Row.Username
+            }
+            Add-TestStepError -ErrorList $result.Errors -RecordList $passOn @errorArgs
         }
     }
     $result.Users = $users.ToArray()
     Write-Verbose ("Users: $($result.CreatedUsers) created, $($result.UpdatedUsers) updated, " +
         "$($result.PasswordsSet) passwords set, $($result.Errors.Count) problems")
 
-    if ($PassThru) { return Complete-TestResult -Result $result }
+    if ($PassThru) { Complete-TestResult -Result $result }
+    foreach ($errorRecord in $passOn) { $PSCmdlet.WriteError($errorRecord) }
 }

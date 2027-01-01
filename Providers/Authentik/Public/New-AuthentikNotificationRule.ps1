@@ -36,6 +36,8 @@ function New-AuthentikNotificationRule {
         Rules = @()
         Errors = [System.Collections.Generic.List[string]]::new()
     }
+    # Written last, after the result: under an error preference of Stop the first of them ends the step.
+    $passOn = [System.Collections.Generic.List[System.Management.Automation.ErrorRecord]]::new()
 
     $listArgs = @{ Connection = $connection; ErrorAction = 'Stop' }
     try {
@@ -59,6 +61,8 @@ function New-AuthentikNotificationRule {
 
         if (-not $PSCmdlet.ShouldProcess($name, 'Create Authentik notification rule')) { continue }
 
+        $action = if ($existingRuleByName.ContainsKey($name)) { 'update' } else { 'create' }
+        $newTransport = $null
         try {
             $transportPk = $null
             if ($existingTransportByName.ContainsKey($transportName)) {
@@ -74,6 +78,7 @@ function New-AuthentikNotificationRule {
                 $transportPk = [string]$transport.pk
                 $existingTransportByName[$transportName] = $transport
                 $result.TransportsCreated++
+                $newTransport = $transportName
                 Write-Verbose "Created transport $transportName"
             }
 
@@ -116,9 +121,18 @@ function New-AuthentikNotificationRule {
                     SendOnce = ($row.SendOnce -eq 'TRUE')
                 })
         } catch {
-            $message = "Failed to create notification rule '$name': $($_.Exception.Message)"
-            $result.Errors.Add($message)
-            Write-Error $message
+            $message = "Failed to $action notification rule '$name': $($_.Exception.Message)"
+            if ($newTransport) {
+                $message = $message.TrimEnd('.') + (". Its transport '$newTransport' was created and no " +
+                    'rule uses it. A new run takes it.')
+            }
+            $errorArgs = @{
+                Message = $message
+                ErrorId = 'AuthentikNotificationRuleNotCreated'
+                TargetObject = $name
+                InnerException = $_.Exception
+            }
+            Add-TestStepError -ErrorList $result.Errors -RecordList $passOn @errorArgs
         }
     }
 
@@ -127,5 +141,6 @@ function New-AuthentikNotificationRule {
     Write-Verbose ("Notification rules: $($result.CreatedRules) created, $($result.UpdatedRules) updated, " +
         "$($result.TransportsCreated) transports, $($result.Errors.Count) problems")
 
-    if ($PassThru) { return Complete-TestResult -Result $result }
+    if ($PassThru) { Complete-TestResult -Result $result }
+    foreach ($errorRecord in $passOn) { $PSCmdlet.WriteError($errorRecord) }
 }

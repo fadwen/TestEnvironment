@@ -40,6 +40,11 @@ own view_key endpoint, and nothing in the seed needs it. The identifier carries 
 the token belongs to a seeded user, and those two together are the evidence teardown proves
 ownership by.
 
+An object that Authentik refuses does not end the command: the others are still made. Every error is
+written once the work and the result are done, so under -ErrorAction Stop the first one ends the
+command only then. A pipeline or -OutVariable has the result by that time, while a variable assigned
+from the call is not assigned.
+
 ## EXAMPLES
 
 ### Example 1: Creates every seeded token
@@ -178,6 +183,10 @@ This command does not accept pipeline input.
 ### AuthentikTokenResult
 
 Only when -PassThru is supplied: TotalTokens, CreatedTokens, UpdatedTokens, one AuthentikToken per token under Tokens with its identifier, CSV key, user, intent, expiry and whether it has already expired, and Errors. No entry carries the secret. Nothing is written to the pipeline otherwise.
+
+Each request that Authentik refused is an entry in Errors and, after the result, an error with one of these ids:
+
+- AuthentikTokenNotCreated: the token could not be created, or not updated when it existed. It is not in the result.
 
 ## NOTES
 

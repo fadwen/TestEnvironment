@@ -48,6 +48,11 @@ its type owns and refuses to turn an existing policy into a different type.
 Policies have no attributes and no description, so the seed prefix on the name is the only evidence
 of ownership they can carry.
 
+An object that Authentik refuses does not end the command: the others are still made. Every error is
+written once the work and the result are done, so under -ErrorAction Stop the first one ends the
+command only then. A pipeline or -OutVariable has the result by that time, while a variable assigned
+from the call is not assigned.
+
 ## EXAMPLES
 
 ### Example 1: Creates every seeded policy and its binding
@@ -207,6 +212,11 @@ This command does not accept pipeline input.
 ### AuthentikPolicyResult
 
 Only when -PassThru is supplied: TotalPolicies, CreatedPolicies, UpdatedPolicies, BindingsCreated, one AuthentikPolicy per policy under Policies with its primary key, name, type, the slug of the application that its row names once it is bound to that, whether it is bound to anything, the order and the enabled flag that its row gives the binding, and Errors. A policy whose binding was refused is under Policies too, because it exists. Nothing is written to the pipeline otherwise.
+
+Each request that Authentik refused is an entry in Errors and, after the result, an error with one of these ids:
+
+- AuthentikPolicyNotCreated: the policy could not be created, or not updated when it existed. It is not in the result.
+- AuthentikPolicyNotBound: the policy stands and is in the result, and is not bound to its application by this run.
 
 ## NOTES
 

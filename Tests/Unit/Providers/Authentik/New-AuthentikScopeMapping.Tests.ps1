@@ -58,7 +58,10 @@ Describe 'New-AuthentikScopeMapping' -Tag 'Unit', 'Public' {
                 if ($Method -eq 'GET' -and $Path -like '/providers/oauth2/2[12]/') {
                     return [PSCustomObject]@{ pk = 21; property_mappings = @('std-openid', 'std-email') }
                 }
-                if ($Method -eq 'GET' -and $Path -eq '/providers/oauth2/23/') { throw 'Authentik GET failed with HTTP 404: not found' }
+                if ($Method -eq 'GET' -and $Path -eq '/providers/oauth2/23/') {
+                    if ($IgnoreStatus -contains 404) { return }
+                    throw 'Authentik GET failed with HTTP 404: not found'
+                }
                 if ($Method -eq 'PATCH') { $script:ProviderPatches[$Path] = $Body; return $null }
                 return $null
             }
@@ -125,6 +128,24 @@ Describe 'New-AuthentikScopeMapping' -Tag 'Unit', 'Public' {
     }
 
     Context 'Error Handling' {
+
+        It 'does not take a provider that could not be read for one that is not OAuth2' {
+            InModuleScope TestEnvironment {
+                Mock Invoke-AuthentikRequest { throw 'HTTP 503 from Authentik' } -ParameterFilter {
+                    $Method -eq 'GET' -and $Path -like '/providers/oauth2/*'
+                }
+
+                $output = @(New-AuthentikScopeMapping -PassThru -Confirm:$false -ErrorAction Continue 2>&1)
+
+                $output[0].Mappings | Should-BeCollection -Count $output[0].TotalMappings
+                $output[0].Errors.Count | Should-BeGreaterThan 0
+                $said = "Scope mapping '*' was created, but could not be attached to *: HTTP 503 from Authentik"
+                $output[0].Errors | Should-All { $_ -like $said }
+                @($output | Select-Object -Skip 1) | Should-All {
+                    $_.FullyQualifiedErrorId -eq 'AuthentikScopeMappingNotAttached,New-AuthentikScopeMapping'
+                }
+            }
+        }
 
         It 'skips a provider that is not OAuth2 and says so' {
             InModuleScope TestEnvironment {

@@ -40,6 +40,11 @@ A role has a name and nothing else, so the seed prefix on the name is the only e
 it can carry. Group assignment merges with whatever roles the group already holds rather than
 replacing them.
 
+An object that Authentik refuses does not end the command: the others are still made. Every error is
+written once the work and the result are done, so under -ErrorAction Stop the first one ends the
+command only then. A pipeline or -OutVariable has the result by that time, while a variable assigned
+from the call is not assigned.
+
 ## EXAMPLES
 
 ### Example 1: Creates every seeded role, grants its permissions and assigns it to its groups
@@ -199,6 +204,12 @@ This command does not accept pipeline input.
 ### AuthentikRoleResult
 
 Only when -PassThru is supplied: TotalRoles, CreatedRoles, UpdatedRoles, PermissionsAssigned, GroupsAssigned, one AuthentikRole per role under Roles with its primary key, CSV key, name, permissions and the groups it was assigned to, and Errors. Nothing is written to the pipeline otherwise.
+
+Each request that Authentik refused is an entry in Errors and, after the result, an error with one of these ids:
+
+- AuthentikRoleNotCreated: the role could not be created. It is not in the result.
+- AuthentikRolePermissionNotAssigned: the role stands and is in the result, without its permissions.
+- AuthentikRoleGroupNotAssigned: the role stands and is in the result, and one of its groups does not have it.
 
 ## NOTES
 
