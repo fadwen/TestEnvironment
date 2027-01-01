@@ -55,7 +55,9 @@
         # Counters
         $serviceAccountsCreated = 0
         $serviceAccountsSkipped = 0
+        $delegationsUpdated = 0
         $errors = [System.Collections.Generic.List[string]]::new()
+        $ownersNotFound = [System.Collections.Generic.List[string]]::new()
         $passwordExports = [System.Collections.Generic.List[object]]::new()
     }
 
@@ -81,7 +83,7 @@
             Write-TestMessage -Message "Loading service account data from CSV..." -Type Info
 
             # Import service account data
-            $serviceAccounts = Import-Csv -LiteralPath $serviceAccountsCSV
+            $serviceAccounts = @(Import-Csv -LiteralPath $serviceAccountsCSV)
             Write-Verbose "Loaded $($serviceAccounts.Count) service accounts from CSV"
 
             $totalAccounts = $serviceAccounts.Count
@@ -117,13 +119,30 @@
                 Write-Progress -Activity "Creating Service Accounts" -Status ("Processing " +
                     "$($serviceAccount.SamAccountName)") -PercentComplete $percentComplete
 
+                # Only an account that this row tried to create can be one that it left half-created.
+                $creationTried = $false
                 try {
-                    # Skip if service account already exists
+                    # Skip if service account already exists. Stop fails only a lookup that could not
+                    # be made, which is no answer and costs the row; no match is no error.
                     $existingAccount = Get-ADUser -Filter ("SamAccountName -eq " +
-                        "'$($serviceAccount.SamAccountName)'") -ErrorAction SilentlyContinue
+                        "'$($serviceAccount.SamAccountName)'") -ErrorAction Stop
                     if ($existingAccount) {
                         Write-Verbose "Service account $($serviceAccount.SamAccountName) already exists, skipping"
                         $serviceAccountsSkipped++
+
+                        # An earlier run kept the account when the domain refused its delegation.
+                        if ($serviceAccount.DelegateTo) {
+                            $delegationArgs = @{
+                                SamAccountName = $serviceAccount.SamAccountName
+                                Target = @($serviceAccount.DelegateTo -split ';' |
+                                        Where-Object { $_ } | ForEach-Object { & $resolveSpn $_ })
+                            }
+                            $delegation = Update-ADTestDelegation @delegationArgs
+                            if ($delegation.Updated) { $delegationsUpdated++ }
+                            if ($delegation.Failure) {
+                                Add-TestStepFailure -ErrorList $errors -Message $delegation.Failure
+                            }
+                        }
                         continue
                     }
 
@@ -178,8 +197,11 @@
                     }
                     $passwordExportEntry = New-ADTestPasswordExportEntry @newPasswordExportEntryArgs1
 
-                    # Get manager if specified
+                    # Get manager if specified. One who is not seeded is no error, because -Tier Core
+                    # leaves managers out on purpose. A lookup that failed is: the account is not
+                    # created, so the next run makes it with its manager.
                     $manager = $null
+                    $hasManager = $true
                     if (-not [string]::IsNullOrWhiteSpace($serviceAccount.Manager)) {
                         # Handle both DN format (CN=Name) and plain name format
                         $managerName = $serviceAccount.Manager
@@ -192,13 +214,14 @@
                         $userArgs = @{
                             Filter = "Name -eq '$($managerName.Replace("'", "''"))'"
                             SearchBase = "OU=$($script:ADTestRootName),$($domain.DomainDN)"
-                            ErrorAction = 'SilentlyContinue'
+                            ErrorAction = 'Stop'
                         }
-                        $manager = Get-ADUser @userArgs
-                        if (-not $manager) {
-                            Write-Warning ("Manager '$managerName' not found for service account " +
-                                "$($serviceAccount.SamAccountName)")
+                        try {
+                            $manager = Get-ADUser @userArgs
+                        } catch {
+                            if (-not (Test-ADTestNotFoundError -ErrorRecord $_)) { throw }
                         }
+                        $hasManager = $null -ne $manager
                     }
 
                     # Determine OU path
@@ -208,10 +231,15 @@
                     try {
                         Get-ADOrganizationalUnit -Identity $ouPath -ErrorAction Stop | Out-Null
                     } catch {
-                        Write-Warning ("OU not found: $ouPath. Skipping service account creation for " +
-                            "$($serviceAccount.SamAccountName). Please ensure OU structure is created first.")
-                        $serviceAccountsSkipped++
-                        continue
+                        if (-not (Test-ADTestNotFoundError -ErrorRecord $_)) { throw }
+                        # A preview of a domain that has no seed yet has no unit either.
+                        if (-not $WhatIfPreference) {
+                            $message = ("OU not found: $ouPath. Skipping service account creation for " +
+                                "$($serviceAccount.SamAccountName). Please ensure OU structure is created " +
+                                'first.')
+                            Add-TestStepFailure -ErrorList $errors -Message $message
+                            continue
+                        }
                     }
 
                     # Generate dynamic email address
@@ -272,6 +300,7 @@
                     # Create service account
                     if ($PSCmdlet.ShouldProcess($serviceAccount.SamAccountName, "Create AD Service Account")) {
                         Write-Verbose "Creating service account: $($serviceAccount.SamAccountName)"
+                        $creationTried = $true
                         $newAccount = New-ADUser @accountParams -PassThru
 
                         # Set additional properties that require the account to exist
@@ -293,26 +322,24 @@
                         # delegation is a live weakness rather than inert test data, so this
                         # module never seeds it and there is no switch to ask for it.
                         if ($serviceAccount.DelegateTo) {
-                            $targets = @($serviceAccount.DelegateTo -split ';' |
-                                    Where-Object { $_ } | ForEach-Object { & $resolveSpn $_ })
-                            try {
-                                $userArgs = @{
-                                    Identity = $newAccount.DistinguishedName
-                                    Add = @{ 'msDS-AllowedToDelegateTo' = $targets }
-                                    ErrorAction = 'Stop'
-                                }
-                                Set-ADUser @userArgs
-                                Write-Verbose ("Constrained delegation on $($serviceAccount.SamAccountName) " +
-                                    "to $($targets -join ', ')")
-                            } catch {
-                                Write-Warning ("Could not set constrained delegation on " +
-                                    "$($serviceAccount.SamAccountName): $($_.Exception.Message)")
+                            $delegationArgs = @{
+                                SamAccountName = $serviceAccount.SamAccountName
+                                Target = @($serviceAccount.DelegateTo -split ';' |
+                                        Where-Object { $_ } | ForEach-Object { & $resolveSpn $_ })
+                                NewAccount = $newAccount.DistinguishedName
+                                # Asked for with the account.
+                                Confirm = $false
+                            }
+                            $delegation = Update-ADTestDelegation @delegationArgs
+                            if ($delegation.Failure) {
+                                Add-TestStepFailure -ErrorList $errors -Message $delegation.Failure
                             }
                         }
 
                         Write-Verbose "Service account $($serviceAccount.SamAccountName) created successfully"
                         $passwordExports.Add($passwordExportEntry)
                         $serviceAccountsCreated++
+                        if (-not $hasManager) { $ownersNotFound.Add($serviceAccount.SamAccountName) }
                     } else {
                         Write-TestInformation ("Would create service account: " +
                             "$($serviceAccount.SamAccountName)") -ForegroundColor Green
@@ -342,18 +369,23 @@
                     # early enough would leave $seed unset and an ownership test of $null
                     # against a missing adminDescription would pass on an object nobody tagged.
                     #
+                    # Not asked for a row that failed before New-ADUser, nor for one that the directory
+                    # refused because the account exists: what the cleanup would find then is a complete
+                    # account of an earlier seed, whose password is in a vault or a file.
+                    #
                     # The whole cleanup is in a try of its own. A lookup that throws here, as
                     # one does when the controller has stopped answering, would otherwise leave
                     # the loop and take the passwords of every account already made with it.
                     $orphanFound = $false
+                    $canBeOrphan = $creationTried -and $failure.CategoryInfo.Category -ne 'ResourceExists'
                     try {
                         $ownTag = (Get-ADTestSeedMarker).Tag
-                        if (-not $WhatIfPreference -and -not [string]::IsNullOrWhiteSpace($ownTag)) {
+                        if ($canBeOrphan -and -not [string]::IsNullOrWhiteSpace($ownTag)) {
                             $userArgs = @{
                                 Filter = ("SamAccountName -eq " +
                                     "'$($serviceAccount.SamAccountName)'")
                                 Properties = 'adminDescription'
-                                ErrorAction = 'SilentlyContinue'
+                                ErrorAction = 'Stop'
                             }
                             $orphan = Get-ADUser @userArgs
                             if ($orphan -and $orphan.adminDescription -eq $ownTag) {
@@ -380,6 +412,10 @@
             }
 
             Write-Progress -Activity "Creating Service Accounts" -Status "Complete" -PercentComplete 100 -Completed
+
+            if ($ownersNotFound.Count -gt 0) {
+                Write-ADTestOwnerWarning -Name $ownersNotFound.ToArray() -What 'service account'
+            }
 
             # Keep the passwords where the caller asked: a vault, a file, or neither. Nothing is
             # written to disk unless -ExportPasswordFile was given.
@@ -409,6 +445,8 @@
                 CreatedAccounts = $serviceAccountsCreated
                 SkippedAccounts = $serviceAccountsSkipped
                 OwnersUpdated = @($ownerUpdate.Updated).Count
+                OwnersNotFound = $ownersNotFound.ToArray()
+                DelegationsUpdated = $delegationsUpdated
                 PasswordData = $passwordExports.ToArray()
                 PasswordFile = if ($passwordFile) { $passwordFile } else { $null }
                 SecretStoreResult = if ($secretStoreResult) { $secretStoreResult } else { $null }
@@ -427,6 +465,10 @@
                 Write-TestInformation "  Accounts Skipped: $($results.SkippedAccounts)" -ForegroundColor Yellow
                 if ($results.OwnersUpdated -gt 0) {
                     Write-TestInformation "  Managers Updated: $($results.OwnersUpdated)" -ForegroundColor Green
+                }
+                if ($results.DelegationsUpdated -gt 0) {
+                    $delegationLine = "  Delegations Updated: $($results.DelegationsUpdated)"
+                    Write-TestInformation $delegationLine -ForegroundColor Green
                 }
 
                 if ($results.PasswordData.Count -gt 0) {

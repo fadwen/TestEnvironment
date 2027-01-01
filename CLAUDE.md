@@ -628,13 +628,16 @@ anything. A refused read about one object, such as the scopes of one resource, l
 goes into the `Errors` of the result and into a warning or an error, because `Errors` leaves a step only with
 `-PassThru`. The steps of OneLogin and PingOne keep every failure through `Add-TestStepFailure` in `Core/`,
 which does both, and a contract test refuses an entry added to the list by itself. The teardowns of the two
-go through it as well. The steps of Okta, Authentik and FreeIPA use it for what they skip, a row, a parent or a
-manager that is not there, and write an error for what was refused. There a contract test accepts an entry of the
-step's own only when its error is the next statement, or when the step writes its whole list as errors at its
-end, as `New-OktaUser` does. Another refuses a warning that such a step writes itself, because a caller that
-reads the result would not see it. The two that are left say that the realm has no DNS, and that the hosts get
-no address because the seed's zone is not there. A seed can skip DNS, and when the zone was refused, the step
-that makes the zones has that in its `Errors`.
+go through it as well. The steps of Okta, Authentik, FreeIPA and AD use it for what they skip, a row, a parent
+or a manager that is not there, and write an error for what was refused. For the first three a contract test
+accepts an entry of the step's own only when its error is the next statement, or when the step writes its whole
+list as errors at its end, as `New-OktaUser` does. Another names, for every provider but Entra and PingOne, the
+steps that write a warning themselves, because a caller that reads the result would not see it. On FreeIPA the
+two say that the realm has no DNS, and that the hosts get no address because the seed's zone is not there. A
+seed can skip DNS, and when the zone was refused, the step that makes the zones has that in its `Errors`. On AD
+an owner who is not seeded is no failure, because `-Tier Core` leaves most owners out: the steps for groups,
+service accounts and devices name the objects in `OwnersNotFound`. OneLogin does the same for a manager whom
+`-Tier` or `-Username` left out, in `ManagersNotFound`.
 While `Invoke-TestSeedStep` runs a step it gives the failure to `Add-TestStepFailure` too, because a step that
 ends on an error writes no result, and what it had kept until then would be lost.
 Two contract tests hold every seed step and the teardown of the providers that use requests: each listing has
@@ -749,6 +752,8 @@ The AD owner checks read who should own an object from the data, not from what
 exists, because the directory clears `managedBy` and `manager` with the person: the first verification
 then names them beside the missing person, and one repair puts both back. `Update-ADTestOwner` writes
 them, for the devices, groups and service accounts steps alike, and only on an object with the tag.
+`Update-ADTestDelegation` does the same for the constrained delegation of a service account, which is kept when
+the domain refuses its delegation: it adds what is missing and takes nothing away.
 `Parameter` names the password options of the seed that a repair passes on. An option that the map does
 not name is refused before the first verification, because ignored it would be missed only when the
 accounts exist, and no later run gives those a password. Okta's map leaves out the vault options although

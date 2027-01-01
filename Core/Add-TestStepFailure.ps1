@@ -7,8 +7,8 @@ function Add-TestStepFailure {
     Adds the message to the errors that the step puts into its result, and writes it as a warning. The
     result leaves a step only with -PassThru, so without the warning a person who runs one step by itself
     sees a step that looks complete. The teardowns of OneLogin and PingOne keep their errors in the same way
-    and for the same reason. The steps of Okta, Authentik and FreeIPA use it for what they skip, such as a
-    row, a parent or a manager that does not exist, and write an error for what was refused. In a seed the
+    and for the same reason. The steps of Okta, Authentik, FreeIPA and AD use it for what they skip, such as
+    a row, a parent or a manager that does not exist, and write an error for what was refused. In a seed the
     warning says it while the steps run, where the errors come only after the last one.
 
     While Invoke-TestSeedStep runs the step, the message goes to it as well. A step writes its result

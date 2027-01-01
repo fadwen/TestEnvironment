@@ -147,6 +147,33 @@ Describe 'Resolve-ADTestGroupMember' -Tag 'Unit', 'Private', 'Safety' {
 
     Context 'Error Handling' {
 
+        It 'fails the rule when an owner could not be read, and passes over one that is gone' {
+            InModuleScope TestEnvironment {
+                Mock Get-ADComputer {
+                    foreach ($owner in 'gone', 'bmoore') {
+                        [PSCustomObject]@{ ManagedBy = "CN=$owner,OU=Users,$($script:Root)" }
+                    }
+                }
+                Mock Get-ADUser { [PSCustomObject]@{ SamAccountName = 'bmoore'; DistinguishedName = $Identity } }
+                Mock Get-ADUser -ParameterFilter { $Identity -like 'CN=gone,*' } {
+                    Write-Error 'Cannot find an object' -Category ObjectNotFound
+                }
+                $rule = [PSCustomObject]@{
+                    GroupName = 'Mobile Device Users'; MemberFilter = "Name -like '*Mobile*'"
+                    MemberSource = 'DeviceOwner'; MemberLimit = ''
+                }
+
+                @((Resolve-ADTestGroupMember -Rule $rule -SeedRoot $script:Root).SamAccountName) |
+                    Should-BeCollection @('bmoore')
+
+                Mock Get-ADUser -ParameterFilter { $Identity -like 'CN=gone,*' } {
+                    Write-Error 'The server is busy' -Category ResourceUnavailable
+                }
+                { Resolve-ADTestGroupMember -Rule $rule -SeedRoot $script:Root } |
+                    Should-Throw -ExceptionMessage '*The server is busy*'
+            }
+        }
+
         It 'refuses a source it does not know rather than guessing' {
             InModuleScope TestEnvironment {
                 $rule = [PSCustomObject]@{ GroupName = 'Odd'; MemberFilter = "Enabled -eq 'True'"; MemberSource = 'Everyone'; MemberLimit = '' }

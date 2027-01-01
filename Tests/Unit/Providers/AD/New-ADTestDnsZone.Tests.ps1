@@ -309,6 +309,45 @@ Describe 'New-ADTestDnsZone' -Tag 'Unit', 'Public', 'Safety' {
             }
         }
 
+        It 'creates no zone when the server did not say whether it is there, under <Preference>' -ForEach @(
+            @{ Preference = 'Stop' }
+            @{ Preference = 'Continue' }
+        ) {
+            InModuleScope TestEnvironment -Parameters @{ Preference = $Preference } {
+                param($Preference)
+                Mock Get-DnsServerZone { Write-Error 'The server is busy' -Category ResourceUnavailable }
+
+                $received = [System.Collections.Generic.List[object]]::new()
+                try {
+                    New-ADTestDnsZone -SkipDeviceRecords -PassThru -Confirm:$false -ErrorAction $Preference 2>&1 |
+                        ForEach-Object { $received.Add($_) }
+                } catch {
+                    $received.Add($_)
+                }
+
+                Should-NotInvoke Add-DnsServerPrimaryZone
+                @($received[0].Errors -like '*The server is busy') | Should-BeCollection -Count 2
+                $received[1] | Should-HaveType ([System.Management.Automation.ErrorRecord])
+            }
+        }
+
+        It 'creates the zones when the server says that they are not there' {
+            InModuleScope TestEnvironment {
+                Mock Get-DnsServerZone {
+                    if (-not $script:Zones.ContainsKey([string]$Name)) {
+                        Write-Error "The zone $Name was not found" -Category ObjectNotFound
+                        return
+                    }
+                    [PSCustomObject]@{ ZoneName = $Name }
+                }
+
+                $r = New-ADTestDnsZone -SkipDeviceRecords -PassThru -Confirm:$false -ErrorAction Continue
+
+                $r.ZonesCreated | Should-Be 2
+                @($r.Errors) | Should-BeCollection @()
+            }
+        }
+
         It 'writes nothing into a zone whose records could not be read, and says so' {
             InModuleScope TestEnvironment {
                 Mock Get-ADTestDnsRecord -ParameterFilter { $ZoneName -eq '214.10.in-addr.arpa' } { throw 'the server is busy' }

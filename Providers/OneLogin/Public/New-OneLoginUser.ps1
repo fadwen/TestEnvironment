@@ -243,12 +243,23 @@ function New-OneLoginUser {
     # seeded, or one seeded later. A manager who is not seeded at all is left unset rather than
     # looked up among real people.
     $managersSet = 0
+    $managersNotFound = [System.Collections.Generic.List[string]]::new()
+    $selectedKeys = [System.Collections.Generic.HashSet[string]]::new(
+        [string[]]@($rows.Key), [System.StringComparer]::OrdinalIgnoreCase)
     foreach ($pending in $deferredManager) {
         $userId = $idByKey[$pending.Key]
         $managerId = $idByKey[$pending.Manager]
         if (-not $userId) { continue }
-        if (-not $managerId) {
-            Write-Warning "The manager '$($pending.Manager)' of $($pending.Login) is not seeded; the manager is left unset"
+        # A manager whom -Tier or -Username left out is no failure: the run did what was asked.
+        if (-not $managerId -and -not $selectedKeys.Contains($pending.Manager)) {
+            $managersNotFound.Add($pending.Login)
+            continue
+        }
+        # A preview creates nobody, so a selected manager is one that a run would have by now.
+        if (-not $managerId -and -not $WhatIfPreference) {
+            $message = ("The manager '$($pending.Manager)' of $($pending.Login) is not seeded; the manager is " +
+                'left unset')
+            Add-TestStepFailure -ErrorList $errors -Message $message
             continue
         }
         if (-not $PSCmdlet.ShouldProcess($pending.Login, 'Set OneLogin manager')) { continue }
@@ -259,6 +270,10 @@ function New-OneLoginUser {
             $message = "Could not set the manager of $($pending.Login): $($_.Exception.Message)"
             Add-TestStepFailure -ErrorList $errors -Message $message
         }
+    }
+    if ($managersNotFound.Count -gt 0) {
+        Write-Warning ("$($managersNotFound.Count) user(s) have no manager, because the one in the data is not " +
+            "seeded and was not selected: $(Format-TestEnvironmentSample -Item $managersNotFound -Limit 3).")
     }
 
     # Roles, one request per role for everyone it is missing. OneLogin settles role membership a
@@ -412,6 +427,7 @@ function New-OneLoginUser {
             ReusedUsers = $reused.Count
             UpdatedUsers = $updated
             ManagersSet = $managersSet
+            ManagersNotFound = $managersNotFound.ToArray()
             UsersLocked = $lockedCount
             MembershipsApplied = $membershipsApplied
             GrantsNotYetShown = $pendingGrants

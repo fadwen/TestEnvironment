@@ -32,7 +32,8 @@ AfterAll {
     # so that the file the shuffle runs next does not meet them.
     InModuleScope TestEnvironment {
         Remove-Variable -Scope Script -ErrorAction SilentlyContinue -Name @(
-            'Delegated', 'OrphanTag', 'OuChecks', 'OwnPassword', 'Refused', 'TestCreated'
+            'Delegated', 'OrphanTag', 'OuChecks', 'OwnPassword', 'Refused', 'TestCreated', 'TestNotFound',
+            'TestLookupFails', 'TestSeedTag', 'TestExists'
         )
     }
 }
@@ -408,6 +409,229 @@ Describe 'New-ADTestServiceAccount' -Tag 'Unit', 'Public', 'Safety' {
             }
         }
 
+        Context 'What an account needs is not there, or was not read' {
+
+            BeforeEach {
+                InModuleScope TestEnvironment {
+                    $script:TestNotFound = [System.Management.Automation.ErrorRecord]::new(
+                        [System.Exception]::new('Directory object not found'), 'NotFound',
+                        [System.Management.Automation.ErrorCategory]::ObjectNotFound, $null)
+                    Mock Update-ADTestOwner { @{ Updated = @(); Failures = @() } }
+                }
+            }
+
+            It 'keeps each account without a unit in Errors, and goes on, under <Preference>' -ForEach @(
+                @{ Preference = 'Stop' }
+                @{ Preference = 'Continue' }
+            ) {
+                InModuleScope TestEnvironment -Parameters @{ Preference = $Preference } {
+                    param($Preference)
+                    Mock Get-ADOrganizationalUnit { throw $script:TestNotFound }
+
+                    $runArgs = @{ PassThru = $true; Confirm = $false; ErrorAction = $Preference }
+                    $r = New-ADTestServiceAccount @runArgs -WarningAction SilentlyContinue
+
+                    $r.Errors | Should-BeCollection -Count 25
+                    $r.Errors | Should-All { $_ -like 'OU not found:*' }
+                    # The help says that this counts the accounts that exist.
+                    $r.SkippedAccounts | Should-Be 0
+                    Should-NotInvoke New-ADUser
+                }
+            }
+
+            It 'takes a unit that is not there for no failure of a preview' {
+                InModuleScope TestEnvironment {
+                    Mock Get-ADOrganizationalUnit { throw $script:TestNotFound }
+
+                    $r = New-ADTestServiceAccount -PassThru -WhatIf
+
+                    @($r.Errors) | Should-BeCollection @()
+                    Should-NotInvoke New-ADUser
+                }
+            }
+
+            It 'creates no account when the <Lookup> could not be read, under <Preference>' -ForEach @(
+                @{ Lookup = 'unit'; Preference = 'Stop' }
+                @{ Lookup = 'unit'; Preference = 'Continue' }
+                @{ Lookup = 'account itself'; Preference = 'Stop' }
+                @{ Lookup = 'account itself'; Preference = 'Continue' }
+                @{ Lookup = 'manager'; Preference = 'Stop' }
+                @{ Lookup = 'manager'; Preference = 'Continue' }
+            ) {
+                InModuleScope TestEnvironment -Parameters @{ Lookup = $Lookup; Preference = $Preference } {
+                    param($Lookup, $Preference)
+                    # Written as a cmdlet writes it, so that a caller who silences it gets nothing back.
+                    $refusal = { Write-Error 'The server is busy' -Category ResourceUnavailable }
+                    if ($Lookup -eq 'unit') { Mock Get-ADOrganizationalUnit $refusal }
+                    if ($Lookup -eq 'account itself') {
+                        Mock Get-ADUser $refusal -ParameterFilter {
+                            $Filter -like 'SamAccountName -eq*' -and -not $Properties
+                        }
+                    }
+                    if ($Lookup -eq 'manager') {
+                        Mock Get-ADUser $refusal -ParameterFilter { $Filter -like 'Name -eq *' }
+                    }
+
+                    $received = [System.Collections.Generic.List[object]]::new()
+                    try {
+                        New-ADTestServiceAccount -PassThru -Confirm:$false -ErrorAction $Preference 2>&1 |
+                            ForEach-Object { $received.Add($_) }
+                    } catch {
+                        $received.Add($_)
+                    }
+
+                    Should-NotInvoke New-ADUser
+                    # One entry for each row: nothing was tried, so nothing half-created is looked for.
+                    $received[0].Errors | Should-BeCollection -Count 25
+                    $received[0].Errors | Should-All {
+                        $_ -like 'Service account creation error for *The server is busy'
+                    }
+                    $received[1].FullyQualifiedErrorId | Should-BeLikeString 'ADTestServiceAccountNotCreated*'
+                }
+            }
+
+            It 'leaves a complete account alone when <Fault>, under <Preference>' -ForEach @(
+                @{ Fault = 'its lookup failed'; Lookup = $true; Preference = 'Stop' }
+                @{ Fault = 'its lookup failed'; Lookup = $true; Preference = 'Continue' }
+                @{ Fault = 'the directory says that it exists'; Lookup = $false; Preference = 'Stop' }
+                @{ Fault = 'the directory says that it exists'; Lookup = $false; Preference = 'Continue' }
+            ) {
+                InModuleScope TestEnvironment -Parameters @{ Lookup = $Lookup; Preference = $Preference } {
+                    param($Lookup, $Preference)
+                    # Every account is there and carries the tag. The first lookup of one is refused, or
+                    # finds nothing, and the lookup of a cleanup would find the account.
+                    $script:TestLookupFails = $Lookup
+                    $script:TestSeedTag = (Get-ADTestSeedMarker).Tag
+                    Mock Get-ADUser {
+                        if ("$Filter" -like "*'svc-sqlengine'*" -and -not $Properties) {
+                            if ($script:TestLookupFails) { throw 'The server is busy' }
+                            return
+                        }
+                        [PSCustomObject]@{ SamAccountName = 'svc'; adminDescription = $script:TestSeedTag }
+                    }
+                    $script:TestExists = [System.Management.Automation.ErrorRecord]::new(
+                        [System.Exception]::new('The specified account already exists'),
+                        'ActiveDirectoryServer:1316',
+                        [System.Management.Automation.ErrorCategory]::ResourceExists, $null)
+                    Mock New-ADUser { throw $script:TestExists }
+                    Mock Remove-ADUser { }
+
+                    $received = [System.Collections.Generic.List[object]]::new()
+                    try {
+                        New-ADTestServiceAccount -PassThru -Confirm:$false -ErrorAction $Preference 2>&1 |
+                            ForEach-Object { $received.Add($_) }
+                    } catch {
+                        $received.Add($_)
+                    }
+
+                    Should-NotInvoke Remove-ADUser
+                    $received | Should-BeCollection -Count 2
+                    $received[0].Errors | Should-BeCollection -Count 1
+                    $received[0].SkippedAccounts | Should-Be 24
+                }
+            }
+
+            It 'creates the accounts whose manager is not seeded, names them, and counts no error' {
+                InModuleScope TestEnvironment {
+                    Mock Get-ADUser { } -ParameterFilter { $Filter -like 'Name -eq *' }
+
+                    $runArgs = @{
+                        PassThru = $true; Confirm = $false; ErrorAction = 'Continue'
+                        WarningVariable = 'said'; WarningAction = 'SilentlyContinue'
+                    }
+                    $r = New-ADTestServiceAccount @runArgs
+
+                    $r.CreatedAccounts | Should-Be 25
+                    @($r.OwnersNotFound) | Should-BeCollection -Count 25
+                    @($r.Errors) | Should-BeCollection @()
+                    @($said | Where-Object { "$_" -like '25 service account(s) were created without*22 more.' }) |
+                        Should-BeCollection -Count 1
+                }
+            }
+
+            It 'keeps a refused delegation in Errors, and the account, under <Preference>' -ForEach @(
+                @{ Preference = 'Stop' }
+                @{ Preference = 'Continue' }
+            ) {
+                InModuleScope TestEnvironment -Parameters @{ Preference = $Preference } {
+                    param($Preference)
+                    Mock Set-ADUser { throw 'Access is denied' } -ParameterFilter {
+                        $Add -and $Add.ContainsKey('msDS-AllowedToDelegateTo')
+                    }
+
+                    $runArgs = @{ PassThru = $true; Confirm = $false; ErrorAction = $Preference }
+                    $r = New-ADTestServiceAccount @runArgs -WarningAction SilentlyContinue
+
+                    @($r.Errors) | Should-BeCollection -Count 1
+                    $r.Errors[0] | Should-BeLikeString 'Could not set constrained delegation on *Access is denied'
+                    $r.CreatedAccounts | Should-Be 25
+                    @($r.PasswordData) | Should-BeCollection -Count 25
+                }
+            }
+
+            It 'sets on the next run the delegation that was refused, or says again that it was, under <Preference>' -ForEach @(
+                @{ Preference = 'Stop' }
+                @{ Preference = 'Continue' }
+            ) {
+                InModuleScope TestEnvironment -Parameters @{ Preference = $Preference } {
+                    param($Preference)
+                    # Every account exists and is the seed's; none of them has a delegation yet.
+                    Mock Get-ADUser {
+                        [PSCustomObject]@{
+                            DistinguishedName = 'CN=there,DC=contoso,DC=com'
+                            adminDescription = 'ZZ-TEST-seed'
+                            'msDS-AllowedToDelegateTo' = @()
+                        }
+                    } -ParameterFilter { "$Filter" -like 'SamAccountName -eq *' }
+                    $runArgs = @{
+                        PassThru = $true; Confirm = $false; ErrorAction = $Preference
+                        WarningAction = 'SilentlyContinue'
+                    }
+
+                    $allowed = New-ADTestServiceAccount @runArgs
+                    Mock Set-ADUser { throw 'Access is denied' }
+                    $refused = New-ADTestServiceAccount @runArgs
+
+                    $script:Delegated | Should-BeCollection -Count 1
+                    $script:Delegated[0].Identity | Should-Be 'CN=there,DC=contoso,DC=com'
+                    @($script:Delegated[0].Targets) |
+                        Should-BeCollection @('MSSQLSvc/zz-test-sea-sql-001.zz-test-lab.contoso.com:1433')
+                    $allowed.SkippedAccounts | Should-Be 25
+                    $allowed.DelegationsUpdated | Should-Be 1
+                    @($allowed.Errors) | Should-BeCollection -Count 0
+                    $refused.DelegationsUpdated | Should-Be 0
+                    @($refused.Errors) |
+                        Should-BeCollection @('Could not set constrained delegation on svc-webapp: Access is denied')
+                }
+            }
+
+            It 'says nothing of the delegation of a foreign account in a domain without the seed, <Case>' -ForEach @(
+                @{ Case = 'in a preview'; Preview = $true }
+                @{ Case = 'in a run'; Preview = $false }
+            ) {
+                InModuleScope TestEnvironment -Parameters @{ Preview = $Preview } {
+                    param($Preview)
+                    # The existence check asks the whole domain, the delegation only the seed OU.
+                    Mock Get-ADUser {
+                        if ($SearchBase) {
+                            throw [System.Management.Automation.ErrorRecord]::new(
+                                [System.InvalidOperationException]::new('Directory object not found'), 'NoBase',
+                                [System.Management.Automation.ErrorCategory]::ObjectNotFound, $null)
+                        }
+                        [PSCustomObject]@{ DistinguishedName = 'CN=foreign,DC=contoso,DC=com' }
+                    }
+                    $runArgs = @{ PassThru = $true; Confirm = $false; ErrorAction = 'Stop'; WhatIf = $Preview }
+
+                    $r = New-ADTestServiceAccount @runArgs
+
+                    $r.SkippedAccounts | Should-Be 25
+                    $r.DelegationsUpdated | Should-Be 0
+                    @($r.Errors) | Should-BeCollection -Count 0
+                    $script:Delegated | Should-BeCollection -Count 0
+                }
+            }
+        }
+
         Context 'One account the domain refuses' {
 
             BeforeEach {
@@ -542,8 +766,9 @@ Describe 'New-ADTestServiceAccount' -Tag 'Unit', 'Public', 'Safety' {
 
             It 'records a cleanup that could not look the account up, and still goes on and keeps the passwords' {
                 InModuleScope TestEnvironment {
+                    # Written and not thrown: a lookup that silences the error gets nothing back.
                     Mock Get-ADUser {
-                        if ($Properties) { throw 'Unable to contact the server' }
+                        if ($Properties) { Write-Error 'Unable to contact the server' }
                     }
 
                     $result = New-ADTestServiceAccount -WarningAction SilentlyContinue -ExportPasswordFile -PassThru -Confirm:$false -ErrorAction SilentlyContinue

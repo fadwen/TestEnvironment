@@ -91,7 +91,13 @@ function Resolve-ADTestGroupMember {
                     Where-Object { $_.ManagedBy } | ForEach-Object { $_.ManagedBy } | Sort-Object -Unique)
             foreach ($owner in $owners) {
                 if ($owner -notlike "*,$SeedRoot") { continue }
-                Get-ADUser -Identity $owner -ErrorAction SilentlyContinue
+                try {
+                    Get-ADUser -Identity $owner -ErrorAction Stop
+                } catch {
+                    # An owner that is no user, or was deleted since the computers were read. Any
+                    # other failure is one of the whole rule, or the group would lack a member.
+                    if (-not (Test-ADTestNotFoundError -ErrorRecord $_)) { throw }
+                }
             }
         }
         'User' {

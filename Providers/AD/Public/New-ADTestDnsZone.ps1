@@ -65,7 +65,13 @@ function New-ADTestDnsZone {
             continue
         }
         try {
-            $existing = Get-DnsServerZone -Name $entry.Name @dnsTarget -ErrorAction SilentlyContinue
+            # A server that did not answer has not said that there is no such zone.
+            $existing = $null
+            try {
+                $existing = Get-DnsServerZone -Name $entry.Name @dnsTarget -ErrorAction Stop
+            } catch {
+                if (-not (Test-ADTestNotFoundError -ErrorRecord $_)) { throw }
+            }
             if ($existing) {
                 # Present already: ours only if it carries the tag. Anything else is somebody's
                 # zone that happens to share the name, and this module does not touch it.

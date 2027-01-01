@@ -230,6 +230,55 @@ Describe 'The OneLogin seed steps' -Tag 'Unit', 'Public', 'Safety' {
                 }
             }
 
+            It 'names the users whose manager was not selected, and counts no error' {
+                InModuleScope TestEnvironment {
+                    # mbell reports to awhitfield, who is not selected here and is in no listing.
+                    Mock Get-OneLoginSeededObject -ParameterFilter { $Type -eq 'Users' } { }
+
+                    $runArgs = @{ Username = 'mbell'; PassThru = $true; Confirm = $false }
+                    $r = New-OneLoginUser @runArgs -WarningVariable said -WarningAction SilentlyContinue
+
+                    $r.Errors | Should-BeCollection -Count 0
+                    $r.ManagersNotFound | Should-BeCollection @('zz-test-mbell')
+                    @($said) | Should-BeCollection -Count 1
+                    "$($said[0])" | Should-BeLikeString '1 user(s) have no manager*: zz-test-mbell.'
+                }
+            }
+
+            It 'keeps a manager who was selected and is not there in Errors' {
+                InModuleScope TestEnvironment {
+                    Mock Get-OneLoginSeededObject -ParameterFilter { $Type -eq 'Users' } { }
+                    Mock Invoke-OneLoginRequest { throw 'HTTP 422' } -ParameterFilter {
+                        $Method -eq 'POST' -and $Path -eq 'users' -and $Body.username -eq 'zz-test-awhitfield'
+                    }
+
+                    $runArgs = @{ Username = 'awhitfield', 'mbell'; PassThru = $true; Confirm = $false }
+                    $r = New-OneLoginUser @runArgs -WarningAction SilentlyContinue
+
+                    @($r.Errors -like "The manager 'awhitfield' of zz-test-mbell is not seeded*") |
+                        Should-BeCollection -Count 1
+                    $r.ManagersNotFound | Should-BeCollection -Count 0
+                }
+            }
+
+            It 'takes a manager whom the same run would create for no error of a preview' {
+                InModuleScope TestEnvironment {
+                    # mbell is seeded and awhitfield, whom mbell reports to, is not.
+                    Mock Get-OneLoginSeededObject -ParameterFilter { $Type -eq 'Users' } {
+                        $mbell = & $script:NewAda 1
+                        $mbell.username = 'zz-test-mbell'
+                        $mbell
+                    }
+
+                    $runArgs = @{ Username = 'awhitfield', 'mbell'; PassThru = $true; WhatIf = $true }
+                    $r = New-OneLoginUser @runArgs
+
+                    $r.Errors | Should-BeCollection -Count 0
+                    $r.ManagersNotFound | Should-BeCollection -Count 0
+                    $script:Sent | Should-BeCollection -Count 0
+                }
+            }
+
             It 'sends role grants as a JSON array, one request per role, and never re-adds a member' {
                 InModuleScope TestEnvironment {
                     $null = New-OneLoginUser -Tier Core -Confirm:$false

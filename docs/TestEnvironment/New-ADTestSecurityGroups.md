@@ -53,7 +53,11 @@ populated, and which an environment built only from names cannot exercise:
 - MemberOfGroup groups this group is nested into, semicolon separated
 
 A group that exists is not created again, but it is given the owner in the data when it has another
-or none: the directory clears ManagedBy when the person is deleted.
+or none: the directory clears ManagedBy when the person is deleted. A new group whose owner is not in
+the seed, as after a seed with -Tier Core, is created without one and named in OwnersNotFound.
+
+A row is not created when its organizational unit is not there, or when the unit, the group or the
+owner could not be looked up. It is in Errors, and the next run creates it.
 
 A group the domain refuses does not stop the run: the remaining groups are created, nested and
 filled. The error for it is written last, after the result -PassThru returns, so under
@@ -191,7 +195,7 @@ This command does not accept pipeline input.
 
 ### ADTestSecurityGroupsResult
 
-Only when -PassThru is supplied: one object for the whole run. CorrelationId identifies the run. CreatedGroups and SkippedGroups count the groups made and those that already existed, of TotalGroups. OwnersUpdated is how many of the existing ones were given the owner in the data. MembersAdded and GroupsNested count the members added and the groups nested into others, and both are 0 with -SkipMemberAssignment. Errors holds one message for each group, member or nesting that could not be written; the step succeeded when it is empty.
+Only when -PassThru is supplied: one object for the whole run. CorrelationId identifies the run. CreatedGroups and SkippedGroups count the groups made and those that already existed, of TotalGroups; a group that could not be made is in Errors and in neither. OwnersUpdated is how many of the existing ones were given the owner in the data. OwnersNotFound names the groups that were created without one because the person is not seeded, which is not an error. MembersAdded and GroupsNested count the members added and the groups nested into others, and both are 0 with -SkipMemberAssignment. Errors holds one message for each group, member or nesting that could not be written, and none for the nesting and the members of a group that is in it already; the step succeeded when it is empty.
 
 ## NOTES
 

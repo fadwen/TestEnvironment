@@ -415,6 +415,25 @@ All notable changes to this module are recorded here. Format follows
 
 ### Fixed
 
+- **The Active Directory steps for groups and service accounts report a row they could not make.** A missing
+  organizational unit, and a constrained delegation the domain refused, were a warning alone, so
+  `New-TestEnvironment` called the step successful. They are now in `Errors`. A lookup of a group, an account,
+  an owner, a unit or a DNS zone that failed was read as "not there"; it is now a failure of its row, which is
+  not created, so that the next run makes it whole. An owner or manager who is not seeded, as after
+  `-Tier Core`, is still no error: one warning counts the objects, and the new property `OwnersNotFound` names
+  them. `New-OneLoginUser` has a manager who was selected and could not be created in `Errors`; the users whose
+  manager was left out by `-Tier` or `-Username` are in the new property `ManagersNotFound`. (#530)
+
+- **`New-ADTestServiceAccount` no longer deletes a complete account after a failed lookup.** When it could not
+  read whether an account exists, or the directory refused the creation because it does, the cleanup of a
+  half-created account found the one of an earlier seed and removed it, although a vault or a file still held
+  its password. It now cleans up only what the run itself tried to create. (#530)
+
+- **`New-ADTestServiceAccount` sets a constrained delegation that an earlier run could not.** The account was kept
+  when the domain refused its delegation, and the next run skipped it as one that exists, without an error, so
+  the delegation was never set. A run now adds what an existing seeded account lacks and leaves what it has,
+  and `DelegationsUpdated` in the result counts those accounts. (#530)
+
 - **`New-AuthentikInvitation` and `New-AuthentikPolicy` say what is left once Authentik has answered.** The
   invitation step said "Created for any flow" of a missing flow before it sent the request, also when the
   invitation was refused, and when it existed and kept the flow it had. A refused invitation now has one entry
