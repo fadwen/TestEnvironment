@@ -112,7 +112,13 @@ BeforeDiscovery {
         @{
             Step = 'IdView'; Refused = 'idoverrideuser_add'
             Id = 'IdOverrideNotCreated'
-            Said = "ID view '*' exists, but the user override for * could not be written: *"
+            Said = "ID view '*' exists, but the user override for * could not be created: *"
+        }
+        @{
+            # Whether it is there is not known, so nothing is sent for it.
+            Step = 'IdView'; Refused = 'idoverrideuser_show'; Skipped = 1
+            Id = 'IdOverrideNotCreated'
+            Said = "ID view '*' exists, but the user override for * could not be looked up: *"
         }
         @{
             Step = 'IdView'; Refused = 'idview_apply'
@@ -250,7 +256,16 @@ BeforeDiscovery {
         @{ Step = 'Host'; Refused = 'host_mod' }
         @{ Step = 'Hostgroup'; Refused = 'hostgroup_mod' }
         @{ Step = 'IdView'; Refused = 'idview_mod' }
+        @{
+            Step = 'IdView'; Refused = 'idoverrideuser_mod'; Id = 'IdOverrideNotCreated'
+            Said = "ID view '*' exists, but the user override for * could not be updated: The realm refused it."
+        }
+        @{
+            Step = 'IdView'; Refused = 'idoverridegroup_mod'; Id = 'IdOverrideNotCreated'
+            Said = "ID view '*' exists, but the group override for * could not be updated: The realm refused it."
+        }
         @{ Step = 'IdentityProvider'; Refused = 'radiusproxy_mod' }
+        @{ Step = 'IdentityProvider'; Refused = 'idp_mod' }
         @{ Step = 'Netgroup'; Refused = 'netgroup_mod' }
         @{ Step = 'OtpToken'; Refused = 'otptoken_mod' }
         @{ Step = 'PasswordPolicy'; Refused = 'pwpolicy_mod' }
@@ -467,16 +482,19 @@ Describe 'A write that the realm refused' -Tag 'Unit', 'Safety' {
             # An object that stands is in the result, and nothing but what was refused is left out of the rest.
             $made = { param($of) @($of.PSObject.Properties | Where-Object { $_.Value -is [array] })[0].Value }
             @(& $made $result).Count | Should-Be (@(& $made $whole).Count - $Lost)
-            if ($Refused -notlike '*_show') { $script:RealmWrite.Count | Should-Be ($wholeWrites - $Skipped) }
+            # The refused group_show costs a user with every request about them.
+            if ($Refused -ne 'group_show') { $script:RealmWrite.Count | Should-Be ($wholeWrites - $Skipped) }
         }
     }
 
     It 'says that <Step> could not update what exists when <Refused> is refused' -ForEach $script:UpdateCases {
         $expectedId = "FreeIPA${Step}NotCreated"
         if ($_.ContainsKey('Id')) { $expectedId = "FreeIPA$($_.Id)" }
-        $case = @{ Step = "New-FreeIPA$Step"; Refused = $Refused; Id = $expectedId }
+        $expectedText = 'Failed to update *: The realm refused it.'
+        if ($_.ContainsKey('Said')) { $expectedText = $_.Said }
+        $case = @{ Step = "New-FreeIPA$Step"; Refused = $Refused; Id = $expectedId; Said = $expectedText }
         InModuleScope TestEnvironment -Parameters $case {
-            param($Step, $Refused, $Id)
+            param($Step, $Refused, $Id, $Said)
             $null = Invoke-RealmStep -Step $Step -Preference Stop
             $script:RealmHolds = @($script:RealmWrite)
 
@@ -489,8 +507,48 @@ Describe 'A write that the realm refused' -Tag 'Unit', 'Safety' {
                 Should-BeCollection @()
             $received | Should-BeCollection -Count 2
             $received[0].Errors | Should-BeCollection -Count 1
-            $received[0].Errors[0] | Should-BeLikeString 'Failed to update *: The realm refused it.'
+            $received[0].Errors[0] | Should-BeLikeString $Said
             $received[1].FullyQualifiedErrorId | Should-Be "$Id,$Step"
+        }
+    }
+
+    It 'counts an override that exists when <Refused> is refused, and names the one that it updated' -ForEach @(
+        @{ Refused = 'idoverrideuser_mod' }
+        @{ Refused = 'idoverridegroup_mod' }
+    ) {
+        InModuleScope TestEnvironment -Parameters @{ Refused = $Refused } {
+            param($Refused)
+            $first = Invoke-RealmStep -Step 'New-FreeIPAIdView' -Preference Stop
+            $script:RealmHolds = @($script:RealmWrite)
+
+            $script:RealmRefuse = $Refused
+            $result = @(Invoke-RealmStep -Step 'New-FreeIPAIdView' -Preference Continue)[0]
+
+            $result.Views.Overrides | Should-BeCollection @($first.Views.Overrides)
+            $result.OverridesUpdated | Should-Be ($first.OverridesCreated - 1)
+        }
+    }
+
+    It 'sends the certificate mapping data of a user again on the next run' {
+        InModuleScope TestEnvironment {
+            $script:RealmRefuse = 'user_add_certmapdata'
+            $first = @(Invoke-RealmStep -Step 'New-FreeIPAUser' -Preference Continue)[0]
+            $sent = @($script:RealmWrite | Where-Object -Property Name -EQ -Value 'user_add_certmapdata')
+            $script:RealmHolds = @($script:RealmWrite)
+
+            $second = @(Invoke-RealmStep -Step 'New-FreeIPAUser' -Preference Continue)
+
+            $first.Errors | Should-BeCollection -Count 1
+            $second | Should-BeCollection -Count 1
+            $second[0].CreatedUsers | Should-Be 0
+            @($script:RealmWrite | Where-Object -Property Name -EQ -Value 'user_add_certmapdata').For |
+                Should-Be $sent[0].For
+            # The listing of the users does not show the data, so the realm is the one to say that it is there.
+            Should-Invoke Invoke-FreeIPABatch -Times 2 -Exactly -ParameterFilter {
+                @($Command | Where-Object {
+                        $_.Method -eq 'user_add_certmapdata' -and $_.IgnoreError -contains 'AlreadyContainsValueError'
+                    }).Count -gt 0
+            }
         }
     }
 
@@ -512,6 +570,8 @@ Describe 'A write that the realm refused' -Tag 'Unit', 'Safety' {
             $refused = @($rules | Where-Object -Property Name -EQ -Value $name)
             $refused | Should-BeCollection -Count 1
             $refused[0].Enabled | Should-BeNull
+            # An empty answer is $null to a test and {} to ConvertTo-Json on Windows PowerShell 5.1.
+            $refused[0] | ConvertTo-Json -Compress | Should-BeLikeString '*"Enabled":null*'
             @($rules | Where-Object { $_.Name -ne $name -and $null -eq $_.Enabled }) | Should-BeCollection @()
         }
     }

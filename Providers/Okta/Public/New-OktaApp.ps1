@@ -199,7 +199,8 @@
             }
 
             # POST is NOT idempotent here, so existing assignees are read first. Without
-            # this, a re-run reports a conflict for every user already assigned.
+            # this, a re-run reports a conflict for every user already assigned. Okta lists a user
+            # who has the app through a group as well, and that one is still to be assigned.
             $alreadyAssigned = @()
             $loginPrefixes = @($row.DirectUsers -split ';' | Where-Object { $_ })
             if ($existing.Count -gt 0 -and $loginPrefixes.Count -gt 0) {
@@ -210,6 +211,7 @@
                 }
                 try {
                     $alreadyAssigned = @(Invoke-OktaRequest @requestArgs |
+                            Where-Object { $_.scope -eq 'USER' } |
                             ForEach-Object { $_.id })
                 } catch {
                     $errorArgs = @{

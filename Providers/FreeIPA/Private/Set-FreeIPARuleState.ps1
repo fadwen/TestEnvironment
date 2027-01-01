@@ -103,7 +103,9 @@ function Set-FreeIPARuleState {
         $verb = 'disable'
         $already = 'AlreadyInactive'
     }
-    if (-not $PSCmdlet.ShouldProcess($Name, "$verb FreeIPA rule")) { return }
+    # $null is written out, because ConvertTo-Json on Windows PowerShell 5.1 turns the empty answer of a
+    # bare return into {} where the caller keeps it in a property.
+    if (-not $PSCmdlet.ShouldProcess($Name, "$verb FreeIPA rule")) { return $null }
 
     try {
         $requestArgs = @{
@@ -121,7 +123,7 @@ function Set-FreeIPARuleState {
             InnerException = $_.Exception
         }
         Add-TestStepError -ErrorList $ErrorList -RecordList $RecordList @errorArgs
-        return
+        return $null
     }
     -not $Disable
 }

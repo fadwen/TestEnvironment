@@ -256,7 +256,7 @@ This command does not accept pipeline input.
 
 Only when -PassThru is supplied: TotalHosts, CreatedHosts, UpdatedHosts, MembershipsApplied, one entry per host under Hosts with its CSV key, fully qualified name, class, address and host groups, and Errors. Nothing is written to the pipeline otherwise.
 
-IPAddress is the address that a new host was given. It is empty for a host that existed, and for every host when the seed's DNS zone is not there. Hostgroups holds the keys of the host groups that this run put the host in, or found it in, and is empty with -SkipHostgroups.
+IPAddress is the address that the host has in the seed's DNS zone: the one that a new host was given, or the one in the record of a host that existed. It is empty for a host without such a record, and for every host when the zone is not there. Hostgroups holds the keys of the host groups that this run put the host in, or found it in, and is empty with -SkipHostgroups.
 
 Each request that the realm refused is an entry in Errors and, after the result, an error with one of these ids:
 

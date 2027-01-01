@@ -102,6 +102,17 @@ Describe 'New-EntraDevice' -Tag 'Unit', 'Public' {
             }
         }
 
+        It 'sets and names no owner under -SkipOwners' {
+            InModuleScope TestEnvironment {
+                $output = @(New-EntraDevice -SkipOwners -PassThru)
+
+                $output | Should-BeCollection -Count 2
+                @($output | Where-Object { $_.RegisteredOwner }) | Should-BeCollection -Count 0
+                Should-NotInvoke -CommandName Invoke-EntraBatch
+                Should-NotInvoke -CommandName Get-EntraSeededObject -ParameterFilter { $Type -eq 'Users' }
+            }
+        }
+
         It 'takes an owner that is already set as set, and writes no error for it' {
             InModuleScope TestEnvironment {
                 $script:TestOwnerRefusal = 'One or more added object references already exist for the following modified properties: ''registeredOwners''.'

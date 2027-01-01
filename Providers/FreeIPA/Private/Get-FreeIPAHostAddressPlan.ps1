@@ -1,7 +1,7 @@
 function Get-FreeIPAHostAddressPlan {
     <#
     .SYNOPSIS
-        Decides how a new host gets its address, from the records that are there
+        Decides what a host's address needs, from the records that are there
 
     .DESCRIPTION
         FreeIPA writes the address record of a new host, and the reverse record, when host_add is given
@@ -17,6 +17,9 @@ function Get-FreeIPAHostAddressPlan {
         is not created: which of the two is wrong is not for the seed to decide.
 
         An address that a record of another name holds is not looked for here. The realm refuses it.
+
+        A host that exists is asked about as well, for the addresses that it has. host_mod takes no
+        address, so nothing of Options applies to it.
 
     .PARAMETER Fqdn
         The full name of the host, under the seed's forward zone.
@@ -37,8 +40,9 @@ function Get-FreeIPAHostAddressPlan {
         None.
 
     .OUTPUTS
-        FreeIPAHostAddressPlan with Options for host_add, the Pointer to write afterwards or $null, and the
-        Problem that keeps the host from being created or $null.
+        FreeIPAHostAddressPlan with Address, what the forward record holds or $null, Options for host_add,
+        the Pointer to write afterwards or $null, and the Problem that keeps the host from being created
+        or $null.
 
     .EXAMPLE
         $zone = Get-FreeIPASeedZone
@@ -73,6 +77,7 @@ function Get-FreeIPAHostAddressPlan {
     }
     $plan = [PSCustomObject]@{
         PSTypeName = 'FreeIPAHostAddressPlan'
+        Address = $null
         Options = @{}
         Pointer = $null
         Problem = $null
@@ -80,6 +85,7 @@ function Get-FreeIPAHostAddressPlan {
 
     $hostLabel = $Fqdn.Substring(0, $Fqdn.Length - $Zone.Forward.Length - 1)
     $addresses = @(& $valuesOf $RecordByName["Forward/$hostLabel"] 'arecord')
+    if ($addresses.Count -gt 0) { $plan.Address = $addresses -join ', ' }
 
     # The reverse zone is for one /16, so a name in it is the last two octets, the last one first.
     $pointerName = $null

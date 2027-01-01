@@ -415,23 +415,39 @@ All notable changes to this module are recorded here. Format follows
 
 ### Fixed
 
-The Okta seed steps, such as `New-OktaGroup`, `New-OktaApp` and `New-OktaPolicy`, go on after an object that
-  Okta refused, and write their result before their errors. With `-ErrorAction Stop`, or in a session or a
-  script that stops on errors, the first refusal ended the step: the objects after it were not made, and there
-  was no result. An object that was made and then refused something, such as a member, an assignment or its
-  rule, is in the result now, and the other members and assignments are still sent. Its error has an id of its
-  own that says what is missing; before, it said that the object was not created. The help of each command
-  lists its ids. `Active` of a group rule that could not be activated is no longer `True`. (#80)
+- **A step of Okta goes on past a refused object under `-ErrorAction Stop`.** Each of the commands, such as
+  `New-OktaGroup` and `New-OktaApp`, ended at the first object that Okta refused and returned no result, so the
+  objects after it were not made, also in a seed. Only `New-OktaUser` went on. Each now does the rest of its
+  work, writes its result and then one error for each failure, with an id that the help of the command explains.
+  Under `Continue` the errors therefore come after the result, and no longer while the step runs. (#80)
 
-The FreeIPA seed steps, such as `New-FreeIPAUser`, `New-FreeIPAHbacRule` and `New-FreeIPACertificate`, go on
-  after an object that the realm refused, and write their result before their errors. With `-ErrorAction
-  Stop`, or in a session or a script that stops on errors, the first refusal ended the step: the objects after
-  it were not made, and there was no result. An object that was made and then refused something, such as its
-  members, is in the result now, and the error has an id of its own that says what is missing. Before, the
-  error said that the object was not created. The help of each command lists its ids. An HBAC, sudo, CA ACL,
-  SELinux or certificate mapping rule that could not be disabled no longer has `Enabled` as `False` in the
-  result, and a certificate that was issued and could not be revoked is in the result, as a valid one with its
-  serial number. (#80)
+- **An Okta step no longer says that an object which exists was not created.** An object that was made and then
+  refused something, such as a member, an assignment or its rule, was reported as not created and was missing
+  from the result. It is in the result now, the other members and assignments are still sent, and the error has
+  an id of its own that says what is missing. `Active` of a group rule that could not be activated is no longer
+  `True`. (#80)
+
+- **`New-OktaGroup` and `New-OktaApp` leave a group or an app of somebody else alone.** A group that only had the
+  name of a seeded one was updated with the description of the seed, which `Remove-TestEnvironment` takes for
+  proof, so the next teardown deleted it. An app with the label of a seeded one got the seed's groups and users.
+  Each is now an error, as it was already for a policy, zone, origin, hook, rule or user type. (#80)
+
+- **A step of FreeIPA goes on past a refused object under `-ErrorAction Stop`.** Each of the 20 commands, such as
+  `New-FreeIPAUser`, ended at the first object that the realm refused and returned no result, so the objects
+  after it were not made, also in a seed. Each now does the rest of its work, writes its result and then one
+  error for each failure, with an id that the help of the command explains. Under `Continue` the errors
+  therefore come after the result, and no longer while the step runs. (#80)
+
+- **A FreeIPA step no longer says "Failed to create" of an object that exists.** An object that was made and
+  then refused something, such as its members, was reported as not created and was missing from the result. It
+  is in the result now, and the error says what it lacks and has an id of its own. A refused update is "Failed
+  to update". An HBAC, sudo, CA ACL, SELinux or certificate mapping rule that could not be disabled no longer
+  has `Enabled` as `False` in the result, and a certificate that was issued and could not be revoked is in the
+  result, as a valid one with its serial number. (#80)
+
+- **A second run of `New-FreeIPAUser` and `New-FreeIPAHost` completes what the first could not.** The certificate
+  mapping data of a user and the reverse record of a host were sent for a new one alone, so what the realm had
+  once refused stayed missing. (#80)
 
 - **The result of a seed step names the memberships an object has, not the ones in the data.** With
   `-SkipGroups`, or when a group did not exist or refused the member, the results of `New-AuthentikUser`,
@@ -440,12 +456,22 @@ The FreeIPA seed steps, such as `New-FreeIPAUser`, `New-FreeIPAHbacRule` and `Ne
   `New-EntraApplication`, the owner of `New-EntraDevice` and the address of a FreeIPA host that got none. The
   users in the result of `New-OktaUser` no longer have `Groups`, because that command places nobody in a
   group: `New-OktaGroup` returns the members of each group. The other way round, `New-OktaApp` left a direct
-  user who was already assigned out of `DirectUsers`, and names them now. (#550)
+  user who was already assigned out of `DirectUsers`, and names them now. The address of a FreeIPA host that
+  exists is now the one in its DNS record, and no longer the one in the data. (#550)
 
-- **`Test-TestEnvironment` checks the constrained delegation of the AD service accounts.** A domain can refuse
-  the delegation of an account that it accepts, and the account then passed verification without it. The new
-  check `Service account delegations` names the target that is missing, and `Repair-TestEnvironment` sets it.
-  A target that somebody added is not reported. (#549)
+- **`New-OktaApp` assigns a direct user who has the app only through a group.** A run that found the app skipped
+  such a user as one who was already assigned, so the direct assignment in the data was never made. (#550)
+
+- **`New-AuthentikUser -SkipGroups` leaves the groups of a user who exists alone.** It sent an empty list of
+  groups with the update, which took the user out of every group. (#550)
+
+- **`Test-TestEnvironment` checks the principal names and the constrained delegation of the AD service
+  accounts.** A domain can refuse the delegation of an account that it accepts, and version 1.0.0 created the
+  accounts without principal names, which no later run added. Such an account passed verification. The new
+  checks `Service account principal names` and `Service account delegations` name what is missing, and
+  `Repair-TestEnvironment` sets it. `New-ADTestServiceAccount` now gives an existing seeded account the
+  principal names it lacks, and `PrincipalNamesUpdated` in the result counts those accounts. A name or a target
+  that somebody added is kept and not reported. (#549)
 
 - **`New-ADTestUser` no longer puts users into the domain's `CN=Users` container.** When the organizational
   unit of a department did not exist, its users were created there, and nothing said so. No later step found

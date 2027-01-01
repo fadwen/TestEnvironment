@@ -131,9 +131,11 @@ function New-AuthentikUser {
                 is_active = ($row.IsActive -eq 'TRUE')
                 type = $row.Type
                 path = $marker.UserPath
-                groups = $groups.ToArray()
                 attributes = $attributes
             }
+            # Left out under the switch, because a user who exists is updated with a PATCH, and an empty
+            # list there takes the user out of every group.
+            if (-not $SkipGroups) { $body['groups'] = $groups.ToArray() }
 
             $existingPk = $null
             if ($existingByUsername.ContainsKey($row.Username)) {

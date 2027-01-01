@@ -184,7 +184,7 @@ Describe 'New-OktaApp' -Tag 'Unit', 'Public' {
                         return @([PSCustomObject]@{ id = '0oaEXISTING'; label = 'OKTALAB-Engineering Wiki' })
                     }
                     if ($Method -eq 'GET' -and $Path -like '*/users') {
-                        return @([PSCustomObject]@{ id = '00umbell' })
+                        return @([PSCustomObject]@{ id = '00umbell'; scope = 'USER' })
                     }
                 }
 
@@ -193,6 +193,28 @@ Describe 'New-OktaApp' -Tag 'Unit', 'Public' {
                 $r.Apps[0].DirectUsers | Should-BeCollection @('mbell@oktalab.example.com')
                 $r.UsersAssigned | Should-Be 0
                 Should-Invoke Invoke-OktaRequest -Times 0 -Exactly -ParameterFilter { $Method -eq 'POST' }
+            }
+        }
+
+        It 'assigns a direct user who has the app only through a group' {
+            InModuleScope TestEnvironment {
+                Mock Invoke-OktaRequest {
+                    if ($Method -eq 'GET' -and $Path -eq '/api/v1/apps') {
+                        return @([PSCustomObject]@{ id = '0oaEXISTING'; label = 'OKTALAB-Engineering Wiki' })
+                    }
+                    if ($Method -eq 'GET' -and $Path -like '*/users') {
+                        return @([PSCustomObject]@{ id = '00umbell'; scope = 'GROUP' })
+                    }
+                }
+
+                $r = New-OktaApp -AppName Wiki -PassThru -Confirm:$false
+
+                $r.Apps[0].DirectUsers | Should-BeCollection @('mbell@oktalab.example.com')
+                $r.UsersAssigned | Should-Be 1
+                Should-Invoke Invoke-OktaRequest -Times 1 -Exactly -ParameterFilter {
+                    $Method -eq 'POST' -and $Path -eq '/api/v1/apps/0oaEXISTING/users' -and
+                    $Body.id -eq '00umbell' -and $Body.scope -eq 'USER'
+                }
             }
         }
 

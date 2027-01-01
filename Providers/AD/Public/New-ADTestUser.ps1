@@ -77,10 +77,11 @@
         # The password of the run: the caller's, or one generated once the names it must not
         # contain are known. $passwordInUse is true from the first job that is given a generated
         # one, because an account may hold it from then on, and turns false only when every user
-        # was found there already. The count of created users cannot decide it: a creation whose
-        # answer was lost is counted as skipped by the retry, and one in a job that failed is not
-        # counted at all. $keepPassword is true for as long as a failure would lose the password:
-        # until it is in a file, or a warning has said that it is kept nowhere.
+        # was found there already or has no unit to be created in. The count of created users cannot
+        # decide it: a creation whose answer was lost is counted as skipped by the retry, and one in
+        # a job that failed is not counted at all. $keepPassword is true for as long as a failure
+        # would lose the password: until it is in a file, or a warning has said that it is kept
+        # nowhere.
         $userPassword = $AccountPassword
         $generatedPassword = $null
         $passwordInUse = $false
@@ -417,11 +418,8 @@
             }
 
             # Read before the retry, which counts a user it finds as skipped although the first
-            # attempt may have created it. A user without a unit was never sent.
-            if ($usersSkipped + $unitMissing.Count -ge $totalUsers) {
-                $passwordInUse = $false
-                $keepPassword = $false
-            }
+            # attempt may have created it.
+            $foundAtFirst = $usersSkipped
 
             # One more attempt for the users whose creation lost its connection, before the pass that
             # looks them up as managers.
@@ -445,6 +443,12 @@
                     foreach ($row in $retry.Result.UnitMissing) { $unitMissing[$row.SamAccountName] = $row }
                 }
             }
+            # A user without a unit was never sent, whichever attempt found that out.
+            if ($foundAtFirst + $unitMissing.Count -ge $totalUsers) {
+                $passwordInUse = $false
+                $keepPassword = $false
+            }
+
             # After the retry, which takes the list of errors apart and builds it again.
             foreach ($row in $unitMissing.Values) {
                 $message = ("OU not found: $($row.Unit). Skipping user creation for $($row.Name). " +
