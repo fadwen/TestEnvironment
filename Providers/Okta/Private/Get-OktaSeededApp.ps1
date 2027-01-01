@@ -42,8 +42,8 @@
         Return the service app as well as the lab apps
 
     .PARAMETER WarnUnproven
-        Writes a warning for each lab app that has the prefix in its label and not the proof, saying that it is left
-        alone. The teardown, the report and the verifier ask for it. A seed step does not, because it
+        Writes a warning for each lab app that has the prefix in its label and not the proof, saying that
+        it is left alone. The teardown, the report and the verifier ask for it. A seed step does not, because it
         names one that is in its way itself.
 
     .INPUTS
