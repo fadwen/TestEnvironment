@@ -217,18 +217,12 @@
                 if (-not $PSCmdlet.ShouldProcess($item.name, $what)) { continue }
 
                 try {
+                    $itemPath = "$($sweep.Path)/$($item.id)"
                     if ($sweep.Deactivate) {
-                        try {
-                            $requestArgs = @{
-                                Method = 'POST'
-                                Path = "$($sweep.Path)/$($item.id)/lifecycle/deactivate"
-                            }
-                            $null = Invoke-OktaRequest @requestArgs
-                        } catch {
-                            Write-Verbose "$($item.name) was already inactive."
-                        }
+                        Remove-OktaObject -Path $itemPath -InputObject $item
+                    } else {
+                        $null = Invoke-OktaRequest -Method DELETE -IgnoreStatus 404 -Path $itemPath
                     }
-                    $null = Invoke-OktaRequest -Method DELETE -IgnoreStatus 404 -Path "$($sweep.Path)/$($item.id)"
                     $results.($sweep.Key).Removed.Add($item.name)
                 } catch {
                     $results.($sweep.Key).Errors.Add("$($item.name): $($_.Exception.Message)")
@@ -251,17 +245,7 @@
             foreach ($rule in $rules) {
                 if (-not $PSCmdlet.ShouldProcess($rule.name, 'Delete group rule')) { continue }
                 try {
-                    try {
-                        $requestArgs = @{
-                            Method = 'POST'
-                            Path = "/api/v1/groups/rules/$($rule.id)/lifecycle/deactivate"
-                        }
-                        $null = Invoke-OktaRequest @requestArgs
-                    } catch {
-                        Write-Verbose "Rule $($rule.name) was already inactive."
-                    }
-                    $rulePath = "/api/v1/groups/rules/$($rule.id)"
-                    $null = Invoke-OktaRequest -Method DELETE -IgnoreStatus 404 -Path $rulePath
+                    Remove-OktaObject -Path "/api/v1/groups/rules/$($rule.id)" -InputObject $rule
                     $results.GroupRules.Removed.Add($rule.name)
                 } catch {
                     $results.GroupRules.Errors.Add("$($rule.name): $($_.Exception.Message)")
@@ -374,16 +358,7 @@
                 if (-not $PSCmdlet.ShouldProcess($app.label, 'Deactivate and delete Okta app')) { continue }
 
                 try {
-                    try {
-                        $requestArgs = @{
-                            Method = 'POST'
-                            Path = "/api/v1/apps/$($app.id)/lifecycle/deactivate"
-                        }
-                        $null = Invoke-OktaRequest @requestArgs
-                    } catch {
-                        Write-Verbose "App $($app.label) was already inactive."
-                    }
-                    $null = Invoke-OktaRequest -Method DELETE -IgnoreStatus 404 -Path "/api/v1/apps/$($app.id)"
+                    Remove-OktaObject -Path "/api/v1/apps/$($app.id)" -InputObject $app
                     $results.Apps.Removed.Add($app.label)
                 } catch {
                     $results.Apps.Errors.Add("$($app.label): $($_.Exception.Message)")
@@ -418,16 +393,7 @@
                 if (-not $PSCmdlet.ShouldProcess($app.label, 'Deactivate and delete Okta app')) { continue }
 
                 try {
-                    try {
-                        $requestArgs = @{
-                            Method = 'POST'
-                            Path = "/api/v1/apps/$($app.id)/lifecycle/deactivate"
-                        }
-                        $null = Invoke-OktaRequest @requestArgs
-                    } catch {
-                        Write-Verbose "App $($app.label) was already inactive."
-                    }
-                    $null = Invoke-OktaRequest -Method DELETE -IgnoreStatus 404 -Path "/api/v1/apps/$($app.id)"
+                    Remove-OktaObject -Path "/api/v1/apps/$($app.id)" -InputObject $app
                     $removedAppIds.Add($app.id)
                     $results.ServiceApp.Removed.Add($app.label)
                 } catch {
