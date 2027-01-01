@@ -415,6 +415,11 @@ All notable changes to this module are recorded here. Format follows
 
 ### Fixed
 
+- **Okta errors name a refused deactivation.** Okta changes a group rule, and deletes an app, a rule, a zone, an
+  origin or a hook, only when it is inactive. When the deactivation was refused, `New-OktaGroupRule`,
+  `New-OktaServiceApp -Force` and the teardown reported only the request after it, which says that the object is
+  active and not why. The error names both now, and an object that is inactive already gets no deactivation. (#551)
+
 - **The Okta seed has an app that one person reaches both directly and through a group.** `Payroll Portal` and the
   help of `New-OktaApp` said so, but its direct user was not in its group, so a report that merges the two scopes
   passed. The direct user is now `praghunathan`, who is in the finance group. In an org that is seeded already, the
