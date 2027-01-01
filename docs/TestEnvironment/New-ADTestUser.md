@@ -29,6 +29,11 @@ New-ADTestUser [[-BatchSize] <int>] [[-ThrottleLimit] <int>] [[-AccountPassword]
 Creates user accounts in Active Directory based on data from ADUsers.csv. Users are placed in
 appropriate department OUs and configured with photos, manager relationships, and other attributes.
 
+A user whose department has no OU under the seed OU is not created, and no manager is set for that
+user. Errors names the user and the OU, and so does a warning. A later run creates the user once
+New-ADTestOUStructure has made the OU. A preview of a domain without a seed has no OU yet and lists
+every user.
+
 A user that lost the connection to the directory while it was created, or while its manager was set,
 is tried once more after the batches. What still failed is in Errors.
 
@@ -327,8 +332,9 @@ This command does not accept pipeline input.
 Only when -PassThru is supplied: one object for the whole run. CreatedUsers and SkippedUsers count
 the accounts made and those that already existed, of TotalUsers; ManagersSet and PhotosAdded count
 the managers and photos written. Errors holds one message for each user, manager or photo that
-could not be written; the step succeeded when it is empty. CorrelationId identifies the run, and
-BatchesProcessed, BatchSize and ThrottleLimit record how the users were divided among the jobs.
+could not be written, and for each user whose OU does not exist; the step succeeded when it is empty.
+CorrelationId identifies the run, and BatchesProcessed, BatchSize and ThrottleLimit record how the
+users were divided among the jobs.
 
 ## NOTES
 
