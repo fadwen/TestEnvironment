@@ -36,6 +36,8 @@
         Policies = @()
         Errors = [System.Collections.Generic.List[string]]::new()
     }
+    # Written once the result is out: under -ErrorAction Stop an error ends the function where it is written.
+    $passOn = [System.Collections.Generic.List[System.Management.Automation.ErrorRecord]]::new()
 
     $oktaNameByKey = @{}
     foreach ($groupRow in $groupRows) {
@@ -142,11 +144,21 @@
                 $result.CreatedPolicies++
                 Write-Verbose "Created policy $name"
             }
+        } catch {
+            $errorArgs = @{
+                Message = "Failed to create policy '$name': $($_.Exception.Message)"
+                ErrorId = 'OktaPolicyNotCreated'
+                TargetObject = $name
+                InnerException = $_.Exception
+            }
+            Add-TestStepError -ErrorList $result.Errors -RecordList $passOn @errorArgs
+            continue
+        }
 
-            $ruleName = $null
-            if ($row.RuleName) {
-                $ruleName = '{0}-{1}' -f $connection.Prefix, $row.RuleName
-
+        $ruleName = $null
+        if ($row.RuleName) {
+            $ruleName = '{0}-{1}' -f $connection.Prefix, $row.RuleName
+            try {
                 $existingRules = @(Invoke-OktaRequest -Method GET -Path "/api/v1/policies/$($policy.id)/rules" |
                         Where-Object { $_.name -eq $ruleName })
 
@@ -184,30 +196,37 @@
                     $result.RulesCreated++
                     Write-Verbose "Created rule $ruleName"
                 }
+            } catch {
+                $errorArgs = @{
+                    Message = ("Policy '$name' exists, but its rule '$ruleName' could not be created: " +
+                        $_.Exception.Message)
+                    ErrorId = 'OktaPolicyRuleNotCreated'
+                    TargetObject = $name
+                    InnerException = $_.Exception
+                }
+                Add-TestStepError -ErrorList $result.Errors -RecordList $passOn @errorArgs
+                $ruleName = $null
             }
-
-            $policies.Add([PSCustomObject]@{
-                    PSTypeName = 'OktaPolicy'
-                    Id = $policy.id
-                    Key = $row.Name
-                    Name = $name
-                    Type = $row.Type
-                    Priority = $policy.priority
-                    Rule = $ruleName
-                    Groups = @(
-                        foreach ($id in $scopeIds) {
-                            if ($groupKeyById.ContainsKey($id)) { $groupKeyById[$id] } else { $id }
-                        }
-                    )
-                })
-        } catch {
-            $message = "Failed to create policy '$name': $($_.Exception.Message)"
-            $result.Errors.Add($message)
-            Write-Error $message
         }
+
+        $policies.Add([PSCustomObject]@{
+                PSTypeName = 'OktaPolicy'
+                Id = $policy.id
+                Key = $row.Name
+                Name = $name
+                Type = $row.Type
+                Priority = $policy.priority
+                Rule = $ruleName
+                Groups = @(
+                    foreach ($id in $scopeIds) {
+                        if ($groupKeyById.ContainsKey($id)) { $groupKeyById[$id] } else { $id }
+                    }
+                )
+            })
     }
 
     $result.Policies = $policies.ToArray()
 
-    if ($PassThru) { return Complete-TestResult -Result $result }
+    if ($PassThru) { Complete-TestResult -Result $result }
+    foreach ($errorRecord in $passOn) { $PSCmdlet.WriteError($errorRecord) }
 }

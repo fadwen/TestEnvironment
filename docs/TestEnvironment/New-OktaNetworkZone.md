@@ -182,6 +182,10 @@ This command does not accept pipeline input.
 
 Only when -PassThru is supplied: a summary with TotalZones, CreatedZones, ExistingZones, Zones and Errors. Each entry in Zones is an OktaNetworkZone. Nothing is written to the pipeline otherwise.
 
+Each request that Okta refused is an entry in Errors and, after the result, an error with one of these ids:
+
+- OktaNetworkZoneNotCreated: the zone could not be created, or one of its name was not created by the seed. It is not in the result.
+
 ## NOTES
 
 Author: Jeffrey Stuhr

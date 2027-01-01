@@ -26,6 +26,8 @@ function New-OktaLinkedObject {
         LinksCreated = 0
         Errors = [System.Collections.Generic.List[string]]::new()
     }
+    # Written once the result is out: under -ErrorAction Stop an error ends the function where it is written.
+    $passOn = [System.Collections.Generic.List[System.Management.Automation.ErrorRecord]]::new()
 
     try {
         $userIdByLogin = @{}
@@ -101,62 +103,78 @@ function New-OktaLinkedObject {
             } elseif ($definitionReady) {
                 Write-Verbose "Reusing linked object definition $primaryName"
             }
+        } catch {
+            $errorArgs = @{
+                Message = "Failed to create linked object '$primaryName': $($_.Exception.Message)"
+                ErrorId = 'OktaLinkedObjectNotCreated'
+                TargetObject = $primaryName
+                InnerException = $_.Exception
+            }
+            Add-TestStepError -ErrorList $result.Errors -RecordList $passOn @errorArgs
+            continue
+        }
 
-            $linked = [System.Collections.Generic.List[string]]::new()
+        $linked = [System.Collections.Generic.List[string]]::new()
 
-            if (-not $SkipLinks) {
-                foreach ($pair in @($row.Links -split ';' | Where-Object { $_ })) {
-                    $parts = $pair -split '>'
-                    if ($parts.Count -ne 2) {
-                        $message = "Malformed link '$pair'; expected primary>associated. Skipped."
-                        Add-TestStepFailure -ErrorList $result.Errors -Message $message
-                        continue
-                    }
+        if (-not $SkipLinks) {
+            foreach ($pair in @($row.Links -split ';' | Where-Object { $_ })) {
+                $parts = $pair -split '>'
+                if ($parts.Count -ne 2) {
+                    $message = "Malformed link '$pair'; expected primary>associated. Skipped."
+                    Add-TestStepFailure -ErrorList $result.Errors -Message $message
+                    continue
+                }
 
-                    $primaryLogin = '{0}@{1}' -f $parts[0].Trim(), $connection.EmailDomain
-                    $associatedLogin = '{0}@{1}' -f $parts[1].Trim(), $connection.EmailDomain
+                $primaryLogin = '{0}@{1}' -f $parts[0].Trim(), $connection.EmailDomain
+                $associatedLogin = '{0}@{1}' -f $parts[1].Trim(), $connection.EmailDomain
 
-                    if (-not $userIdByLogin.ContainsKey($primaryLogin) -or
-                        -not $userIdByLogin.ContainsKey($associatedLogin)) {
-                        $message = "Link '$pair' names a user that does not exist. Skipped."
-                        Add-TestStepFailure -ErrorList $result.Errors -Message $message
-                        continue
-                    }
+                if (-not $userIdByLogin.ContainsKey($primaryLogin) -or
+                    -not $userIdByLogin.ContainsKey($associatedLogin)) {
+                    $message = "Link '$pair' names a user that does not exist. Skipped."
+                    Add-TestStepFailure -ErrorList $result.Errors -Message $message
+                    continue
+                }
 
-                    # The call is made on the ASSOCIATED user and names the PRIMARY relationship,
-                    # which reads backwards until you see it: you are setting "this user's
-                    # mentor is X", not "X mentors this user". Getting it the wrong way round
-                    # produces a link that exists and points the wrong way.
-                    $linkTarget = "$primaryLogin -> $associatedLogin"
-                    if (-not $PSCmdlet.ShouldProcess($linkTarget, "Link Okta users with $primaryName")) {
-                        continue
-                    }
+                # The call is made on the ASSOCIATED user and names the PRIMARY relationship,
+                # which reads backwards until you see it: you are setting "this user's
+                # mentor is X", not "X mentors this user". Getting it the wrong way round
+                # produces a link that exists and points the wrong way.
+                $linkTarget = "$primaryLogin -> $associatedLogin"
+                if (-not $PSCmdlet.ShouldProcess($linkTarget, "Link Okta users with $primaryName")) {
+                    continue
+                }
 
+                try {
                     $null = Invoke-OktaRequest -Method PUT -Path (
                         "/api/v1/users/$($userIdByLogin[$associatedLogin])/linkedObjects/" +
                         "$primaryName/$($userIdByLogin[$primaryLogin])")
-
                     $linked.Add($linkTarget)
                     $result.LinksCreated++
+                } catch {
+                    $errorArgs = @{
+                        Message = ("Linked object '$primaryName' exists, but '$linkTarget' could not be linked: " +
+                            $_.Exception.Message)
+                        ErrorId = 'OktaLinkNotCreated'
+                        TargetObject = $linkTarget
+                        InnerException = $_.Exception
+                    }
+                    Add-TestStepError -ErrorList $result.Errors -RecordList $passOn @errorArgs
                 }
             }
+        }
 
-            if ($definitionReady -or $createDefinition) {
-                $definitions.Add([PSCustomObject]@{
-                        PSTypeName = 'OktaLinkedObject'
-                        Primary = $primaryName
-                        Associated = $associatedName
-                        Links = $linked.ToArray()
-                    })
-            }
-        } catch {
-            $message = "Failed to create linked object '$primaryName': $($_.Exception.Message)"
-            $result.Errors.Add($message)
-            Write-Error $message
+        if ($definitionReady -or $createDefinition) {
+            $definitions.Add([PSCustomObject]@{
+                    PSTypeName = 'OktaLinkedObject'
+                    Primary = $primaryName
+                    Associated = $associatedName
+                    Links = $linked.ToArray()
+                })
         }
     }
 
     $result.Definitions = $definitions.ToArray()
 
-    if ($PassThru) { return Complete-TestResult -Result $result }
+    if ($PassThru) { Complete-TestResult -Result $result }
+    foreach ($errorRecord in $passOn) { $PSCmdlet.WriteError($errorRecord) }
 }

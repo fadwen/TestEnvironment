@@ -199,6 +199,13 @@ This command does not accept pipeline input.
 
 Only when -PassThru is supplied: a summary with TotalGroups, CreatedGroups, UpdatedGroups, MembersAdded, Groups and Errors. Each entry in Groups is an OktaGroup. Nothing is written to the pipeline otherwise.
 
+Members of a group holds the logins that are members of it, and not one that Okta refused.
+
+Each request that Okta refused is an entry in Errors and, after the result, an error with one of these ids:
+
+- OktaGroupNotCreated: the group could not be created or updated. It is not in the result.
+- OktaGroupMemberNotAdded: the group stands and is in the result, without one of its members.
+
 ## NOTES
 
 Author: Jeffrey Stuhr

@@ -3972,6 +3972,7 @@ Contoso.Files\Get-Content -Path $eleven
         @{ Provider = 'Entra'; Step = 14; Verb = 'New|Set|Update' }
         @{ Provider = 'Authentik'; Step = 13; Verb = 'New' }
         @{ Provider = 'FreeIPA'; Step = 20; Verb = 'New' }
+        @{ Provider = 'Okta'; Step = 11; Verb = 'New' }
     ) {
         # Under -ErrorAction Stop an error ends the function where it is written, so one written in the loop
         # cost every object after the failed one. Write-Error is accepted only as a terminating error. One of
@@ -4240,58 +4241,52 @@ Contoso.Files\Get-Content -Path $eleven
         $offending | Should-BeCollection @()
     }
 
-    It 'keeps a failure of a seed step and the teardown of <Provider> through the function that also says it' -ForEach @(
-        # The steps and the teardown.
+    It 'keeps a failure of a seed step of <Provider> through a function that also says it' -ForEach @(
+        # On these two the teardown counts as well.
         @{ Provider = 'OneLogin'; Step = 13 }
         @{ Provider = 'PingOne'; Step = 7 }
+        @{ Provider = 'Authentik'; Step = 13 }
+        @{ Provider = 'FreeIPA'; Step = 20 }
+        @{ Provider = 'Okta'; Step = 11 }
     ) {
         # These put what failed into the Errors of a result, which leaves a command only with -PassThru.
         # An entry added to the list by itself is one that a person who runs the command never sees.
+        # Add-TestStepFailure warns of it, and Add-TestStepError keeps an error for the end of the step.
+        $teardown = ''
+        if ($Provider -in 'OneLogin', 'PingOne') { $teardown = '|Remove-.*Environment' }
         $steps = @($script:ModuleSource | Where-Object {
-                $_.Path -match "^Providers.$Provider.Public.(New-(?!.*Environment\.ps1$)|Remove-.*Environment)"
+                $_.Path -match "^Providers.$Provider.Public.(New-(?!.*(Environment|ServiceApp)\.ps1$)$teardown)"
             })
         $steps | Should-BeCollection -Count $Step
 
         $offending = @(
             foreach ($source in $steps) {
-                # The list is the one that the result takes its Errors from, whatever its name is.
+                # The list is the one that the result takes its Errors from, whatever its name is, or the
+                # Errors of the result itself.
                 $listName = @(Get-TestErrorListName -Ast $source.Ast)
+                if ($listName.Count -eq 0) { $listName = @('$result.Errors') }
                 if ($listName.Count -ne 1) {
                     "$($source.Path) takes its Errors from $($listName.Count) lists"
                     continue
                 }
-                if (-not $source.Ast.Extent.Text.Contains("Add-TestStepFailure -ErrorList $listName")) {
-                    $source.Path
+                $keeps = "(?s)Add-TestStep(Failure|Error) [^\r\n]*-ErrorList $([regex]::Escape($listName[0]))\s"
+                if ($source.Ast.Extent.Text -notmatch $keeps) { $source.Path }
+                $isList = {
+                    param($node)
+                    $node.Extent.Text -eq $listName[0] -or $node.Extent.Text -match '^\$\S+\.Errors$'
                 }
                 $source.Ast.FindAll({
                         param($node)
                         $language = 'System.Management.Automation.Language'
                         ($node -is "$language.InvokeMemberExpressionAst" -and
-                        $node.Expression.Extent.Text -eq $listName[0] -and
-                        $node.Member.Extent.Text -in 'Add', 'AddRange', 'Insert') -or
+                        $node.Member.Extent.Text -in 'Add', 'AddRange', 'Insert' -and
+                        (& $isList $node.Expression)) -or
+                        ($node -is "$language.AssignmentStatementAst" -and $node.Operator -ne 'Equals' -and
+                        (& $isList $node.Left)) -or
+                        # Another name for the list would hide an entry from the two above.
                         ($node -is "$language.AssignmentStatementAst" -and
-                        $node.Left.Extent.Text -eq $listName[0] -and $node.Operator -ne 'Equals')
+                        $node.Right.Extent.Text -match '^\$\S+\.Errors$')
                     }, $true) | ForEach-Object { '{0}:{1}' -f $source.Path, $_.Extent.StartLineNumber }
-            }
-        )
-
-        $offending | Should-BeCollection @()
-    }
-
-    It 'says every failure that a seed step of <Provider> puts into its Errors' -ForEach @(
-        @{ Provider = 'Authentik'; Step = 13 }
-        @{ Provider = 'FreeIPA'; Step = 20 }
-        @{ Provider = 'Okta'; Step = 11 }
-    ) {
-        # As above. These steps write an error for what was refused, so an entry of their own is accepted
-        # when the error follows it, or when the step writes its whole list as errors at its end.
-        $steps = @($script:ModuleSource | Where-Object {
-                $_.Path -match "^Providers.$Provider.Public.New-(?!.*(Environment|ServiceApp)\.ps1$)" })
-        $steps | Should-BeCollection -Count $Step
-
-        $offending = @(
-            foreach ($source in $steps) {
-                foreach ($line in Get-TestUnsaidFailure -Ast $source.Ast) { '{0}:{1}' -f $source.Path, $line }
             }
         )
 
@@ -4349,96 +4344,6 @@ Contoso.Files\Get-Content -Path $eleven
         )
 
         $warning | Should-BeCollection $Alone
-    }
-
-    It 'accepts a failure that is said and refuses every other: <Source>' -ForEach @(
-        @{ Source = '$r.Errors.Add($m); Write-Error $m'; Refused = $false }
-        @{ Source = 'try { a } catch { $r.Errors.Add("a $b"); Write-Error "a $b" }'; Refused = $false }
-        @{ Source = '$say = { param($p) $r.Errors.Add($p); Write-Error $p }'; Refused = $false }
-        @{ Source = 'Add-TestStepFailure -ErrorList $r.Errors -Message $m'; Refused = $false }
-        @{ Source = '$r.Errors.Add($m)'; Refused = $true }
-        @{ Source = 'foreach ($i in $x) { $r.Errors.Add($m); continue; Write-Error $m }'; Refused = $true }
-        @{ Source = '$r.Errors.Add($m); Write-Error $other'; Refused = $true }
-        @{ Source = '$r.Errors.Add($m); Write-Warning $m'; Refused = $true }
-        @{ Source = '$r.Errors.Add($m); Write-Verbose $m'; Refused = $true }
-        @{ Source = '$r.Errors.AddRange($m); Write-Error $m'; Refused = $true }
-        @{ Source = 'if ($a) { $r.Errors.Add($m) }; Write-Error $m'; Refused = $true }
-        @{
-            Source = 'if ($a) { $r.Errors.Add($m) }; $e = $r.Errors.ToArray(); foreach ($i in $e) { Write-Error $i }'
-            Refused = $false
-        }
-        @{
-            Source = '$r.Errors.Add($m); $e = $r.Errors.ToArray(); if ($a) { foreach ($i in $e) { Write-Error $i } }'
-            Refused = $true
-        }
-        @{
-            Source = '$r.Errors.Add($m); if ($a) { $e = $r.Errors.ToArray(); foreach ($i in $e) { Write-Error $i } }'
-            Refused = $true
-        }
-        @{
-            Source = '$r.Errors.Add($m); $e = $o.Errors.ToArray(); foreach ($i in $e) { Write-Error $i }'
-            Refused = $true
-        }
-        @{
-            Source = '$r.Errors.Add($m); $e = $r.Errors.ToArray(); foreach ($i in $e) { Write-Verbose $i }'
-            Refused = $true
-        }
-        # The list was taken before the entry was in it.
-        @{
-            Source = '$e = $r.Errors.ToArray(); $r.Errors.Add($m); foreach ($i in $e) { Write-Error $i }'
-            Refused = $true
-        }
-        @{
-            Source = '$r.Errors.Add($m); $e = $r.Errors.ToArray(); $e = @(); foreach ($i in $e) { Write-Error $i }'
-            Refused = $true
-        }
-        # Nothing gets as far as the loop.
-        @{
-            Source = '$r.Errors.Add($m); if ($a) { return }; SAY ALL'
-            Refused = $true
-        }
-        @{
-            Source = '$r.Errors.Add($m); try { a } catch { throw }; SAY ALL'
-            Refused = $true
-        }
-        @{
-            Source = '$r.Errors.Add($m); $PSCmdlet.ThrowTerminatingError($x); SAY ALL'
-            Refused = $true
-        }
-        @{
-            Source = 'if ($a) { return }; $r.Errors.Add($m); $b = { return 1 }; SAY ALL'
-            Refused = $false
-        }
-        # What stands above the entry in a loop runs after it on the next pass.
-        @{ Source = 'foreach ($x in $y) { if ($x.Stop) { return }; $r.Errors.Add($m) }; SAY ALL'; Refused = $true }
-        @{ Source = 'while ($a) { foreach ($x in $y) { exit }; $r.Errors.Add($m) }; SAY ALL'; Refused = $true }
-        @{ Source = 'while ($a) { $c.ThrowTerminatingError($x); $r.Errors.Add($m) }; SAY ALL'; Refused = $true }
-        @{ Source = 'while ($a) { return }; foreach ($x in $y) { $r.Errors.Add($m) }; SAY ALL'; Refused = $false }
-        # An error that the step catches does not end it, but one that its catch raises does.
-        @{ Source = 'while ($a) { try { throw "a" } catch { $r.Errors.Add($m) } }; SAY ALL'; Refused = $false }
-        @{ Source = 'while ($a) { try { a } catch { throw }; $r.Errors.Add($m) }; SAY ALL'; Refused = $true }
-        @{ Source = 'foreach ($x in $y) { try { return } catch { $r.Errors.Add($m) } }; SAY ALL'; Refused = $true }
-        # The block runs where it is called, which can be after the loop.
-        @{
-            Source = '$k = { $r.Errors.Add($m) }; SAY ALL; & $k'
-            Refused = $true
-        }
-        # A list of the step's own, whatever its name is, and another name for the same list.
-        @{ Source = '$errors.Add($m); @{ Errors = $errors }'; Refused = $true }
-        @{ Source = '$kept.Add($m); @{ Errors = $kept.ToArray() }'; Refused = $true }
-        @{ Source = '$kept += $m; @{ Errors = $kept }'; Refused = $true }
-        @{ Source = '$list = $r.Errors; $list.Add($m)'; Refused = $true }
-        @{ Source = '$errors.Add($m); Write-Error $m; @{ Errors = $errors }'; Refused = $false }
-        @{
-            Source = '$k.Add($m); $e = $k.ToArray(); foreach ($i in $e) { Write-Error $i }; @{ Errors = $k }'
-            Refused = $false
-        }
-        @{ Source = '$other.Add($m); @{ Errors = $errors }'; Refused = $false }
-    ) {
-        $text = $Source.Replace('SAY ALL', '$e = $r.Errors.ToArray(); foreach ($i in $e) { Write-Error $i }')
-        $ast = [System.Management.Automation.Language.Parser]::ParseInput($text, [ref]$null, [ref]$null)
-
-        @(Get-TestUnsaidFailure -Ast $ast) | Should-BeCollection -Count ([int]$Refused)
     }
 
     It 'takes the answer of a provider command that only reads in a try with a catch: <Command>' -ForEach @(

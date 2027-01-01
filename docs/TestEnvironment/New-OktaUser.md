@@ -290,6 +290,11 @@ This command does not accept pipeline input.
 
 Only when -PassThru is supplied: a summary with TotalUsers, CreatedUsers, UpdatedUsers, Users and Errors. Each entry in Users is an OktaUser. Nothing is written to the pipeline otherwise. This command places nobody in a group: the Members of each group are in the result of New-OktaGroup.
 
+Each request that Okta refused is an entry in Errors and, after the result, an error with one of these ids:
+
+- OktaUserNotCreated: the user could not be created or updated. They are not in the result.
+- OktaUserNotSuspended: the user stands and is in the result, and was to be suspended and is not.
+
 ## NOTES
 
 Author: Jeffrey Stuhr

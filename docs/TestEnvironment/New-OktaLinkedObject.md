@@ -184,6 +184,11 @@ This command does not accept pipeline input.
 
 Only when -PassThru is supplied: a summary with Definitions, LinksCreated and Errors. Each entry in Definitions is an OktaLinkedObject. Nothing is written to the pipeline otherwise.
 
+Each request that Okta refused is an entry in Errors and, after the result, an error with one of these ids:
+
+- OktaLinkedObjectNotCreated: the definition could not be created. It is not in the result, and no link is made.
+- OktaLinkNotCreated: the definition stands and is in the result, without one of its links.
+
 ## NOTES
 
 Author: Jeffrey Stuhr

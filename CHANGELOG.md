@@ -415,6 +415,14 @@ All notable changes to this module are recorded here. Format follows
 
 ### Fixed
 
+The Okta seed steps, such as `New-OktaGroup`, `New-OktaApp` and `New-OktaPolicy`, go on after an object that
+  Okta refused, and write their result before their errors. With `-ErrorAction Stop`, or in a session or a
+  script that stops on errors, the first refusal ended the step: the objects after it were not made, and there
+  was no result. An object that was made and then refused something, such as a member, an assignment or its
+  rule, is in the result now, and the other members and assignments are still sent. Its error has an id of its
+  own that says what is missing; before, it said that the object was not created. The help of each command
+  lists its ids. `Active` of a group rule that could not be activated is no longer `True`. (#80)
+
 The FreeIPA seed steps, such as `New-FreeIPAUser`, `New-FreeIPAHbacRule` and `New-FreeIPACertificate`, go on
   after an object that the realm refused, and write their result before their errors. With `-ErrorAction
   Stop`, or in a session or a script that stops on errors, the first refusal ended the step: the objects after

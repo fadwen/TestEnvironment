@@ -39,6 +39,8 @@
         Rules = @()
         Errors = [System.Collections.Generic.List[string]]::new()
     }
+    # Written once the result is out: under -ErrorAction Stop an error ends the function where it is written.
+    $passOn = [System.Collections.Generic.List[System.Management.Automation.ErrorRecord]]::new()
 
     # The CSV names a target by its ASCII key; Okta knows it by its prefixed display name.
     $oktaNameByKey = @{}
@@ -103,6 +105,8 @@
             }
         }
 
+        $action = 'create'
+        $wasDeactivated = $false
         try {
             $proofArgs = @{
                 Type = 'GroupRules'
@@ -113,6 +117,7 @@
 
             if ($null -ne $existing) {
                 $ruleId = $existing.id
+                $action = 'update'
 
                 # Okta refuses to modify an active rule. Deactivating first is not optional,
                 # and doing it unconditionally is simpler than reading the current status and
@@ -123,6 +128,7 @@
                         Path = "/api/v1/groups/rules/$ruleId/lifecycle/deactivate"
                     }
                     $null = Invoke-OktaRequest @requestArgs
+                    $wasDeactivated = $true
                 } catch {
                     Write-Verbose "Rule $ruleFullName was already inactive."
                 }
@@ -133,25 +139,45 @@
                 $rule = Invoke-OktaRequest -Method POST -Path '/api/v1/groups/rules' -Body $body
                 $result.CreatedRules++
             }
-
-            if ($activate) {
-                $null = Invoke-OktaRequest -Method POST -Path "/api/v1/groups/rules/$($rule.id)/lifecycle/activate"
-                $result.ActivatedRules++
-            }
-
-            $rules.Add([PSCustomObject]@{
-                    PSTypeName = 'OktaGroupRule'
-                    Id = $rule.id
-                    Name = $ruleFullName
-                    TargetGroup = $targetOktaName
-                    Expression = $row.Expression
-                    Active = $activate
-                })
         } catch {
-            $message = "Failed to create rule '$ruleFullName': $($_.Exception.Message)"
-            $result.Errors.Add($message)
-            Write-Error $message
+            $left = ''
+            if ($wasDeactivated) { $left = ', which was deactivated for the update and is inactive now' }
+            $errorArgs = @{
+                Message = "Failed to $action rule '$ruleFullName'${left}: $($_.Exception.Message)"
+                ErrorId = 'OktaGroupRuleNotCreated'
+                TargetObject = $ruleFullName
+                InnerException = $_.Exception
+            }
+            Add-TestStepError -ErrorList $result.Errors -RecordList $passOn @errorArgs
+            continue
         }
+
+        # A rule is inactive until it is activated, and was deactivated for an update.
+        $isActive = $false
+        if ($activate) {
+            try {
+                $null = Invoke-OktaRequest -Method POST -Path "/api/v1/groups/rules/$($rule.id)/lifecycle/activate"
+                $isActive = $true
+                $result.ActivatedRules++
+            } catch {
+                $errorArgs = @{
+                    Message = "Rule '$ruleFullName' exists, but could not be activated: $($_.Exception.Message)"
+                    ErrorId = 'OktaGroupRuleNotActivated'
+                    TargetObject = $ruleFullName
+                    InnerException = $_.Exception
+                }
+                Add-TestStepError -ErrorList $result.Errors -RecordList $passOn @errorArgs
+            }
+        }
+
+        $rules.Add([PSCustomObject]@{
+                PSTypeName = 'OktaGroupRule'
+                Id = $rule.id
+                Name = $ruleFullName
+                TargetGroup = $targetOktaName
+                Expression = $row.Expression
+                Active = $isActive
+            })
     }
 
     $result.Rules = $rules.ToArray()
@@ -161,5 +187,6 @@
             'only for active users.')
     }
 
-    if ($PassThru) { return Complete-TestResult -Result $result }
+    if ($PassThru) { Complete-TestResult -Result $result }
+    foreach ($errorRecord in $passOn) { $PSCmdlet.WriteError($errorRecord) }
 }

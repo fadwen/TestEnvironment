@@ -33,6 +33,8 @@
         Origins = @()
         Errors = [System.Collections.Generic.List[string]]::new()
     }
+    # Written once the result is out: under -ErrorAction Stop an error ends the function where it is written.
+    $passOn = [System.Collections.Generic.List[System.Management.Automation.ErrorRecord]]::new()
 
     try {
         $requestArgs = @{
@@ -86,13 +88,18 @@
                     Scopes = @($row.Scopes -split ';' | Where-Object { $_ })
                 })
         } catch {
-            $message = "Failed to create trusted origin '$name': $($_.Exception.Message)"
-            $result.Errors.Add($message)
-            Write-Error $message
+            $errorArgs = @{
+                Message = "Failed to create trusted origin '$name': $($_.Exception.Message)"
+                ErrorId = 'OktaTrustedOriginNotCreated'
+                TargetObject = $name
+                InnerException = $_.Exception
+            }
+            Add-TestStepError -ErrorList $result.Errors -RecordList $passOn @errorArgs
         }
     }
 
     $result.Origins = $origins.ToArray()
 
-    if ($PassThru) { return Complete-TestResult -Result $result }
+    if ($PassThru) { Complete-TestResult -Result $result }
+    foreach ($errorRecord in $passOn) { $PSCmdlet.WriteError($errorRecord) }
 }

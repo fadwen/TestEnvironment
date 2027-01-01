@@ -208,6 +208,13 @@ This command does not accept pipeline input.
 
 Only when -PassThru is supplied: a summary with TotalRules, CreatedRules, UpdatedRules, ActivatedRules, Rules and Errors. Each entry in Rules is an OktaGroupRule. Nothing is written to the pipeline otherwise.
 
+Active of a rule says whether it is active, and not whether the data wants it to be.
+
+Each request that Okta refused is an entry in Errors and, after the result, an error with one of these ids:
+
+- OktaGroupRuleNotCreated: the rule could not be created or updated, or one of its name was not created by the seed. It is not in the result. Okta updates only an inactive rule, so one that was deactivated first and then refused is left inactive, and the message says so.
+- OktaGroupRuleNotActivated: the rule stands and is in the result, and is not active.
+
 ## NOTES
 
 Author: Jeffrey Stuhr

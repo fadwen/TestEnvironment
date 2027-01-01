@@ -183,6 +183,13 @@ Only when -PassThru is supplied: a summary with TotalPolicies, CreatedPolicies, 
 
 Groups of a policy holds the keys of the groups that the policy is scoped to, and not one that does not exist. For a policy that existed they are read from Okta, and a group that is not one of the seed's is named by its id.
 
+Rule of a policy is empty for one whose rule could not be created.
+
+Each request that Okta refused is an entry in Errors and, after the result, an error with one of these ids:
+
+- OktaPolicyNotCreated: the policy could not be created, or one of its name was not created by the seed. It is not in the result.
+- OktaPolicyRuleNotCreated: the policy stands and is in the result, without its rule. A later run creates the rule.
+
 ## NOTES
 
 Author: Jeffrey Stuhr

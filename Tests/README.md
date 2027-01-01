@@ -22,8 +22,8 @@ through branches, loops, `try` and jumps, and finds each table it can hold there
 gives the sets of tables one call can get, so that each is judged on its own; the contract suite and
 `Providers\AD\SeedLookupScope.Tests.ps1` dot-source it, and a suite that needs to read a splatted
 table uses it rather than writing its own. `Get-TestUnguardedCall` finds the calls of a command that do
-not run under `-ErrorAction Stop` in a `try` with a `catch`, and `Get-TestUnsaidFailure` the entries that a
-step adds to the `Errors` of its result without saying them. `Get-TestSeedStep` reads the steps of an
+not run under `-ErrorAction Stop` in a `try` with a `catch`, and `Get-TestErrorListName` the list that a
+step takes the `Errors` of its result from. `Get-TestSeedStep` reads the steps of an
 orchestrator, each with its name and the commands that it calls. `CsvField.ps1` finds the rows of a CSV file
 whose field count differs from the header's, which `Import-Csv` passes without a word:
 `Get-TestCsvFieldCountMismatch` emits each one, and `Get-TestCsvFieldCountReport` joins them into
@@ -245,6 +245,7 @@ promise the README makes, or a regression for a bug that reached a real director
 | `Providers\Okta\New-OktaPolicy.Tests.ps1` | That a group which does not resolve never leaves a policy without a group condition, which would apply to the whole org, and a name that belongs to somebody else left as it is and reported |
 | `Providers\Okta\New-OktaUserType.Tests.ps1` | The create sent through the request that waits out a previous type's deletion, and a name that belongs to somebody else left as it is and reported |
 | `Providers\Okta\New-OktaLinkedObject.Tests.ps1` | The direction of each link, and a definition the seed did not make refused, with nobody linked by it |
+| `Providers\Okta\RefusedWrite.Tests.ps1` | That each seed step, with one of its writes refused, makes everything else, gives its result and then the error, under `Stop` and under `Continue` alike; that an object which stands is in the result with an error that says what it lacks; and that the result has its members, assignments, rule and state as Okta has them |
 | `Providers\Okta\Revoke-OktaApiToken.Tests.ps1` | That one token is deleted, and none under `-WhatIf` |
 | `Providers\Okta\Test-OktaPrerequisite.Tests.ps1` | That a tenant full of the seed's own users can be seeded again, and one full of other people's cannot |
 | `Providers\AD\SeedData.Tests.ps1` | The shape and referential integrity of all 1,114 rows in the four AD files it reads: the 20-character `sAMAccountName` cap, the tier on every user with the shared people Core, dangling managers and group nesting, group scopes AD will actually accept, and that the people are still shared with the Entra data |
