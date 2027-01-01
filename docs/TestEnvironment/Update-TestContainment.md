@@ -34,12 +34,13 @@ The provider's own parameters are mirrored onto this function at binding time, s
 switches keep working through it with tab completion and validation intact, and a parameter the
 provider does not have fails at binding rather than being quietly dropped.
 
-On Entra, a type whose objects or whose administrative unit cannot be read, or whose placement ends in
-an error, is named in an error and has no row in the summary of -PassThru, and the other types are
-still placed. Every error is written once that work and the summary are done, so under -ErrorAction
-Stop the first error ends the command: a pipeline or -OutVariable has the summary by then, while a
-variable assigned from the call is not assigned. A refused listing of the administrative units ends the
-command before anything is placed.
+On Entra, a type whose objects or whose administrative unit cannot be read, whose administrative unit
+does not exist, or whose placement ends in an error, is named in an error and has no row in the summary
+of -PassThru, and the other types are still placed. Under -WhatIf a unit that does not exist is a
+warning, and a type without seeded objects needs no unit. Every error is written once that work and the
+summary are done, so under -ErrorAction Stop the first error ends the command: a pipeline or
+-OutVariable has the summary by then, while a variable assigned from the call is not assigned. A
+refused listing of the administrative units ends the command before anything is placed.
 
 ## EXAMPLES
 

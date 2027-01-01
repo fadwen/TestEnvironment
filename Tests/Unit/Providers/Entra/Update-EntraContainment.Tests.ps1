@@ -3,8 +3,8 @@
 <#
     Containment is the seed's last step, and what it reports decides whether the seed calls
     itself failed. An object it tried to place and could not is an error. An object it was
-    never allowed to try, under -WhatIf or a declined -Confirm, is not, and neither is a type
-    whose administrative unit does not exist.
+    never allowed to try, under -WhatIf or a declined -Confirm, is not. A type whose
+    administrative unit does not exist is an error as soon as it has objects to place.
 #>
 
 BeforeAll {
@@ -90,16 +90,26 @@ Describe 'Update-EntraContainment' -Tag 'Unit', 'Public' {
             }
         }
 
-        It 'warns, and writes no error, for a type whose administrative unit does not exist' {
+        It 'only warns under -WhatIf of an administrative unit that does not exist' {
             InModuleScope TestEnvironment {
                 $script:TestUnits = @()
 
-                $output = @(Update-EntraContainment -ObjectType Users -PassThru -ErrorAction Continue -WarningVariable warnings -WarningAction SilentlyContinue 2>&1)
+                $warnArgs = @{ WarningVariable = 'warnings'; WarningAction = 'SilentlyContinue' }
+                $runArgs = @{ ObjectType = 'Users'; PassThru = $true; WhatIf = $true; ErrorAction = 'Continue' }
+                $output = @(Update-EntraContainment @runArgs @warnArgs 2>&1)
 
                 $output | Should-BeCollection -Count 0
                 $warnings | Should-BeCollection -Count 1
                 "$($warnings[0])" | Should-BeLikeString "No administrative unit called 'ZZ-TEST-Users' exists*"
                 Should-Invoke -CommandName Add-EntraUnitMember -Times 0 -Exactly
+            }
+        }
+
+        It 'says nothing of a missing unit for a type that has no seeded objects' {
+            InModuleScope TestEnvironment {
+                $output = @(Update-EntraContainment -ObjectType Groups -PassThru -ErrorAction Continue 3>&1 2>&1)
+
+                $output | Should-BeCollection -Count 0
             }
         }
     }
@@ -140,6 +150,7 @@ Describe 'Update-EntraContainment' -Tag 'Unit', 'Public' {
                 @{ Case = 'a type whose listing was refused'; Fault = 'Listing'; Preference = $preference }
                 @{ Case = 'a unit whose members could not be read'; Fault = 'Members'; Preference = $preference }
                 @{ Case = 'a placement that ended in an error'; Fault = 'Placement'; Preference = $preference }
+                @{ Case = 'a unit that does not exist'; Fault = 'Unit'; Preference = $preference }
             }
         ) {
             InModuleScope TestEnvironment -Parameters @{ Fault = $Fault; Preference = $Preference } {
@@ -155,6 +166,8 @@ Describe 'Update-EntraContainment' -Tag 'Unit', 'Public' {
                     Mock Get-EntraSeededObject { throw 'HTTP 503' } -ParameterFilter { $Type -eq 'Users' }
                 } elseif ($Fault -eq 'Members') {
                     Mock Invoke-EntraRequest { throw 'HTTP 503' } -ParameterFilter { $Path -like '*/au-users/*' }
+                } elseif ($Fault -eq 'Unit') {
+                    $script:TestUnits = @($script:TestUnits | Where-Object { $_.id -ne 'au-users' })
                 } else {
                     Mock Add-EntraUnitMember { throw 'HTTP 503' } -ParameterFilter { $UnitId -eq 'au-users' }
                 }
@@ -171,9 +184,14 @@ Describe 'Update-EntraContainment' -Tag 'Unit', 'Public' {
                 $output[0].ObjectType | Should-Be 'Groups'
                 $output[0].Placed | Should-Be 1
                 $output[1] | Should-HaveType ([System.Management.Automation.ErrorRecord])
-                "$($output[1])" | Should-BeLikeString '*HTTP 503'
-                $expected = if ($Fault -eq 'Placement') { 'WriteError' } else { 'ReadError' }
-                "$($output[1].CategoryInfo.Category)" | Should-Be $expected
+                $expected = @{
+                    Listing = 'ReadError', '*HTTP 503'
+                    Members = 'ReadError', '*HTTP 503'
+                    Placement = 'WriteError', '*HTTP 503'
+                    Unit = 'ObjectNotFound', "*'ZZ-TEST-Users' exists, so the 2 seeded Users are not contained*"
+                }[$Fault]
+                "$($output[1].CategoryInfo.Category)" | Should-Be $expected[0]
+                "$($output[1])" | Should-BeLikeString $expected[1]
             }
         }
     }

@@ -33,9 +33,7 @@
 
     $cache = @{}
 
-    # Named locations are resolved once. They are referenced by key in the CSV and a policy
-    # that silently loses its location condition is a policy that quietly means something
-    # else, so a missing one is a warning that costs the condition rather than a silent drop.
+    # Named locations are resolved once. They are referenced by key in the CSV.
     $locationDefinitions = @(Get-EntraSeedData -Name 'EntraNamedLocations')
 
     # Only the locations some policy actually names need to resolve. Requiring all of them
@@ -51,7 +49,7 @@
     $buildLocationMap = {
         $locationsByKey = @{}
         # A refused listing ends the step here and below, before anything is created. Taken for an empty one,
-        # it would cost a policy its conditions or create a second copy of it.
+        # it would refuse a policy for a location or an application that exists, or create a second copy of it.
         $listArgs = @{ Type = 'NamedLocations'; SkipDeleted = $true; Connection = $connection }
         try {
             $seededLocations = @(Get-EntraSeededObject @listArgs -ErrorAction Stop)
@@ -90,9 +88,8 @@
     }
 
     # The named locations step runs immediately before this one, and Graph does not list a
-    # location the instant it is created. Without this retry a policy silently loses its
-    # location condition on a full seed and keeps it on a re-run, which is the most
-    # confusing kind of intermittent.
+    # location the instant it is created. Without this retry a policy that names one is refused
+    # on a full seed and created on a re-run, which is the most confusing kind of intermittent.
     $missingLocationKeys = @($referencedLocationKeys | Where-Object { -not $locationsByKey.ContainsKey($_) })
     if ($missingLocationKeys -and -not $WhatIfPreference) {
         Write-Verbose ("Named location(s) $($missingLocationKeys -join ', ') are not listed yet; " +
@@ -106,7 +103,7 @@
     }
 
     # A failed read is kept until a policy asks for a strength. Taken for a tenant without strengths, it
-    # would give that policy a plain MFA grant, which is weaker than the row says.
+    # would say of that policy that the strength does not exist, which nobody knows.
     $strengthsByName = @{}
     $strengthFailure = $null
     try {
@@ -186,38 +183,26 @@
         # user, it would mean something the row does not say, and no later run would put that right,
         # because a policy that exists is reused as it is.
         $lookupArgs = @{ Cache = $cache; Connection = $connection; ErrorAction = 'Stop' }
+        # What the row names and the tenant does not hold. For the same reason it costs the policy too,
+        # once all of it is known.
+        $notFound = [System.Collections.Generic.List[string]]::new()
         $key = ''
         try {
             $includeGroupIds = @(foreach ($key in ($definition.IncludeGroups -split ';' | Where-Object { $_ })) {
                     $id = Resolve-EntraSeededId -Key $key.Trim() -Kind Group @lookupArgs
-                    if ($id) {
-                        $id
-                    } else {
-                        Write-Warning ("Policy '$($definition.Key)' includes group '$($key.Trim())', which does " +
-                            'not exist.')
-                    }
+                    if ($id) { $id } else { $notFound.Add("group '$($key.Trim())'") }
                 })
 
             $excludeGroupIds = @(foreach ($key in ($definition.ExcludeGroups -split ';' | Where-Object { $_ })) {
                     $id = Resolve-EntraSeededId -Key $key.Trim() -Kind Group @lookupArgs
-                    if ($id) {
-                        $id
-                    } else {
-                        Write-Warning ("Policy '$($definition.Key)' excludes group '$($key.Trim())', which does " +
-                            'not exist.')
-                    }
+                    if ($id) { $id } else { $notFound.Add("group '$($key.Trim())'") }
                 })
 
             # Named users rather than a group, because that is how a break-glass exclusion is written
             # in practice and it is the shape most likely to be got wrong by a script reading policy.
             $excludeUserIds = @(foreach ($key in ($definition.ExcludeUsers -split ';' | Where-Object { $_ })) {
                     $id = Resolve-EntraSeededId -Key $key.Trim() -Kind User @lookupArgs
-                    if ($id) {
-                        $id
-                    } else {
-                        Write-Warning ("Policy '$($definition.Key)' excludes user '$($key.Trim())', which does " +
-                            'not exist.')
-                    }
+                    if ($id) { $id } else { $notFound.Add("user '$($key.Trim())'") }
                 })
         } catch {
             $errorArgs = @{
@@ -232,7 +217,7 @@
             continue
         }
 
-        if (-not $includeGroupIds) {
+        if (-not $includeGroupIds -and $notFound.Count -eq 0) {
             # An unscoped Conditional Access policy applies to everyone in the tenant. Even
             # report-only, that would put a lab object into every real person's sign-in
             # evaluation, so a policy that resolves no groups is refused rather than created.
@@ -257,12 +242,11 @@
                 } elseif ($applicationsByKey.ContainsKey($trimmed)) {
                     $applicationsByKey[$trimmed]
                 } else {
-                    Write-Warning "Policy '$($definition.Key)' targets application '$trimmed', which does not exist. Skipping the policy rather than widening it to All."
-                    $null
+                    $notFound.Add("application '$trimmed'")
                 }
             })
 
-        if (@($includeApplicationIds | Where-Object { $_ }).Count -eq 0) {
+        if ($includeApplicationIds.Count -eq 0 -and $notFound.Count -eq 0) {
             # Falling back to All here would turn a policy meant for one application into one
             # that touches every application in the tenant. Refused, exactly as an unscoped
             # policy is refused above.
@@ -284,7 +268,7 @@
                 excludeUsers = $excludeUserIds
             }
             applications = @{
-                includeApplications = @($includeApplicationIds | Where-Object { $_ })
+                includeApplications = $includeApplicationIds
             }
             clientAppTypes = @($definition.ClientAppTypes -split ';' | Where-Object { $_ })
         }
@@ -298,14 +282,14 @@
                 if ($locationsByKey.ContainsKey($key.Trim())) {
                     $locationsByKey[$key.Trim()]
                 } else {
-                    Write-Warning "Policy '$($definition.Key)' includes location '$($key.Trim())', which does not exist. The condition is weaker than intended."
+                    $notFound.Add("location '$($key.Trim())'")
                 }
             })
         $excludeLocationIds = @(foreach ($key in ($definition.ExcludeLocations -split ';' | Where-Object { $_ })) {
                 if ($locationsByKey.ContainsKey($key.Trim())) {
                     $locationsByKey[$key.Trim()]
                 } else {
-                    Write-Warning "Policy '$($definition.Key)' excludes location '$($key.Trim())', which does not exist. The condition is weaker than intended."
+                    $notFound.Add("location '$($key.Trim())'")
                 }
             })
 
@@ -402,9 +386,8 @@
                     $grant.authenticationStrength = @{ id = $strengthsByName[$strengthName] }
                     Write-Verbose "Policy '$($definition.Key)' uses authentication strength '$strengthName'"
                 } else {
-                    Write-Warning ("Policy '$($definition.Key)' wants an authentication strength, and neither the " +
-                        "seeded one nor the built-in exists. Falling back to a plain MFA grant.")
-                    $grant.builtInControls = @($builtIn + 'mfa')
+                    # A plain MFA grant in its place would be weaker than the row says.
+                    $notFound.Add('a phishing-resistant authentication strength')
                 }
             }
 
@@ -414,23 +397,50 @@
         $sessionSpecs = @($definition.SessionControls -split ';' | Where-Object { $_ })
         if ($sessionSpecs) {
             $session = @{}
+            $unknownControls = [System.Collections.Generic.List[string]]::new()
             foreach ($spec in $sessionSpecs) {
-                $parts = $spec -split ':'
-                switch ($parts[0]) {
-                    'signInFrequency' {
-                        $session.signInFrequency = @{
-                            isEnabled = $true
-                            type = $parts[2]
-                            value = [int]$parts[1]
-                        }
-                    }
-                    'persistentBrowser' {
-                        $session.persistentBrowser = @{ isEnabled = $true; mode = $parts[1] }
-                    }
-                    default { Write-Warning "Policy '$($definition.Key)' names unknown session control '$($parts[0])'." }
+                $parts = @($spec.Trim() -split ':')
+                $number = 0
+                if ($parts[0] -eq 'signInFrequency' -and $parts.Count -eq 3 -and
+                    [int]::TryParse($parts[1], [ref]$number) -and $number -gt 0 -and
+                    $parts[2] -in 'hours', 'days') {
+                    $session.signInFrequency = @{ isEnabled = $true; type = $parts[2]; value = $number }
+                } elseif ($parts[0] -eq 'persistentBrowser' -and $parts.Count -eq 2 -and
+                    $parts[1] -in 'always', 'never') {
+                    $session.persistentBrowser = @{ isEnabled = $true; mode = $parts[1] }
+                } else {
+                    $unknownControls.Add($spec)
                 }
             }
+            if ($unknownControls.Count -gt 0) {
+                $errorArgs = @{
+                    Message = ("Policy '$($definition.Key)' names session control " +
+                        "'$($unknownControls -join "', '")', which this module does not know or whose value it " +
+                        'cannot use. Refusing to create the policy without it.')
+                    ErrorId = 'EntraPolicyControlUnknown'
+                    Category = [System.Management.Automation.ErrorCategory]::InvalidData
+                    TargetObject = $definition.Key
+                }
+                $passOn.Add((New-TestErrorRecord @errorArgs))
+                continue
+            }
             if ($session.Count -gt 0) { $body.sessionControls = $session }
+        }
+
+        if ($notFound.Count -gt 0) {
+            $outcome = ('It was not created, because without that it would mean something else, and a later ' +
+                'run would reuse it as it is.')
+            if ($WhatIfPreference) { $outcome = 'The policy is created only when all of it exists.' }
+            $missingArgs = @{
+                ErrorList = $passOn
+                Message = ("Policy '$($definition.Key)' names what does not exist: " +
+                    "$($notFound -join ', '). $outcome")
+                ErrorId = 'EntraPolicyReferenceNotFound'
+                TargetObject = $definition.Key
+            }
+            Add-EntraMissingReference @missingArgs
+            # A preview goes on, to say that the policy would be created.
+            if (-not $WhatIfPreference) { continue }
         }
 
         # Conditional Access rejects a body it dislikes with a single generic schema error

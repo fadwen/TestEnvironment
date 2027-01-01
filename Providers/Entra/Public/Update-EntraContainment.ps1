@@ -22,10 +22,12 @@
         container this module created, but membership of it is not proof that this module
         should be managing what somebody else put in it.
 
-        A type whose objects or whose unit cannot be read, or whose placement ends in an error, is
-        named in an error and has no row in the summary, and the other types are still placed. Every
-        error is written once that work and the summary are done, also under -ErrorAction Stop. A
-        refused listing of the administrative units ends the command before anything is placed.
+        A type whose objects or whose unit cannot be read, whose unit does not exist, or whose placement
+        ends in an error, is named in an error and has no row in the summary, and the other types are
+        still placed. Under -WhatIf a unit that does not exist is a warning. A type without seeded
+        objects needs no unit. Every error is written once that work and the summary are done, also
+        under -ErrorAction Stop. A refused listing of the administrative units ends the command
+        before anything is placed.
 
     .PARAMETER ObjectType
         Which classes to reconcile. Defaults to all four that can belong to a unit.
@@ -125,12 +127,6 @@
         Write-TestProgress @progressArgs
 
         $unitName = '{0}{1}' -f $marker.Prefix, $type
-        $unit = $units | Where-Object { $_.displayName -eq $unitName } | Select-Object -First 1
-        if (-not $unit) {
-            Write-Warning "No administrative unit called '$unitName' exists, so $type cannot be contained."
-            continue
-        }
-
         # Everything the module can account for, by either route.
         try {
             $seeded = @(Get-EntraSeededObject -Type $type -SkipDeleted -Connection $connection -ErrorAction Stop)
@@ -140,6 +136,20 @@
             continue
         }
         if ($seeded.Count -eq 0) { continue }
+
+        $unit = $units | Where-Object { $_.displayName -eq $unitName } | Select-Object -First 1
+        if (-not $unit) {
+            # Each step only warns that it could not place its objects, because this one comes after them.
+            $missingArgs = @{
+                ErrorList = $passOn
+                Message = ("No administrative unit called '$unitName' exists, so the $($seeded.Count) seeded " +
+                    "$type are not contained. Run New-EntraAdministrativeUnit first.")
+                ErrorId = 'EntraContainmentUnitNotFound'
+                TargetObject = $unitName
+            }
+            Add-EntraMissingReference @missingArgs
+            continue
+        }
 
         $contained = @{}
         try {
