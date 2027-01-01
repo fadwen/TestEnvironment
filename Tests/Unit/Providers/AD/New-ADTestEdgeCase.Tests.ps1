@@ -366,6 +366,27 @@ Describe 'New-ADTestEdgeCase' -Tag 'Unit', 'Public', 'Safety' {
             }
         }
 
+        It 'ends when there is no seed OU, and only says so in a seed: <Case>' -ForEach @(
+            @{ Case = 'in a seed'; Preview = $false }
+            @{ Case = 'not in a preview'; Preview = $true }
+        ) {
+            InModuleScope TestEnvironment -Parameters @{ Preview = $Preview } {
+                param($Preview)
+                Mock Get-ADOrganizationalUnit { }
+                $call = { New-ADTestEdgeCase -Confirm:$false -WhatIf:$Preview -ErrorAction Stop }
+
+                if ($Preview) {
+                    & $call
+                    Should-Invoke Write-TestMessage -Times 1 -Exactly -ParameterFilter {
+                        $Message -like 'Would create edge cases under OU=EdgeCases,*'
+                    }
+                } else {
+                    $call | Should-Throw -ExceptionMessage '*Test OU structure not found at*'
+                }
+                Should-NotInvoke New-ADOrganizationalUnit
+            }
+        }
+
         It 'does not say that the seed OU is missing when it could not be looked up' {
             InModuleScope TestEnvironment {
                 Mock Get-ADOrganizationalUnit { Write-Error 'The server is not operational.' }

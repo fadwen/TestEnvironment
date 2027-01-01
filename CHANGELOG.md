@@ -415,6 +415,16 @@ All notable changes to this module are recorded here. Format follows
 
 ### Fixed
 
+- **The Okta seed has an app that one person reaches both directly and through a group.** `Payroll Portal` and the
+  help of `New-OktaApp` said so, but its direct user was not in its group, so a report that merges the two scopes
+  passed. The direct user is now `praghunathan`, who is in the finance group. In an org that is seeded already, the
+  next seed adds that assignment and leaves the one of `awhitfield`. (#559)
+
+- **`New-ADTestDevice -WhatIf` no longer calls every device a failure in a domain without a seed.** A preview there
+  said that all 688 had failed, because their OUs do not exist yet. It lists them now, as the previews of the
+  users, the groups and the service accounts do. A seed that finds the OU of a device missing names the OU and the
+  device in a warning and in `Errors`. `New-ADTestEdgeCase -WhatIf` no longer ends with an error there. (#560)
+
 - **A step of Okta goes on past a refused object under `-ErrorAction Stop`.** Each of the commands, such as
   `New-OktaGroup` and `New-OktaApp`, ended at the first object that Okta refused and returned no result, so the
   objects after it were not made, also in a seed. Only `New-OktaUser` went on. Each now does the rest of its
