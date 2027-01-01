@@ -551,7 +551,8 @@ Describe 'A write that the realm refused' -Tag 'Unit', 'Safety' {
             # The listing of the users does not show the data, so the realm is the one to say that it is there.
             Should-Invoke Invoke-FreeIPABatch -Times 2 -Exactly -ParameterFilter {
                 @($Command | Where-Object {
-                        $_.Method -eq 'user_add_certmapdata' -and $_.IgnoreError -contains 'AlreadyContainsValueError'
+                        $_.Method -eq 'user_add_certmapdata' -and
+                        $_.IgnoreError -contains 'AlreadyContainsValueError'
                     }).Count -gt 0
             }
         }
