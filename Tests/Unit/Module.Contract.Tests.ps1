@@ -4838,8 +4838,10 @@ Describe 'Compiled help' -Tag 'Unit', 'Contract' {
 
     It 'keeps each list item of a help page in one piece' {
         # Get-Help prints the text as it is stored. A continued line that has lost its indent ends the
-        # item there, and the rest reads as a paragraph of its own. A line that only happens to start
-        # with a dash is found as well, because it is an item for everything that reads Markdown.
+        # item there, and the rest reads as a paragraph of its own. A marker can stand alone on its line,
+        # with the text of the item below. A line of a paragraph that only happens to start with a dash
+        # is an item too, for everything that reads Markdown, and is found when a line without an
+        # indent follows it.
         $docsPath = Join-Path -Path (Join-Path -Path $script:ModuleRoot -ChildPath 'docs') -ChildPath 'TestEnvironment'
         $pages = @(Get-ChildItem -LiteralPath $docsPath -Filter *.md)
         $itemCount = 0
@@ -4855,7 +4857,7 @@ Describe 'Compiled help' -Tag 'Unit', 'Contract' {
                         $inItem = $false
                     } elseif ($inFence) {
                         continue
-                    } elseif ($line -match '^\s*([-*+]|\d+\.)\s') {
+                    } elseif ($line -match '^\s*([-*+]|\d+\.)(\s|$)') {
                         $inItem = $true
                         $itemCount++
                     } elseif ($line -match '^\s*$' -or $line -match '^(#|---)') {

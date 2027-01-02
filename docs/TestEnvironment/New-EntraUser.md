@@ -37,25 +37,20 @@ hour.
 
 The work is done in four phases, and the ordering of the last three is forced:
 
-1.
-Create the users that do not exist yet. A seeded user from an earlier run, found the way
+1. Create the users that do not exist yet. A seeded user from an earlier run, found the way
    teardown finds it, is reused, so the phases below still reach a user that a run which stopped
    part way left untagged or outside its unit. A UPN held by a user that Entra does not list is
    reported as an error and that user is not seeded. It is most likely one deleted a moment ago, or
    one just created: by an interrupted or parallel run, or by this one, when Entra answered the create
    with a server error after it had done it. Wait a few minutes and run again. A user that was created
    that way has no seed tag, manager or unit until then.
-2.
-Write the seed tag.
-This cannot go in the create call - Graph rejects
-   onPremisesExtensionAttributes on POST /users and accepts it on PATCH, which is
-   undocumented and consistent.
-3.
-Set managers, once every user exists, because the CSV names managers by key and a
-   manager can appear below their reports in the file.
-4.
-Place every user in the Users administrative unit, which is what teardown treats as
-   proof of ownership.
+2. Write the seed tag. This cannot go in the create call - Graph rejects
+   onPremisesExtensionAttributes on POST /users and accepts it on PATCH, which is undocumented and
+   consistent.
+3. Set managers, once every user exists, because the CSV names managers by key and a manager can
+   appear below their reports in the file.
+4. Place every user in the Users administrative unit, which is what teardown treats as proof of
+   ownership.
 
 Every error is written once the step's work and its result are done, so under -ErrorAction Stop the
 other users still go through all four phases. The first error then ends the command: a pipeline or

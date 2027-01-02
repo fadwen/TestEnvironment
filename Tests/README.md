@@ -120,13 +120,13 @@ that failed discovery fails no test, so a count of failed tests would let both t
 these checks has a test in `Unit\UnitTestGate.Tests.ps1`, because a check that broke would let CI
 pass a run it should fail, and nothing else would notice.
 
-It also fails when the tests take more than a quarter longer than their time budget: 0.21 seconds for
-each test that ran on PowerShell 7 and 0.25 on Windows PowerShell, about the slowest runs measured
-on CI, so the budget grows with the suite. A run of part of the suite, by `-Path` or `-TagFilter`,
-has no budget unless `-DurationBudget` gives one, because discovery of the whole suite and the
-import would fall on the few tests that ran. The time on a
-runner varies by more than two to one with the runner a job lands on, so the budget catches a large
-slowdown rather than every one. On a workstation slower than the runners, pass `-DurationBudget 0`.
+It also fails when the tests take more than a quarter longer than their time budget. That is a time
+for each test that ran, about that of the slowest runs measured on CI, so the budget grows with the
+suite. A run of part of the suite, by `-Path` or `-TagFilter`, has no budget unless
+`-DurationBudget` gives one, because discovery of the whole suite and the import would fall on the
+few tests that ran. The time on a runner varies by more than two to one with the runner a job lands
+on, so the budget catches a large slowdown rather than every one. On a workstation slower than the
+runners, pass `-DurationBudget 0`.
 
 Every run is shuffled with a fresh seed, on a workstation and in CI, and prints the seed, so a
 test that only passes because of what ran before it fails rather than hiding in file order. Repeat

@@ -86,11 +86,10 @@ workflow enforces. It is ignored without -Coverage.
 .PARAMETER DurationBudget
 The time budget of the run in seconds. A run that takes longer writes a warning, and one that
 takes more than a quarter longer fails. The default is the number of tests that ran times the
-time measured on CI for the running edition of PowerShell, 0.21 seconds a test on PowerShell 7
-and 0.25 on Windows PowerShell, which is 1,785 and 2,125 seconds for 8,500 tests. The time is
-Pester's own duration, the one the summary line prints. 0 turns the check off, for a
-workstation that is slower than the CI runners. With -Path or -TagFilter the default is 0,
-because the time for a test was measured on the whole suite.
+time for a test measured on CI for the running edition of PowerShell, which CLAUDE.md states
+under Checks. What is judged is Pester's own duration, the one the summary line prints. 0 turns
+the check off, for a workstation that is slower than the CI runners. With -Path or -TagFilter
+the default is 0, because the time for a test was measured on the whole suite.
 
 .PARAMETER Verbosity
 How much Pester writes while it runs: None, Normal, Detailed or Diagnostic.
@@ -335,7 +334,7 @@ if ($loadedModule.Count -gt 0) {
 # for minutes, so the budget is measured on CI instead. The figure is Pester's own duration, the
 # "in S seconds" line this script prints; the step time the Actions page shows is larger, by the
 # import and, with -Coverage, by building the coverage report, so it is not the figure to measure.
-# The quality-gate jobs from 2026-12-27 to 2027-01-02 that printed it, with 6,899 to 8,520 tests,
+# The quality-gate jobs from 2026-12-27 to 2027-01-02 that printed it, with 6,925 to 8,520 tests,
 # took 558 to 1,768 seconds, median 992, in 231 PowerShell 7.6 jobs, which also measure coverage,
 # and 661 to 1,987, median 1,239, in 232 Windows PowerShell 5.1 jobs. That is 0.079 to 0.210
 # seconds a test on 7.6, median 0.129, and 0.090 to 0.249 on 5.1, median 0.156. On each day the
@@ -346,14 +345,16 @@ if ($loadedModule.Count -gt 0) {
 # seed step with each read and each write refused. Most of the rest is the suite of the PingOne
 # verifier and the contract tests, which parse every shipped file and so grow with the source
 # rather than their own count.
-# The budget is a time for each test, 0.21 seconds on 7.6 and 0.25 on 5.1, the slowest run,
-# times the tests that ran, and the run fails a quarter over it. It was 0.18 and 0.20, measured
-# from 2026-12-13 to 2026-12-17, and 23 of the 7.6 jobs and 52 of the 5.1 jobs above went over it
-# with every test passing. None failed, and the slowest on 5.1 ended just below the limit. Before
-# that it was 0.12 and 0.15, and 0.1 on 7.6, from days with no runner as slow as later ones. A
-# budget for each test does not need measuring again when tests are added, and a failure means a
-# suite slower than the slowest runner has made it. The price is that it catches a large slowdown,
-# not every one: on a fast runner the suite can become more than twice as slow before a run fails.
+# The budget is a time for each test, about that of the slowest run on the edition, times the
+# tests that ran, and the run fails a quarter over it. It was 0.18 and 0.20, measured from
+# 2026-12-13 to 2026-12-17, and 23 of the 7.6 jobs and 52 of the 5.1 jobs above went over it
+# with every test passing. None failed, and the slowest on 5.1 ended just below the limit.
+# Before that it was 0.12 and 0.15, and 0.1 on 7.6, from days with no runner as slow as later
+# ones. A budget for each test does not need measuring again when tests are added that take
+# about as long as the others. Slower ones raise the time for each test, as they did in the days
+# above. A failure means a suite slower than the slowest runner has made it. The price is that
+# it catches a large slowdown, not every one: on a fast runner the suite can become more than
+# twice as slow before a run fails.
 # The edition is read here and not through Get-TestRuntime, which the module invariant names as
 # the one place that reads it, because this script does not ship and the module is not imported
 # until Pester runs. The contract test for that invariant covers shipped code only.
