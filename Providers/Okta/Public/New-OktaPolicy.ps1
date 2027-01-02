@@ -19,7 +19,6 @@
 
     $dataPath = Get-OktaDataPath
     $rows = @(Import-Csv -LiteralPath (Join-Path -Path $dataPath -ChildPath 'OktaPolicies.csv') -Encoding UTF8)
-    $groupRows = @(Import-Csv -LiteralPath (Join-Path -Path $dataPath -ChildPath 'OktaGroups.csv') -Encoding UTF8)
 
     if ($PolicyName) {
         $rows = @($rows | Where-Object { $PolicyName -contains $_.Name })
@@ -33,38 +32,16 @@
         CreatedPolicies = 0
         ExistingPolicies = 0
         RulesCreated = 0
+        RulesUpdated = 0
         Policies = @()
         Errors = [System.Collections.Generic.List[string]]::new()
     }
     # Written once the result is out: under -ErrorAction Stop an error ends the function where it is written.
     $passOn = [System.Collections.Generic.List[System.Management.Automation.ErrorRecord]]::new()
 
-    $oktaNameByKey = @{}
-    foreach ($groupRow in $groupRows) {
-        $oktaNameByKey[$groupRow.Name] = '{0}-{1}' -f $connection.Prefix, $groupRow.DisplayName
-    }
-
     try {
-        $groupIdByKey = @{}
-        $groupKeyById = @{}
-        $groupArgs = @{
-            Prefix = $connection.Prefix
-            SeedMarker = $connection.SeedMarker
-            ErrorAction = 'Stop'
-        }
-        $seededGroups = @(Get-OktaSeededGroup @groupArgs)
-        foreach ($group in $seededGroups) {
-            $key = @($oktaNameByKey.Keys | Where-Object { $oktaNameByKey[$_] -eq $group.profile.name })
-            if ($key.Count -eq 1) {
-                $groupIdByKey[$key[0]] = $group.id
-                $groupKeyById[$group.id] = $key[0]
-            }
-        }
-
-        $zoneIdByKey = @{}
-        foreach ($zone in (Get-OktaSeededObject -Type NetworkZones -Connection $connection -ErrorAction Stop)) {
-            $zoneIdByKey[$zone.name.Substring($connection.Prefix.Length + 1)] = $zone.id
-        }
+        $groups = Get-OktaSeedReference -Type Groups -Connection $connection -ErrorAction Stop
+        $zones = Get-OktaSeedReference -Type NetworkZones -Connection $connection -ErrorAction Stop
     } catch {
         $PSCmdlet.ThrowTerminatingError($_)
     }
@@ -76,8 +53,9 @@
 
         $groupIds = @(
             foreach ($key in @($row.Groups -split ';' | Where-Object { $_ })) {
-                if ($groupIdByKey.ContainsKey($key)) { $groupIdByKey[$key] } else {
-                    $message = "Policy '$name' scopes to group '$key', which does not exist. Skipped."
+                if ($groups.ByKey.ContainsKey($key)) { $groups.ByKey[$key].id } else {
+                    $reason = Get-OktaMissingReferenceReason -Reference $groups -Key $key -Step 'New-OktaPolicy'
+                    $message = "Policy '$name' scopes to group '$key', $reason. Skipped."
                     Add-TestStepFailure -ErrorList $result.Errors -Message $message
                 }
             }
@@ -175,19 +153,38 @@
             }
         }
         if ($ruleName) {
-            try {
-                if ($existingRules.Count -eq 0) {
-                    $network = @{ connection = 'ANYWHERE' }
-                    if ($row.RuleZone) {
-                        if ($zoneIdByKey.ContainsKey($row.RuleZone)) {
-                            $network = @{ connection = 'ZONE'; include = @($zoneIdByKey[$row.RuleZone]) }
-                        } else {
-                            $message = ("Policy '$name' rule references seeded zone '$($row.RuleZone)', " +
-                                'which does not exist. The rule was created for ANYWHERE instead.')
-                            Add-TestStepFailure -ErrorList $result.Errors -Message $message
-                        }
+            # A rule that is there is left as it is, apart from the zone that the seed gives it: one that was
+            # made without it lets people in from anywhere, and one whose zone was made again names the id
+            # of the old zone.
+            $rule = if ($existingRules.Count -gt 0) { $existingRules[0] } else { $null }
+            $network = @{ connection = 'ANYWHERE' }
+            $isToUpdate = $false
+            if ($row.RuleZone) {
+                $connectionPath = 'conditions.network.connection'
+                $given = [string](Get-OktaObjectProperty -InputObject $rule -Path $connectionPath)
+                if ($zones.ByKey.ContainsKey($row.RuleZone)) {
+                    $zoneId = [string]$zones.ByKey[$row.RuleZone].id
+                    $network = @{ connection = 'ZONE'; include = @($zoneId) }
+                    $included = @(Get-OktaObjectProperty -InputObject $rule -Path 'conditions.network.include' |
+                            Where-Object { $_ })
+                    $isToUpdate = ($null -ne $rule -and
+                        ($given -ne 'ZONE' -or $included.Count -ne 1 -or $included[0] -cne $zoneId))
+                } else {
+                    $reasonArgs = @{ Reference = $zones; Key = $row.RuleZone; Step = 'New-OktaPolicy' }
+                    $reason = Get-OktaMissingReferenceReason @reasonArgs
+                    $until = if ($null -eq $rule -or $given -ne 'ZONE') {
+                        'Until then the rule lets people sign in from ANYWHERE'
+                    } else {
+                        'The rule was left as it is'
                     }
+                    $message = ("Policy '$name' rule references seeded zone '$($row.RuleZone)', " +
+                        "$reason. $until.")
+                    Add-TestStepFailure -ErrorList $result.Errors -Message $message
+                }
+            }
 
+            try {
+                if ($null -eq $rule -or $isToUpdate) {
                     $session = [ordered]@{ usePersistentCookie = $false }
                     if ($row.MaxSessionIdleMinutes) {
                         $session.maxSessionIdleMinutes = [int]$row.MaxSessionIdleMinutes
@@ -196,7 +193,7 @@
                         $session.maxSessionLifetimeMinutes = [int]$row.MaxSessionLifetimeMinutes
                     }
 
-                    $null = Invoke-OktaRequest -Method POST -Path "/api/v1/policies/$($policy.id)/rules" -Body @{
+                    $ruleBody = @{
                         type = 'SIGN_ON'
                         name = $ruleName
                         conditions = @{ network = $network; authContext = @{ authType = 'ANY' } }
@@ -207,8 +204,17 @@
                             }
                         }
                     }
-                    $result.RulesCreated++
-                    Write-Verbose "Created rule $ruleName"
+                    $rulePath = "/api/v1/policies/$($policy.id)/rules"
+                    if ($isToUpdate) {
+                        # Okta replaces the whole rule, so it gets everything that the seed gives it.
+                        $null = Invoke-OktaRequest -Method PUT -Path "$rulePath/$($rule.id)" -Body $ruleBody
+                        $result.RulesUpdated++
+                        Write-Verbose "Updated rule $ruleName with its network zone"
+                    } else {
+                        $null = Invoke-OktaRequest -Method POST -Path $rulePath -Body $ruleBody
+                        $result.RulesCreated++
+                        Write-Verbose "Created rule $ruleName"
+                    }
                 }
             } catch {
                 $errorArgs = @{
@@ -218,8 +224,13 @@
                     TargetObject = $name
                     InnerException = $_.Exception
                 }
+                if ($isToUpdate) {
+                    $errorArgs.Message = ("Policy '$name' exists, but its rule '$ruleName' could not be given " +
+                        "the network zone '$($row.RuleZone)': $($_.Exception.Message)")
+                    $errorArgs.ErrorId = 'OktaPolicyRuleNotUpdated'
+                }
                 Add-TestStepError -ErrorList $result.Errors -RecordList $passOn @errorArgs
-                $ruleName = $null
+                if (-not $isToUpdate) { $ruleName = $null }
             }
         }
 
@@ -233,7 +244,7 @@
                 Rule = $ruleName
                 Groups = @(
                     foreach ($id in $scopeIds) {
-                        if ($groupKeyById.ContainsKey($id)) { $groupKeyById[$id] } else { $id }
+                        if ($groups.KeyById.ContainsKey($id)) { $groups.KeyById[$id] } else { $id }
                     }
                 )
             })

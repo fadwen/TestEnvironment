@@ -94,7 +94,7 @@ Describe 'New-OktaEnvironment' -Tag 'Unit', 'Public' {
             }
             Mock New-OktaPolicy {
                 $script:StepOrder.Add('Policies')
-                [PSCustomObject]@{ CreatedPolicies = 3; RulesCreated = 2; Policies = @(); Errors = @() }
+                [PSCustomObject]@{ CreatedPolicies = 3; RulesCreated = 2; RulesUpdated = 0; Policies = @(); Errors = @() }
             }
             Mock New-OktaTrustedOrigin {
                 $script:StepOrder.Add('TrustedOrigins')

@@ -21,6 +21,10 @@ function Get-OktaSeededObject {
     Writes a warning for each object that has a name from the seed and not its proof, saying that
     it is left alone.
 
+    .PARAMETER UnprovenName
+    A list that receives the name of each such object. Get-OktaSeedReference tells with it an object
+    that is not there from one that is not the seed's.
+
     .EXAMPLE
     Get-OktaSeededObject -Type NetworkZones -Connection (Get-OktaConnection) -WarnUnproven
 
@@ -54,7 +58,11 @@ function Get-OktaSeededObject {
         [string[]]$SeededGroupId,
 
         [Parameter()]
-        [switch]$WarnUnproven
+        [switch]$WarnUnproven,
+
+        [Parameter()]
+        [AllowEmptyCollection()]
+        [System.Collections.Generic.List[string]]$UnprovenName
     )
 
     $listed = switch ($Type) {
@@ -107,8 +115,9 @@ function Get-OktaSeededObject {
 
         if (Test-OktaSeededObject -InputObject $item @proofArgs) {
             $item
-        } elseif ($WarnUnproven) {
-            Write-OktaUnprovedWarning -Type $Type -Name $name
+            continue
         }
+        if ($null -ne $UnprovenName) { $UnprovenName.Add($name) }
+        if ($WarnUnproven) { Write-OktaUnprovedWarning -Type $Type -Name $name }
     }
 }

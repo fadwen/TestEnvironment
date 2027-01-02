@@ -22,7 +22,6 @@
 
     $dataPath = Get-OktaDataPath
     $rows = @(Import-Csv -LiteralPath (Join-Path -Path $dataPath -ChildPath 'OktaApps.csv') -Encoding UTF8)
-    $groupRows = @(Import-Csv -LiteralPath (Join-Path -Path $dataPath -ChildPath 'OktaGroups.csv') -Encoding UTF8)
 
     if ($AppName) {
         $rows = @($rows | Where-Object { $AppName -contains $_.Name })
@@ -45,25 +44,11 @@
 
     # Resolve both directories once. At this scale the whole mapping costs two calls, and doing
     # it per assignment would cost dozens.
-    $groupIdByKey = @{}
+    $groups = $null
     $userIdByLogin = @{}
     try {
         if (-not $SkipAssignment) {
-            $oktaNameByKey = @{}
-            foreach ($groupRow in $groupRows) {
-                $oktaNameByKey[$groupRow.Name] = '{0}-{1}' -f $connection.Prefix, $groupRow.DisplayName
-            }
-
-            $groupArgs = @{
-                Prefix = $connection.Prefix
-                SeedMarker = $connection.SeedMarker
-                ErrorAction = 'Stop'
-            }
-            $seededGroups = @(Get-OktaSeededGroup @groupArgs)
-            foreach ($group in $seededGroups) {
-                $key = @($oktaNameByKey.Keys | Where-Object { $oktaNameByKey[$_] -eq $group.profile.name })
-                if ($key.Count -eq 1) { $groupIdByKey[$key[0]] = $group.id }
-            }
+            $groups = Get-OktaSeedReference -Type Groups -Connection $connection -ErrorAction Stop
 
             $userArgs = @{
                 Prefix = $connection.Prefix
@@ -172,8 +157,9 @@
 
         if (-not $SkipAssignment) {
             foreach ($groupKey in @($row.Groups -split ';' | Where-Object { $_ })) {
-                if (-not $groupIdByKey.ContainsKey($groupKey)) {
-                    $message = "App '$label' lists group '$groupKey', which does not exist. Skipped."
+                if (-not $groups.ByKey.ContainsKey($groupKey)) {
+                    $reason = Get-OktaMissingReferenceReason -Reference $groups -Key $groupKey -Step 'New-OktaApp'
+                    $message = "App '$label' lists group '$groupKey', $reason. Skipped."
                     Add-TestStepFailure -ErrorList $result.Errors -Message $message
                     continue
                 }
@@ -182,7 +168,7 @@
                 # than an error, so a re-run needs no membership check.
                 $requestArgs = @{
                     Method = 'PUT'
-                    Path = "/api/v1/apps/$($app.id)/groups/$($groupIdByKey[$groupKey])"
+                    Path = "/api/v1/apps/$($app.id)/groups/$($groups.ByKey[$groupKey].id)"
                 }
                 try {
                     $null = Invoke-OktaRequest @requestArgs

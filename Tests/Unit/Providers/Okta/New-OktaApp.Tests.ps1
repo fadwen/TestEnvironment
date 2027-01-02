@@ -16,6 +16,12 @@ BeforeAll {
     }
 }
 
+AfterAll {
+    # A variable these tests write into the module's scope, which every test file shares.
+    InModuleScope TestEnvironment {
+        Remove-Variable -Scope Script -Name 'GroupKeys' -ErrorAction SilentlyContinue
+    }
+}
 
 Describe 'New-OktaApp' -Tag 'Unit', 'Public' {
 
@@ -82,7 +88,9 @@ Describe 'New-OktaApp' -Tag 'Unit', 'Public' {
     }
 
     AfterEach {
-        InModuleScope TestEnvironment { Remove-Item -LiteralPath 'function:script:New-TestOktaApp' }
+        InModuleScope TestEnvironment {
+            Remove-Item -LiteralPath 'function:script:New-TestOktaApp'
+        }
     }
 
     Context 'Core Functionality' {
@@ -246,6 +254,34 @@ Describe 'New-OktaApp' -Tag 'Unit', 'Public' {
     }
 
     Context 'Error Handling' {
+
+        It 'says that a group of an app is there and not proved, and assigns the others' {
+            InModuleScope TestEnvironment {
+                $row = Import-Csv -LiteralPath (Join-Path -Path (Get-OktaDataPath) -ChildPath 'OktaApps.csv') -Encoding UTF8 |
+                    Where-Object { @($_.Groups -split ';').Count -eq 2 } | Select-Object -First 1
+                $script:GroupKeys = @($row.Groups -split ';')
+                Mock Get-OktaSeededGroup {
+                    $dataFile = Join-Path -Path (Get-OktaDataPath) -ChildPath 'OktaGroups.csv'
+                    foreach ($group in Import-Csv -LiteralPath $dataFile -Encoding UTF8) {
+                        if ($group.Name -eq $script:GroupKeys[0]) {
+                            $UnprovenName.Add("OKTALAB-$($group.DisplayName)")
+                            continue
+                        }
+                        [PSCustomObject]@{
+                            id = "00g$($group.Name)"
+                            profile = [PSCustomObject]@{ name = "OKTALAB-$($group.DisplayName)" }
+                        }
+                    }
+                }
+
+                $r = New-OktaApp -AppName $row.Name -PassThru -Confirm:$false -WarningAction SilentlyContinue
+
+                @($r.Errors) | Should-BeCollection -Count 1
+                $r.Errors[0] | Should-BeLikeString ("App '*' lists group '$($script:GroupKeys[0])', which is there as " +
+                    "'OKTALAB-*' but is not proved to be the seed's. * Then run New-OktaGroup and New-OktaApp. Skipped.")
+                $r.Apps[0].Groups | Should-BeCollection @($script:GroupKeys[1])
+            }
+        }
 
         It 'leaves an app of somebody else as it is and says so' {
             # It has the label, and nobody of the seed is to get it.

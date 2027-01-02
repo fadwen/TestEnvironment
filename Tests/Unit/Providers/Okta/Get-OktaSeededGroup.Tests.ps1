@@ -100,11 +100,15 @@ Describe 'Get-OktaSeededGroup' -Tag 'Unit', 'Private', 'Destructive', 'Safety' {
                 Mock Invoke-OktaRequest { $script:ListedGroup }
                 $groupArgs = @{ Prefix = 'ZZ-TEST'; SeedMarker = '[ZZ-TEST-seed]' }
 
+                $unproven = [System.Collections.Generic.List[string]]::new()
                 $asked = @(Get-OktaSeededGroup @groupArgs -WarnUnproven 3>&1)
-                $notAsked = @(Get-OktaSeededGroup @groupArgs 3>&1)
+                $notAsked = @(Get-OktaSeededGroup @groupArgs -UnprovenName $unproven 3>&1)
 
                 $notAsked | Should-BeCollection -Count 1
                 $notAsked[0].id | Should-Be 'ZZ-TEST-Engineering'
+                # A name that an imported group holds is taken as well, and New-OktaGroup refuses it.
+                $unproven |
+                    Should-BeCollection @('ZZ-TEST-Sales', 'ZZ-TEST-Domain Admins', 'ZZ-TEST-Domain Users')
                 $warnings = @($asked | Where-Object { $_ -is [System.Management.Automation.WarningRecord] })
                 $asked | Should-BeCollection -Count 2
                 $warnings | Should-BeCollection -Count 1
