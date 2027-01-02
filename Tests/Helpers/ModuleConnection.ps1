@@ -171,12 +171,7 @@ function Get-TestConnectionWrite {
     $mayWrite = '\$script:\w*Connection\b|\b(Set|New|Remove|Clear)-Variable\b'
     if ($Ast.Extent.Text -notmatch $mayWrite) { return }
 
-    $nodes = $Ast.FindAll({
-            param($node)
-            $node -is [System.Management.Automation.Language.AssignmentStatementAst] -or
-            $node -is [System.Management.Automation.Language.UnaryExpressionAst] -or
-            $node -is [System.Management.Automation.Language.CommandAst]
-        }, $true)
+    $nodes = Find-TestAstNode -Ast $Ast -Type AssignmentStatementAst, UnaryExpressionAst, CommandAst
 
     $written = foreach ($node in $nodes) {
         foreach ($write in @(Get-TestScriptScopeWrite -Node $node)) {
@@ -275,11 +270,7 @@ function Get-TestModuleConnectionGraph {
     # The names in $Target that the function calls, by name or through a {0} string.
     $findCall = {
         param($Definition, [string[]]$Target)
-        $nodes = $Definition.Body.FindAll({
-                param($node)
-                $node -is [System.Management.Automation.Language.CommandAst] -or
-                $node -is [System.Management.Automation.Language.StringConstantExpressionAst]
-            }, $true)
+        $nodes = Find-TestAstNode -Ast $Definition.Body -Type CommandAst, StringConstantExpressionAst
         $called = foreach ($node in $nodes) {
             if ($node -is [System.Management.Automation.Language.CommandAst]) {
                 $node.GetCommandName()
@@ -469,11 +460,10 @@ function Get-TestConnectionChange {
 
     $mocked = @(Get-TestStubbedMock -Ast $Ast -StubbedName $candidates)
     $writers = @(Get-TestModuleConnectionWriter -Graph $Graph -Mocked $mocked)
-    $called = $Ast.FindAll({
-            param($node)
-            $node -is [System.Management.Automation.Language.CommandAst] -and
-            $writers -contains $node.GetCommandName()
-        }, $true) | ForEach-Object { $_.GetCommandName() } | Sort-Object -Unique
+    $called = Find-TestAstNode -Ast $Ast -Type CommandAst -Where {
+        param($node)
+        $writers -contains $node.GetCommandName()
+    } | ForEach-Object { $_.GetCommandName() } | Sort-Object -Unique
     foreach ($name in @($called)) {
         'calls {0}' -f $name
     }

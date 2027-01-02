@@ -44,15 +44,6 @@ Describe 'Test-PingOneEnvironment' -Tag 'Unit', 'Public' {
             param($DataPath)
             Mock Write-TestMessage { }
             Mock Get-PingOneConnection { @{ EnvironmentId = 'env-1'; AuthEnvironmentId = 'env-0'; Prefix = 'ZZ-TEST-'; EmailDomain = 'lab.example.com' } }
-            # The naming rule, as one deterministic function the fixture and the verifier share.
-            Mock Resolve-PingOneSeedName {
-                switch ($Kind) {
-                    'Username' { ('ZZ-TEST-{0}' -f $Key).ToLowerInvariant() }
-                    'Email' { ('ZZ-TEST-{0}@lab.example.com' -f $Key).ToLowerInvariant() }
-                    default { 'ZZ-TEST-{0}' -f $Key }
-                }
-            }
-
             $data = $DataPath
             $read = { param($file) @(Import-Csv -LiteralPath (Join-Path -Path $data -ChildPath $file) -Encoding UTF8) }
             $populationRows = & $read 'PingOnePopulations.csv'

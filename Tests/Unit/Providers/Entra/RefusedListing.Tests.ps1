@@ -6,14 +6,32 @@
     for an empty tenant creates everything a second time, and a teardown that does reports a clean tenant.
 
     The caller passes -ErrorAction SilentlyContinue and has no try, where PowerShell steps over a throw and
-    goes on with the next statement. Pester runs every test inside a try, where that cannot show, so each
-    call has a runspace of its own. A mock does not reach it, so the functions that reach Graph are
-    replaced in its own copy of the module.
+    goes on with the next statement. Pester runs every test inside a try, where that cannot show, so the
+    calls are made in a runspace. A mock does not reach it, so the functions that reach Graph are replaced
+    in its own copy of the module. The seed steps share one runspace and the teardown's cases another,
+    because the two replace different functions and an import takes most of a case's time. Each case sets
+    the state that it reads.
 #>
 
 BeforeAll {
     $script:ModuleRoot = Split-Path -Path $PSScriptRoot -Parent
     foreach ($level in 1..3) { $script:ModuleRoot = Split-Path -Path $script:ModuleRoot -Parent }
+
+    $script:NewRunner = {
+        $runner = [powershell]::Create()
+        $manifest = Join-Path -Path $script:ModuleRoot -ChildPath 'TestEnvironment.psd1'
+        $null = $runner.AddCommand('Import-Module').AddParameter('Name', $manifest)
+        $null = $runner.Invoke()
+        $runner.Commands.Clear()
+        $runner
+    }
+    $script:StepRunner = & $script:NewRunner
+    $script:TeardownRunner = & $script:NewRunner
+}
+
+AfterAll {
+    $script:StepRunner.Dispose()
+    $script:TeardownRunner.Dispose()
 }
 
 Describe 'A listing that Graph refused' -Tag 'Unit', 'Safety' {
@@ -36,14 +54,13 @@ Describe 'A listing that Graph refused' -Tag 'Unit', 'Safety' {
         @{ Step = 'Set-EntraLicense'; Refused = '/subscribedSkus'; From = 1 }
         @{ Step = 'Update-EntraContainment'; Refused = 'AdministrativeUnits'; From = 1 }
     ) {
-        $manifest = Join-Path -Path $script:ModuleRoot -ChildPath 'TestEnvironment.psd1'
-        $runner = [powershell]::Create()
+        $runner = $script:StepRunner
         try {
             $null = $runner.AddScript({
-                    param($Manifest, $Step, $Refused, $From)
-                    Import-Module -Name $Manifest
+                    param($Step, $Refused, $From)
                     & (Get-Module -Name TestEnvironment) {
                         param($Step, $Refused, $From)
+                        $script:EntraDeletedObject.Clear()
                         $script:Refused = $Refused
                         $script:RefusedFrom = $From
                         $script:RefusedReads = 0
@@ -81,14 +98,15 @@ Describe 'A listing that Graph refused' -Tag 'Unit', 'Safety' {
                         & $Step -Confirm:$false -ErrorAction SilentlyContinue -WarningAction SilentlyContinue
                         "written: $script:Written"
                     } $Step $Refused $From
-                }).AddArgument($manifest).AddArgument($Step).AddArgument($Refused).AddArgument($From)
+                }).AddArgument($Step).AddArgument($Refused).AddArgument($From)
             $output = @($runner.Invoke())
 
             $output | Should-BeCollection @('written: 0')
             $runner.Streams.Error | Should-BeCollection -Count 1
             "$($runner.Streams.Error[0])" | Should-Be 'Graph refused the listing: HTTP 503'
         } finally {
-            $runner.Dispose()
+            $runner.Commands.Clear()
+            $runner.Streams.ClearStreams()
         }
     }
 
@@ -107,14 +125,13 @@ Describe 'A listing that Graph refused' -Tag 'Unit', 'Safety' {
         @{ Refused = 'Users'; Stays = @('Users') }
         @{ Refused = 'AdministrativeUnits'; Stays = @('AdministrativeUnits') }
     ) {
-        $manifest = Join-Path -Path $script:ModuleRoot -ChildPath 'TestEnvironment.psd1'
-        $runner = [powershell]::Create()
+        $runner = $script:TeardownRunner
         try {
             $null = $runner.AddScript({
-                    param($Manifest, $Refused)
-                    Import-Module -Name $Manifest
+                    param($Refused)
                     & (Get-Module -Name TestEnvironment) {
                         param($Refused)
+                        $script:EntraDeletedObject.Clear()
                         $script:Refused = $Refused
                         $script:Gone = [System.Collections.Generic.List[string]]::new()
                         function script:Start-Sleep { }
@@ -160,7 +177,7 @@ Describe 'A listing that Graph refused' -Tag 'Unit', 'Safety' {
                                 }).Count
                         }
                     } $Refused
-                }).AddArgument($manifest).AddArgument($Refused)
+                }).AddArgument($Refused)
             $output = @($runner.Invoke())[-1]
 
             $all = 'AdministrativeUnits', 'Applications', 'AuthenticationStrengths', 'ConditionalAccessPolicies',
@@ -175,7 +192,8 @@ Describe 'A listing that Graph refused' -Tag 'Unit', 'Safety' {
                 $output.Named | Should-BeGreaterThan 0
             }
         } finally {
-            $runner.Dispose()
+            $runner.Commands.Clear()
+            $runner.Streams.ClearStreams()
         }
     }
 }
