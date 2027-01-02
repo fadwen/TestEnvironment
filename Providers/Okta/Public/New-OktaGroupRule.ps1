@@ -62,7 +62,8 @@
         $ruleFullName = '{0}-Rule-{1}' -f $connection.Prefix, $row.Name
 
         if (-not $groups.ByKey.ContainsKey($row.TargetGroup)) {
-            $reason = Get-OktaMissingReferenceReason -Reference $groups -Key $row.TargetGroup
+            $reasonArgs = @{ Reference = $groups; Key = $row.TargetGroup; Step = 'New-OktaGroupRule' }
+            $reason = Get-OktaMissingReferenceReason @reasonArgs
             $message = "Rule '$ruleFullName' targets group '$($row.TargetGroup)', $reason. Skipped."
             Add-TestStepFailure -ErrorList $result.Errors -Message $message
             continue

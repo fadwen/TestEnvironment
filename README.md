@@ -244,12 +244,11 @@ gives the measured times.
 .\Tests\Invoke-UnitTest.ps1
 ```
 
-That script is what CI runs: it shuffles the order, prints the seed, and fails unless Pester's
-result is `Passed`. It also fails when the tests take more than a quarter longer than their time
-budget, 0.21 seconds for each test that ran on PowerShell 7 and 0.25 on Windows PowerShell; a run of
-part of the suite, by `-Path` or `-TagFilter`, has no budget. Pass `-DurationBudget 0` on a
-workstation slower than the runners. Add `-Coverage` for the coverage of each area and the floor CI
-enforces.
+That script is what CI runs: it shuffles the order, prints the seed, and fails unless Pester's result is
+`Passed`. It also fails when the tests take more than a quarter longer than their time budget, which is
+a time for each test that ran and is measured on CI; a run of part of the suite, by `-Path` or
+`-TagFilter`, has no budget. Pass `-DurationBudget 0` on a workstation slower than the runners. Add
+`-Coverage` for the coverage of each area and the floor CI enforces.
 
 [Tests/README.md](https://github.com/fadwen/TestEnvironment/blob/main/Tests/README.md) lists
 what each suite pins, the tag filters for the contract, safety and teardown subsets, and the

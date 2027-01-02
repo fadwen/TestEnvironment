@@ -30,7 +30,7 @@ Describe 'Get-OktaSeedReference' -Tag 'Unit', 'Private', 'Safety' {
             InModuleScope TestEnvironment {
                 $rows = @(
                     @{ Id = 'g1'; Name = 'zz-test-Application Administrators'; Text = 'x [ZZ-TEST-seed]' }
-                    @{ Id = 'g2'; Name = 'ZZ-TEST-Automatic Contractors'; Text = 'Edited by somebody' }
+                    @{ Id = 'g2'; Name = 'zz-test-automatic contractors'; Text = 'Edited by somebody' }
                     @{ Id = 'g3'; Name = 'ZZ-TEST-Not In The Data'; Text = 'x [ZZ-TEST-seed]' }
                 )
                 $script:Listed = foreach ($row in $rows) {
@@ -50,7 +50,11 @@ Describe 'Get-OktaSeedReference' -Tag 'Unit', 'Private', 'Safety' {
                 $reference.ByKey['App-Admins'].id | Should-Be 'g1'
                 $reference.KeyById['g1'] | Should-Be 'App-Admins'
                 @($reference.Unproved.Keys) | Should-BeCollection @('Auto-Contractors')
-                $reference.Unproved['Auto-Contractors'] | Should-Be 'ZZ-TEST-Automatic Contractors'
+                # As the seed spells it, whatever case Okta has.
+                [string]::Equals($reference.Unproved['Auto-Contractors'], 'ZZ-TEST-Automatic Contractors',
+                    [System.StringComparison]::Ordinal) | Should-BeTrue
+                $reference.RowByKey['Auto-Contractors'].DisplayName | Should-Be 'Automatic Contractors'
+                $reference.SeedMarker | Should-Be '[ZZ-TEST-seed]'
             }
         }
 

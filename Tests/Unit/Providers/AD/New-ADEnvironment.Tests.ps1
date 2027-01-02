@@ -97,6 +97,25 @@ Describe 'New-ADEnvironment' -Tag 'Unit', 'Public' {
             }
         }
 
+        It 'asks about a step once: <Command> is told not to ask about each object as well' -ForEach @(
+            @{ Command = 'New-ADTestOUStructure' }
+            @{ Command = 'New-ADTestUser' }
+            @{ Command = 'New-ADTestDevice' }
+            @{ Command = 'New-ADTestServiceAccount' }
+            @{ Command = 'New-ADTestGroupPolicy' }
+            @{ Command = 'New-ADTestSecurityGroups' }
+            @{ Command = 'New-ADTestPasswordPolicy' }
+            @{ Command = 'New-ADTestDnsZone' }
+            @{ Command = 'New-ADTestEdgeCase' }
+        ) {
+            InModuleScope TestEnvironment -Parameters @{ Command = $Command } {
+                param($Command)
+                $null = New-ADEnvironment -IncludeEdgeCase -Confirm:$false
+
+                Should-Invoke $Command -Times 1 -Exactly -ExclusiveFilter { $null -ne $Confirm -and -not $Confirm }
+            }
+        }
+
         It 'creates the deny-logon policy right after the service accounts it names' {
             InModuleScope TestEnvironment {
                 Mock New-ADTestGroupPolicy { $script:StepOrder.Add('GroupPolicy'); [PSCustomObject]@{ Warnings = @() } }

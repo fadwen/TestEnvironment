@@ -448,6 +448,10 @@ All notable changes to this module are recorded here. Format follows
   preview, whose count stays 0. When they cannot read which ones exist they end before they change anything.
   (#572)
 
+- **A seed of Active Directory with `-Confirm` asks once about each step.** `New-TestEnvironment` asked about a step
+  there and then about each unit, service account, group, policy and zone in it. On Okta, Authentik and FreeIPA the
+  one question about a step covered it already. A component command run by itself still asks about each object. (#572)
+
 - **A preview of the AD users and devices no longer prints the code of its background jobs.** It wrote the source
   of a job to the console once for each batch, more than 8,000 lines for a whole seed, and left the jobs in the
   session. (#562)
@@ -455,15 +459,22 @@ All notable changes to this module are recorded here. Format follows
 - **The Okta seed says that a group is there when it is, and cannot be proved.** A group rule, a policy or an app
   that needs a group whose description somebody edited reported that the group does not exist and, for the rule,
   to run `New-OktaGroup`, which refuses the name. The three say now under which name it is there, that it is not
-  proved to be the seed's, and what to do. A policy rule says the same of its network zone. (#574)
+  proved to be the seed's, and how to put that right without losing the group. A policy rule says the same of its
+  network zone. (#574)
+
+- **A later run of `New-OktaPolicy` gives a rule the network zone that it was made without.** The rule that lets
+  administrators in from the corporate ranges alone is made for ANYWHERE when the zone is missing. It stayed that
+  way once the zone was there, and the run reported nothing. The run now updates the rule, and says so for as long
+  as the zone is missing. `New-OktaPolicy -PassThru` counts it in `RulesUpdated`. (#574)
 
 - **Three error messages that quote another error have one period after it.** They took the periods off by hand,
   which stops at a line break or a space, so an error from the operating system could still give two. They are the
   ones of a unit that Active Directory refused, and of an Authentik application and notification rule that
   could not be made after the object behind it was. (#570)
 
-- **`Get-Help` shows the lists in 13 help pages in one piece.** A sentence in the middle of a list item started on
-  a line of its own without an indent, so the item broke off there and the rest read as a new paragraph. (#571)
+- **`Get-Help` shows the lists in 16 help pages in one piece.** A sentence in the middle of a list item, or the
+  text after the number of a numbered one, started on a line of its own without an indent, so the item broke off
+  there and the rest read as a new paragraph. (#571)
 
 - **The Okta teardown, report and verification warn about a group or an app they cannot prove.** One that has a
   seeded name and not the proof, such as a group whose description somebody edited, was left in the org without a

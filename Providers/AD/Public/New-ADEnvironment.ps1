@@ -293,6 +293,7 @@
             # used. The step keeps them itself, in the vault or the file the caller asked for,
             # and writes nothing to disk unless -ExportPasswordFile was given.
             $serviceAccountArguments = @{
+                Confirm = $false
                 PassThru = $true
                 UseSecretStore = [bool]$UseSecretStore
                 VaultName = $VaultName
@@ -300,7 +301,7 @@
             }
             if ($VaultPassword) { $serviceAccountArguments['VaultPassword'] = $VaultPassword }
             $edgeCasesWanted = [bool]$IncludeEdgeCase
-            $userArguments = @{ PassThru = $true; ExportPasswordFile = [bool]$ExportPasswordFile }
+            $userArguments = @{ PassThru = $true; ExportPasswordFile = [bool]$ExportPasswordFile; Confirm = $false }
             if ($Tier) { $userArguments['Tier'] = $Tier }
             if ($AccountPassword) { $userArguments['AccountPassword'] = $AccountPassword }
             if ($ExportPasswordFile) {
@@ -322,7 +323,9 @@
             # not fail over a policy. The call is made with Stop whatever the caller's preference,
             # so that its error arrives here, after its result, and is reported the same way each time.
             $denyLogonPolicy = {
-                $policyCall = Invoke-TestResultCall -Call { New-ADTestGroupPolicy -PassThru -ErrorAction Stop }
+                $policyCall = Invoke-TestResultCall -Call {
+                    New-ADTestGroupPolicy -PassThru -Confirm:$false -ErrorAction Stop
+                }
                 $policyResult = $policyCall.Result
                 if ($null -ne $policyResult) {
                     $results.Operations.ServiceAccounts.Policy = $policyResult
@@ -350,7 +353,8 @@
             #   Title      announced when the step runs; Skipped names it in the skip message
             #   Target,    the ShouldProcess pair, which -Confirm asks before the step runs
             #   Action
-            #   Run        the call; what it returns is the step's Results
+            #   Run        the call; what it returns is the step's Results. Each has -Confirm:$false,
+            #              or a step that was approved would ask again about every object it makes
             #   Failed     what the error names when the call throws
             #   Lost       what the abort message names when the domain controller stopped
             #              answering during the step; absent for the first, which is the first
@@ -366,7 +370,7 @@
                 @{
                     Key = 'OUStructure'; Title = 'Step 1: Creating OU Structure'; Skipped = 'OU Structure'
                     Target = 'OU Structure'; Action = 'Create AD Test OU Structure'
-                    Run = { New-ADTestOUStructure -PassThru }
+                    Run = { New-ADTestOUStructure -PassThru -Confirm:$false }
                     Failed = 'OU Structure creation'
                     Report = { param($r)
                         "Created $($r.Created.Count) OUs"
@@ -399,7 +403,7 @@
                 @{
                     Key = 'Devices'; Title = 'Step 3: Creating Device Objects'; Skipped = 'Device Objects'
                     Target = 'Device Objects'; Action = 'Create AD Test Devices'
-                    Run = { New-ADTestDevice -PassThru }
+                    Run = { New-ADTestDevice -PassThru -Confirm:$false }
                     Failed = 'Device creation'; Lost = 'the devices'
                     Report = {
                         param($r)
@@ -466,7 +470,7 @@
                 @{
                     Key = 'Groups'; Title = 'Step 5: Creating Security Groups'; Skipped = 'Security Groups'
                     Target = 'Security Groups'; Action = 'Create AD Test Security Groups'
-                    Run = { New-ADTestSecurityGroups -PassThru }
+                    Run = { New-ADTestSecurityGroups -PassThru -Confirm:$false }
                     Failed = 'Security group creation'; Lost = 'the security groups'
                     Report = { param($r)
                         "Processed $($r.TotalGroups) groups"
@@ -480,7 +484,7 @@
                     Key = 'PasswordPolicies'; Title = 'Step 6: Creating Password Policies'
                     Skipped = 'Password Policies'
                     Target = 'Password Policies'; Action = 'Create AD Fine-Grained Password Policies'
-                    Run = { New-ADTestPasswordPolicy -PassThru }
+                    Run = { New-ADTestPasswordPolicy -PassThru -Confirm:$false }
                     Failed = 'Password policy creation'; Lost = 'the password policies'
                     Report = {
                         param($r)
@@ -494,7 +498,7 @@
                 @{
                     Key = 'Dns'; Title = 'Step 7: Creating DNS Zones and Records'; Skipped = 'DNS Zones'
                     Target = 'DNS Zones'; Action = 'Create AD Test DNS Zones and Records'
-                    Run = { New-ADTestDnsZone -PassThru -ShowProgress:$ShowProgress }
+                    Run = { New-ADTestDnsZone -PassThru -ShowProgress:$ShowProgress -Confirm:$false }
                     Failed = 'DNS creation'; Lost = 'the DNS zones'
                     Report = { param($r) "Created $($r.ZonesCreated) zones, $($r.DeviceRecords) device records" }
                 }

@@ -24,7 +24,7 @@ BeforeAll {
 AfterAll {
     # The variables these tests write into the module's scope, which every test file shares.
     InModuleScope TestEnvironment {
-        Remove-Variable -Scope Script -ErrorAction SilentlyContinue -Name @('Listed', 'Seeded')
+        Remove-Variable -Scope Script -ErrorAction SilentlyContinue -Name @('Listed', 'Org', 'Seeded')
     }
 }
 
@@ -231,8 +231,9 @@ Describe 'New-OktaPolicy' -Tag 'Unit', 'Public', 'Safety' {
 
                 @($r.Errors) | Should-BeCollection -Count 2
                 $r.Errors[0] | Should-Be ("Policy 'OKTALAB-Admin-Session' scopes to group 'App-Admins', which is " +
-                    "there as 'OKTALAB-Application Administrators' but is not proved to be the seed's. Delete it " +
-                    'by hand if it is, and run New-OktaGroup. Skipped.')
+                    "there as 'OKTALAB-Application Administrators' but is not proved to be the seed's. If it is, " +
+                    "put '[OKTALAB-seed]' back at the end of its description. If it is somebody else's, rename it. " +
+                    'Then run New-OktaGroup and New-OktaPolicy. Skipped.')
                 $r.CreatedPolicies | Should-Be 0
             }
         }
@@ -246,8 +247,10 @@ Describe 'New-OktaPolicy' -Tag 'Unit', 'Public', 'Safety' {
 
                 @($r.Errors) | Should-BeCollection @(
                     "Policy 'OKTALAB-Admin-Session' rule references seeded zone 'Corporate-Egress', which is " +
-                    "there as 'OKTALAB-Corporate-Egress' but is not proved to be the seed's. Delete it by hand " +
-                    'if it is, and run New-OktaNetworkZone. The rule was created for ANYWHERE instead.')
+                    "there as 'OKTALAB-Corporate-Egress' but is not proved to be the seed's. If it is, give " +
+                    'it back the usage POLICY, the gateways 198.51.100.0/24 and 203.0.113.0/24 and no proxies. If it ' +
+                    "is somebody else's, rename it. Then run New-OktaNetworkZone and New-OktaPolicy. Until then the " +
+                    'rule lets people sign in from ANYWHERE.')
                 $r.RulesCreated | Should-Be 1
             }
         }
@@ -271,6 +274,112 @@ Describe 'New-OktaPolicy' -Tag 'Unit', 'Public', 'Safety' {
 
                 $r.RulesCreated | Should-Be 1
                 (@($r.Errors) -join ' ') | Should-MatchString 'does not exist'
+            }
+        }
+
+        Context 'A rule that is there on a later run' {
+
+            BeforeEach {
+                InModuleScope TestEnvironment {
+                    # An org that keeps the policy and the rule, as Okta does between two runs of the step.
+                    $script:Org = @{ Policy = $null; Rule = $null; ZoneId = $null; Refuse = $false }
+                    Mock Get-OktaSeededObject {
+                        if ($script:Org.ZoneId) {
+                            [PSCustomObject]@{ id = $script:Org.ZoneId; name = 'OKTALAB-Corporate-Egress' }
+                        }
+                    }
+                    Mock Invoke-OktaRequest {
+                        if ($Method -eq 'GET') {
+                            if ($Path -like '*/rules') { return $script:Org.Rule }
+                            return $script:Org.Policy
+                        }
+                        if ($script:Org.Refuse) { throw 'HTTP 403 from Okta' }
+                        $object = $Body | ConvertTo-Json -Depth 12 | ConvertFrom-Json
+                        $object | Add-Member -MemberType NoteProperty -Name 'id' -Value 'made'
+                        if ($Path -like '*/rules*') {
+                            $script:Org.Rule = $object
+                        } else {
+                            $object | Add-Member -MemberType NoteProperty -Name 'priority' -Value 1
+                            $script:Org.Policy = $object
+                        }
+                        $object
+                    }
+                    function script:Invoke-PolicyStep {
+                        $runArgs = @{ PolicyName = 'Admin-Session'; PassThru = $true; Confirm = $false }
+                        New-OktaPolicy @runArgs -WarningAction SilentlyContinue -ErrorAction Continue 2>&1
+                    }
+                }
+            }
+
+            AfterEach {
+                InModuleScope TestEnvironment { Remove-Item -LiteralPath 'function:script:Invoke-PolicyStep' }
+            }
+
+            It 'gets the network zone that it was made without, and is reported for as long as it has none' {
+                InModuleScope TestEnvironment {
+                    $null = Invoke-PolicyStep
+                    $script:Org.Rule.conditions.network.connection | Should-Be 'ANYWHERE'
+
+                    # The zone is still not there.
+                    $second = Invoke-PolicyStep
+                    $second.Errors | Should-BeCollection -Count 1
+                    $second.Errors[0] | Should-BeLikeString (
+                        '*Run New-OktaNetworkZone and then New-OktaPolicy. Until then the rule lets people sign in ' +
+                        'from ANYWHERE.')
+                    $second.RulesUpdated | Should-Be 0
+
+                    # The zone is made, and then made again with another id.
+                    foreach ($zoneId in 'zone-1', 'zone-2') {
+                        $script:Org.ZoneId = $zoneId
+                        $later = Invoke-PolicyStep
+                        $later.Errors | Should-BeCollection -Count 0
+                        $later.RulesUpdated | Should-Be 1
+                        $later.RulesCreated | Should-Be 0
+                        $script:Org.Rule.conditions.network.connection | Should-Be 'ZONE'
+                        @($script:Org.Rule.conditions.network.include) | Should-BeCollection @($zoneId)
+                        $script:Org.Rule.actions.signon.access | Should-Be 'ALLOW'
+                        $script:Org.Rule.actions.signon.session.maxSessionLifetimeMinutes | Should-Be 240
+                    }
+                    Should-Invoke Invoke-OktaRequest -Times 2 -Exactly -ParameterFilter {
+                        $Method -eq 'PUT' -and $Path -eq '/api/v1/policies/made/rules/made'
+                    }
+
+                    # Nothing is left to do.
+                    (Invoke-PolicyStep).RulesUpdated | Should-Be 0
+                    Should-Invoke Invoke-OktaRequest -Times 2 -Exactly -ParameterFilter { $Method -eq 'PUT' }
+                }
+            }
+
+            It 'is left as it is when it names a zone and the seed''s cannot be proved' {
+                InModuleScope TestEnvironment {
+                    $script:Org.ZoneId = 'zone-1'
+                    $null = Invoke-PolicyStep
+                    $script:Org.ZoneId = $null
+
+                    $later = Invoke-PolicyStep
+
+                    $later.Errors | Should-BeCollection -Count 1
+                    $later.Errors[0] | Should-BeLikeString '*. The rule was left as it is.'
+                    Should-NotInvoke Invoke-OktaRequest -ParameterFilter { $Method -eq 'PUT' }
+                }
+            }
+
+            It 'is named in the result and in the error when Okta refuses the zone' {
+                InModuleScope TestEnvironment {
+                    $null = Invoke-PolicyStep
+                    $script:Org.ZoneId = 'zone-1'
+                    $script:Org.Refuse = $true
+
+                    $received = @(Invoke-PolicyStep)
+
+                    $received | Should-BeCollection -Count 2
+                    $received[0].Policies[0].Rule | Should-Be 'OKTALAB-From-Corporate-Only'
+                    $received[0].RulesUpdated | Should-Be 0
+                    $received[1].FullyQualifiedErrorId | Should-Be 'OktaPolicyRuleNotUpdated,New-OktaPolicy'
+                    "$($received[1])" | Should-Be (
+                        "Policy 'OKTALAB-Admin-Session' exists, but its rule 'OKTALAB-From-Corporate-Only' could not " +
+                        "be given the network zone 'Corporate-Egress': HTTP 403 from Okta")
+                }
             }
         }
 

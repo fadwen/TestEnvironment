@@ -105,9 +105,8 @@ HelpMessage: ''
 Which states to create. Defaults to All.
 
 AclDelegation      A group granted GenericAll over an OU, inherited by the objects
-                   inside it.
-Without this, a permissions report has nothing to find
-                   and an empty report looks correct.
+                   inside it. Without this, a permissions report has nothing to
+                   find and an empty report looks correct.
 OrphanedSid        Access control entries referencing a SID that resolves to nothing,
                    which is what a deleted principal leaves behind.
 LegacyEncryption   Accounts carrying DES and RC4-era msDS-SupportedEncryptionTypes
@@ -119,22 +118,19 @@ AmbiguousName      Two groups sharing a display name in different OUs, which is 
                    several scripts implement and nothing otherwise exercises.
 MoveTarget         An empty OU for group-move scripts to move things into.
 CommaName          Objects whose common name contains a comma, which AD stores
-                   escaped as "CN=Acme\, Inc".
-Any code that recovers a name by
+                   escaped as "CN=Acme\, Inc". Any code that recovers a name by
                    splitting a distinguished name on "," gets the wrong answer and
                    does not fail while doing it.
 MissingUpn         A user with no userPrincipalName, reaching the fallback branch
                    that scripts rewriting UPNs carry but never otherwise execute.
-MixedMembership    A group holding a computer and a contact.
-Membership code that
+MixedMembership    A group holding a computer and a contact. Membership code that
                    assumes every member is a user or a group silently drops these.
 FineGrainedPolicy  A password settings object with a short maximum age, applied to a
                    group, so a password expiry report has something whose expiry
                    comes from an FGPP rather than the domain default.
 GovernanceAttribute
                    Groups carrying base-schema attributes a governance export can be
-                   pointed at.
-See the note about extensionAttribute below.
+                   pointed at. See the note about extensionAttribute below.
 
 ```yaml
 Type: System.String[]
