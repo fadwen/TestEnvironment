@@ -154,17 +154,13 @@ Author: Jeffrey Stuhr
 Blog: https://www.techbyjeff.net
 LinkedIn: https://www.linkedin.com/in/jeffrey-stuhr-034214aa/
 
-SupportsShouldProcess is declared but ShouldProcess is never called here.
-Both halves are
-deliberate.
-Declaring it is what makes -WhatIf and -Confirm bind at all: they are optional
+SupportsShouldProcess is declared but ShouldProcess is never called here. Both halves are
+deliberate. Declaring it is what makes -WhatIf and -Confirm bind at all: they are optional
 common parameters, so a wrapper that omits it rejects "-WhatIf" as an unknown parameter
 rather than forwarding it - which is how a dispatch layer silently takes -WhatIf away from
-every command behind it.
-Not calling it is what keeps the prompt in one place: the
+every command behind it. Not calling it is what keeps the prompt in one place: the
 provider function does the work, knows what it is about to touch, and carries its own
-ConfirmImpact.
-A wrapper that prompted as well would ask twice for one action.
+ConfirmImpact. A wrapper that prompted as well would ask twice for one action.
 
 ## RELATED LINKS
 

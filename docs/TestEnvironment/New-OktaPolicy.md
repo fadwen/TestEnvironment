@@ -203,8 +203,7 @@ Author: Jeffrey Stuhr
 Needs the groups it scopes to and the zones its rules reference, so run
 New-OktaGroup and New-OktaNetworkZone first.
 
-These policies govern real sign-in behaviour for the groups they name.
-On a shared
+These policies govern real sign-in behaviour for the groups they name. On a shared
 tenant that is not a hypothetical: an admin who is only in the administrators group and
 is not on a listed IP range will be denied.
 

@@ -224,16 +224,15 @@ HelpMessage: ''
 
 ### -SkipMembership
 
-Verify without reading memberships, before and after, which is the expensive part. On Active Directory
-an account that is put back then stays without its group memberships, unless a group is missing as well.
-On Entra a group that is put back then stays without its guests, unless a guest is missing as well.
-On FreeIPA a host group that is put back then stays without its hosts, unless a host is missing as well,
-and a group without its users, unless a check of the users fails as well. A user or a group that is put
-back then manages its groups again but not its host groups, unless a check of the host groups fails as
-well, and a group that is put back stays without the users who manage it, unless a check of the users
-fails as well.
-On Okta a user who is put back then stays without the links to other users, unless the linked object
-definition is missing as well.
+Verify without reading memberships, before and after, which is the expensive part. On Active
+Directory an account that is put back then stays without its group memberships, unless a group is
+missing as well. On Entra a group that is put back then stays without its guests, unless a guest is
+missing as well. On FreeIPA a host group that is put back then stays without its hosts, unless a
+host is missing as well, and a group without its users, unless a check of the users fails as well. A
+user or a group that is put back then manages its groups again but not its host groups, unless a
+check of the host groups fails as well, and a group that is put back stays without the users who
+manage it, unless a check of the users fails as well. On Okta a user who is put back then stays
+without the links to other users, unless the linked object definition is missing as well.
 
 ```yaml
 Type: System.Management.Automation.SwitchParameter

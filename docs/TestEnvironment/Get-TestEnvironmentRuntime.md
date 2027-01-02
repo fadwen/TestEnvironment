@@ -32,15 +32,15 @@ a version number: a parameter that exists on Invoke-WebRequest is one that works
 that decision, so a run that behaves differently on two hosts can be explained by the first line of
 its output.
 
-Edition and Version are what $PSVersionTable says. Preferred says whether this is the PowerShell
-the module is best run on, and Recommendation says so in a sentence: PowerShell 7.6 or later is
+Edition and Version are what $PSVersionTable says. Preferred says whether this is the PowerShell the
+module is best run on, and Recommendation says so in a sentence: PowerShell 7.6 or later is
 preferred for every provider; Windows PowerShell 5.1 is supported because a freshly built domain
-controller has nothing else. Capability holds one boolean per detected
-feature. Http says what the HTTP layer does with them: how the body of a failed response is read and
-whether TLS 1.2 had to be added. The encoding and the progress handling are the same on both editions
-and are listed so the object is complete. Parallel names the mechanism the seed steps run several
-objects at a time on, which is the same runspace pool on both. HTTP/2 is not among the decisions: it
-was tried on PowerShell 7.3 and measured no faster, so it is not requested.
+controller has nothing else. Capability holds one boolean per detected feature. Http says what the
+HTTP layer does with them: how the body of a failed response is read and whether TLS 1.2 had to be
+added. The encoding and the progress handling are the same on both editions and are listed so the
+object is complete. Parallel names the mechanism the seed steps run several objects at a time on,
+which is the same runspace pool on both. HTTP/2 is not among the decisions: it was tried on
+PowerShell 7.3 and measured no faster, so it is not requested.
 
 ## EXAMPLES
 

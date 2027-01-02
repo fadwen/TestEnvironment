@@ -211,10 +211,9 @@ Each request that Okta refused is an entry in Errors and, after the result, an e
 
 Author: Jeffrey Stuhr
 
-Groups and users are matched by name and login, so run New-OktaGroup and
-New-OktaUser first.
-An assignment that does not resolve is reported and skipped
-rather than failing the app.
+Groups and users are matched by name and login, so run New-OktaGroup and New-OktaUser
+first. An assignment that does not resolve is reported and skipped rather than failing
+the app.
 
 ## RELATED LINKS
 

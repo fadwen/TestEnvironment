@@ -533,17 +533,13 @@ Author: Jeffrey Stuhr
 Blog: https://www.techbyjeff.net
 LinkedIn: https://www.linkedin.com/in/jeffrey-stuhr-034214aa/
 
-SupportsShouldProcess is declared but ShouldProcess is never called here.
-Both halves are
-deliberate.
-Declaring it is what makes -WhatIf and -Confirm bind at all: they are optional
+SupportsShouldProcess is declared but ShouldProcess is never called here. Both halves are
+deliberate. Declaring it is what makes -WhatIf and -Confirm bind at all: they are optional
 common parameters, so a wrapper that omits it rejects "-WhatIf" as an unknown parameter
 rather than forwarding it - which is how a dispatch layer silently takes -WhatIf away from
-every command behind it.
-Not calling it is what keeps the prompt in one place: the
+every command behind it. Not calling it is what keeps the prompt in one place: the
 provider function does the work, knows what it is about to touch, and carries its own
-ConfirmImpact.
-A wrapper that prompted as well would ask twice for one action.</maml:para>
+ConfirmImpact. A wrapper that prompted as well would ask twice for one action.</maml:para>
       </maml:alert>
     </maml:alertSet>
     <command:examples>
@@ -1624,15 +1620,15 @@ a version number: a parameter that exists on Invoke-WebRequest is one that works
 that decision, so a run that behaves differently on two hosts can be explained by the first line of
 its output.
 
-Edition and Version are what $PSVersionTable says. Preferred says whether this is the PowerShell
-the module is best run on, and Recommendation says so in a sentence: PowerShell 7.6 or later is
+Edition and Version are what $PSVersionTable says. Preferred says whether this is the PowerShell the
+module is best run on, and Recommendation says so in a sentence: PowerShell 7.6 or later is
 preferred for every provider; Windows PowerShell 5.1 is supported because a freshly built domain
-controller has nothing else. Capability holds one boolean per detected
-feature. Http says what the HTTP layer does with them: how the body of a failed response is read and
-whether TLS 1.2 had to be added. The encoding and the progress handling are the same on both editions
-and are listed so the object is complete. Parallel names the mechanism the seed steps run several
-objects at a time on, which is the same runspace pool on both. HTTP/2 is not among the decisions: it
-was tried on PowerShell 7.3 and measured no faster, so it is not requested.</maml:para>
+controller has nothing else. Capability holds one boolean per detected feature. Http says what the
+HTTP layer does with them: how the body of a failed response is read and whether TLS 1.2 had to be
+added. The encoding and the progress handling are the same on both editions and are listed so the
+object is complete. Parallel names the mechanism the seed steps run several objects at a time on,
+which is the same runspace pool on both. HTTP/2 is not among the decisions: it was tried on
+PowerShell 7.3 and measured no faster, so it is not requested.</maml:para>
     </maml:description>
     <command:syntax>
       <command:syntaxItem>
@@ -2035,11 +2031,11 @@ controller's capacity.</maml:para>
         <maml:description>
           <maml:para>Only when -PassThru is supplied: one object for the whole run. CreatedDevices and SkippedDevices
 count the computers made and those that already existed, of TotalDevices. OwnersUpdated is how many
-of the existing ones were given the owner in the data. OwnersNotFound names
-the devices whose owner is not a seeded user, which is not an error. Errors holds one message for
-each device that could not be created or given its owner; the step succeeded when it is empty.
-CorrelationId identifies the run, and BatchesProcessed, BatchSize and ThrottleLimit record how the
-devices were divided among the jobs.</maml:para>
+of the existing ones were given the owner in the data. OwnersNotFound names the devices whose owner
+is not a seeded user, which is not an error. Errors holds one message for each device that could
+not be created or given its owner; the step succeeded when it is empty. CorrelationId identifies
+the run, and BatchesProcessed, BatchSize and ThrottleLimit record how the devices were divided
+among the jobs.</maml:para>
         </maml:description>
       </command:returnValue>
     </command:returnValues>
@@ -2482,9 +2478,8 @@ GovernanceAttribute
       <maml:alert>
         <maml:para>Author: Jeffrey Stuhr
 
-Requires rights to modify security descriptors in the test OU, which is more than
-the rest of this module needs.
-Run it as an account that can write ACLs.
+Requires rights to modify security descriptors in the test OU, which is more than the
+rest of this module needs. Run it as an account that can write ACLs.
 
 Remove-TestEnvironment removes OU=EdgeCases and everything beneath it, and the
 password settings object created by FineGrainedPolicy, which lives outside that OU
@@ -2506,9 +2501,8 @@ that has never had Exchange prepared, because those attributes reach the group c
 through the Exchange schema extension and are simply absent here.
 
 The honest options are to prepare the Exchange schema, or to extend the schema with
-custom attributes.
-Both are effectively irreversible - an attribute can be
-deactivated but never removed from a forest - so neither is done here.
+custom attributes. Both are effectively irreversible - an attribute can be deactivated
+but never removed from a forest - so neither is done here.
 
 What GovernanceAttribute does instead is populate attributes the base schema already
 has and that genuinely mean something close to the columns wanted, so an export can
@@ -2518,17 +2512,14 @@ be pointed at them and its populated path actually runs:
     Reviewer      -&gt; adminDescription   administrative annotation
     Documentation -&gt; wWWHomePage        a URL field, holding a runbook link
 
-Three columns exercise the same per-column loop nine would.
-Mapping the remaining
-six onto unrelated attributes - a yes/no answer written into a URL field, say -
-would populate a report with data that means nothing, which is worse than an empty
-column because it looks correct.
+Three columns exercise the same per-column loop nine would. Mapping the remaining six
+onto unrelated attributes - a yes/no answer written into a URL field, say - would
+populate a report with data that means nothing, which is worse than an empty column
+because it looks correct.
 
-All three are single-valued.
-That is deliberate: an export that assigns an attribute
+All three are single-valued. That is deliberate: an export that assigns an attribute
 straight into a CSV cell writes a MULTI-valued one out as the literal string
-"Microsoft.ActiveDirectory.Management.ADPropertyValueCollection".
-extensionName is
+"Microsoft.ActiveDirectory.Management.ADPropertyValueCollection". extensionName is
 multi-valued and is populated on these groups precisely so that behaviour can be
 reproduced on demand by mapping a column to it.</maml:para>
       </maml:alert>
@@ -3875,10 +3866,9 @@ controller's capacity.</maml:para>
         <maml:name>Tier</maml:name>
         <maml:description>
           <maml:para>Create only the Core users, the eleven people every provider holds, written in other writing
-systems, or only the Bulk users, the three hundred generated for volume.
-Both by default.
-The same words the other providers use, so -Tier Core means the same people everywhere.
-A manager left out by the tier is not set, rather than looked for and reported missing.</maml:para>
+systems, or only the Bulk users, the three hundred generated for volume. Both by default.
+The same words the other providers use, so -Tier Core means the same people everywhere. A
+manager left out by the tier is not set, rather than looked for and reported missing.</maml:para>
         </maml:description>
         <command:parameterValue required="true" variableLength="true">System.String[]</command:parameterValue>
         <dev:type>
@@ -14166,10 +14156,9 @@ Each request that Okta refused is an entry in Errors and, after the result, an e
       <maml:alert>
         <maml:para>Author: Jeffrey Stuhr
 
-Groups and users are matched by name and login, so run New-OktaGroup and
-New-OktaUser first.
-An assignment that does not resolve is reported and skipped
-rather than failing the app.</maml:para>
+Groups and users are matched by name and login, so run New-OktaGroup and New-OktaUser
+first. An assignment that does not resolve is reported and skipped rather than failing
+the app.</maml:para>
       </maml:alert>
     </maml:alertSet>
     <command:examples>
@@ -14364,9 +14353,8 @@ Each request that Okta refused is an entry in Errors and, after the result, an e
       <maml:alert>
         <maml:para>Author: Jeffrey Stuhr
 
-Okta creates these ACTIVE but unverified.
-Verification requires the endpoint to answer
-a challenge, which nothing here does, so they are created and left alone.</maml:para>
+Okta creates these ACTIVE but unverified. Verification requires the endpoint to answer a
+challenge, which nothing here does, so they are created and left alone.</maml:para>
       </maml:alert>
     </maml:alertSet>
     <command:examples>
@@ -14581,9 +14569,8 @@ Each request that Okta refused is an entry in Errors and, after the result, an e
       <maml:alert>
         <maml:para>Author: Jeffrey Stuhr
 
-Members are matched to users by login, so run New-OktaUser first.
-A member that
-does not resolve is reported and skipped rather than failing the group.</maml:para>
+Members are matched to users by login, so run New-OktaUser first. A member that does not
+resolve is reported and skipped rather than failing the group.</maml:para>
       </maml:alert>
     </maml:alertSet>
     <command:examples>
@@ -15396,8 +15383,7 @@ Each request that Okta refused is an entry in Errors and, after the result, an e
 Needs the groups it scopes to and the zones its rules reference, so run
 New-OktaGroup and New-OktaNetworkZone first.
 
-These policies govern real sign-in behaviour for the groups they name.
-On a shared
+These policies govern real sign-in behaviour for the groups they name. On a shared
 tenant that is not a hypothetical: an admin who is only in the administrators group and
 is not on a listed IP range will be denied.</maml:para>
       </maml:alert>
@@ -15615,8 +15601,7 @@ Each request that Okta refused is an entry in Errors and, after the result, an e
         <maml:para>Author: Jeffrey Stuhr
 
 Editing the default user type's schema affects every user in the tenant, including your
-own admin account.
-On a shared tenant, prefer a dedicated user type.
+own admin account. On a shared tenant, prefer a dedicated user type.
 
 Attributes on a non-default type need that type to exist, so run New-OktaUserType
 first, or let New-TestEnvironment order it for you.</maml:para>
@@ -16027,10 +16012,9 @@ eight uniformly usable accounts and not the awkward ones.</maml:para>
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="false" position="2" aliases="none">
         <maml:name>Tier</maml:name>
         <maml:description>
-          <maml:para>Create only the Core users or only the Bulk users.
-Every Okta user is Core, because eight designed people leave no room for volume, so -Tier Bulk
-creates nobody and -Tier Core is the default; the parameter exists so a script written for one
-provider runs on all of them.</maml:para>
+          <maml:para>Create only the Core users or only the Bulk users. Every Okta user is Core, because eight
+designed people leave no room for volume, so -Tier Bulk creates nobody and -Tier Core is the
+default; the parameter exists so a script written for one provider runs on all of them.</maml:para>
         </maml:description>
         <command:parameterValue required="true" variableLength="true">System.String[]</command:parameterValue>
         <dev:type>
@@ -16087,9 +16071,8 @@ Each request that Okta refused is an entry in Errors and, after the result, an e
       <maml:alert>
         <maml:para>Author: Jeffrey Stuhr
 
-The custom attributes these users carry must exist first.
-Run
-New-OktaProfileAttribute, or let New-TestEnvironment order it for you.</maml:para>
+The custom attributes these users carry must exist first. Run New-OktaProfileAttribute,
+or let New-TestEnvironment order it for you.</maml:para>
       </maml:alert>
     </maml:alertSet>
     <command:examples>
@@ -16643,9 +16626,7 @@ Apps are granted to roles here, one request per role, and only to roles the seed
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="false" position="0" aliases="none">
         <maml:name>Key</maml:name>
         <maml:description>
-          <maml:para>Create only the rows with these keys, from the seed data file. All of them by default.
-Create only the rows with these keys, from the seed data file.
-All of them by default.</maml:para>
+          <maml:para>Create only the rows with these keys, from the seed data file. All of them by default.</maml:para>
         </maml:description>
         <command:parameterValue required="true" variableLength="true">System.String[]</command:parameterValue>
         <dev:type>
@@ -16674,10 +16655,8 @@ All of them by default.</maml:para>
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="false" position="1" aliases="none">
         <maml:name>Tier</maml:name>
         <maml:description>
-          <maml:para>Grant apps only to the roles the chosen tiers create. Both tiers by default. With -Tier Bulk alone no role is created, so the apps are created and granted to nothing.
-Grant apps only to the roles the chosen tiers create.
-Both tiers by default.
-With -Tier Bulk alone no role is created, so the apps are created and granted to nothing.</maml:para>
+          <maml:para>Grant apps only to the roles the chosen tiers create. Both tiers by default. With -Tier Bulk alone
+no role is created, so the apps are created and granted to nothing.</maml:para>
         </maml:description>
         <command:parameterValue required="true" variableLength="true">System.String[]</command:parameterValue>
         <dev:type>
@@ -18784,8 +18763,7 @@ USE CASE: Repairing a seed after somebody edited those people in the portal</mam
     </command:details>
     <maml:description>
       <maml:para>The trial's sample data ships no customer application at all: every application in a
-fresh environment is PingOne's own console, portal or self-service page.
-Those are
+fresh environment is PingOne's own console, portal or self-service page. Those are
 platform applications, recognised here by type rather than name, and this module never
 creates, edits or deletes any of them.
 
@@ -18803,12 +18781,10 @@ What is seeded instead covers each shape an access review has to understand:
   a review still has to explain.
 
 Access is restricted to groups through the application's access control, set when the
-application is created.
-Scopes are granted afterwards, one grant per resource, because
-a grant names a resource and the scopes on it that the application may request.
+application is created. Scopes are granted afterwards, one grant per resource, because a
+grant names a resource and the scopes on it that the application may request.
 
-A public client is created with PKCE required.
-That is not a test condition, it is the
+A public client is created with PKCE required. That is not a test condition, it is the
 only safe way to run one, and seeding an unsafe public client would be seeding a live
 weakness rather than inert data.
 
@@ -18866,8 +18842,7 @@ present is left alone.</maml:para>
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="false" position="0" aliases="none">
         <maml:name>Key</maml:name>
         <maml:description>
-          <maml:para>Create only the named applications.
-All of them by default.</maml:para>
+          <maml:para>Create only the named applications. All of them by default.</maml:para>
         </maml:description>
         <command:parameterValue required="true" variableLength="true">System.String[]</command:parameterValue>
         <dev:type>
@@ -18990,13 +18965,10 @@ USE CASE: Checking the application step against an environment before seeding it
     </command:details>
     <maml:description>
       <maml:para>PingOne has two kinds of group membership, and the difference is most of the point of
-seeding groups at all.
-A static group holds exactly the people put in it.
-A group with
-a userFilter holds whoever matches the filter, recomputed by the directory, empty until
-it evaluates, and not editable by hand.
-A report that treats every group as the first
-kind is wrong about the second.
+seeding groups at all. A static group holds exactly the people put in it. A group with a
+userFilter holds whoever matches the filter, recomputed by the directory, empty until it
+evaluates, and not editable by hand. A report that treats every group as the first kind
+is wrong about the second.
 
 What the groups are for:
 
@@ -19012,10 +18984,8 @@ What the groups are for:
 
 The tag goes in the description, which is free text nothing else writes.
 
-Membership of people is not applied here.
-A group has to exist before anyone can be put
-in it, so New-PingOneUser applies memberships once every person exists.
-Only nesting,
+Membership of people is not applied here. A group has to exist before anyone can be put
+in it, so New-PingOneUser applies memberships once every person exists. Only nesting,
 which is group-to-group, happens in this step, and it happens after every group in the
 step has been created so that the order of rows in the file cannot matter.
 
@@ -19069,8 +19039,7 @@ place is left alone.</maml:para>
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="false" position="0" aliases="none">
         <maml:name>Key</maml:name>
         <maml:description>
-          <maml:para>Create only the named groups.
-All of them by default.</maml:para>
+          <maml:para>Create only the named groups. All of them by default.</maml:para>
         </maml:description>
         <command:parameterValue required="true" variableLength="true">System.String[]</command:parameterValue>
         <dev:type>
@@ -19192,21 +19161,18 @@ USE CASE: Testing how a report resolves transitive membership</maml:para>
       <command:noun>PingOnePopulation</command:noun>
     </command:details>
     <maml:description>
-      <maml:para>A population is PingOne's container for people.
-A user belongs to exactly one,
-which makes it the thing teardown can ask: rather than matching names and hoping, it
+      <maml:para>A population is PingOne's container for people. A user belongs to exactly one, which
+makes it the thing teardown can ask: rather than matching names and hoping, it
 enumerates the populations this module created and deletes what is in them.
 
-That is the stronger half of the ownership story.
-The weaker half, the seed tag in a
+That is the stronger half of the ownership story. The weaker half, the seed tag in a
 custom attribute, exists for the user who has been moved out of a seeded population by
 hand and would otherwise become unownable.
 
 **No seeded population is ever the environment's default, and there is no parameter
 that would make one.** The default is where every user created without a population
-lands, including users nothing to do with this module, so changing it is a change to
-how the environment behaves rather than to the data in it.
-A test under
+lands, including users nothing to do with this module, so changing it is a change to how
+the environment behaves rather than to the data in it. A test under
 Tests/Unit/Providers/PingOne asserts that, so adding a -Default switch as a convenience
 is caught as the regression it would be.
 
@@ -19260,8 +19226,7 @@ which is what makes a partial run resumable.</maml:para>
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="false" position="0" aliases="none">
         <maml:name>Key</maml:name>
         <maml:description>
-          <maml:para>Create only the named populations.
-All of them by default.</maml:para>
+          <maml:para>Create only the named populations. All of them by default.</maml:para>
         </maml:description>
         <command:parameterValue required="true" variableLength="true">System.String[]</command:parameterValue>
         <dev:type>
@@ -19385,33 +19350,26 @@ USE CASE: Checking the population names against an environment before seeding it
     <maml:description>
       <maml:para>The first step of a PingOne seed, and the one the rest depends on.
 
-A PingOne user has nowhere to put an ownership marker.
-Verified against a live
+A PingOne user has nowhere to put an ownership marker. Verified against a live
 environment, a user object carries account, address, email, enabled, identityProvider,
 lifecycle, mfaEnabled, name, population, username and verifyStatus, and not one of them
 is free text this module could claim without overwriting something a person might care
-about.
-Every other object type - group, population, application, resource - has a
+about. Every other object type - group, population, application, resource - has a
 description field and takes the tag there.
 
 So the marker is a custom schema attribute that the seed creates, every seeded user
-carries the tag in, and teardown removes last, after the users referencing it.
-That
+carries the tag in, and teardown removes last, after the users referencing it. That
 ordering is not cosmetic: PingOne refuses to delete an attribute while users hold a
 value in it.
 
-The other attributes exist to be awkward in ways a directory really is.
-One is unique,
-so a second user carrying the same value is refused rather than quietly accepted.
-One
-is multivalued, which a report assuming a single value silently truncates.
-One holds a
+The other attributes exist to be awkward in ways a directory really is. One is unique,
+so a second user carrying the same value is refused rather than quietly accepted. One is
+multivalued, which a report assuming a single value silently truncates. One holds a
 yes-or-no flag as the text "true" or "false", because PingOne refuses a BOOLEAN custom
-attribute, and the text "false" is truthy to anything that casts it.
-One is JSON, so the seed covers every type PingOne allows.
+attribute, and the text "false" is truthy to anything that casts it. One is JSON, so the
+seed covers every type PingOne allows.
 
-Re-running is safe.
-An attribute that already exists is left as it is rather than
+Re-running is safe. An attribute that already exists is left as it is rather than
 replaced, because replacing it would drop the values every seeded user holds.</maml:para>
     </maml:description>
     <command:syntax>
@@ -19461,8 +19419,7 @@ replaced, because replacing it would drop the values every seeded user holds.</m
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="false" position="0" aliases="none">
         <maml:name>Name</maml:name>
         <maml:description>
-          <maml:para>Create only the named attributes.
-All of them by default.</maml:para>
+          <maml:para>Create only the named attributes. All of them by default.</maml:para>
         </maml:description>
         <command:parameterValue required="true" variableLength="true">System.String[]</command:parameterValue>
         <dev:type>
@@ -19585,22 +19542,19 @@ USE CASE: Reviewing a schema change before making it</maml:para>
     </command:details>
     <maml:description>
       <maml:para>A resource is an API PingOne issues access tokens for, and its scopes are what an
-application is granted.
-Together they are what an access review is actually reviewing:
+application is granted. Together they are what an access review is actually reviewing:
 not whether a person can sign in to an application, but which permissions that
 application ends up holding on their behalf.
 
 Every environment ships two resources of its own, the PingOne API and openid, and this
-module never touches either.
-They are recognised by type rather than by name, because a
+module never touches either. They are recognised by type rather than by name, because a
 name can be edited in the console and a type cannot.
 
 The two seeded resources are deliberately unalike: one carries three scopes and an
 hour-long token, the other a single scope and a fifteen-minute token, so a report that
 treats resources as interchangeable has to be wrong about at least one.
 
-The tag goes in the resource's description.
-A scope has no field of its own the seed
+The tag goes in the resource's description. A scope has no field of its own the seed
 could claim, so it is owned through the resource it belongs to, and deleting the
 resource removes its scopes with it.
 
@@ -19654,8 +19608,7 @@ is left alone.</maml:para>
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="false" position="0" aliases="none">
         <maml:name>Key</maml:name>
         <maml:description>
-          <maml:para>Create only the named resources.
-All of them by default.</maml:para>
+          <maml:para>Create only the named resources. All of them by default.</maml:para>
         </maml:description>
         <command:parameterValue required="true" variableLength="true">System.String[]</command:parameterValue>
         <dev:type>
@@ -19778,8 +19731,7 @@ Each carries its real given and family name, which are never prefixed; the usern
 take the prefix, and the email is under the connection's email domain.
 
 Each person is placed in exactly one seeded population, which is what teardown asks
-first.
-Each also carries the seed tag in the custom zzTestSeedTag attribute, because a
+first. Each also carries the seed tag in the custom zzTestSeedTag attribute, because a
 PingOne user has no description field and a user moved out of a seeded population by
 hand would otherwise become impossible to prove as ours.
 
@@ -19798,18 +19750,14 @@ What the core rows are for, beyond volume:
   this module has for one way string handling goes wrong. Every username stays plain ASCII,
   because that is the field PingOne constrains.
 
-Two user states are deliberately not seeded.
-verifyStatus belongs to the Verify service
-and is NOT_INITIATED on every user created through this API.
-An account lock is its own
-operation with its own vendor content type rather than a field.
-A column written and
+Two user states are deliberately not seeded. verifyStatus belongs to the Verify service
+and is NOT_INITIATED on every user created through this API. An account lock is its own
+operation with its own vendor content type rather than a field. A column written and
 silently ignored would be worse than none.
 
 Group memberships are applied here, once every user exists, rather than in the group
 step: a group can be created before anyone is in it, but a person cannot be put into a
-group that does not exist yet.
-A group with a userFilter is skipped, because PingOne
+group that does not exist yet. A group with a userFilter is skipped, because PingOne
 maintains that membership itself and refuses a manual addition.
 
 Re-running is safe: a user that already exists is reused, and a membership already
@@ -19896,8 +19844,7 @@ present is left alone.</maml:para>
         <maml:name>Tier</maml:name>
         <maml:description>
           <maml:para>Create only the Core rows (the hand-designed edge cases) or only the Bulk rows (the
-generated volume).
-Both by default.</maml:para>
+generated volume). Both by default.</maml:para>
         </maml:description>
         <command:parameterValue required="true" variableLength="true">System.String[]</command:parameterValue>
         <dev:type>
@@ -20170,17 +20117,13 @@ Author: Jeffrey Stuhr
 Blog: https://www.techbyjeff.net
 LinkedIn: https://www.linkedin.com/in/jeffrey-stuhr-034214aa/
 
-SupportsShouldProcess is declared but ShouldProcess is never called here.
-Both halves are
-deliberate.
-Declaring it is what makes -WhatIf and -Confirm bind at all: they are optional
+SupportsShouldProcess is declared but ShouldProcess is never called here. Both halves are
+deliberate. Declaring it is what makes -WhatIf and -Confirm bind at all: they are optional
 common parameters, so a wrapper that omits it rejects "-WhatIf" as an unknown parameter
 rather than forwarding it - which is how a dispatch layer silently takes -WhatIf away from
-every command behind it.
-Not calling it is what keeps the prompt in one place: the
+every command behind it. Not calling it is what keeps the prompt in one place: the
 provider function does the work, knows what it is about to touch, and carries its own
-ConfirmImpact.
-A wrapper that prompted as well would ask twice for one action.</maml:para>
+ConfirmImpact. A wrapper that prompted as well would ask twice for one action.</maml:para>
       </maml:alert>
     </maml:alertSet>
     <command:examples>
@@ -20396,17 +20339,13 @@ Author: Jeffrey Stuhr
 Blog: https://www.techbyjeff.net
 LinkedIn: https://www.linkedin.com/in/jeffrey-stuhr-034214aa/
 
-SupportsShouldProcess is declared but ShouldProcess is never called here.
-Both halves are
-deliberate.
-Declaring it is what makes -WhatIf and -Confirm bind at all: they are optional
+SupportsShouldProcess is declared but ShouldProcess is never called here. Both halves are
+deliberate. Declaring it is what makes -WhatIf and -Confirm bind at all: they are optional
 common parameters, so a wrapper that omits it rejects "-WhatIf" as an unknown parameter
 rather than forwarding it - which is how a dispatch layer silently takes -WhatIf away from
-every command behind it.
-Not calling it is what keeps the prompt in one place: the
+every command behind it. Not calling it is what keeps the prompt in one place: the
 provider function does the work, knows what it is about to touch, and carries its own
-ConfirmImpact.
-A wrapper that prompted as well would ask twice for one action.</maml:para>
+ConfirmImpact. A wrapper that prompted as well would ask twice for one action.</maml:para>
       </maml:alert>
     </maml:alertSet>
     <command:examples>
@@ -20635,17 +20574,13 @@ Author: Jeffrey Stuhr
 Blog: https://www.techbyjeff.net
 LinkedIn: https://www.linkedin.com/in/jeffrey-stuhr-034214aa/
 
-SupportsShouldProcess is declared but ShouldProcess is never called here.
-Both halves are
-deliberate.
-Declaring it is what makes -WhatIf and -Confirm bind at all: they are optional
+SupportsShouldProcess is declared but ShouldProcess is never called here. Both halves are
+deliberate. Declaring it is what makes -WhatIf and -Confirm bind at all: they are optional
 common parameters, so a wrapper that omits it rejects "-WhatIf" as an unknown parameter
 rather than forwarding it - which is how a dispatch layer silently takes -WhatIf away from
-every command behind it.
-Not calling it is what keeps the prompt in one place: the
+every command behind it. Not calling it is what keeps the prompt in one place: the
 provider function does the work, knows what it is about to touch, and carries its own
-ConfirmImpact.
-A wrapper that prompted as well would ask twice for one action.</maml:para>
+ConfirmImpact. A wrapper that prompted as well would ask twice for one action.</maml:para>
       </maml:alert>
     </maml:alertSet>
     <command:examples>
@@ -20918,16 +20853,15 @@ who can open the file can read every password in it.</maml:para>
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="false" position="Named" aliases="none">
         <maml:name>SkipMembership</maml:name>
         <maml:description>
-          <maml:para>Verify without reading memberships, before and after, which is the expensive part. On Active Directory
-an account that is put back then stays without its group memberships, unless a group is missing as well.
-On Entra a group that is put back then stays without its guests, unless a guest is missing as well.
-On FreeIPA a host group that is put back then stays without its hosts, unless a host is missing as well,
-and a group without its users, unless a check of the users fails as well. A user or a group that is put
-back then manages its groups again but not its host groups, unless a check of the host groups fails as
-well, and a group that is put back stays without the users who manage it, unless a check of the users
-fails as well.
-On Okta a user who is put back then stays without the links to other users, unless the linked object
-definition is missing as well.</maml:para>
+          <maml:para>Verify without reading memberships, before and after, which is the expensive part. On Active
+Directory an account that is put back then stays without its group memberships, unless a group is
+missing as well. On Entra a group that is put back then stays without its guests, unless a guest is
+missing as well. On FreeIPA a host group that is put back then stays without its hosts, unless a
+host is missing as well, and a group without its users, unless a check of the users fails as well. A
+user or a group that is put back then manages its groups again but not its host groups, unless a
+check of the host groups fails as well, and a group that is put back stays without the users who
+manage it, unless a check of the users fails as well. On Okta a user who is put back then stays
+without the links to other users, unless the linked object definition is missing as well.</maml:para>
         </maml:description>
         <dev:type>
           <maml:name>System.Management.Automation.SwitchParameter</maml:name>
@@ -21670,17 +21604,13 @@ Author: Jeffrey Stuhr
 Blog: https://www.techbyjeff.net
 LinkedIn: https://www.linkedin.com/in/jeffrey-stuhr-034214aa/
 
-SupportsShouldProcess is declared but ShouldProcess is never called here.
-Both halves are
-deliberate.
-Declaring it is what makes -WhatIf and -Confirm bind at all: they are optional
+SupportsShouldProcess is declared but ShouldProcess is never called here. Both halves are
+deliberate. Declaring it is what makes -WhatIf and -Confirm bind at all: they are optional
 common parameters, so a wrapper that omits it rejects "-WhatIf" as an unknown parameter
 rather than forwarding it - which is how a dispatch layer silently takes -WhatIf away from
-every command behind it.
-Not calling it is what keeps the prompt in one place: the
+every command behind it. Not calling it is what keeps the prompt in one place: the
 provider function does the work, knows what it is about to touch, and carries its own
-ConfirmImpact.
-A wrapper that prompted as well would ask twice for one action.</maml:para>
+ConfirmImpact. A wrapper that prompted as well would ask twice for one action.</maml:para>
       </maml:alert>
     </maml:alertSet>
     <command:examples>

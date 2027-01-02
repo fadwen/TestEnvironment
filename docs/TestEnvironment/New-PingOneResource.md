@@ -26,22 +26,19 @@ New-PingOneResource [[-Key] <string[]>] [-PassThru] [-WhatIf] [-Confirm]
 ## DESCRIPTION
 
 A resource is an API PingOne issues access tokens for, and its scopes are what an
-application is granted.
-Together they are what an access review is actually reviewing:
+application is granted. Together they are what an access review is actually reviewing:
 not whether a person can sign in to an application, but which permissions that
 application ends up holding on their behalf.
 
 Every environment ships two resources of its own, the PingOne API and openid, and this
-module never touches either.
-They are recognised by type rather than by name, because a
+module never touches either. They are recognised by type rather than by name, because a
 name can be edited in the console and a type cannot.
 
 The two seeded resources are deliberately unalike: one carries three scopes and an
 hour-long token, the other a single scope and a fifteen-minute token, so a report that
 treats resources as interchangeable has to be wrong about at least one.
 
-The tag goes in the resource's description.
-A scope has no field of its own the seed
+The tag goes in the resource's description. A scope has no field of its own the seed
 could claim, so it is owned through the resource it belongs to, and deleting the
 resource removes its scopes with it.
 
@@ -106,8 +103,7 @@ HelpMessage: ''
 
 ### -Key
 
-Create only the named resources.
-All of them by default.
+Create only the named resources. All of them by default.
 
 ```yaml
 Type: System.String[]

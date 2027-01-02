@@ -26,13 +26,10 @@ New-PingOneGroup [[-Key] <string[]>] [-PassThru] [-WhatIf] [-Confirm]
 ## DESCRIPTION
 
 PingOne has two kinds of group membership, and the difference is most of the point of
-seeding groups at all.
-A static group holds exactly the people put in it.
-A group with
-a userFilter holds whoever matches the filter, recomputed by the directory, empty until
-it evaluates, and not editable by hand.
-A report that treats every group as the first
-kind is wrong about the second.
+seeding groups at all. A static group holds exactly the people put in it. A group with a
+userFilter holds whoever matches the filter, recomputed by the directory, empty until it
+evaluates, and not editable by hand. A report that treats every group as the first kind
+is wrong about the second.
 
 What the groups are for:
 
@@ -48,10 +45,8 @@ What the groups are for:
 
 The tag goes in the description, which is free text nothing else writes.
 
-Membership of people is not applied here.
-A group has to exist before anyone can be put
-in it, so New-PingOneUser applies memberships once every person exists.
-Only nesting,
+Membership of people is not applied here. A group has to exist before anyone can be put
+in it, so New-PingOneUser applies memberships once every person exists. Only nesting,
 which is group-to-group, happens in this step, and it happens after every group in the
 step has been created so that the order of rows in the file cannot matter.
 
@@ -116,8 +111,7 @@ HelpMessage: ''
 
 ### -Key
 
-Create only the named groups.
-All of them by default.
+Create only the named groups. All of them by default.
 
 ```yaml
 Type: System.String[]

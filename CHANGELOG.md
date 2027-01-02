@@ -428,6 +428,10 @@ All notable changes to this module are recorded here. Format follows
 
 ### Fixed
 
+- **`Get-Help` shows the paragraphs of 22 help pages in one piece.** A sentence started on a line of its own, or
+  broke off after a word or two, in the middle of a description, a note or the text of a parameter. Two
+  parameters of `New-OneLoginApp` were described twice. (#586)
+
 - **A preview of the AD seed names every object it would create.** `New-TestEnvironment -WhatIf` with Active
   Directory connected named the eight steps and nothing in them. It runs each step as a preview now, as the
   other providers do, and lists the units, users, devices, accounts, groups, policies, zones and records. Under

@@ -25,21 +25,18 @@ New-PingOnePopulation [[-Key] <string[]>] [-PassThru] [-WhatIf] [-Confirm]
 
 ## DESCRIPTION
 
-A population is PingOne's container for people.
-A user belongs to exactly one,
-which makes it the thing teardown can ask: rather than matching names and hoping, it
+A population is PingOne's container for people. A user belongs to exactly one, which
+makes it the thing teardown can ask: rather than matching names and hoping, it
 enumerates the populations this module created and deletes what is in them.
 
-That is the stronger half of the ownership story.
-The weaker half, the seed tag in a
+That is the stronger half of the ownership story. The weaker half, the seed tag in a
 custom attribute, exists for the user who has been moved out of a seeded population by
 hand and would otherwise become unownable.
 
 **No seeded population is ever the environment's default, and there is no parameter
 that would make one.** The default is where every user created without a population
-lands, including users nothing to do with this module, so changing it is a change to
-how the environment behaves rather than to the data in it.
-A test under
+lands, including users nothing to do with this module, so changing it is a change to how
+the environment behaves rather than to the data in it. A test under
 Tests/Unit/Providers/PingOne asserts that, so adding a -Default switch as a convenience
 is caught as the regression it would be.
 
@@ -104,8 +101,7 @@ HelpMessage: ''
 
 ### -Key
 
-Create only the named populations.
-All of them by default.
+Create only the named populations. All of them by default.
 
 ```yaml
 Type: System.String[]
