@@ -403,8 +403,8 @@ Describe 'Remove-OktaEnvironment' -Tag 'Unit', 'Public', 'Destructive', 'Safety'
                             $Method -ne 'GET' -and $Path -like "$ObjectPath*"
                         }
 
-                        $runArgs = @{ PassThru = $true; ErrorAction = 'Continue'; WarningAction = 'SilentlyContinue' }
-                        $output = Remove-OktaEnvironment -Force @runArgs 2>&1
+                        $runArgs = @{ Force = $true; PassThru = $true; WarningAction = 'SilentlyContinue' }
+                        $output = Remove-OktaEnvironment @runArgs -ErrorAction Continue 2>&1
                         $failures = @($output | Where-Object { $_ -is [Management.Automation.ErrorRecord] })
                         $result = @($output | Where-Object { $_ -isnot [Management.Automation.ErrorRecord] })
 
