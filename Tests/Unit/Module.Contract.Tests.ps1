@@ -288,6 +288,64 @@ BeforeAll {
         }
     }
 
+    # Every place that puts a period after a message that can have one of its own: a message in a string
+    # and the period right after it, in the same string, in one joined with + or in a format string, and
+    # every TrimEnd() that takes periods off, which stops at a line break or a space behind them. Two
+    # functions trim the period at the end of a DNS name.
+    $script:FindQuotedPeriod = {
+        param([System.Management.Automation.Language.Ast]$Ast)
+
+        $trimsDnsName = 'Get-FreeIPAHostAddressPlan', 'Get-FreeIPASeededObject'
+        $endsInMessage = '\.Message\b[^.]*$'
+        foreach ($node in $Ast.FindAll({
+                    param($candidate)
+                    $candidate -is [System.Management.Automation.Language.ExpandableStringExpressionAst] -or
+                    $candidate -is [System.Management.Automation.Language.BinaryExpressionAst] -or
+                    $candidate -is [System.Management.Automation.Language.InvokeMemberExpressionAst]
+                }, $true)) {
+            if ($node -is [System.Management.Automation.Language.ExpandableStringExpressionAst]) {
+                $text = $node.Extent.Text
+                foreach ($nested in $node.NestedExpressions) {
+                    $after = $nested.Extent.EndOffset - $node.Extent.StartOffset
+                    if ($nested.Extent.Text -match '\.Message\b' -and $after -lt $text.Length -and
+                        $text[$after] -eq '.') {
+                        $nested
+                    }
+                }
+                continue
+            }
+
+            if ($node -is [System.Management.Automation.Language.InvokeMemberExpressionAst]) {
+                if ([string]$node.Member -ne 'TrimEnd' -or "$($node.Arguments)" -notmatch '\.') { continue }
+                $parent = $node.Parent
+                while ($null -ne $parent -and
+                    $parent -isnot [System.Management.Automation.Language.FunctionDefinitionAst]) {
+                    $parent = $parent.Parent
+                }
+                if ($null -eq $parent -or $parent.Name -notin $trimsDnsName) { $node }
+                continue
+            }
+
+            if ($node.Operator -eq [System.Management.Automation.Language.TokenKind]::Plus) {
+                $right = $node.Right
+                $startsWithPeriod = $right.PSObject.Properties['Value'] -and ([string]$right.Value).StartsWith('.')
+                if ($startsWithPeriod -and $node.Left.Extent.Text -match $endsInMessage) { $node }
+                continue
+            }
+
+            if ($node.Operator -eq [System.Management.Automation.Language.TokenKind]::Format) {
+                $values = @($node.Right)
+                if ($node.Right -is [System.Management.Automation.Language.ArrayLiteralAst]) {
+                    $values = @($node.Right.Elements)
+                }
+                foreach ($match in [regex]::Matches($node.Left.Extent.Text, '\{(\d+)[^}]*\}\.')) {
+                    $index = [int]$match.Groups[1].Value
+                    if ($index -lt $values.Count -and $values[$index].Extent.Text -match $endsInMessage) { $node }
+                }
+            }
+        }
+    }
+
     # What one such call's blocks reach that is not there when they run: $script: state, and with
     # -ModuleFunctions the module's functions, which a job does not have and a worker does. A
     # splat this cannot read, and a call with no block at all, are findings too, because judging
@@ -3966,33 +4024,49 @@ Contoso.Files\Get-Content -Path $eleven
     It 'quotes an error''s message through Get-TestErrorMessage where a period follows it' {
         # Most .NET and SecretManagement messages end with a period, so a message written as
         # "...: $($_.Exception.Message). The next sentence" showed "vault.. If the vault is
-        # locked". Get-TestErrorMessage removes the trailing periods, and this finds a message
-        # read in a subexpression and followed by a period in the same string.
+        # locked". Get-TestErrorMessage removes the trailing periods.
         $script:ModuleSource.Count | Should-BeGreaterThan 300
         $sources = @($script:ModuleSource) + @($script:ScriptSource)
 
         $offending = @(
             foreach ($source in $sources) {
-                $strings = $source.Ast.FindAll({
-                        param($node)
-                        $node -is [System.Management.Automation.Language.ExpandableStringExpressionAst]
-                    }, $true)
-                foreach ($string in $strings) {
-                    $text = $string.Extent.Text
-                    foreach ($nested in $string.NestedExpressions) {
-                        if ($nested.Extent.Text -notmatch '\.Message\b') {
-                            continue
-                        }
-                        $after = $nested.Extent.EndOffset - $string.Extent.StartOffset
-                        if ($after -lt $text.Length -and $text[$after] -eq '.') {
-                            '{0}:{1} {2}' -f $source.Path, $nested.Extent.StartLineNumber, $nested.Extent.Text
-                        }
-                    }
+                foreach ($node in & $script:FindQuotedPeriod $source.Ast) {
+                    '{0}:{1} {2}' -f $source.Path, $node.Extent.StartLineNumber, $node.Extent.Text
                 }
             }
         )
 
         $offending | Should-BeCollection @()
+    }
+
+    It 'finds a period after a quoted message: <Case>' -ForEach @(
+        @{ Case = 'in the same string'; Count = 1; Source = '"Failed: $($_.Exception.Message). Next."' }
+        @{ Case = 'joined to it'; Count = 1; Source = '"Failed: " + $_.Exception.Message + ". Next."' }
+        @{ Case = 'joined to a string that ends with it'; Count = 1
+            Source = '("Failed: $($_.Exception.Message)" + ''. Next.'')'
+        }
+        @{ Case = 'in a format string'; Count = 1; Source = '''{0}: {1}. Next.'' -f $name, $_.Exception.Message' }
+        @{ Case = 'in a format string with one value'; Count = 1; Source = '''{0}.'' -f $_.Exception.Message' }
+        @{ Case = 'after the periods were trimmed by hand'; Count = 1
+            Source = '$message = $message.TrimEnd(''.'') + ". Next."'
+        }
+        @{ Case = 'trimmed by hand with other characters'; Count = 1; Source = '$text.TrimEnd(''. '')' }
+        @{ Case = 'none, where the helper quotes it'; Count = 0
+            Source = '"Failed: $(Get-TestErrorMessage -ErrorRecord $_). Next."'
+        }
+        @{ Case = 'none, where the message ends the text'; Count = 0
+            Source = '"Failed: " + $_.Exception.Message; ''{0}: {1}'' -f $name, $_.Exception.Message'
+        }
+        @{ Case = 'none, where another value is followed by one'; Count = 0
+            Source = '''{0}. {1}'' -f $name, $_.Exception.Message; $path.TrimEnd(''/'')'
+        }
+        @{ Case = 'none, in a function that trims DNS names'; Count = 0
+            Source = 'function Get-FreeIPAHostAddressPlan { $record.TrimEnd(''.'') }'
+        }
+    ) {
+        $ast = [System.Management.Automation.Language.Parser]::ParseInput($Source, [ref]$null, [ref]$null)
+
+        @(& $script:FindQuotedPeriod $ast).Count | Should-Be $Count
     }
 
     It 'keeps provider-specific calls out of Core' {

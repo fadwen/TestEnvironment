@@ -31,10 +31,13 @@ Describe 'Get-TestErrorMessage' -Tag 'Unit', 'Private' {
 
     Context 'Parameter Validation' {
 
-        It 'takes the error record as a mandatory parameter' {
+        It 'takes an error record or a text, and one of them is mandatory' {
             InModuleScope TestEnvironment {
-                Get-Command -Name Get-TestErrorMessage |
+                $command = Get-Command -Name Get-TestErrorMessage
+                $command |
                     Should-HaveParameter -ParameterName ErrorRecord -Type ([System.Management.Automation.ErrorRecord]) -Mandatory
+                $command | Should-HaveParameter -ParameterName Text -Type ([string]) -Mandatory
+                $command.DefaultParameterSet | Should-Be 'ErrorRecord'
             }
         }
     }
@@ -51,6 +54,27 @@ Describe 'Get-TestErrorMessage' -Tag 'Unit', 'Private' {
 
                 $result | Should-HaveType ([string])
                 [string]::Equals($result, $Expected, [System.StringComparison]::Ordinal) | Should-BeTrue
+            }
+        }
+
+        It 'returns <Why> without its trailing periods when it is given as text' -ForEach $script:Messages {
+            InModuleScope TestEnvironment -Parameters @{ Message = $Message; Expected = $Expected } {
+                $result = Get-TestErrorMessage -Text $Message
+
+                $result | Should-HaveType ([string])
+                [string]::Equals($result, $Expected, [System.StringComparison]::Ordinal) | Should-BeTrue
+            }
+        }
+
+        It 'returns an empty string for a text that says nothing' -ForEach @(
+            @{ Message = '' }
+            @{ Message = ' . ' }
+        ) {
+            InModuleScope TestEnvironment -Parameters @{ Message = $Message } {
+                $result = Get-TestErrorMessage -Text $Message
+
+                Should-HaveType -Actual $result -Expected ([string])
+                $result | Should-Be ''
             }
         }
 

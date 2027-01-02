@@ -155,7 +155,7 @@ Describe 'New-ADTestOUStructure' -Tag 'Unit', 'Public' {
             InModuleScope TestEnvironment {
                 Mock New-ADTestOU -ParameterFilter { $Name -eq 'Groups' } {
                     @{
-                        Action = 'Failed'; Message = 'access denied'
+                        Action = 'Failed'; Message = "access denied.`r`n"
                         DistinguishedName = 'OU=Groups'; Exception = $null
                     }
                 }

@@ -123,8 +123,8 @@ function New-AuthentikNotificationRule {
         } catch {
             $message = "Failed to $action notification rule '$name': $($_.Exception.Message)"
             if ($newTransport) {
-                $message = $message.TrimEnd('.') + (". Its transport '$newTransport' was created and no " +
-                    'rule uses it. A new run takes it.')
+                $message = ("Failed to $action notification rule '$name': $(Get-TestErrorMessage -ErrorRecord $_). " +
+                    "Its transport '$newTransport' was created and no rule uses it. A new run takes it.")
             }
             $errorArgs = @{
                 Message = $message

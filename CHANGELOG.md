@@ -428,6 +428,11 @@ All notable changes to this module are recorded here. Format follows
   to run `New-OktaGroup`, which refuses the name. The three say now under which name it is there, that it is not
   proved to be the seed's, and what to do. A policy rule says the same of its network zone. (#574)
 
+- **Three error messages that quote another error have one period after it.** They took the periods off by hand,
+  which stops at a line break or a space, so an error from the operating system could still give two. They are the
+  ones of a unit that Active Directory refused, and of an Authentik application and notification rule that
+  could not be made after the object behind it was. (#570)
+
 - **`Get-Help` shows the lists in 13 help pages in one piece.** A sentence in the middle of a list item started on
   a line of its own without an indent, so the item broke off there and the rest read as a new paragraph. (#571)
 
