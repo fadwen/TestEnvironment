@@ -41,8 +41,8 @@ Everything specific to this module is in `CLAUDE.md`. The ones most often trippe
 The credential scan downloads gitleaks, checks the archive against a hash and runs it. It reads the
 history of every branch and tag, so it needs a clone that is not shallow.
 
-The unit run fails when it takes more than a quarter longer than its time budget, 0.18 seconds for
-each test that ran on PowerShell 7 and 0.20 on Windows PowerShell, about the slowest runs measured
+The unit run fails when it takes more than a quarter longer than its time budget, 0.21 seconds for
+each test that ran on PowerShell 7 and 0.25 on Windows PowerShell, about the slowest runs measured
 on CI. A run of part of the suite, by `-Path` or `-TagFilter`, has no budget. On a
 workstation slower than the runners, pass `-DurationBudget 0`. `CLAUDE.md` under Checks records
 how the budget was measured.

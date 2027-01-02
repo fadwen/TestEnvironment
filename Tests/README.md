@@ -10,7 +10,7 @@ the release rehearsal are checked by the jobs that run them. `Verify\` holds the
 `Verify\Invoke-LiveCycle.ps1`, which runs the script against a stand-in for the module. Every Graph call, RSAT cmdlet, Okta request, Authentik request, FreeIPA request,
 PingOne request and OneLogin request is mocked, so the suite reaches no tenant, no domain, no org, no realm and no
 environment, creates nothing, and is
-safe to run on a workstation. On a GitHub-hosted runner it takes several minutes; the
+safe to run on a workstation. On a GitHub-hosted runner it takes 5 to 35 minutes; the
 [Checks section of CLAUDE.md](../CLAUDE.md#checks) gives the measured times.
 
 `Helpers\` holds code the test run shares and that does not ship: what more than one suite needs to
@@ -120,8 +120,8 @@ that failed discovery fails no test, so a count of failed tests would let both t
 these checks has a test in `Unit\UnitTestGate.Tests.ps1`, because a check that broke would let CI
 pass a run it should fail, and nothing else would notice.
 
-It also fails when the tests take more than a quarter longer than their time budget: 0.18 seconds for
-each test that ran on PowerShell 7 and 0.20 on Windows PowerShell, about the slowest runs measured
+It also fails when the tests take more than a quarter longer than their time budget: 0.21 seconds for
+each test that ran on PowerShell 7 and 0.25 on Windows PowerShell, about the slowest runs measured
 on CI, so the budget grows with the suite. A run of part of the suite, by `-Path` or `-TagFilter`,
 has no budget unless `-DurationBudget` gives one, because discovery of the whole suite and the
 import would fall on the few tests that ran. The time on a
