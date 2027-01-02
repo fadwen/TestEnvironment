@@ -1,3 +1,6 @@
+. (Join-Path -Path $PSScriptRoot -ChildPath 'AstNode.ps1')
+
+
 function Get-TestEnclosingScriptBlock {
     <#
     .SYNOPSIS
@@ -942,7 +945,7 @@ function Get-TestSeedStep {
     )
 
     $language = 'System.Management.Automation.Language'
-    foreach ($table in $Ast.FindAll({ param($node) $node -is "$language.HashtableAst" }, $true)) {
+    foreach ($table in Find-TestAstNode -Ast $Ast -Type HashtableAst) {
         $block = $null
         $stepName = $null
         foreach ($pair in $table.KeyValuePairs) {
@@ -954,7 +957,7 @@ function Get-TestSeedStep {
         }
         if ($null -eq $block -or -not $stepName) { continue }
 
-        $calls = $block.FindAll({ param($node) $node -is "$language.CommandAst" }, $true)
+        $calls = Find-TestAstNode -Ast $block -Type CommandAst
         [PSCustomObject]@{
             PSTypeName = 'TestEnvironment.Tests.SeedStep'
             Name = $stepName
@@ -1085,10 +1088,10 @@ function Get-TestStubbedMock {
         [string[]]$StubbedName
     )
 
-    $mocks = $Ast.FindAll({
-            param($node)
-            $node -is [System.Management.Automation.Language.CommandAst] -and $node.GetCommandName() -eq 'Mock'
-        }, $true)
+    $mocks = Find-TestAstNode -Ast $Ast -Type CommandAst -Where {
+        param($node)
+        $node.GetCommandName() -eq 'Mock'
+    }
 
     $nameUnknown = $false
     $names = @(
@@ -1127,9 +1130,7 @@ function Get-TestStubbedMock {
         }
 
         if ($nameUnknown) {
-            $constants = $Ast.FindAll({
-                    param($node) $node -is [System.Management.Automation.Language.StringConstantExpressionAst]
-                }, $true)
+            $constants = Find-TestAstNode -Ast $Ast -Type StringConstantExpressionAst
             foreach ($constant in $constants) {
                 $constant.Value
             }
@@ -1175,12 +1176,11 @@ function Test-TestStubPathLoaded {
         [System.Management.Automation.Language.Ast]$Ast
     )
 
-    $dotSources = $Ast.FindAll({
-            param($node)
-            $node -is [System.Management.Automation.Language.CommandAst] -and
-            $node.InvocationOperator -eq [System.Management.Automation.Language.TokenKind]::Dot -and
-            $node.Extent.Text -like '*Add-ADTestStubPath.ps1*'
-        }, $true)
+    $dotSources = Find-TestAstNode -Ast $Ast -Type CommandAst -Where {
+        param($node)
+        $node.InvocationOperator -eq [System.Management.Automation.Language.TokenKind]::Dot -and
+        $node.Extent.Text -like '*Add-ADTestStubPath.ps1*'
+    }
 
     foreach ($dotSource in $dotSources) {
         $blocks = @(
@@ -1312,9 +1312,7 @@ function Get-TestPathArgument {
 
     $language = 'System.Management.Automation.Language'
     $judged = Get-TestWildcardPathParameter
-    $calls = $Ast.FindAll({
-            param($node) $node -is [System.Management.Automation.Language.CommandAst]
-        }, $true)
+    $calls = Find-TestAstNode -Ast $Ast -Type CommandAst
     foreach ($call in $calls) {
         $name = $call.GetCommandName()
         if (-not $name) {
@@ -1424,9 +1422,7 @@ function Get-TestSecretParameter {
         [System.Management.Automation.Language.Ast]$Ast
     )
 
-    $parameters = $Ast.FindAll({
-            param($node) $node -is [System.Management.Automation.Language.ParameterAst]
-        }, $true)
+    $parameters = Find-TestAstNode -Ast $Ast -Type ParameterAst
     foreach ($parameter in $parameters) {
         $name = $parameter.Name.VariablePath.UserPath
         if ($name -notmatch 'Password|ApiKey|(Secret|Token)s?$') {
@@ -1507,13 +1503,12 @@ function Get-TestPositionalArgument {
 
     $language = 'System.Management.Automation.Language'
     $commandNames = 'Join-Path', 'Split-Path', 'Where-Object'
-    $calls = @($Ast.FindAll({
-                param($node)
-                if ($node -isnot "$language.CommandAst") { return $false }
-                # A call through a variable has no name. A module-qualified name ends in the command's.
-                $name = $node.GetCommandName()
-                $null -ne $name -and ($name -split '\\')[-1] -in $commandNames
-            }, $true))
+    $calls = @(Find-TestAstNode -Ast $Ast -Type CommandAst -Where {
+            param($node)
+            # A call through a variable has no name. A module-qualified name ends in the command's.
+            $name = $node.GetCommandName()
+            $null -ne $name -and ($name -split '\\')[-1] -in $commandNames
+        })
     if ($calls.Count -eq 0) { return }
 
     # The names and aliases of each command's parameters, and whether each takes a value.
@@ -1612,10 +1607,10 @@ function Get-TestCutShortFormat {
         "$language.ScriptBlockAst"
         "$language.InvokeMemberExpressionAst"
     )
-    $calls = $Ast.FindAll({
-            param($node)
-            $node -is "$language.InvokeMemberExpressionAst" -and $node.Arguments.Count -gt 1
-        }, $true)
+    $calls = Find-TestAstNode -Ast $Ast -Type InvokeMemberExpressionAst -Where {
+        param($node)
+        $node.Arguments.Count -gt 1
+    }
 
     foreach ($call in $calls) {
         $isCutShort = $false
@@ -1686,11 +1681,11 @@ function Get-TestUnsafeVaultLookup {
     )
 
     $language = 'System.Management.Automation.Language'
-    $calls = $Ast.FindAll({
-            param($node)
-            $node -is "$language.CommandAst" -and $null -ne $node.GetCommandName() -and
-            $node.GetCommandName().Split([char]'\')[-1] -eq 'Get-SecretVault'
-        }, $true)
+    $calls = Find-TestAstNode -Ast $Ast -Type CommandAst -Where {
+        param($node)
+        $null -ne $node.GetCommandName() -and
+        $node.GetCommandName().Split([char]'\')[-1] -eq 'Get-SecretVault'
+    }
 
     foreach ($call in $calls) {
         $value = $null
@@ -1774,7 +1769,7 @@ function Test-TestCaughtNode {
                     $holder.Parent -isnot "$language.AssignmentStatementAst" -or
                     $holder.Parent.Left -isnot "$language.VariableExpressionAst") { return $false }
                 $target = $holder.Parent.Left
-                $uses = @($Root.FindAll({ param($other) $other -is "$language.VariableExpressionAst" }, $true) |
+                $uses = @(Find-TestAstNode -Ast $Root -Type VariableExpressionAst |
                         Where-Object {
                             $_.VariablePath.UserPath -eq $target.VariablePath.UserPath -and
                             -not [object]::ReferenceEquals($_, $target)
@@ -1826,7 +1821,7 @@ function Get-TestErrorListName {
     )
 
     $language = 'System.Management.Automation.Language'
-    $Ast.FindAll({ param($node) $node -is "$language.HashtableAst" }, $true) |
+    Find-TestAstNode -Ast $Ast -Type HashtableAst |
         ForEach-Object { $_.KeyValuePairs } | Where-Object { $_.Item1.Extent.Text -eq 'Errors' } |
         ForEach-Object { $_.Item2.Find({ param($node) $node -is "$language.VariableExpressionAst" }, $true) } |
         ForEach-Object { $_.Extent.Text } | Select-Object -Unique
@@ -1887,7 +1882,7 @@ function Get-TestUnguardedCall {
         param($value)
         $value -is "$language.StringConstantExpressionAst" -and $value.Value -eq 'Stop'
     }
-    $calls = @($Ast.FindAll({ param($node) $node -is "$language.CommandAst" }, $true) |
+    $calls = @(Find-TestAstNode -Ast $Ast -Type CommandAst |
             Where-Object { $_.GetCommandName() -eq $Name })
 
     foreach ($call in $calls) {

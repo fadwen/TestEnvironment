@@ -1065,14 +1065,19 @@ half of the added time is the suites that run every step with each read and each
 `RefusedRead`, `RefusedListing` and `RefusedWrite`, which took 98 seconds on a fast runner where
 they took 8 before; most of the rest is the suite of the PingOne verifier and the contract tests.
 The contract suite parses each file once and shares the trees, and the rest of its time is spent
-walking every shipped file, so it grows with the source rather than with its own tests. The
+walking every shipped file, so it grows with the source rather than with its own tests. Its tests walk
+a file with `Find-TestAstNode` from `Tests/Helpers/AstNode.ps1`, which has .NET compare the type of
+each node: a script block given to `FindAll()` runs for every node, and took most of their time. The
 edge-case file of AD spends its time on per-test mocks, which the decision recorded on #389 kept
 under TST-24. `Invoke-UnitTest.ps1` warns over the budget and fails a quarter over it;
 `-DurationBudget 0` turns that off on a slower workstation, and a run of part of the suite, by
 `-Path` or `-TagFilter`, has no budget unless one is passed. A budget for each test grows with the
 suite, but only tests that cost about as much as the others leave the figure right: tests of a
 second or more raise the time for a test, as those above did, and the figure then has to be measured
-again or the tests made faster. #587 is about the slow ones of these days. The time a job takes
+again or the tests made faster. #587 made the slow ones of these days faster: an import of the module
+costs seconds on a slow runner, so the cases of `RefusedRead` and `RefusedListing` share a runspace
+instead of importing it for each. The figure is from before that, and can be lowered once the CI jobs
+of several days have been read again. The time a job takes
 varies by more than two to one with the runner it lands on, so the budget is set at about the
 slowest run and catches a large slowdown, not every one. Measure over enough days to meet a slow
 runner: 0.1 seconds on 7.6 came from three days without one, and 0.12 and 0.15, and then 0.18 and

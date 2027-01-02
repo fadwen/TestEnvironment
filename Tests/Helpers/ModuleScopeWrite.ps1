@@ -1,3 +1,6 @@
+. (Join-Path -Path $PSScriptRoot -ChildPath 'AstNode.ps1')
+
+
 function Get-TestScriptScopeWrite {
     <#
     .SYNOPSIS
@@ -159,12 +162,7 @@ function Get-TestModuleScopeWrite {
         [System.Management.Automation.Language.Ast]$Ast
     )
 
-    $nodes = $Ast.FindAll({
-            param($node)
-            $node -is [System.Management.Automation.Language.AssignmentStatementAst] -or
-            $node -is [System.Management.Automation.Language.UnaryExpressionAst] -or
-            $node -is [System.Management.Automation.Language.CommandAst]
-        }, $true)
+    $nodes = Find-TestAstNode -Ast $Ast -Type AssignmentStatementAst, UnaryExpressionAst, CommandAst
     foreach ($node in $nodes) {
         $writes = @(Get-TestScriptScopeWrite -Node $node | Where-Object { $_.Kind -notin 'Remove', 'Clear' })
         if ($writes.Count -eq 0 -or -not (Test-TestModuleScopeBlock -Node $node)) {
@@ -213,28 +211,24 @@ function Get-TestModuleScopeCleanup {
         [System.Management.Automation.Language.Ast]$Ast
     )
 
-    $topLevel = @($Ast.FindAll({
-                param($node)
-                if (-not ($node -is [System.Management.Automation.Language.CommandAst] -and
-                        $node.GetCommandName() -eq 'AfterAll')) {
+    $topLevel = @(Find-TestAstNode -Ast $Ast -Type CommandAst -Where {
+            param($node)
+            if ($node.GetCommandName() -ne 'AfterAll') { return $false }
+            $parent = $node.Parent
+            while ($null -ne $parent) {
+                if ($parent -is [System.Management.Automation.Language.CommandAst]) {
                     return $false
                 }
-                $parent = $node.Parent
-                while ($null -ne $parent) {
-                    if ($parent -is [System.Management.Automation.Language.CommandAst]) {
-                        return $false
-                    }
-                    $parent = $parent.Parent
-                }
-                $true
-            }, $true))
+                $parent = $parent.Parent
+            }
+            $true
+        })
 
     foreach ($afterAll in $topLevel) {
-        $removals = $afterAll.FindAll({
-                param($node)
-                $node -is [System.Management.Automation.Language.CommandAst] -and
-                $node.GetCommandName() -eq 'Remove-Variable'
-            }, $true)
+        $removals = Find-TestAstNode -Ast $afterAll -Type CommandAst -Where {
+            param($node)
+            $node.GetCommandName() -eq 'Remove-Variable'
+        }
         foreach ($removal in $removals) {
             # Outside InModuleScope the call removes the test file's own variable and leaves the
             # module's.

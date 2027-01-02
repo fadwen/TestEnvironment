@@ -213,11 +213,10 @@ BeforeAll {
     # in any letter case, since command names are not case-sensitive. The tests that keep such
     # names out of what a user reads share it. Every function counts here, a nested one and a
     # generator's under Tools too: none of them can be run by a user.
-    $language = 'System.Management.Automation.Language'
     $exported = @((Get-Module -Name TestEnvironment).ExportedFunctions.Keys)
     $defined = @(
         foreach ($source in $script:ModuleSource) {
-            $source.Ast.FindAll({ param($node) $node -is "$language.FunctionDefinitionAst" }, $true).Name
+            (Find-TestAstNode -Ast $source.Ast -Type FunctionDefinitionAst).Name
         }
     )
     $unexported = @($defined | Where-Object { $exported -notcontains $_ } | Sort-Object -Unique)
@@ -246,9 +245,7 @@ BeforeAll {
         }
 
         foreach ($source in $sources) {
-            foreach ($call in $source.Ast.FindAll({
-                        param($node) $node -is [System.Management.Automation.Language.CommandAst]
-                    }, $true)) {
+            foreach ($call in Find-TestAstNode -Ast $source.Ast -Type CommandAst) {
                 if ($call.GetCommandName() -ne $CommandName) {
                     continue
                 }
@@ -276,12 +273,12 @@ BeforeAll {
                 }
             }
         )
-        foreach ($node in $Ast.FindAll({
-                    param($candidate)
-                    $candidate -is [System.Management.Automation.Language.ThrowStatementAst] -or
-                    ($candidate -is [System.Management.Automation.Language.CommandAst] -and
-                        $candidate.GetCommandName() -eq 'Write-Error')
-                }, $true)) {
+        foreach ($node in Find-TestAstNode -Ast $Ast -Type ThrowStatementAst, CommandAst -Where {
+                param($candidate)
+                $candidate -is [System.Management.Automation.Language.ThrowStatementAst] -or
+                ($candidate -is [System.Management.Automation.Language.CommandAst] -and
+                    $candidate.GetCommandName() -eq 'Write-Error')
+            }) {
             $parent = $node.Parent
             while ($null -ne $parent -and -not ($isolated -contains $parent)) { $parent = $parent.Parent }
             if ($null -eq $parent) { $node }
@@ -355,13 +352,9 @@ BeforeAll {
             }
             $Text.PSObject.Properties['Value'] -and ([string]$Text.Value).StartsWith('.')
         }
-        foreach ($node in $Ast.FindAll({
-                    param($candidate)
-                    $candidate -is [System.Management.Automation.Language.ExpandableStringExpressionAst] -or
-                    $candidate -is [System.Management.Automation.Language.BinaryExpressionAst] -or
-                    $candidate -is [System.Management.Automation.Language.AssignmentStatementAst] -or
-                    $candidate -is [System.Management.Automation.Language.InvokeMemberExpressionAst]
-                }, $true)) {
+        $judgedTypes = ('ExpandableStringExpressionAst', 'BinaryExpressionAst', 'AssignmentStatementAst',
+            'InvokeMemberExpressionAst')
+        foreach ($node in Find-TestAstNode -Ast $Ast -Type $judgedTypes) {
             if ($node -is [System.Management.Automation.Language.AssignmentStatementAst]) {
                 $isAppend = $node.Operator -eq [System.Management.Automation.Language.TokenKind]::PlusEquals
                 if (-not $isAppend -or -not (& $startsWithPeriod $node.Right)) { continue }
@@ -370,10 +363,7 @@ BeforeAll {
                     $scope -isnot [System.Management.Automation.Language.FunctionDefinitionAst]) {
                     $scope = $scope.Parent
                 }
-                $given = @($scope.FindAll({
-                            param($candidate)
-                            $candidate -is [System.Management.Automation.Language.AssignmentStatementAst]
-                        }, $true) | Where-Object {
+                $given = @(Find-TestAstNode -Ast $scope -Type AssignmentStatementAst | Where-Object {
                         $_.Left.Extent.Text -eq $node.Left.Extent.Text -and (& $endsInMessage $_.Right)
                     })
                 if ($given.Count -gt 0) { $node }
@@ -571,9 +561,9 @@ Describe 'Module manifest' -Tag 'Unit', 'Contract' {
 }
 
 Describe 'Root module' -Tag 'Unit', 'Contract' {
-    # Both tests import the module in a new process of the edition that runs the suite: one
-    # needs an import that fails, the other removes the module, and neither may touch the copy
-    # every other test file is using.
+    # These tests import the module apart from the run, because none may touch the copy that every
+    # other test file is using: one needs an import that fails, in a runspace, and the others read and
+    # remove the module in a new process of the edition that runs the suite.
     BeforeAll {
         $script:HostPath = (Get-Process -Id $PID).Path
         $script:HostArguments = @('-NoProfile', '-NonInteractive')
@@ -589,40 +579,48 @@ Describe 'Root module' -Tag 'Unit', 'Contract' {
     ) {
         # MOD-05. PowerShell 7 reports a dot-sourced file that does not parse and carries on, so
         # without the loader's try the module imports with that file's function missing.
+        # The loader is under test and not what it loads, so the copy has the root module and the one
+        # function that it calls.
         $copy = Join-Path -Path $TestDrive -ChildPath "broken-$Folder"
-        $null = New-Item -Path $copy -ItemType Directory
-        foreach ($item in 'TestEnvironment.psd1', 'TestEnvironment.psm1', 'Core', 'Public', 'Providers') {
-            $source = Join-Path -Path $script:ModuleRoot -ChildPath $item
-            Copy-Item -LiteralPath $source -Destination $copy -Recurse
+        foreach ($name in 'Core', 'Providers/Okta/Private', 'Public') {
+            $null = New-Item -Path (Join-Path -Path $copy -ChildPath $name) -ItemType Directory -Force
+        }
+        foreach ($name in 'TestEnvironment.psd1', 'TestEnvironment.psm1', 'Core/Get-TestRuntime.ps1') {
+            $source = Join-Path -Path $script:ModuleRoot -ChildPath $name
+            Copy-Item -LiteralPath $source -Destination (Join-Path -Path $copy -ChildPath $name)
         }
         $brokenFolder = Join-Path -Path $copy -ChildPath $RelativePath
         $brokenFile = Join-Path -Path $brokenFolder -ChildPath 'Get-TestBrokenFile.ps1'
-        Set-Content -LiteralPath $brokenFile -Value 'function Get-TestBrokenFile { if ( }' -Encoding ascii
-
         $manifest = Join-Path -Path $copy -ChildPath 'TestEnvironment.psd1'
         # The import runs as a caller's would, with no error preference and no try around it:
         # that is the case in which PowerShell 7 carried on, and a try in the caller would make
         # the old loader fail too. The script goes on after the failed import and says whether
-        # the module is there.
-        $scriptPath = Join-Path -Path $copy -ChildPath 'Import.ps1'
-        $command = @'
-param($Manifest)
-Import-Module -Name $Manifest
-'loaded=' + [bool](Get-Module -Name TestEnvironment)
-'@
-        Set-Content -LiteralPath $scriptPath -Value $command -Encoding ascii
-        # Windows PowerShell turns each line a native command writes to its error stream into
-        # an error record, which under the test run's Stop preference ends the test at the call.
-        $ErrorActionPreference = 'Continue'
-        $output = & $script:HostPath @script:HostArguments -File $scriptPath $manifest 2>&1
-        $lines = @($output | ForEach-Object { "$_" })
-        $text = $lines -join "`n"
+        # the module is there. A runspace has a table of modules of its own, as a process has.
+        $import = {
+            $runner = [powershell]::Create()
+            try {
+                $null = $runner.AddScript({
+                        param($Manifest)
+                        Import-Module -Name $Manifest
+                        'loaded=' + [bool](Get-Module -Name TestEnvironment)
+                    }).AddArgument($manifest)
+                @{
+                    Output = @($runner.Invoke() | ForEach-Object { "$_" }) -join ','
+                    Error = @($runner.Streams.Error | ForEach-Object { "$_" }) -join "`n"
+                }
+            } finally {
+                $runner.Dispose()
+            }
+        }
 
-        ($lines -contains 'loaded=False') | Should-BeTrue -Because $text
-        # The console wraps a long path and colours the error, so the message is compared
-        # without its white space and its escape sequences.
-        $plain = $text -replace '\x1b\[[0-9;]*m', '' -replace '[\s|]', ''
-        $plain | Should-BeLikeString '*TestEnvironmentcouldnotload*Get-TestBrokenFile.ps1*'
+        Set-Content -LiteralPath $brokenFile -Value 'function Get-TestBrokenFile { }' -Encoding ascii
+        $sound = & $import
+        $sound.Output | Should-Be 'loaded=True' -Because "the copy is sound without a broken file: $($sound.Error)"
+
+        Set-Content -LiteralPath $brokenFile -Value 'function Get-TestBrokenFile { if ( }' -Encoding ascii
+        $broken = & $import
+        $broken.Output | Should-Be 'loaded=False' -Because $broken.Error
+        $broken.Error | Should-BeLikeString '*TestEnvironment could not load*Get-TestBrokenFile.ps1*'
     }
 
     It 'leaves no loader variable, and none named like a parameter, in its scope once imported' {
@@ -866,18 +864,46 @@ Describe 'Module layout' -Tag 'Unit', 'Contract' {
         }
     }
 
+    It 'finds the nodes that FindAll() finds, in its order: <Case>' -ForEach @(
+        @{ Case = 'one type'; Type = @('CommandAst') }
+        @{ Case = 'several'; Type = @('CommandAst', 'AssignmentStatementAst', 'StringConstantExpressionAst') }
+        @{ Case = 'a base type'; Type = @('LoopStatementAst') }
+    ) {
+        # Tests/Helpers/AstNode.ps1. The tests below walk every file of the repository with it.
+        $ast = (& $script:GetParsed (Join-Path -Path $PSScriptRoot -ChildPath 'Module.Contract.Tests.ps1')).Ast
+        $wanted = $Type
+        $expected = @($ast.FindAll({
+                    param($node)
+                    foreach ($name in $wanted) {
+                        if ($node -is "System.Management.Automation.Language.$name") { return $true }
+                    }
+                    $false
+                }, $true))
+
+        $found = @(Find-TestAstNode -Ast $ast -Type $wanted)
+        $found.Count | Should-BeGreaterThan 20
+        $found.Count | Should-Be $expected.Count
+        $wrong = for ($index = 0; $index -lt $found.Count; $index++) {
+            if (-not [object]::ReferenceEquals($found[$index], $expected[$index])) { $index }
+        }
+        @($wrong) | Should-BeCollection @()
+
+        $isLong = { param($node) $node.Extent.Text.Length -gt 200 }
+        $long = @(Find-TestAstNode -Ast $ast -Type $wanted -Where $isLong)
+        $long.Count | Should-Be @($expected | Where-Object { $_.Extent.Text.Length -gt 200 }).Count
+        $long.Count | Should-BeLessThan $found.Count
+    }
+
     It '<Name> defines exactly one function' -ForEach $script:FunctionFile {
         $ast = (& $script:GetParsed $FullName).Ast
-        $functions = @($ast.FindAll(
-                { param($node) $node -is [System.Management.Automation.Language.FunctionDefinitionAst] }, $true))
+        $functions = @(Find-TestAstNode -Ast $ast -Type FunctionDefinitionAst)
 
         $functions.Count | Should-Be 1
     }
 
     It '<Name> defines a function matching its file name' -ForEach $script:FunctionFile {
         $ast = (& $script:GetParsed $FullName).Ast
-        $functions = @($ast.FindAll(
-                { param($node) $node -is [System.Management.Automation.Language.FunctionDefinitionAst] }, $true))
+        $functions = @(Find-TestAstNode -Ast $ast -Type FunctionDefinitionAst)
 
         $functions[0].Name | Should-Be $BaseName
     }
@@ -1005,28 +1031,23 @@ Describe 'Module layout' -Tag 'Unit', 'Contract' {
         foreach ($file in $files) {
             $ast = (& $script:GetParsed $file.FullName).Ast
 
-            foreach ($variable in $ast.FindAll({
-                        param($node)
-                        $node -is [System.Management.Automation.Language.VariableExpressionAst] -and
-                        $node.VariablePath.IsScript
-                    }, $true)) {
+            foreach ($variable in Find-TestAstNode -Ast $ast -Type VariableExpressionAst -Where {
+                    param($node)
+                    $node.VariablePath.IsScript
+                }) {
                 $null = $read.Add($variable.VariablePath.UserPath)
             }
 
             # Assignment covers '=', the compound forms like '+=', and ++/-- - all of which
             # establish the variable as this module's to own.
-            foreach ($assignment in $ast.FindAll({
-                        param($node) $node -is [System.Management.Automation.Language.AssignmentStatementAst]
-                    }, $true)) {
+            foreach ($assignment in Find-TestAstNode -Ast $ast -Type AssignmentStatementAst) {
                 if ($assignment.Left -is [System.Management.Automation.Language.VariableExpressionAst] -and
                     $assignment.Left.VariablePath.IsScript) {
                     $null = $assigned.Add($assignment.Left.VariablePath.UserPath)
                 }
             }
 
-            foreach ($unary in $ast.FindAll({
-                        param($node) $node -is [System.Management.Automation.Language.UnaryExpressionAst]
-                    }, $true)) {
+            foreach ($unary in Find-TestAstNode -Ast $ast -Type UnaryExpressionAst) {
                 if ($unary.Child -is [System.Management.Automation.Language.VariableExpressionAst] -and
                     $unary.Child.VariablePath.IsScript) {
                     $null = $assigned.Add($unary.Child.VariablePath.UserPath)
@@ -1093,11 +1114,10 @@ Describe 'Module layout' -Tag 'Unit', 'Contract' {
         $calls = @(
             foreach ($file in $files) {
                 $ast = (& $script:GetParsed $file.FullName).Ast
-                $found = $ast.FindAll({
-                        param($node)
-                        $node -is [System.Management.Automation.Language.CommandAst] -and
-                        $node.GetCommandName() -in 'Write-Host', 'Microsoft.PowerShell.Utility\Write-Host'
-                    }, $true)
+                $found = Find-TestAstNode -Ast $ast -Type CommandAst -Where {
+                    param($node)
+                    $node.GetCommandName() -in 'Write-Host', 'Microsoft.PowerShell.Utility\Write-Host'
+                }
                 foreach ($call in $found) {
                     '{0}:{1}' -f $file.FullName.Substring($script:ModuleRoot.Length + 1), $call.Extent.StartLineNumber
                 }
@@ -1126,10 +1146,7 @@ Describe 'Module layout' -Tag 'Unit', 'Contract' {
 
         $removals = foreach ($file in $shipped) {
             $tree = (& $script:GetParsed $file.FullName).Ast
-            $commands = $tree.FindAll({
-                    param($node)
-                    $node -is [System.Management.Automation.Language.CommandAst]
-                }, $true)
+            $commands = Find-TestAstNode -Ast $tree -Type CommandAst
             foreach ($command in $commands) {
                 foreach ($write in @(Get-TestScriptScopeWrite -Node $command)) {
                     if ($write.Kind -eq 'Remove' -and $names -contains $write.Name) {
@@ -1167,17 +1184,21 @@ Describe 'Module layout' -Tag 'Unit', 'Contract' {
         $mockedNames = [System.Collections.Generic.HashSet[string]]::new(
             [System.StringComparer]::OrdinalIgnoreCase)
         foreach ($testFile in $testFiles) {
-            $mocks = $testFile.Ast.FindAll({
-                    param($node)
-                    $node -is [System.Management.Automation.Language.CommandAst] -and
-                    $node.GetCommandName() -eq 'Mock'
-                }, $true)
+            $mocks = Find-TestAstNode -Ast $testFile.Ast -Type CommandAst -Where {
+                param($node)
+                $node.GetCommandName() -eq 'Mock'
+            }
             foreach ($mock in $mocks) {
-                $bound = [System.Management.Automation.Language.StaticParameterBinder]::BindCommand($mock, $true)
-                $commandName = $bound.BoundParameters['CommandName']
-                if ($null -ne $commandName -and
-                    $commandName.Value -is [System.Management.Automation.Language.StringConstantExpressionAst]) {
-                    $null = $mockedNames.Add($commandName.Value.Value)
+                # A constant right behind Mock is the name of the command. The binder is asked about the
+                # other calls alone, because it takes most of this test's time.
+                $nameAst = $mock.CommandElements[1]
+                if ($nameAst -isnot [System.Management.Automation.Language.StringConstantExpressionAst]) {
+                    $binder = [System.Management.Automation.Language.StaticParameterBinder]
+                    $commandName = $binder::BindCommand($mock, $true).BoundParameters['CommandName']
+                    $nameAst = if ($null -ne $commandName) { $commandName.Value }
+                }
+                if ($nameAst -is [System.Management.Automation.Language.StringConstantExpressionAst]) {
+                    $null = $mockedNames.Add($nameAst.Value)
                 }
             }
         }
@@ -1205,9 +1226,7 @@ Describe 'Module layout' -Tag 'Unit', 'Contract' {
         # A suite may define the command it mocks, for one the host lacks: Install-PSResource
         # does not exist on Windows PowerShell 5.1. Its parameters are read from the definition.
         foreach ($testFile in $testFiles) {
-            $definitions = $testFile.Ast.FindAll({
-                    param($node) $node -is [System.Management.Automation.Language.FunctionDefinitionAst]
-                }, $true)
+            $definitions = Find-TestAstNode -Ast $testFile.Ast -Type FunctionDefinitionAst
             foreach ($definition in $definitions) {
                 $definedName = $definition.Name -replace '^\w+:', ''
                 if (-not $mockedNames.Contains($definedName)) { continue }
@@ -1414,11 +1433,10 @@ Describe 'Module layout' -Tag 'Unit', 'Contract' {
                 $changing++
                 if (@($changes -like 'calls *').Count -gt 0) { $calling++ }
 
-                $called = @($source.Ast.FindAll({
-                            param($node)
-                            $node -is [System.Management.Automation.Language.CommandAst] -and
-                            $node.GetCommandName() -in 'Save-TestModuleConnection', 'Restore-TestModuleConnection'
-                        }, $true) | ForEach-Object { $_.GetCommandName() } | Sort-Object -Unique)
+                $called = @(Find-TestAstNode -Ast $source.Ast -Type CommandAst -Where {
+                        param($node)
+                        $node.GetCommandName() -in 'Save-TestModuleConnection', 'Restore-TestModuleConnection'
+                    } | ForEach-Object { $_.GetCommandName() } | Sort-Object -Unique)
                 if ($called.Count -lt 2) {
                     '{0} ({1})' -f $source.Path, ($changes -join ', ')
                 }
@@ -1541,8 +1559,7 @@ Describe 'Module layout' -Tag 'Unit', 'Contract' {
         # loop that repeats a request the next pass then sends it again, and the one after that.
         $throws = @(
             foreach ($file in $script:ModuleSource) {
-                foreach ($statement in $file.Ast.FindAll(
-                        { $args[0] -is [System.Management.Automation.Language.ThrowStatementAst] }, $true)) {
+                foreach ($statement in Find-TestAstNode -Ast $file.Ast -Type ThrowStatementAst) {
                     $parent = $statement.Parent
                     $inCatch = $false
                     while ($null -ne $parent -and
@@ -2268,11 +2285,10 @@ Describe 'Module layout' -Tag 'Unit', 'Contract' {
             foreach ($file in $files) {
                 if ($file.Name -eq 'Get-TestRuntime.ps1') { continue }
                 $ast = (& $script:GetParsed $file.FullName).Ast
-                foreach ($read in $ast.FindAll({
-                            param($node)
-                            $node -is [System.Management.Automation.Language.VariableExpressionAst] -and
-                            $automatic -contains $node.VariablePath.UserPath
-                        }, $true)) {
+                foreach ($read in Find-TestAstNode -Ast $ast -Type VariableExpressionAst -Where {
+                        param($node)
+                        $automatic -contains $node.VariablePath.UserPath
+                    }) {
                     $relative = $file.FullName.Substring($script:ModuleRoot.Length + 1)
                     '{0}:{1} reads ${2}' -f $relative, $read.Extent.StartLineNumber, $read.VariablePath.UserPath
                 }
@@ -2327,10 +2343,7 @@ Describe 'Module layout' -Tag 'Unit', 'Contract' {
         }
         $allAssignments = {
             param($ast)
-            $ast.FindAll({
-                    param($node)
-                    $node -is [System.Management.Automation.Language.AssignmentStatementAst]
-                }, $true)
+            Find-TestAstNode -Ast $ast -Type AssignmentStatementAst
         }
 
         # The names of the properties that hold a collection anywhere in the module.
@@ -2342,10 +2355,7 @@ Describe 'Module layout' -Tag 'Unit', 'Contract' {
                         & $nameOf $assignment.Left
                     }
                 }
-                foreach ($table in $source.Ast.FindAll({
-                            param($node)
-                            $node -is [System.Management.Automation.Language.HashtableAst]
-                        }, $true)) {
+                foreach ($table in Find-TestAstNode -Ast $source.Ast -Type HashtableAst) {
                     foreach ($pair in $table.KeyValuePairs) {
                         $value = $pair.Item2
                         if ($value -is "$language.PipelineAst" -and $value.PipelineElements.Count -eq 1 -and
@@ -2409,10 +2419,7 @@ Describe 'Module layout' -Tag 'Unit', 'Contract' {
 
         $offending = @(
             foreach ($source in $script:ModuleSource) {
-                $parameters = $source.Ast.FindAll({
-                        param($node)
-                        $node -is [System.Management.Automation.Language.ParameterAst]
-                    }, $true)
+                $parameters = Find-TestAstNode -Ast $source.Ast -Type ParameterAst
                 foreach ($parameter in $parameters) {
                     $types = @($parameter.Attributes |
                             Where-Object { $_ -is [System.Management.Automation.Language.TypeConstraintAst] })
@@ -2488,10 +2495,7 @@ Describe 'Module layout' -Tag 'Unit', 'Contract' {
             }
             $incrementKinds = 'PlusPlus', 'MinusMinus', 'PostfixPlusPlus', 'PostfixMinusMinus'
 
-            $functions = $Ast.FindAll({
-                    param($node)
-                    $node -is [System.Management.Automation.Language.FunctionDefinitionAst]
-                }, $true)
+            $functions = Find-TestAstNode -Ast $Ast -Type FunctionDefinitionAst
             foreach ($function in $functions) {
                 $names = @(& $declared $function)
                 if ($names.Count -eq 0) { continue }
@@ -2586,22 +2590,20 @@ Describe 'Module layout' -Tag 'Unit', 'Contract' {
             $consoleTypes = 'Console', 'System.Console'
             $isHelper = (Split-Path -Path $Path -Leaf) -eq 'Confirm-TestTeardown.ps1'
 
-            $calls = $Ast.FindAll({
-                    param($node)
-                    $node -is [System.Management.Automation.Language.CommandAst] -and
-                    $null -ne $node.GetCommandName()
-                }, $true)
+            $calls = Find-TestAstNode -Ast $Ast -Type CommandAst -Where {
+                param($node)
+                $null -ne $node.GetCommandName()
+            }
             foreach ($call in $calls) {
                 if ($prompts -contains $call.GetCommandName().Split([char]'\')[-1]) {
                     '{0}:{1} {2}' -f $Path, $call.Extent.StartLineNumber, $call.GetCommandName()
                 }
             }
 
-            $members = $Ast.FindAll({
-                    param($node)
-                    $node -is [System.Management.Automation.Language.InvokeMemberExpressionAst] -and
-                    $node.Member -is [System.Management.Automation.Language.StringConstantExpressionAst]
-                }, $true)
+            $members = Find-TestAstNode -Ast $Ast -Type InvokeMemberExpressionAst -Where {
+                param($node)
+                $node.Member -is [System.Management.Automation.Language.StringConstantExpressionAst]
+            }
             foreach ($member in $members) {
                 $name = $member.Member.Value
                 $onHost = $hostReceivers -contains $member.Expression.Extent.Text
@@ -2675,11 +2677,10 @@ Describe 'Module layout' -Tag 'Unit', 'Contract' {
                             ForEach-Object { $_.Groups[1].Value })
                     if (-not $unnamed -and $ownNames.Count -eq 0) { continue }
 
-                    $returns = @($function.Body.FindAll({
-                                param($node)
-                                $node -is [System.Management.Automation.Language.ReturnStatementAst] -and
-                                $null -ne $node.Pipeline
-                            }, $true))
+                    $returns = @(Find-TestAstNode -Ast $function.Body -Type ReturnStatementAst -Where {
+                            param($node)
+                            $null -ne $node.Pipeline
+                        })
                     $types = @(foreach ($return in $returns) {
                             $elements = @($return.Pipeline.PipelineElements)
                             $name = $null
@@ -2745,12 +2746,12 @@ Describe 'Module layout' -Tag 'Unit', 'Contract' {
             foreach ($source in $script:ModuleSource) {
                 # A function's parameters only. A local script block called as & $block $true
                 # is not a command, and nobody types its flags.
-                $parameters = $source.Ast.FindAll({
-                        param($node)
-                        $node -is [System.Management.Automation.Language.ParameterAst] -and (
-                            $node.Parent -is [System.Management.Automation.Language.FunctionDefinitionAst] -or
-                            $node.Parent.Parent.Parent -is [System.Management.Automation.Language.FunctionDefinitionAst])
-                    }, $true)
+                $parameters = Find-TestAstNode -Ast $source.Ast -Type ParameterAst -Where {
+                    param($node)
+                    (
+                        $node.Parent -is [System.Management.Automation.Language.FunctionDefinitionAst] -or
+                        $node.Parent.Parent.Parent -is [System.Management.Automation.Language.FunctionDefinitionAst])
+                }
                 foreach ($parameter in $parameters) {
                     $types = @($parameter.Attributes |
                             Where-Object { $_ -is [System.Management.Automation.Language.TypeConstraintAst] } |
@@ -2784,10 +2785,7 @@ Describe 'Module layout' -Tag 'Unit', 'Contract' {
         $findUnnamedOutputType = {
             param($Ast, [string]$Path)
 
-            $functions = $Ast.FindAll({
-                    param($node)
-                    $node -is [System.Management.Automation.Language.FunctionDefinitionAst]
-                }, $true)
+            $functions = Find-TestAstNode -Ast $Ast -Type FunctionDefinitionAst
             foreach ($function in $functions) {
                 $paramBlock = $function.Body.ParamBlock
                 if ($null -eq $paramBlock) { continue }
@@ -2801,12 +2799,11 @@ Describe 'Module layout' -Tag 'Unit', 'Contract' {
                     })
                 if (-not $unnamed -and $ownNames.Count -eq 0) { continue }
 
-                $literals = @($function.Body.FindAll({
-                            param($node)
-                            $node -is [System.Management.Automation.Language.ConvertExpressionAst] -and
-                            $node.Type.TypeName.Name -eq 'PSCustomObject' -and
-                            $node.Child -is [System.Management.Automation.Language.HashtableAst]
-                        }, $true))
+                $literals = @(Find-TestAstNode -Ast $function.Body -Type ConvertExpressionAst -Where {
+                        param($node)
+                        $node.Type.TypeName.Name -eq 'PSCustomObject' -and
+                        $node.Child -is [System.Management.Automation.Language.HashtableAst]
+                    })
                 if ($literals.Count -eq 0) { continue }
                 $typeNames = @(foreach ($literal in $literals) {
                         $pair = @($literal.Child.KeyValuePairs |
@@ -2870,10 +2867,7 @@ Describe 'Module layout' -Tag 'Unit', 'Contract' {
 
             $bare = 'PSCustomObject', 'PSObject', 'System.Management.Automation.PSCustomObject',
                 'System.Management.Automation.PSObject'
-            $functions = $Ast.FindAll({
-                    param($node)
-                    $node -is [System.Management.Automation.Language.FunctionDefinitionAst]
-                }, $true)
+            $functions = Find-TestAstNode -Ast $Ast -Type FunctionDefinitionAst
             foreach ($function in $functions) {
                 $paramBlock = $function.Body.ParamBlock
                 $outputType = @()
@@ -3013,10 +3007,7 @@ Describe 'Module layout' -Tag 'Unit', 'Contract' {
 
         $byName = @{}
         foreach ($source in $script:ModuleSource) {
-            foreach ($function in $source.Ast.FindAll({
-                        param($node)
-                        $node -is [System.Management.Automation.Language.FunctionDefinitionAst]
-                    }, $true)) {
+            foreach ($function in Find-TestAstNode -Ast $source.Ast -Type FunctionDefinitionAst) {
                 $byName[$function.Name] = $function
             }
         }
@@ -3026,10 +3017,7 @@ Describe 'Module layout' -Tag 'Unit', 'Contract' {
         $judged = [System.Collections.Generic.List[string]]::new()
         $offending = @(
             foreach ($source in @($script:ModuleSource | Where-Object { $_.Path -like 'Public*' })) {
-                $functions = @($source.Ast.FindAll({
-                            param($node)
-                            $node -is [System.Management.Automation.Language.FunctionDefinitionAst]
-                        }, $true))
+                $functions = @(Find-TestAstNode -Ast $source.Ast -Type FunctionDefinitionAst)
                 foreach ($dispatcher in $functions) {
                     $pattern = & $findDispatcher $dispatcher
                     if ($null -eq $pattern) { continue }
@@ -3080,10 +3068,7 @@ Describe 'Module layout' -Tag 'Unit', 'Contract' {
         $findPlainTextWithoutString = {
             param($Ast, [string]$Path)
 
-            $functions = $Ast.FindAll({
-                    param($node)
-                    $node -is [System.Management.Automation.Language.FunctionDefinitionAst]
-                }, $true)
+            $functions = Find-TestAstNode -Ast $Ast -Type FunctionDefinitionAst
             foreach ($function in $functions) {
                 $paramBlock = $function.Body.ParamBlock
                 if ($null -eq $paramBlock) { continue }
@@ -3124,11 +3109,10 @@ Describe 'Module layout' -Tag 'Unit', 'Contract' {
         # command that started the job. A preview then kept each job and printed its whole script block
         # as the target, and -Confirm asked about a job that the person never heard of.
         $calls = @(foreach ($source in $script:ModuleSource) {
-                $found = $source.Ast.FindAll({
-                        param($node)
-                        $node -is [System.Management.Automation.Language.CommandAst] -and
-                        $node.GetCommandName() -in 'Remove-Job', 'Stop-Job'
-                    }, $true)
+                $found = Find-TestAstNode -Ast $source.Ast -Type CommandAst -Where {
+                    param($node)
+                    $node.GetCommandName() -in 'Remove-Job', 'Stop-Job'
+                }
                 foreach ($call in $found) {
                     $switchedOff = @($call.CommandElements | Where-Object {
                             $_ -is [System.Management.Automation.Language.CommandParameterAst] -and
@@ -3179,11 +3163,10 @@ Describe 'Module layout' -Tag 'Unit', 'Contract' {
                 while ($Left -is "$language.AttributedExpressionAst") { $Left = $Left.Child }
                 if ($Left -is "$language.VariableExpressionAst") { $Left }
             }
-            $calls = $Ast.FindAll({
-                    param($node)
-                    $node -is "$language.InvokeMemberExpressionAst" -and
-                    $node.Member.Extent.Text.Trim("'", '"') -eq 'ShouldProcess'
-                }, $true)
+            $calls = Find-TestAstNode -Ast $Ast -Type InvokeMemberExpressionAst -Where {
+                param($node)
+                $node.Member.Extent.Text.Trim("'", '"') -eq 'ShouldProcess'
+            }
 
             # Every place an answer is read, with whether it has been negated on the way there:
             # the calls, then the reads of each variable an answer is assigned to.
@@ -3225,9 +3208,7 @@ Describe 'Module layout' -Tag 'Unit', 'Contract' {
                         if ($followed.Add(('{0} {1}' -f $node.Extent.StartOffset, $isNegated))) {
                             $name = $target.VariablePath.UserPath
                             $scope = Get-TestVariableScope -Ast $node
-                            foreach ($read in $scope.FindAll({
-                                        param($candidate) $candidate -is "$language.VariableExpressionAst"
-                                    }, $true)) {
+                            foreach ($read in Find-TestAstNode -Ast $scope -Type VariableExpressionAst) {
                                 # $local:go reads $go.
                                 $readName = $read.VariablePath.UserPath -replace '^(local|private):'
                                 if ($readName -ne $name) { continue }
@@ -3363,10 +3344,7 @@ Describe 'Module layout' -Tag 'Unit', 'Contract' {
             'Select'
             $bindingType = [System.Management.Automation.CmdletBindingAttribute]
             $lines = $Ast.Extent.Text -split '\r?\n'
-            $functions = $Ast.FindAll({
-                    param($node)
-                    $node -is [System.Management.Automation.Language.FunctionDefinitionAst]
-                }, $true)
+            $functions = Find-TestAstNode -Ast $Ast -Type FunctionDefinitionAst
             foreach ($function in $functions) {
                 if ($readOnlyVerbs -notcontains $function.Name.Split('-')[0]) { continue }
                 $paramBlock = $function.Body.ParamBlock
@@ -3487,16 +3465,15 @@ Describe 'Module layout' -Tag 'Unit', 'Contract' {
         $findCollectedPassThru = {
             param($Ast, [string]$Path)
 
-            $writes = $Ast.FindAll({
-                    param($node)
-                    if ($node -isnot [System.Management.Automation.Language.PipelineAst] -or
-                        $node.Extent.Text -notmatch '^\$\w+\.ToArray\(\)$') { return $false }
-                    # A statement of its own or the value of a return, not a part of an expression.
-                    $node.Parent -is [System.Management.Automation.Language.ReturnStatementAst] -or
-                    ($node.Parent -is [System.Management.Automation.Language.StatementBlockAst] -and
-                    $node.Parent.Parent -isnot [System.Management.Automation.Language.ArrayExpressionAst] -and
-                    $node.Parent.Parent -isnot [System.Management.Automation.Language.SubExpressionAst])
-                }, $true)
+            $writes = Find-TestAstNode -Ast $Ast -Type PipelineAst -Where {
+                param($node)
+                if ($node.Extent.Text -notmatch '^\$\w+\.ToArray\(\)$') { return $false }
+                # A statement of its own or the value of a return, not a part of an expression.
+                $node.Parent -is [System.Management.Automation.Language.ReturnStatementAst] -or
+                ($node.Parent -is [System.Management.Automation.Language.StatementBlockAst] -and
+                $node.Parent.Parent -isnot [System.Management.Automation.Language.ArrayExpressionAst] -and
+                $node.Parent.Parent -isnot [System.Management.Automation.Language.SubExpressionAst])
+            }
             foreach ($write in $writes) {
                 $underPassThru = $false
                 $function = $null
@@ -4107,11 +4084,10 @@ Contoso.Files\Get-Content -Path $eleven
 
         $offending = @(
             foreach ($source in $sources) {
-                $calls = $source.Ast.FindAll({
-                        param($node)
-                        $node -is [System.Management.Automation.Language.CommandAst] -and
-                        $node.GetCommandName() -eq 'New-Object'
-                    }, $true)
+                $calls = Find-TestAstNode -Ast $source.Ast -Type CommandAst -Where {
+                    param($node)
+                    $node.GetCommandName() -eq 'New-Object'
+                }
                 foreach ($call in $calls) {
                     # Bound as PowerShell binds it, so a named -ArgumentList ahead of the type
                     # is not mistaken for the type, and a call with no type is still reported.
@@ -4235,9 +4211,8 @@ Contoso.Files\Get-Content -Path $eleven
                 # Invocations only. A provider named in help or a comment is documentation, not
                 # a dependency - Get-TestProviderParameter's own example legitimately shows
                 # 'New-EntraEnvironment' as the sort of name a caller hands it.
-                $calls = @($ast.FindAll({
-                            param($node) $node -is [System.Management.Automation.Language.CommandAst]
-                        }, $true) | ForEach-Object { $_.GetCommandName() } | Where-Object { $_ })
+                $calls = @(Find-TestAstNode -Ast $ast -Type CommandAst |
+                        ForEach-Object { $_.GetCommandName() } | Where-Object { $_ })
 
                 if ($calls | Where-Object { $_ -match '^[A-Za-z]+-(Entra|Okta|AD|Authentik)[A-Z]' }) { $file.Name }
             }
@@ -4258,11 +4233,10 @@ Contoso.Files\Get-Content -Path $eleven
 
         $offending = @(
             foreach ($source in $steps) {
-                $results = @($source.Ast.FindAll({
-                            param($node)
-                            $node -is "$language.IfStatementAst" -and
-                            $node.Clauses[0].Item1.Extent.Text -match '^\$PassThru(\s+-and\s|$)'
-                        }, $true))
+                $results = @(Find-TestAstNode -Ast $source.Ast -Type IfStatementAst -Where {
+                        param($node)
+                        $node.Clauses[0].Item1.Extent.Text -match '^\$PassThru(\s+-and\s|$)'
+                    })
                 if ($results.Count -eq 0) { '{0}: no result block found' -f $source.Path }
                 foreach ($result in $results) {
                     $child = $result
@@ -4305,29 +4279,28 @@ Contoso.Files\Get-Content -Path $eleven
             foreach ($source in $steps) {
                 $function = $source.Ast.Find({ param($node) $node -is "$language.FunctionDefinitionAst" }, $true)
                 $last = $function.Body.EndBlock.Statements[-1].Extent
-                $writes = @($source.Ast.FindAll({
-                            param($node)
-                            $node -is "$language.InvokeMemberExpressionAst" -and
-                            $node.Member.Extent.Text -eq 'WriteError'
-                        }, $true))
+                $writes = @(Find-TestAstNode -Ast $source.Ast -Type InvokeMemberExpressionAst -Where {
+                        param($node)
+                        $node.Member.Extent.Text -eq 'WriteError'
+                    })
                 if ($writes.Count -eq 0) { '{0}: writes no error' -f $source.Path }
                 foreach ($write in $writes) {
                     if ($write.Extent.StartOffset -lt $last.StartOffset) {
                         '{0}:{1}' -f $source.Path, $write.Extent.StartLineNumber
                     }
                 }
-                $source.Ast.FindAll({ param($node) $node -is "$language.CommandAst" }, $true) |
+                Find-TestAstNode -Ast $source.Ast -Type CommandAst |
                     Where-Object {
                         $_.GetCommandName() -eq 'Write-Error' -and $_.Extent.Text -notmatch '-ErrorAction Stop$'
                     } | ForEach-Object { '{0}:{1}' -f $source.Path, $_.Extent.StartLineNumber }
                 $written = $function.Body.EndBlock.Statements[-1]
                 $list = if ($written -is "$language.ForEachStatementAst") { $written.Condition.Extent.Text }
-                $source.Ast.FindAll({ param($node) $node -is "$language.CommandAst" }, $true) |
+                Find-TestAstNode -Ast $source.Ast -Type CommandAst |
                     Where-Object {
                         $_.GetCommandName() -in $keeps -and
                         (-not $list -or -not $_.Extent.Text.Contains("-RecordList $list "))
                     } | ForEach-Object { '{0}:{1} is not written' -f $source.Path, $_.Extent.StartLineNumber }
-                $loops = @($function.FindAll({ param($node) $node -is "$language.LoopStatementAst" }, $true))
+                $loops = @(Find-TestAstNode -Ast $function -Type LoopStatementAst)
                 $ends = @($loops | ForEach-Object {
                         $_.FindAll({
                                 param($node)
@@ -4435,7 +4408,7 @@ Contoso.Files\Get-Content -Path $eleven
         $calls = @(foreach ($source in $script:ModuleSource) {
                 if ($source.Path -notmatch '^Providers.Entra.' -or
                     $source.Path -match 'Remove-EntraEnvironment') { continue }
-                $found = $source.Ast.FindAll({ param($node) $node -is "$language.CommandAst" }, $true) |
+                $found = Find-TestAstNode -Ast $source.Ast -Type CommandAst |
                     Where-Object { $_.GetCommandName() -eq 'Get-EntraSeededObject' }
                 foreach ($call in $found) {
                     foreach ($set in @(Get-TestSplatSet -Command $call -Scope $source.Ast)) {
@@ -4494,7 +4467,7 @@ Contoso.Files\Get-Content -Path $eleven
         $reads = @(foreach ($source in $script:ModuleSource) {
                 if ($source.Path -notmatch '^Providers.Entra.(Public.(New|Set|Update)|Private.(Add|Resolve))-' -or
                     $source.Path -match 'New-EntraServiceApp') { continue }
-                $commands = @($source.Ast.FindAll({ param($node) $node -is "$language.CommandAst" }, $true))
+                $commands = @(Find-TestAstNode -Ast $source.Ast -Type CommandAst)
                 $selects = @($commands | Where-Object { $_.GetCommandName() -eq 'Select-EntraLiveObject' })
                 $checks = @(foreach ($call in $selects) {
                         foreach ($set in @(Get-TestSplatSet -Command $call -Scope $source.Ast)) {
@@ -4648,11 +4621,10 @@ Contoso.Files\Get-Content -Path $eleven
 
         $warning = @(
             foreach ($source in $steps) {
-                $calls = $source.Ast.FindAll({
-                        param($node)
-                        $node -is [System.Management.Automation.Language.CommandAst] -and
-                        $node.GetCommandName() -eq 'Write-Warning'
-                    }, $true)
+                $calls = Find-TestAstNode -Ast $source.Ast -Type CommandAst -Where {
+                    param($node)
+                    $node.GetCommandName() -eq 'Write-Warning'
+                }
                 foreach ($call in $calls) { Split-Path -Path $source.Path -Leaf }
             }
         )
@@ -4671,11 +4643,11 @@ Contoso.Files\Get-Content -Path $eleven
         $source = @($script:ModuleSource | Where-Object { $_.Path -match "^Public.$Command\.ps1$" })
         $source | Should-BeCollection -Count 1
         $language = 'System.Management.Automation.Language'
-        $calls = @($source[0].Ast.FindAll({
-                    param($node)
-                    $node -is "$language.CommandAst" -and $node.InvocationOperator -eq 'Ampersand' -and
-                    $node.CommandElements[0].Extent.Text -in '$target', '$verify', '$reader'
-                }, $true) | Where-Object {
+        $calls = @(Find-TestAstNode -Ast $source[0].Ast -Type CommandAst -Where {
+                param($node)
+                $node.InvocationOperator -eq 'Ampersand' -and
+                $node.CommandElements[0].Extent.Text -in '$target', '$verify', '$reader'
+            } | Where-Object {
                 # Invoke-TestResultCall has the try around the block that it is given.
                 $holder = (Get-TestEnclosingScriptBlock -Ast $_).Parent.Parent
                 $holder -isnot "$language.CommandAst" -or
@@ -4735,12 +4707,13 @@ Contoso.Files\Get-Content -Path $eleven
         $language = 'System.Management.Automation.Language'
         $offending = @(
             foreach ($source in $script:ModuleSource) {
-                $strings = $source.Ast.FindAll({
-                        param($node)
-                        $node -is "$language.ExpandableStringExpressionAst" -or
-                        ($node -is "$language.StringConstantExpressionAst" -and
-                        $node.StringConstantType -ne 'BareWord')
-                    }, $true)
+                $stringTypes = 'ExpandableStringExpressionAst', 'StringConstantExpressionAst'
+                $strings = Find-TestAstNode -Ast $source.Ast -Type $stringTypes -Where {
+                    param($node)
+                    $node -is "$language.ExpandableStringExpressionAst" -or
+                    ($node -is "$language.StringConstantExpressionAst" -and
+                    $node.StringConstantType -ne 'BareWord')
+                }
                 foreach ($string in $strings) {
                     $developerOnly = $false
                     for ($parent = $string.Parent; $null -ne $parent; $parent = $parent.Parent) {
@@ -4876,11 +4849,10 @@ Describe 'Compiled help' -Tag 'Unit', 'Contract' {
             }
             # A method of a class is parsed as a function too. Get-Help reads no help on one, and
             # DOC-01 asks for none, so a class is described in comments.
-            $functions = $ast.FindAll({
-                    param($node)
-                    $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and
-                    $node.Parent -isnot [System.Management.Automation.Language.FunctionMemberAst]
-                }, $true)
+            $functions = Find-TestAstNode -Ast $ast -Type FunctionDefinitionAst -Where {
+                param($node)
+                $node.Parent -isnot [System.Management.Automation.Language.FunctionMemberAst]
+            }
             foreach ($function in $functions) {
                 $parameters = @()
                 if ($function.Body.ParamBlock) {
@@ -5225,6 +5197,7 @@ Describe 'Scripts that are run directly' -Tag 'Unit', 'Contract' {
         # these files, and Get-TestRepositoryFile leaves them out.
         $repositoryRoot = Split-Path -Path (Split-Path -Path $PSScriptRoot -Parent) -Parent
         . (Join-Path -Path (Split-Path -Path $PSScriptRoot -Parent) -ChildPath 'Helpers/RepositoryFile.ps1')
+        . (Join-Path -Path (Split-Path -Path $PSScriptRoot -Parent) -ChildPath 'Helpers/AstNode.ps1')
         $moduleLoaded = @('Core/*.ps1', 'Public/*.ps1', 'Providers/*/Private/*.ps1',
             'Providers/*/Public/*.ps1', 'Providers/*/Initialize.ps1')
         $parsed = @(
@@ -5244,11 +5217,10 @@ Describe 'Scripts that are run directly' -Tag 'Unit', 'Contract' {
 
         $dotSourced = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
         foreach ($source in $parsed) {
-            $calls = $source.Ast.FindAll({
-                    param($node)
-                    $node -is [System.Management.Automation.Language.CommandAst] -and
-                    $node.InvocationOperator -eq [System.Management.Automation.Language.TokenKind]::Dot
-                }, $true)
+            $calls = Find-TestAstNode -Ast $source.Ast -Type CommandAst -Where {
+                param($node)
+                $node.InvocationOperator -eq [System.Management.Automation.Language.TokenKind]::Dot
+            }
             foreach ($call in $calls) {
                 $names = $call.FindAll({
                         param($node)

@@ -104,6 +104,8 @@ Describe 'A read that <Provider> refused' -Tag 'Unit', 'Safety' -ForEach $script
                             Get-RequestAnswer -Name $Method -IsRead $isRead
                             if ($Method -eq 'dns_is_enabled') { [PSCustomObject]@{ result = $true } }
                         }
+                        # It makes an RSA key for each certificate, which would take half of this suite's time.
+                        function script:New-FreeIPACertificateRequest { 'a certificate request' }
                     }
                     Set-Item -Path "function:script:Invoke-${Provider}Request" -Value $request
                     # Its workers would import the module again, without the function above.
