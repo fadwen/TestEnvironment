@@ -134,8 +134,8 @@ function New-ADTestPasswordPolicy {
                     Add-ADFineGrainedPasswordPolicySubject @adFineGrainedPasswordPolicySubjectArgs
                     $result.SubjectsApplied++
                 } else {
-                    $message = ("Password policy '$name' names the group '$groupName', which does not exist. " +
-                        'Applied to nobody.')
+                    $message = ("Password policy '$name' names the group '$groupName', which is not under " +
+                        "$seedRoot. Applied to nobody.")
                     $result.Errors.Add($message)
                     $passOn.Add([System.Management.Automation.ErrorRecord]::new(
                             [System.InvalidOperationException]::new($message), 'ADTestPasswordPolicyNotApplied',

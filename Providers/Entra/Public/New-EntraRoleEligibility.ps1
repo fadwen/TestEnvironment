@@ -161,7 +161,8 @@ function New-EntraRoleEligibility {
                 $missingArgs = @{
                     ErrorList = $passOn
                     Message = ("Eligibility '$($definition.Key)' is scoped to administrative unit '$unitName', " +
-                        "which does not exist. $outcome The whole directory would be a wider scope.")
+                        'which does not exist, or is not one the seed may use. ' +
+                        "$outcome The whole directory would be a wider scope.")
                     ErrorId = 'EntraEligibilityUnitNotFound'
                     TargetObject = $definition.Key
                 }

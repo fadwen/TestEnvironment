@@ -137,7 +137,8 @@ function New-AuthentikRole {
         $assigned = [System.Collections.Generic.List[string]]::new()
         foreach ($key in @($row.Groups -split ';' | Where-Object { $_ })) {
             if (-not $groupByKey.ContainsKey($key)) {
-                $message = "Role '$name' names group '$key', which does not exist. Skipped."
+                $message = ("Role '$name' names group '$key', which does not exist, or is not one the seed " +
+                    'may use. Skipped.')
                 Add-TestStepFailure -ErrorList $result.Errors -Message $message
                 continue
             }

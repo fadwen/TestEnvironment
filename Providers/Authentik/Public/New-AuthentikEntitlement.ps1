@@ -70,7 +70,8 @@ function New-AuthentikEntitlement {
 
         try {
             if (-not $applicationBySlug.ContainsKey($slug)) {
-                $message = "Entitlement '$key' belongs to application '$slug', which does not exist. Skipped."
+                $message = ("Entitlement '$key' belongs to application '$slug', which does not exist, or is " +
+                    'not one the seed may use. Skipped.')
                 Add-TestStepFailure -ErrorList $result.Errors -Message $message
                 continue
             }

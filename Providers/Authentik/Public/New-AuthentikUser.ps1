@@ -103,7 +103,8 @@ function New-AuthentikUser {
                         $groups.Add($groupPkByKey[$key])
                         $groupKeys.Add($key)
                     } else {
-                        $message = "User '$($row.Username)' lists group '$key', which does not exist. Skipped."
+                        $message = ("User '$($row.Username)' lists group '$key', which does not exist, or is " +
+                            'not one the seed may use. Skipped.')
                         Add-TestStepFailure -ErrorList $result.Errors -Message $message
                     }
                 }

@@ -274,6 +274,29 @@ Describe 'New-EntraRoleEligibility' -Tag 'Unit', 'Safety' {
                 }
             }
 
+            It 'does not say that a unit without the tag in its description is missing' {
+                InModuleScope TestEnvironment {
+                    $listing = (Get-Command -Name Get-EntraSeededObject -CommandType Function).ScriptBlock
+                    Mock Get-EntraSeededObject -ParameterFilter { $Type -eq 'AdministrativeUnits' } -MockWith {
+                        & $listing @PesterBoundParameters
+                    }
+                    $unit = [PSCustomObject]@{
+                        id = 'au-users'; displayName = 'ENTRALAB-Users'; description = 'People'
+                    }
+                    $isUnits = { $Path -eq '/directory/administrativeUnits' }
+                    Mock Invoke-EntraRequest -ParameterFilter $isUnits -MockWith { $unit }
+
+                    $runArgs = @{ ErrorAction = 'Continue'; WarningAction = 'SilentlyContinue' }
+                    $output = @(New-EntraRoleEligibility @runArgs 2>&1)
+
+                    Should-Invoke Invoke-EntraRequest -Times 1 -Exactly -ParameterFilter $isUnits
+                    $output | Should-BeCollection -Count 1
+                    "$($output[0])" | Should-Be ("Eligibility 'elig-userwriter-au' is scoped to administrative " +
+                        "unit 'ENTRALAB-Users', which does not exist, or is not one the seed may use. It was " +
+                        'not created. The whole directory would be a wider scope.')
+                }
+            }
+
             It 'scopes to the administrative unit by id when the unit does exist' {
                 InModuleScope TestEnvironment {
                     New-EntraRoleEligibility | Out-Null

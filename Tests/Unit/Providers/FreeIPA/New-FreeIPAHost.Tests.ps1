@@ -124,6 +124,30 @@ Describe 'New-FreeIPAHost' -Tag 'Unit', 'Public', 'Safety' {
             }
         }
 
+        It 'does not say that a manager without the tag is missing' {
+            InModuleScope TestEnvironment {
+                # The listing that proves the hosts is the real one. The realm filters on the tag, so the
+                # manager that lost it is not in the answer.
+                $listing = (Get-Command -Name Get-FreeIPASeededObject -CommandType Function).ScriptBlock
+                Mock Get-FreeIPASeededObject -ParameterFilter { $Type -eq 'Hosts' } -MockWith {
+                    & $listing @PesterBoundParameters
+                }
+                Mock Invoke-FreeIPARequest -ParameterFilter { $Method -eq 'host_find' } -MockWith {
+                    $script:Calls.Add(@{ Method = $Method; Arguments = @(); Options = $Options })
+                    [PSCustomObject]@{ fqdn = @('zz-test-web01.zz-test-lab.ipa.example.com') } |
+                        Where-Object { -not $Options.ContainsKey('userclass') }
+                }
+
+                $runArgs = @{ HostName = 'db01'; PassThru = $true; Confirm = $false }
+                $r = New-FreeIPAHost @runArgs -WarningAction SilentlyContinue
+
+                @($script:Calls | Where-Object { $_.Method -eq 'host_find' }) | Should-BeCollection -Count 1
+                $r.Errors | Should-BeCollection -Count 1
+                $r.Errors[0] | Should-BeLikeString ("Host 'zz-test-db01.*' is managed by 'web01', which does " +
+                    'not exist, or is not one the seed may use. Left unmanaged.')
+            }
+        }
+
         It 'names in the result the host groups that took the host, and the address it was given' {
             InModuleScope TestEnvironment {
                 Mock Invoke-FreeIPARequest -ParameterFilter { $Arguments[0] -eq 'zz-test-db-servers' } -MockWith {

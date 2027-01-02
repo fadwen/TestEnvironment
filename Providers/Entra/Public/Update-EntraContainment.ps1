@@ -142,8 +142,8 @@
             # Each step only warns that it could not place its objects, because this one comes after them.
             $missingArgs = @{
                 ErrorList = $passOn
-                Message = ("No administrative unit called '$unitName' exists, so the $($seeded.Count) seeded " +
-                    "$type are not contained. Run New-EntraAdministrativeUnit first.")
+                Message = ("No seeded administrative unit called '$unitName' exists, so the $($seeded.Count) " +
+                    "seeded $type are not contained. Run New-EntraAdministrativeUnit first.")
                 ErrorId = 'EntraContainmentUnitNotFound'
                 TargetObject = $unitName
             }

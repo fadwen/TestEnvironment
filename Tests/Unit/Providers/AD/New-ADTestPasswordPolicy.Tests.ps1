@@ -304,7 +304,13 @@ Describe 'New-ADTestPasswordPolicy' -Tag 'Unit', 'Public', 'Safety' {
                 $r.CreatedPolicies | Should-Be 1
                 $r.SubjectsApplied | Should-Be 0
                 @($r.Errors).Count | Should-Be 1
-                $r.Errors[0] | Should-MatchString 'ZZ-TEST-All Contractors'
+                # Asked for under the seed's unit alone, so that is all the message says.
+                Should-Invoke Get-ADGroup -Times 1 -Exactly -ParameterFilter {
+                    $SearchBase -eq 'OU=ZZ-TEST-TestData,DC=contoso,DC=com'
+                }
+                $r.Errors[0] | Should-Be ("Password policy 'ZZ-TEST-contractors' names the group " +
+                    "'ZZ-TEST-All Contractors', which is not under OU=ZZ-TEST-TestData,DC=contoso,DC=com. " +
+                    'Applied to nobody.')
             }
         }
 

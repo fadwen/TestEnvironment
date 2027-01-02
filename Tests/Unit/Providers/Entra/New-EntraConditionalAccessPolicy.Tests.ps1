@@ -311,7 +311,7 @@ Describe 'New-EntraConditionalAccessPolicy' -Tag 'Unit', 'Safety' {
                 @{ Preference = $preference; Row = 'ca-user-risk'; Missing = "user 'awhitfield'" }
                 @{
                     Preference = $preference; Row = 'ca-disabled-legacy'
-                    Missing = "application 'app-groups-only'"
+                    Missing = "seeded application 'app-groups-only'"
                 }
                 @{ Preference = $preference; Row = 'ca-trusted-location'; Missing = "location 'loc-single-host'" }
                 @{ Preference = $preference; Row = 'ca-geo-block'; Missing = "location 'loc-permitted-countries'" }
@@ -350,6 +350,28 @@ Describe 'New-EntraConditionalAccessPolicy' -Tag 'Unit', 'Safety' {
             }
         }
 
+        It 'asks for a seeded application when one of the name is there without the tag' {
+            InModuleScope TestEnvironment {
+                $listing = (Get-Command -Name Get-EntraSeededObject -CommandType Function).ScriptBlock
+                Mock Get-EntraSeededObject -ParameterFilter { $Type -eq 'Applications' } -MockWith {
+                    & $listing @PesterBoundParameters
+                }
+                $row = Get-EntraSeedData -Name 'EntraApplications' | Where-Object { $_.Key -eq 'app-groups-only' }
+                $untagged = [PSCustomObject]@{
+                    id = 'app-1'; appId = 'client-1'; displayName = "ENTRALAB-$($row.DisplayName)"; tags = @()
+                }
+                Mock Invoke-EntraRequest -ParameterFilter { $Path -eq '/applications' } -MockWith { $untagged }
+
+                $runArgs = @{ PolicyKey = 'ca-disabled-legacy'; ErrorAction = 'Continue' }
+                $output = @(New-EntraConditionalAccessPolicy @runArgs -WarningAction SilentlyContinue 2>&1)
+
+                Should-Invoke Invoke-EntraRequest -Times 1 -Exactly -ParameterFilter { $Path -eq '/applications' }
+                $output | Should-BeCollection -Count 1
+                "$($output[0])" | Should-BeLikeString ("Policy 'ca-disabled-legacy' names what does not exist: " +
+                    "seeded application 'app-groups-only'. *")
+            }
+        }
+
         It 'names everything that is missing in the one error of a policy' -ForEach @(
             @{
                 Row = 'ca-mfa-all'
@@ -357,7 +379,7 @@ Describe 'New-EntraConditionalAccessPolicy' -Tag 'Unit', 'Safety' {
             }
             @{
                 Row = 'ca-trusted-location'
-                Missing = ("group 'dept-finance', application 'app-assigned', location 'loc-corporate', " +
+                Missing = ("group 'dept-finance', seeded application 'app-assigned', location 'loc-corporate', " +
                     "location 'loc-single-host'")
             }
         ) {

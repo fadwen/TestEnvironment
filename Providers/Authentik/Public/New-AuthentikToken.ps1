@@ -65,8 +65,8 @@ function New-AuthentikToken {
 
         try {
             if (-not $userByName.ContainsKey($row.User)) {
-                $message = ("Token '$tokenIdentifier' belongs to user '$($row.User)', which does not exist. " +
-                    'Skipped.')
+                $message = ("Token '$tokenIdentifier' belongs to user '$($row.User)', which does not exist, " +
+                    'or is not one the seed may use. Skipped.')
                 Add-TestStepFailure -ErrorList $result.Errors -Message $message
                 continue
             }

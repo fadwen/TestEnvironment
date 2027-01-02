@@ -155,8 +155,8 @@ function New-FreeIPAGroup {
         foreach ($parentKey in $parentsOf[$row.Name]) {
             $parentName = Resolve-FreeIPASeedName -Key $parentKey -Marker $marker -Connection $connection
             if (-not ($created.ContainsKey($parentKey) -or $existing.ContainsKey($parentName))) {
-                $message = ("Group '$($created[$row.Name])' names parent '$parentKey', which does not exist. " +
-                    'Left unnested.')
+                $message = ("Group '$($created[$row.Name])' names parent '$parentKey', which does not exist, " +
+                    'or is not one the seed may use. Left unnested.')
                 Add-TestStepFailure -ErrorList $result.Errors -Message $message
                 continue
             }

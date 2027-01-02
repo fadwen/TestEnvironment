@@ -242,7 +242,7 @@
                 } elseif ($applicationsByKey.ContainsKey($trimmed)) {
                     $applicationsByKey[$trimmed]
                 } else {
-                    $notFound.Add("application '$trimmed'")
+                    $notFound.Add("seeded application '$trimmed'")
                 }
             })
 
