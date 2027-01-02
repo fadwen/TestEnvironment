@@ -142,7 +142,8 @@ Describe 'The commands every provider shares' -Tag 'Unit', 'Public' {
                 Mock Resolve-TestProviderCommand { { throw 'The token was refused.' } }
                 Mock -CommandName $Command { }
 
-                { Connect-TestEnvironment -Provider $Provider -ErrorAction Continue } | Should-Throw
+                $connectArgs = @{ Provider = $Provider; ErrorAction = 'Continue' }
+                { Connect-TestEnvironment @connectArgs } | Should-Throw -ExceptionMessage 'The token was refused.'
 
                 Should-Invoke -CommandName $Command -Times 1 -Exactly
             }
