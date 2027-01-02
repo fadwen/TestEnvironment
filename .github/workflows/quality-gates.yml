@@ -78,18 +78,19 @@ jobs:
         run: |
           # Runners ship Pester 5.x, so Pester 6 is installed explicitly. Everything this step
           # installs is at an exact version: an unpinned install can change what a passing
-          # build means. The suites carry #Requires 6.3.0.
-          Install-PSResource -Name Pester -Version '6.3.0' -Scope CurrentUser -TrustRepository
+          # build means. The suites carry #Requires 6.3.0. The script tries again when the Gallery
+          # answers with an error, and every job installs through it.
+          ./Build/Install-BuildModule.ps1 -Name Pester -Version '6.3.0'
           # Tests/Invoke-ScriptAnalysis.ps1 imports this version by number: change the two together.
-          Install-PSResource -Name PSScriptAnalyzer -Version '1.25.0' -Scope CurrentUser -TrustRepository
+          ./Build/Install-BuildModule.ps1 -Name PSScriptAnalyzer -Version '1.25.0'
 
           # The real SecretManagement modules, not the stubs. The Core suites mock every
           # SecretStore call, and the stubs under Tests/Stubs exist only so Pester has a
           # command to attach each mock to. Installing the real modules binds the suites
           # against the true parameter surface instead, which the stubs README says is the
           # preferred case wherever it is available.
-          Install-PSResource -Name Microsoft.PowerShell.SecretManagement -Version '1.1.2' -Scope CurrentUser -TrustRepository
-          Install-PSResource -Name Microsoft.PowerShell.SecretStore -Version '1.0.6' -Scope CurrentUser -TrustRepository
+          ./Build/Install-BuildModule.ps1 -Name Microsoft.PowerShell.SecretManagement -Version '1.1.2'
+          ./Build/Install-BuildModule.ps1 -Name Microsoft.PowerShell.SecretStore -Version '1.0.6'
           $PSVersionTable | ConvertTo-Json -Depth 3
 
       - name: PSScriptAnalyzer
@@ -157,7 +158,7 @@ jobs:
         shell: powershell
         run: |
           $ErrorActionPreference = 'Stop'
-          Install-Module -Name Pester -RequiredVersion 6.3.0 -Scope CurrentUser -Force -SkipPublisherCheck -AllowClobber
+          ./Build/Install-BuildModule.ps1 -Name Pester -Version '6.3.0'
           Import-Module Pester -RequiredVersion 6.3.0
           "Pester $((Get-Module Pester).Version) on PowerShell $($PSVersionTable.PSVersion)" | Write-Host
 
@@ -180,7 +181,7 @@ jobs:
       # Pinned to match the help job and release.yml: the publish script rebuilds the MAML.
       - name: Install PlatyPS
         shell: pwsh
-        run: Install-PSResource -Name Microsoft.PowerShell.PlatyPS -Version '1.0.4' -Scope CurrentUser -TrustRepository
+        run: ./Build/Install-BuildModule.ps1 -Name Microsoft.PowerShell.PlatyPS -Version '1.0.4'
 
       # Everything the release does except the upload: stage the allowlist, import the staged
       # copy in a new process, check the Gallery's limits. A change that breaks staging fails
@@ -238,9 +239,9 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          Install-PSResource -Name Pester -Version '6.3.0' -Scope CurrentUser -TrustRepository
-          Install-PSResource -Name Microsoft.PowerShell.SecretManagement -Version '1.1.2' -Scope CurrentUser -TrustRepository
-          Install-PSResource -Name Microsoft.PowerShell.SecretStore -Version '1.0.6' -Scope CurrentUser -TrustRepository
+          ./Build/Install-BuildModule.ps1 -Name Pester -Version '6.3.0'
+          ./Build/Install-BuildModule.ps1 -Name Microsoft.PowerShell.SecretManagement -Version '1.1.2'
+          ./Build/Install-BuildModule.ps1 -Name Microsoft.PowerShell.SecretStore -Version '1.0.6'
 
       - name: Pester on Linux
         shell: pwsh
@@ -265,7 +266,7 @@ jobs:
       - name: Install PlatyPS
         shell: pwsh
         run: |
-          Install-PSResource -Name Microsoft.PowerShell.PlatyPS -Version '1.0.4' -Scope CurrentUser -TrustRepository
+          ./Build/Install-BuildModule.ps1 -Name Microsoft.PowerShell.PlatyPS -Version '1.0.4'
           $PSVersionTable | ConvertTo-Json -Depth 3
 
       # Structure, unfilled templates, relative RELATED LINKS, drift against the exported

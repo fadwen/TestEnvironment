@@ -17,10 +17,14 @@ function Install-TestRequiredModule {
     Install-PSResource is called with -TrustRepository and Install-Module with -Force, and an
     existing command of the same name is replaced on both paths.
 
-    A failure of either installer is a terminating error of this function.
+    A failure of either installer is a terminating error of this function. It is tried once:
+    Build/Install-BuildModule.ps1 tries again for the workflows, where nobody is there to do it.
 
     .PARAMETER Name
     Name of the module to install.
+
+    .PARAMETER RequiredVersion
+    The exact version to install, such as 1.0.4. Without it the newest release is installed.
 
     .PARAMETER Scope
     Where the module is installed: CurrentUser, the default, or AllUsers, which needs an
@@ -54,6 +58,10 @@ function Install-TestRequiredModule {
         [string]$Name,
 
         [Parameter()]
+        [ValidatePattern('^\d+(\.\d+){1,3}$')]
+        [string]$RequiredVersion,
+
+        [Parameter()]
         [ValidateSet('CurrentUser', 'AllUsers')]
         [string]$Scope = 'CurrentUser',
 
@@ -78,6 +86,9 @@ function Install-TestRequiredModule {
                 Scope = $Scope
                 TrustRepository = $true
             }
+            if ($RequiredVersion) {
+                $installArguments['Version'] = $RequiredVersion
+            }
             $null = Install-PSResource @installArguments -ErrorAction Stop
         } else {
             Write-Verbose "Installing $Name with Install-Module"
@@ -88,6 +99,9 @@ function Install-TestRequiredModule {
                 Force = $true
                 AllowClobber = $true
                 ErrorAction = 'Stop'
+            }
+            if ($RequiredVersion) {
+                $arguments['RequiredVersion'] = $RequiredVersion
             }
             if ($SkipPublisherCheck) {
                 $arguments['SkipPublisherCheck'] = $true

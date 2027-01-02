@@ -5109,6 +5109,21 @@ Describe 'Compiled help' -Tag 'Unit', 'Contract' {
         $offending | Should-BeCollection @()
     }
 
+    It 'installs every module in a workflow through the script that tries again' {
+        # One failed answer from the Gallery failed a job before any of its checks had run.
+        $workflowFolder = Join-Path -Path (Join-Path -Path $script:ModuleRoot -ChildPath '.github') -ChildPath 'workflows'
+        $lines = @(
+            foreach ($file in Get-ChildItem -LiteralPath $workflowFolder -File) {
+                foreach ($line in [System.IO.File]::ReadAllLines($file.FullName)) {
+                    if ($line -notmatch '^\s*#') { "$($file.Name): $($line.Trim())" }
+                }
+            }
+        )
+
+        @($lines -match '\b(Install|Save)-(PSResource|Module)\b') | Should-BeCollection @()
+        @($lines -match 'Install-BuildModule\.ps1 -Name \S+ -Version ''\d+(\.\d+)+''').Count | Should-Be 11
+    }
+
     It 'is built with one exact PlatyPS version, in the workflows and on a workstation' {
         # The help job compares the compiled file byte for byte, and another PlatyPS may write the
         # XML differently. A minimum version lets a workstation build with a newer one than CI has.
