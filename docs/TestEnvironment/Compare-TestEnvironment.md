@@ -165,6 +165,16 @@ StateDifference as lists; and Passed, which is $true when every matched pair's n
 
 ## NOTES
 
+The command's own errors have these ids:
+
+- TestEnvironmentProviderNotLoaded: the module has no provider of that name.
+- CompareSameProvider: both names are the same provider.
+- TestEnvironmentCommandNotImplemented: the provider has no command for this.
+- ComparePeopleNotRead: the seeded people of one provider could not be read. The error of the provider is its inner exception.
+
+Each of these ends the command. A script goes on after it unless it sets `$ErrorActionPreference` to
+`Stop` or makes the call in a `try`. -ErrorAction Stop on the call does not end the script.
+
 Author: Jeffrey Stuhr
 Blog: https://www.techbyjeff.net
 LinkedIn: https://www.linkedin.com/in/jeffrey-stuhr-034214aa/

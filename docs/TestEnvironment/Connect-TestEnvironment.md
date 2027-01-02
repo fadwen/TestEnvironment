@@ -43,6 +43,13 @@ new record is written, unless the new one was stored in its place, and a warning
 A SecretStore with a password of its own needs -VaultPassword for the removal, also without
 -UseSecretStore.
 
+A connect that fails leaves no provider active and drops the earlier connection to the provider it names, so
+that the next command does not write to the old directory. A connection to another provider stays. On PingOne
+and OneLogin the client secret of the dropped connection is disposed, as Disconnect-TestEnvironment does it: a
+SecureString that was given to both connects cannot be used for a third. On Active Directory the commands that
+make one kind of object, such as New-ADTestUser, need no connection: without one they work against the domain of
+the computer. A script that calls them after a connect therefore has to stop when the connect fails.
+
 It was written the other way first, with a parameter set per provider and credential type, and that
 broke the moment a second provider arrived. The sets were all Entra's, so 'Connect-TestEnvironment
 -Provider AD' - which needs no credentials at all, because Active Directory uses the caller's own
@@ -167,6 +174,19 @@ This command does not accept pipeline input.
 Only when -PassThru is supplied: the connection object the chosen provider returned, naming the tenant, domain or org it resolved and the prefix in force. Nothing is written to the pipeline otherwise.
 
 ## NOTES
+
+The command's own errors have these ids:
+
+- TestEnvironmentProviderNotLoaded: the module has no provider of that name.
+- TestEnvironmentCommandNotImplemented: the provider has no command for this.
+- TestEnvironmentNoConnection: the provider's own command ended without an error and returned no connection.
+
+A connection that the provider refuses, such as one with a wrong token, ends the command with the error of
+the provider's own command. That one has an id only where the provider gives it one.
+
+Each of these errors ends the command and leaves no provider active. A script goes on after it unless it
+sets `$ErrorActionPreference` to `Stop` or makes the call in a `try`. -ErrorAction Stop on the call does not
+end the script.
 
 Author: Jeffrey Stuhr
 Blog: https://www.techbyjeff.net

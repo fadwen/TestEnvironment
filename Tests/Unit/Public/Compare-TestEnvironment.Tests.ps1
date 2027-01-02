@@ -45,8 +45,16 @@ Describe 'Compare-TestEnvironment' -Tag 'Unit', 'Public' {
 
         It 'refuses a provider it does not know, and the same provider twice' {
             InModuleScope TestEnvironment {
-                { Compare-TestEnvironment -Provider Entra, Nowhere -Quiet } | Should-Throw -ExceptionMessage "*No provider called 'Nowhere'*"
-                { Compare-TestEnvironment -Provider Entra, Entra -Quiet } | Should-Throw -ExceptionMessage '*two different providers*'
+                $unknown = @{
+                    FullyQualifiedErrorId = 'TestEnvironmentProviderNotLoaded,Compare-TestEnvironment'
+                    ExceptionMessage = "*No provider called 'Nowhere'*"
+                }
+                { Compare-TestEnvironment -Provider Entra, Nowhere -Quiet } | Should-Throw @unknown
+                $same = @{
+                    FullyQualifiedErrorId = 'CompareSameProvider,Compare-TestEnvironment'
+                    ExceptionMessage = '*two different providers*'
+                }
+                { Compare-TestEnvironment -Provider Entra, Entra -Quiet } | Should-Throw @same
                 { Compare-TestEnvironment -Provider Entra -Quiet } | Should-Throw -FullyQualifiedErrorId 'ParameterArgumentValidationError,Compare-TestEnvironment'
             }
         }
@@ -89,7 +97,31 @@ Describe 'Compare-TestEnvironment' -Tag 'Unit', 'Public' {
         It 'says that both providers must be connected when one cannot be read' {
             InModuleScope TestEnvironment {
                 Mock Get-PingOneIdentitySnapshot { throw 'Not connected to PingOne. Run Connect-PingOneEnvironment first.' }
-                { Compare-TestEnvironment -Provider Entra, PingOne -Quiet } | Should-Throw -ExceptionMessage '*Both providers must be connected in this session*Not connected to PingOne*'
+                $expected = @{
+                    FullyQualifiedErrorId = 'ComparePeopleNotRead,Compare-TestEnvironment'
+                    ExceptionMessage = '*Both providers must be connected*Not connected to PingOne*'
+                }
+                $failure = { Compare-TestEnvironment -Provider Entra, PingOne -Quiet } | Should-Throw @expected
+
+                $failure.Exception.InnerException.Message | Should-BeLikeString 'Not connected to PingOne.*'
+            }
+        }
+
+        It 'names the command that a provider lacks' {
+            InModuleScope TestEnvironment {
+                $loaded = $script:TestEnvironmentProvider
+                try {
+                    $script:TestEnvironmentProvider = $loaded.Clone()
+                    $script:TestEnvironmentProvider['Nowhere'] = $loaded['Entra']
+                    $expected = @{
+                        FullyQualifiedErrorId = 'TestEnvironmentCommandNotImplemented,Compare-TestEnvironment'
+                        ExceptionMessage = '*Nowhere provider does not implement Get-NowhereIdentitySnapshot*'
+                    }
+
+                    { Compare-TestEnvironment -Provider Entra, Nowhere -Quiet } | Should-Throw @expected
+                } finally {
+                    $script:TestEnvironmentProvider = $loaded
+                }
             }
         }
     }

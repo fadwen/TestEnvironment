@@ -30,29 +30,27 @@ function Repair-TestEnvironment {
     )
 
     begin {
-        if (-not $script:ActiveProvider) {
-            Write-Error 'Not connected. Run Connect-TestEnvironment -Provider <name> first.' -ErrorAction Stop
-            return
+        try {
+            $verify = Resolve-TestProviderCommand -NameFormat 'Test-{0}Environment'
+            $seed = Resolve-TestProviderCommand -NameFormat 'New-{0}Environment'
+        } catch {
+            $PSCmdlet.ThrowTerminatingError($_)
         }
     }
 
     process {
         $provider = $script:ActiveProvider
-        $verify = 'Test-{0}Environment' -f $provider
-        $seed = 'New-{0}Environment' -f $provider
-        foreach ($target in $verify, $seed) {
-            if (-not (Get-Command -Name $target -ErrorAction SilentlyContinue)) {
-                Write-Error "The $provider provider does not implement $target." -ErrorAction Stop
-                return
-            }
-        }
         $mapName = '{0}RepairStep' -f $provider
         $map = Get-Variable -Name $mapName -Scope Script -ValueOnly -ErrorAction SilentlyContinue
         if (-not $map) {
-            $message = ("The $provider provider does not say which seed step owns which check, " +
-                'so it cannot be repaired.')
-            Write-Error $message -ErrorAction Stop
-            return
+            $errorArgs = @{
+                Message = ("The $provider provider does not say which seed step owns which check, " +
+                    'so it cannot be repaired.')
+                ErrorId = 'RepairNotSupported'
+                Category = [System.Management.Automation.ErrorCategory]::NotImplemented
+                TargetObject = $provider
+            }
+            $PSCmdlet.ThrowTerminatingError((New-TestErrorRecord @errorArgs))
         }
 
         # What becomes of the passwords of the accounts that the repair creates. The map names the

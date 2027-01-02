@@ -147,6 +147,14 @@ The FreeIPA provider's disconnect result, when -PassThru is mirrored through and
 
 ## NOTES
 
+The command's own errors have these ids:
+
+- TestEnvironmentNotConnected: the session is not connected to a provider.
+- TestEnvironmentCommandNotImplemented: the provider has no command for this.
+
+Each of these ends the command. A script goes on after it unless it sets `$ErrorActionPreference` to
+`Stop` or makes the call in a `try`. -ErrorAction Stop on the call does not end the script.
+
 Author: Jeffrey Stuhr
 Blog: https://www.techbyjeff.net
 LinkedIn: https://www.linkedin.com/in/jeffrey-stuhr-034214aa/

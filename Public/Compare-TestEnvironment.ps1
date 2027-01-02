@@ -19,26 +19,44 @@ function Compare-TestEnvironment {
     $names = @($Provider | ForEach-Object { [string]$_ })
     foreach ($name in $names) {
         if (-not $script:TestEnvironmentProvider.ContainsKey($name)) {
-            Write-Error ("No provider called '$name' is loaded. Available: " +
-                (($script:TestEnvironmentProvider.Keys | Sort-Object) -join ', ')) -ErrorAction Stop
-            return
+            $loaded = ($script:TestEnvironmentProvider.Keys | Sort-Object) -join ', '
+            $errorArgs = @{
+                Message = "No provider called '$name' is loaded. Available: $loaded"
+                ErrorId = 'TestEnvironmentProviderNotLoaded'
+                Category = [System.Management.Automation.ErrorCategory]::ObjectNotFound
+                TargetObject = $name
+            }
+            $PSCmdlet.ThrowTerminatingError((New-TestErrorRecord @errorArgs))
         }
     }
     if ($names[0] -eq $names[1]) {
-        Write-Error 'Name two different providers to compare.' -ErrorAction Stop
-        return
+        $errorArgs = @{
+            Message = 'Name two different providers to compare.'
+            ErrorId = 'CompareSameProvider'
+            Category = [System.Management.Automation.ErrorCategory]::InvalidArgument
+            TargetObject = $names[0]
+        }
+        $PSCmdlet.ThrowTerminatingError((New-TestErrorRecord @errorArgs))
     }
 
     $snapshots = foreach ($name in $names) {
-        $reader = 'Get-{0}IdentitySnapshot' -f $name
-        if (-not (Get-Command -Name $reader -ErrorAction SilentlyContinue)) {
-            Write-Error "The $name provider does not implement $reader." -ErrorAction Stop
-            return
+        try {
+            $reader = Resolve-TestProviderCommand -NameFormat 'Get-{0}IdentitySnapshot' -Provider $name
+        } catch {
+            $PSCmdlet.ThrowTerminatingError($_)
         }
-        try { & $reader } catch {
-            $message = ("Could not read the seeded people from $name. " +
-                "Both providers must be connected in this session: $($_.Exception.Message)")
-            throw ([System.Exception]::new($message, $_.Exception))
+        try {
+            & $reader
+        } catch {
+            $errorArgs = @{
+                Message = ("Could not read the seeded people from $name. " +
+                    "Both providers must be connected in this session: $($_.Exception.Message)")
+                ErrorId = 'ComparePeopleNotRead'
+                Category = $_.CategoryInfo.Category
+                TargetObject = $name
+                InnerException = $_.Exception
+            }
+            $PSCmdlet.ThrowTerminatingError((New-TestErrorRecord @errorArgs))
         }
     }
 

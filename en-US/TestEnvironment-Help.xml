@@ -107,7 +107,17 @@ StateDifference as lists; and Passed, which is $true when every matched pair's n
     </command:returnValues>
     <maml:alertSet>
       <maml:alert>
-        <maml:para>Author: Jeffrey Stuhr
+        <maml:para>The command's own errors have these ids:
+
+- TestEnvironmentProviderNotLoaded: the module has no provider of that name.
+- CompareSameProvider: both names are the same provider.
+- TestEnvironmentCommandNotImplemented: the provider has no command for this.
+- ComparePeopleNotRead: the seeded people of one provider could not be read. The error of the provider is its inner exception.
+
+Each of these ends the command. A script goes on after it unless it sets `$ErrorActionPreference` to
+`Stop` or makes the call in a `try`. -ErrorAction Stop on the call does not end the script.
+
+Author: Jeffrey Stuhr
 Blog: https://www.techbyjeff.net
 LinkedIn: https://www.linkedin.com/in/jeffrey-stuhr-034214aa/</maml:para>
       </maml:alert>
@@ -216,6 +226,13 @@ new record is written, unless the new one was stored in its place, and a warning
 A SecretStore with a password of its own needs -VaultPassword for the removal, also without
 -UseSecretStore.
 
+A connect that fails leaves no provider active and drops the earlier connection to the provider it names, so
+that the next command does not write to the old directory. A connection to another provider stays. On PingOne
+and OneLogin the client secret of the dropped connection is disposed, as Disconnect-TestEnvironment does it: a
+SecureString that was given to both connects cannot be used for a third. On Active Directory the commands that
+make one kind of object, such as New-ADTestUser, need no connection: without one they work against the domain of
+the computer. A script that calls them after a connect therefore has to stop when the connect fails.
+
 It was written the other way first, with a parameter set per provider and credential type, and that
 broke the moment a second provider arrived. The sets were all Entra's, so 'Connect-TestEnvironment
 -Provider AD' - which needs no credentials at all, because Active Directory uses the caller's own
@@ -293,7 +310,20 @@ supply it first when using tab completion.</maml:para>
     </command:returnValues>
     <maml:alertSet>
       <maml:alert>
-        <maml:para>Author: Jeffrey Stuhr
+        <maml:para>The command's own errors have these ids:
+
+- TestEnvironmentProviderNotLoaded: the module has no provider of that name.
+- TestEnvironmentCommandNotImplemented: the provider has no command for this.
+- TestEnvironmentNoConnection: the provider's own command ended without an error and returned no connection.
+
+A connection that the provider refuses, such as one with a wrong token, ends the command with the error of
+the provider's own command. That one has an id only where the provider gives it one.
+
+Each of these errors ends the command and leaves no provider active. A script goes on after it unless it
+sets `$ErrorActionPreference` to `Stop` or makes the call in a `try`. -ErrorAction Stop on the call does not
+end the script.
+
+Author: Jeffrey Stuhr
 Blog: https://www.techbyjeff.net
 LinkedIn: https://www.linkedin.com/in/jeffrey-stuhr-034214aa/</maml:para>
       </maml:alert>
@@ -491,7 +521,15 @@ provider does not have fails at binding rather than being quietly dropped.</maml
     </command:returnValues>
     <maml:alertSet>
       <maml:alert>
-        <maml:para>Author: Jeffrey Stuhr
+        <maml:para>The command's own errors have these ids:
+
+- TestEnvironmentNotConnected: the session is not connected to a provider.
+- TestEnvironmentCommandNotImplemented: the provider has no command for this.
+
+Each of these ends the command. A script goes on after it unless it sets `$ErrorActionPreference` to
+`Stop` or makes the call in a `try`. -ErrorAction Stop on the call does not end the script.
+
+Author: Jeffrey Stuhr
 Blog: https://www.techbyjeff.net
 LinkedIn: https://www.linkedin.com/in/jeffrey-stuhr-034214aa/
 
@@ -1174,7 +1212,15 @@ provider does not have fails at binding rather than being quietly dropped.</maml
     </command:returnValues>
     <maml:alertSet>
       <maml:alert>
-        <maml:para>Author: Jeffrey Stuhr
+        <maml:para>The command's own errors have these ids:
+
+- TestEnvironmentNotConnected: the session is not connected to a provider.
+- TestEnvironmentCommandNotImplemented: the provider has no command for this.
+
+Each of these ends the command. A script goes on after it unless it sets `$ErrorActionPreference` to
+`Stop` or makes the call in a `try`. -ErrorAction Stop on the call does not end the script.
+
+Author: Jeffrey Stuhr
 Blog: https://www.techbyjeff.net
 LinkedIn: https://www.linkedin.com/in/jeffrey-stuhr-034214aa/</maml:para>
       </maml:alert>
@@ -1475,7 +1521,15 @@ provider does not have fails at binding rather than being quietly dropped.</maml
     </command:returnValues>
     <maml:alertSet>
       <maml:alert>
-        <maml:para>A read that is refused, and without which there is no report, ends the command with a terminating error and no
+        <maml:para>The command's own errors have these ids:
+
+- TestEnvironmentNotConnected: the session is not connected to a provider.
+- TestEnvironmentCommandNotImplemented: the provider has no command for this.
+
+Each of these ends the command. A script goes on after it unless it sets `$ErrorActionPreference` to
+`Stop` or makes the call in a `try`. -ErrorAction Stop on the call does not end the script.
+
+A read that is refused, and without which there is no report, ends the command with a terminating error and no
 report, whatever -ErrorAction says. A script goes on after it unless it sets `$ErrorActionPreference` to
 `Stop` or makes the call in a `try`. A refused read of one section leaves that section unknown instead.
 
@@ -1761,7 +1815,15 @@ Rotate a credential for a $false and not for a $null.</maml:para>
     </command:returnValues>
     <maml:alertSet>
       <maml:alert>
-        <maml:para>Author: Jeffrey Stuhr
+        <maml:para>The command's own errors have these ids:
+
+- TestEnvironmentNotConnected: the session is not connected to a provider.
+- TestEnvironmentCommandNotImplemented: the provider has no command for this.
+
+Each of these ends the command. A script goes on after it unless it sets `$ErrorActionPreference` to
+`Stop` or makes the call in a `try`. -ErrorAction Stop on the call does not end the script.
+
+Author: Jeffrey Stuhr
 Blog: https://www.techbyjeff.net
 LinkedIn: https://www.linkedin.com/in/jeffrey-stuhr-034214aa/</maml:para>
       </maml:alert>
@@ -20126,7 +20188,15 @@ Every step is run, also under -ErrorAction Stop, and an error for each failure o
     </command:returnValues>
     <maml:alertSet>
       <maml:alert>
-        <maml:para>Author: Jeffrey Stuhr
+        <maml:para>The command's own errors have these ids:
+
+- TestEnvironmentNotConnected: the session is not connected to a provider.
+- TestEnvironmentCommandNotImplemented: the provider has no command for this.
+
+Each of these ends the command. A script goes on after it unless it sets `$ErrorActionPreference` to
+`Stop` or makes the call in a `try`. -ErrorAction Stop on the call does not end the script.
+
+Author: Jeffrey Stuhr
 Blog: https://www.techbyjeff.net
 LinkedIn: https://www.linkedin.com/in/jeffrey-stuhr-034214aa/
 
@@ -20343,7 +20413,15 @@ and the password that unwraps it are removed from their vault.</maml:para>
     </command:returnValues>
     <maml:alertSet>
       <maml:alert>
-        <maml:para>Author: Jeffrey Stuhr
+        <maml:para>The command's own errors have these ids:
+
+- TestEnvironmentNotConnected: the session is not connected to a provider.
+- TestEnvironmentCommandNotImplemented: the provider has no command for this.
+
+Each of these ends the command. A script goes on after it unless it sets `$ErrorActionPreference` to
+`Stop` or makes the call in a `try`. -ErrorAction Stop on the call does not end the script.
+
+Author: Jeffrey Stuhr
 Blog: https://www.techbyjeff.net
 LinkedIn: https://www.linkedin.com/in/jeffrey-stuhr-034214aa/
 
@@ -20574,7 +20652,15 @@ provider does not have fails at binding rather than being quietly dropped.</maml
     </command:returnValues>
     <maml:alertSet>
       <maml:alert>
-        <maml:para>Author: Jeffrey Stuhr
+        <maml:para>The command's own errors have these ids:
+
+- TestEnvironmentNotConnected: the session is not connected to a provider.
+- TestEnvironmentCommandNotImplemented: the provider has no command for this.
+
+Each of these ends the command. A script goes on after it unless it sets `$ErrorActionPreference` to
+`Stop` or makes the call in a `try`. -ErrorAction Stop on the call does not end the script.
+
+Author: Jeffrey Stuhr
 Blog: https://www.techbyjeff.net
 LinkedIn: https://www.linkedin.com/in/jeffrey-stuhr-034214aa/
 
@@ -20943,7 +21029,18 @@ end and none that failed before is Unread in After.</maml:para>
     </command:returnValues>
     <maml:alertSet>
       <maml:alert>
-        <maml:para>Author: Jeffrey Stuhr
+        <maml:para>The command's own errors have these ids:
+
+- TestEnvironmentNotConnected: the session is not connected to a provider.
+- TestEnvironmentCommandNotImplemented: the provider has no command for this.
+- RepairNotSupported: the provider does not say which seed step owns which check.
+- RepairParameterNotApplicable: a password option was given that the seed of the provider does not take in a repair.
+- RepairVaultWithoutSecretStore: -VaultName or -VaultPassword was given without -UseSecretStore.
+
+Each of these ends the command. A script goes on after it unless it sets `$ErrorActionPreference` to
+`Stop` or makes the call in a `try`. -ErrorAction Stop on the call does not end the script.
+
+Author: Jeffrey Stuhr
 Blog: https://www.techbyjeff.net
 LinkedIn: https://www.linkedin.com/in/jeffrey-stuhr-034214aa/</maml:para>
       </maml:alert>
@@ -21406,7 +21503,15 @@ a verdict passed.</maml:para>
     </command:returnValues>
     <maml:alertSet>
       <maml:alert>
-        <maml:para>A read that is refused, and without which nothing can be judged, ends the command with a terminating error and
+        <maml:para>The command's own errors have these ids:
+
+- TestEnvironmentNotConnected: the session is not connected to a provider.
+- TestEnvironmentCommandNotImplemented: the provider has no command for this.
+
+Each of these ends the command. A script goes on after it unless it sets `$ErrorActionPreference` to
+`Stop` or makes the call in a `try`. -ErrorAction Stop on the call does not end the script.
+
+A read that is refused, and without which nothing can be judged, ends the command with a terminating error and
 no result, whatever -ErrorAction says. A script goes on after it unless it sets `$ErrorActionPreference` to
 `Stop` or makes the call in a `try`.
 
@@ -21576,7 +21681,15 @@ refused listing of the administrative units ends the command before anything is 
     </command:returnValues>
     <maml:alertSet>
       <maml:alert>
-        <maml:para>Author: Jeffrey Stuhr
+        <maml:para>The command's own errors have these ids:
+
+- TestEnvironmentNotConnected: the session is not connected to a provider.
+- TestEnvironmentCommandNotImplemented: the provider has no command for this.
+
+Each of these ends the command. A script goes on after it unless it sets `$ErrorActionPreference` to
+`Stop` or makes the call in a `try`. -ErrorAction Stop on the call does not end the script.
+
+Author: Jeffrey Stuhr
 Blog: https://www.techbyjeff.net
 LinkedIn: https://www.linkedin.com/in/jeffrey-stuhr-034214aa/
 

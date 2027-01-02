@@ -53,6 +53,14 @@ All notable changes to this module are recorded here. Format follows
 
 ### Changed
 
+- **Breaking: a script no longer ends by itself when a shared command fails.** `Connect-TestEnvironment`,
+  `New-TestEnvironment`, `Remove-TestEnvironment` and the other nine end as a cmdlet does when there is no
+  connection, the provider lacks the command, or a connection fails. A script without
+  `$ErrorActionPreference = 'Stop'` goes on with its next line then. `-ErrorAction Stop` on the call does not
+  change that, so set the preference at the top of a script. Each error has an id, which the help of the command
+  lists. A connect that fails also drops the earlier connection to that provider, so that a script that goes on
+  does not write to the old directory. (#80)
+
 - **A second Authentik seed with `-AccountPassword` no longer resets the password of users that exist.**
   `New-AuthentikUser` set it on every user it touched, so one run with the option also let the users sign
   in that a seed without a password had left unable to. It now sets it only on the users it creates, as

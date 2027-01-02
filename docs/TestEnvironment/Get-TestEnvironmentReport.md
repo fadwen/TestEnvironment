@@ -137,6 +137,14 @@ The PingOne report, when -PassThru is supplied: Provider, Target, GeneratedOn, t
 
 ## NOTES
 
+The command's own errors have these ids:
+
+- TestEnvironmentNotConnected: the session is not connected to a provider.
+- TestEnvironmentCommandNotImplemented: the provider has no command for this.
+
+Each of these ends the command. A script goes on after it unless it sets `$ErrorActionPreference` to
+`Stop` or makes the call in a `try`. -ErrorAction Stop on the call does not end the script.
+
 A read that is refused, and without which there is no report, ends the command with a terminating error and no
 report, whatever -ErrorAction says. A script goes on after it unless it sets `$ErrorActionPreference` to
 `Stop` or makes the call in a `try`. A refused read of one section leaves that section unknown instead.
