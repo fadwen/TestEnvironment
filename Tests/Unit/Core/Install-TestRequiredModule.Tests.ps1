@@ -24,13 +24,16 @@ Describe 'Install-TestRequiredModule' -Tag 'Unit', 'Private' {
             # The bodies only name the parameters, so that the analyzer does not report them unused.
             function script:Install-PSResource {
                 [CmdletBinding()]
-                param([string]$Name, [string]$Repository, [string]$Scope, [switch]$TrustRepository)
-                $null = $Name, $Repository, $Scope, $TrustRepository
+                param([string]$Name, [string]$Version, [string]$Repository, [string]$Scope, [switch]$TrustRepository)
+                $null = $Name, $Version, $Repository, $Scope, $TrustRepository
             }
             function script:Install-Module {
                 [CmdletBinding()]
-                param([string]$Name, [string]$Repository, [string]$Scope, [switch]$Force, [switch]$AllowClobber, [switch]$SkipPublisherCheck)
-                $null = $Name, $Repository, $Scope, $Force, $AllowClobber, $SkipPublisherCheck
+                param(
+                    [string]$Name, [string]$RequiredVersion, [string]$Repository, [string]$Scope,
+                    [switch]$Force, [switch]$AllowClobber, [switch]$SkipPublisherCheck
+                )
+                $null = $Name, $RequiredVersion, $Repository, $Scope, $Force, $AllowClobber, $SkipPublisherCheck
             }
             Mock Install-PSResource { }
             Mock Install-Module { }
@@ -70,6 +73,42 @@ Describe 'Install-TestRequiredModule' -Tag 'Unit', 'Private' {
                     -not $SkipPublisherCheck
                 }
                 Should-Invoke Install-PSResource -Times 0 -Exactly
+            }
+        }
+
+        It 'asks <Installer> for the exact version only when one is given' -ForEach @(
+            @{ Installer = 'Install-PSResource' }
+            @{ Installer = 'Install-Module' }
+        ) {
+            InModuleScope TestEnvironment -Parameters @{ Installer = $Installer } {
+                param($Installer)
+                $found = $null
+                $isExact = { $RequiredVersion -eq '1.0.4' }
+                $isNewest = { -not $RequiredVersion }
+                if ($Installer -eq 'Install-PSResource') {
+                    $found = [PSCustomObject]@{ Name = $Installer }
+                    $isExact = { $Version -eq '1.0.4' }
+                    $isNewest = { -not $Version }
+                }
+                Mock Get-Command { $found } -ParameterFilter { $Name -eq 'Install-PSResource' }
+
+                Install-TestRequiredModule -Name 'Example.Module' -RequiredVersion '1.0.4' -Confirm:$false
+                Should-Invoke $Installer -Times 1 -Exactly -ExclusiveFilter $isExact
+
+                Install-TestRequiredModule -Name 'Example.Module' -Confirm:$false
+                Should-Invoke $Installer -Times 1 -Exactly -ParameterFilter $isNewest
+            }
+        }
+
+        It 'refuses a version that is not an exact one: <Version>' -ForEach @(
+            @{ Version = '1.*' }
+            @{ Version = '[1.0.4, )' }
+        ) {
+            InModuleScope TestEnvironment -Parameters @{ Version = $Version } {
+                param($Version)
+                $range = $Version
+                { Install-TestRequiredModule -Name 'Example.Module' -RequiredVersion $range -Confirm:$false } |
+                    Should-Throw -FullyQualifiedErrorId 'ParameterArgumentValidationError,Install-TestRequiredModule'
             }
         }
 
