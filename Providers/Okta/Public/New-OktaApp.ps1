@@ -158,7 +158,7 @@
         if (-not $SkipAssignment) {
             foreach ($groupKey in @($row.Groups -split ';' | Where-Object { $_ })) {
                 if (-not $groups.ByKey.ContainsKey($groupKey)) {
-                    $reason = Get-OktaMissingReferenceReason -Reference $groups -Key $groupKey
+                    $reason = Get-OktaMissingReferenceReason -Reference $groups -Key $groupKey -Step 'New-OktaApp'
                     $message = "App '$label' lists group '$groupKey', $reason. Skipped."
                     Add-TestStepFailure -ErrorList $result.Errors -Message $message
                     continue

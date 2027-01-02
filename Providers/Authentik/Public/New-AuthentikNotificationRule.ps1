@@ -121,10 +121,9 @@ function New-AuthentikNotificationRule {
                     SendOnce = ($row.SendOnce -eq 'TRUE')
                 })
         } catch {
-            $message = "Failed to $action notification rule '$name': $($_.Exception.Message)"
+            $message = "Failed to $action notification rule '$name': $(Get-TestErrorMessage -ErrorRecord $_)"
             if ($newTransport) {
-                $message = ("Failed to $action notification rule '$name': $(Get-TestErrorMessage -ErrorRecord $_). " +
-                    "Its transport '$newTransport' was created and no rule uses it. A new run takes it.")
+                $message += ". Its transport '$newTransport' was created and no rule uses it. A new run takes it."
             }
             $errorArgs = @{
                 Message = $message

@@ -28,8 +28,9 @@ function Get-OktaSeedReference {
 
     .OUTPUTS
     OktaSeedReference. Type is the kind of object, Object every proved one as Okta returned it, ByKey the
-    one of each key, KeyById the key of each id, and Unproved the name in Okta of each key that has only
-    an object without the proof.
+    one of each key, KeyById the key of each id, and Unproved the name of each key that has only an object
+    without the proof, spelled as the seed spells it. RowByKey is the seed row of each key, and SeedMarker
+    the marker of the connection, which both say what would prove such an object.
 
     .NOTES
     AUTHOR:
@@ -88,7 +89,9 @@ function Get-OktaSeedReference {
     $byKey = @{}
     $keyById = @{}
     $unproved = @{}
+    $rowByKey = @{}
     foreach ($row in $rows) {
+        $rowByKey[$row.Name] = $row
         # The data names a group by an ASCII key, and Okta knows it by its display name.
         $suffix = if ($Type -eq 'Groups') { $row.DisplayName } else { $row.Name }
         $name = '{0}-{1}' -f $Connection.Prefix, $suffix
@@ -107,5 +110,7 @@ function Get-OktaSeedReference {
         ByKey = $byKey
         KeyById = $keyById
         Unproved = $unproved
+        RowByKey = $rowByKey
+        SeedMarker = $Connection.SeedMarker
     }
 }

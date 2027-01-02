@@ -268,10 +268,9 @@ function New-AuthentikApplication {
                     Hidden = ($row.Hidden -eq 'TRUE')
                 })
         } catch {
-            $message = "Failed to $action application '$name': $($_.Exception.Message)"
+            $message = "Failed to $action application '$name': $(Get-TestErrorMessage -ErrorRecord $_)"
             if ($newProvider) {
-                $message = ("Failed to $action application '$name': $(Get-TestErrorMessage -ErrorRecord $_). " +
-                    "Its provider '$newProvider' was created and no application uses it. A new run takes it.")
+                $message += ". Its provider '$newProvider' was created and no application uses it. A new run takes it."
             }
             $errorArgs = @{
                 Message = $message

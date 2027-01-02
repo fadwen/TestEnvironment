@@ -32,6 +32,7 @@
         CreatedPolicies = 0
         ExistingPolicies = 0
         RulesCreated = 0
+        RulesUpdated = 0
         Policies = @()
         Errors = [System.Collections.Generic.List[string]]::new()
     }
@@ -53,7 +54,7 @@
         $groupIds = @(
             foreach ($key in @($row.Groups -split ';' | Where-Object { $_ })) {
                 if ($groups.ByKey.ContainsKey($key)) { $groups.ByKey[$key].id } else {
-                    $reason = Get-OktaMissingReferenceReason -Reference $groups -Key $key
+                    $reason = Get-OktaMissingReferenceReason -Reference $groups -Key $key -Step 'New-OktaPolicy'
                     $message = "Policy '$name' scopes to group '$key', $reason. Skipped."
                     Add-TestStepFailure -ErrorList $result.Errors -Message $message
                 }
@@ -152,20 +153,38 @@
             }
         }
         if ($ruleName) {
-            try {
-                if ($existingRules.Count -eq 0) {
-                    $network = @{ connection = 'ANYWHERE' }
-                    if ($row.RuleZone) {
-                        if ($zones.ByKey.ContainsKey($row.RuleZone)) {
-                            $network = @{ connection = 'ZONE'; include = @($zones.ByKey[$row.RuleZone].id) }
-                        } else {
-                            $reason = Get-OktaMissingReferenceReason -Reference $zones -Key $row.RuleZone
-                            $message = ("Policy '$name' rule references seeded zone '$($row.RuleZone)', " +
-                                "$reason. The rule was created for ANYWHERE instead.")
-                            Add-TestStepFailure -ErrorList $result.Errors -Message $message
-                        }
+            # A rule that is there is left as it is, apart from the zone that the seed gives it: one that was
+            # made without it lets people in from anywhere, and one whose zone was made again names the id
+            # of the old zone.
+            $rule = if ($existingRules.Count -gt 0) { $existingRules[0] } else { $null }
+            $network = @{ connection = 'ANYWHERE' }
+            $isToUpdate = $false
+            if ($row.RuleZone) {
+                $connectionPath = 'conditions.network.connection'
+                $given = [string](Get-OktaObjectProperty -InputObject $rule -Path $connectionPath)
+                if ($zones.ByKey.ContainsKey($row.RuleZone)) {
+                    $zoneId = [string]$zones.ByKey[$row.RuleZone].id
+                    $network = @{ connection = 'ZONE'; include = @($zoneId) }
+                    $included = @(Get-OktaObjectProperty -InputObject $rule -Path 'conditions.network.include' |
+                            Where-Object { $_ })
+                    $isToUpdate = ($null -ne $rule -and
+                        ($given -ne 'ZONE' -or $included.Count -ne 1 -or $included[0] -cne $zoneId))
+                } else {
+                    $reasonArgs = @{ Reference = $zones; Key = $row.RuleZone; Step = 'New-OktaPolicy' }
+                    $reason = Get-OktaMissingReferenceReason @reasonArgs
+                    $until = if ($null -eq $rule -or $given -ne 'ZONE') {
+                        'Until then the rule lets people sign in from ANYWHERE'
+                    } else {
+                        'The rule was left as it is'
                     }
+                    $message = ("Policy '$name' rule references seeded zone '$($row.RuleZone)', " +
+                        "$reason. $until.")
+                    Add-TestStepFailure -ErrorList $result.Errors -Message $message
+                }
+            }
 
+            try {
+                if ($null -eq $rule -or $isToUpdate) {
                     $session = [ordered]@{ usePersistentCookie = $false }
                     if ($row.MaxSessionIdleMinutes) {
                         $session.maxSessionIdleMinutes = [int]$row.MaxSessionIdleMinutes
@@ -174,7 +193,7 @@
                         $session.maxSessionLifetimeMinutes = [int]$row.MaxSessionLifetimeMinutes
                     }
 
-                    $null = Invoke-OktaRequest -Method POST -Path "/api/v1/policies/$($policy.id)/rules" -Body @{
+                    $ruleBody = @{
                         type = 'SIGN_ON'
                         name = $ruleName
                         conditions = @{ network = $network; authContext = @{ authType = 'ANY' } }
@@ -185,8 +204,17 @@
                             }
                         }
                     }
-                    $result.RulesCreated++
-                    Write-Verbose "Created rule $ruleName"
+                    $rulePath = "/api/v1/policies/$($policy.id)/rules"
+                    if ($isToUpdate) {
+                        # Okta replaces the whole rule, so it gets everything that the seed gives it.
+                        $null = Invoke-OktaRequest -Method PUT -Path "$rulePath/$($rule.id)" -Body $ruleBody
+                        $result.RulesUpdated++
+                        Write-Verbose "Updated rule $ruleName with its network zone"
+                    } else {
+                        $null = Invoke-OktaRequest -Method POST -Path $rulePath -Body $ruleBody
+                        $result.RulesCreated++
+                        Write-Verbose "Created rule $ruleName"
+                    }
                 }
             } catch {
                 $errorArgs = @{
@@ -196,8 +224,13 @@
                     TargetObject = $name
                     InnerException = $_.Exception
                 }
+                if ($isToUpdate) {
+                    $errorArgs.Message = ("Policy '$name' exists, but its rule '$ruleName' could not be given the " +
+                        "network zone '$($row.RuleZone)': $($_.Exception.Message)")
+                    $errorArgs.ErrorId = 'OktaPolicyRuleNotUpdated'
+                }
                 Add-TestStepError -ErrorList $result.Errors -RecordList $passOn @errorArgs
-                $ruleName = $null
+                if (-not $isToUpdate) { $ruleName = $null }
             }
         }
 

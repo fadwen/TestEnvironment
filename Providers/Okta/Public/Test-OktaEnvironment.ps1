@@ -164,9 +164,17 @@ function Test-OktaEnvironment {
     $checks.Add((New-TestEnvironmentCheck -Name 'Event hooks' -Expected @(& $seedNames 'EventHooks') -Found $found))
 
     $linkedObjectRows = & $read 'OktaLinkedObjects.csv'
-    $definitionNames = @(Get-OktaSeededLinkedObject @seededArgs | ForEach-Object { [string]$_.primary.name })
-    $expected = @($linkedObjectRows |
-            ForEach-Object { Get-OktaLinkedObjectName -Prefix $connection.Prefix -Name $_.PrimaryName })
+    # By both names, as New-OktaLinkedObject takes a definition for the seed's.
+    $definitionNames = @(Get-OktaSeededLinkedObject @seededArgs |
+            ForEach-Object { '{0} / {1}' -f $_.primary.name, $_.associated.name })
+    $definitionName = {
+        param($row)
+        $halves = foreach ($name in $row.PrimaryName, $row.AssociatedName) {
+            Get-OktaLinkedObjectName -Prefix $connection.Prefix -Name $name
+        }
+        $halves -join ' / '
+    }
+    $expected = @($linkedObjectRows | ForEach-Object { & $definitionName $_ })
     $checks.Add((New-TestEnvironmentCheck -Name 'Linked objects' -Expected $expected -Found $definitionNames))
 
     # --- Memberships -----------------------------------------------------------------------
@@ -219,16 +227,19 @@ function Test-OktaEnvironment {
         $unknownLinks = [System.Collections.Generic.List[string]]::new()
         foreach ($row in $linkedObjectRows) {
             $primaryName = Get-OktaLinkedObjectName -Prefix $connection.Prefix -Name $row.PrimaryName
+            $hasDefinition = $definitionNames -ccontains (& $definitionName $row)
             foreach ($link in @($row.Links -split ';' | Where-Object { $_ })) {
                 $primaryKey, $associatedKey = $link -split '>'
                 $associatedLogin = & $loginOf $associatedKey.Trim()
                 $pairText = { param($login) "${primaryName}: $login -> $associatedLogin" }
-                $expectedLink = & $pairText (& $loginOf $primaryKey.Trim())
+                $primaryLogin = & $loginOf $primaryKey.Trim()
+                $expectedLink = & $pairText $primaryLogin
                 $expectedLinks.Add($expectedLink)
 
-                # Without the definition or the person there is no link, and nothing to ask for.
+                # Without the definition or one of the two people there is no link, and nothing to ask for.
                 $associatedUser = $userByLogin[$associatedLogin.ToLowerInvariant()]
-                if (-not $associatedUser -or $definitionNames -cnotcontains $primaryName) { continue }
+                $hasPrimary = $userByLogin.ContainsKey($primaryLogin.ToLowerInvariant())
+                if (-not $hasDefinition -or -not $associatedUser -or -not $hasPrimary) { continue }
                 try {
                     $linkPath = "/api/v1/users/$($associatedUser.id)/linkedObjects/$primaryName"
                     $answers = @(Invoke-OktaRequest -Method GET -Path $linkPath | Where-Object { $null -ne $_ })
@@ -254,8 +265,8 @@ function Test-OktaEnvironment {
                         continue
                     }
                     $isSeeded = $loginById.ContainsKey($primaryId)
-                    $primaryLogin = if ($isSeeded) { $loginById[$primaryId] } else { $primaryId }
-                    $foundLinks.Add((& $pairText $primaryLogin))
+                    $foundLogin = if ($isSeeded) { $loginById[$primaryId] } else { $primaryId }
+                    $foundLinks.Add((& $pairText $foundLogin))
                 }
             }
         }
