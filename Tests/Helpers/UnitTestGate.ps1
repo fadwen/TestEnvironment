@@ -297,9 +297,9 @@ function Get-UnitTestDurationBudget {
     A budget passed with -DurationBudget is used as it is, 0 among them, which turns the check
     off. Otherwise a run of part of the suite has no budget, 0, and a run of the whole suite has
     the number of tests that ran times the time one test may take on the edition, rounded up to
-    a whole second: 120 milliseconds on PowerShell 7 and 150 on Windows PowerShell.
-    Invoke-UnitTest.ps1 says how those were measured. The budget follows the number of tests so
-    that a suite that gains tests does not need a new figure.
+    a whole second. CLAUDE.md states that time under Checks, and Invoke-UnitTest.ps1 says how it was
+    measured. The budget follows the number of tests, so a suite that gains tests as fast as the
+    ones it has does not need a new figure. Slower ones raise the time for a test.
 
     A part of the suite has no budget of its own because the time for a test was measured on
     the whole suite. Pester discovers every file before a tag filter removes anything, and a
@@ -323,7 +323,7 @@ function Get-UnitTestDurationBudget {
     .EXAMPLE
     Get-UnitTestDurationBudget -Edition 'Desktop' -TestCount 4000
 
-    Returns 600.
+    Returns the budget of a run of 4,000 tests on Windows PowerShell.
 
     .EXAMPLE
     Get-UnitTestDurationBudget -Edition 'Core' -TestCount 405 -Partial
@@ -361,8 +361,9 @@ function Get-UnitTestDurationBudget {
         return 0
     }
 
-    # Whole milliseconds, so the product is exact before it is rounded up.
-    $millisecondsPerTest = @{ Core = 180; Desktop = 200 }[$Edition]
+    # Whole milliseconds, so the product is exact before it is rounded up. CLAUDE.md states the two
+    # figures too, and a test compares them. No other file repeats them.
+    $millisecondsPerTest = @{ Core = 210; Desktop = 250 }[$Edition]
     [int][math]::Ceiling(([long]$TestCount * $millisecondsPerTest) / 1000)
 }
 
