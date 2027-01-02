@@ -45,9 +45,9 @@
         System.Collections.Hashtable
 
         Success, Action ('Created', 'Skipped', 'WhatIf', 'Failed' or 'LookupFailed'), Message, and
-        DistinguishedName. Message has no period at its end, so a caller can add a sentence to it. DistinguishedName is returned whatever the action, so a caller
-        that needs the path does not have to rebuild it. Exception is there as well when Success is
-        false. WhatIf is also the answer for a unit that the caller declined under -Confirm.
+        DistinguishedName. Message has no period at its end, so a caller can add a sentence to it.
+        DistinguishedName is returned whatever the action, so a caller that needs the path does not
+        have to rebuild it. Exception is there as well when Success is false. WhatIf is also the answer for a unit that the caller declined under -Confirm.
 
     .NOTES
         Author: Jeffrey Stuhr
