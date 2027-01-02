@@ -48,6 +48,11 @@ Each policy's description ends with the seed marker, which teardown proves it by
 policy of its name only when it carries the marker. Any other policy of that name is left as it is
 and reported as an error.
 
+The rule of Admin-Session is made for ANYWHERE when its network zone is not there or is not proved to be
+the seed's, and the step says so on that run and on each later one. A re-run with the zone in place writes
+the rule again as the seed has it, also when the zone was deleted and made again. Otherwise a rule that is
+there is left as it is, and so are the groups that an existing policy is scoped to.
+
 ## EXAMPLES
 
 ### Example 1: Creates every policy and its rules, returning the results
@@ -178,7 +183,7 @@ This command does not accept pipeline input.
 
 ### OktaPolicyResult
 
-Only when -PassThru is supplied: a summary with TotalPolicies, CreatedPolicies, ExistingPolicies, RulesCreated, Policies and Errors. Each entry in Policies is an OktaPolicy. Nothing is written to the pipeline otherwise.
+Only when -PassThru is supplied: a summary with TotalPolicies, CreatedPolicies, ExistingPolicies, RulesCreated, RulesUpdated, Policies and Errors. Each entry in Policies is an OktaPolicy. Nothing is written to the pipeline otherwise.
 
 Groups of a policy holds the keys of the groups that the policy is scoped to, and not one that does not exist. For a policy that existed they are read from Okta, and a group that is not one of the seed's is named by its id.
 
@@ -188,6 +193,7 @@ Each request that Okta refused is an entry in Errors and, after the result, an e
 
 - OktaPolicyNotCreated: the policy could not be created, or one of its name was not created by the seed. It is not in the result.
 - OktaPolicyRuleNotCreated: the policy stands and is in the result, without its rule. A later run creates the rule.
+- OktaPolicyRuleNotUpdated: the policy and its rule stand, and the rule still does not name its network zone. A later run tries again.
 - OktaPolicyRuleNotRead: the policy stands and is in the result. Its rules could not be read, so whether it has its rule is not known, and none was created.
 
 ## NOTES

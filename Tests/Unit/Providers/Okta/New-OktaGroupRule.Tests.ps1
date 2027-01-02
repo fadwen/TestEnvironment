@@ -173,8 +173,9 @@ Describe 'New-OktaGroupRule' -Tag 'Unit', 'Public' {
 
                 @($r.Errors) | Should-BeCollection @(
                     "Rule 'OKTALAB-Rule-Contractors' targets group 'Auto-Contractors', which is there as " +
-                    "'OKTALAB-Automatic Contractors' but is not proved to be the seed's. Delete it by hand if it " +
-                    'is, and run New-OktaGroup. Skipped.')
+                    "'OKTALAB-Automatic Contractors' but is not proved to be the seed's. If it is, put " +
+                    "'[OktaEnvironment]' back at the end of its description. If it is somebody else's, rename it. Then " +
+                    'run New-OktaGroup and New-OktaGroupRule. Skipped.')
                 Should-NotInvoke Invoke-OktaRequest -ParameterFilter { $Method -eq 'POST' }
             }
         }

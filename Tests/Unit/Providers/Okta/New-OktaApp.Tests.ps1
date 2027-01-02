@@ -278,7 +278,7 @@ Describe 'New-OktaApp' -Tag 'Unit', 'Public' {
 
                 @($r.Errors) | Should-BeCollection -Count 1
                 $r.Errors[0] | Should-BeLikeString ("App '*' lists group '$($script:GroupKeys[0])', which is there as " +
-                    "'OKTALAB-*' but is not proved to be the seed's. *, and run New-OktaGroup. Skipped.")
+                    "'OKTALAB-*' but is not proved to be the seed's. * Then run New-OktaGroup and New-OktaApp. Skipped.")
                 $r.Apps[0].Groups | Should-BeCollection @($script:GroupKeys[1])
             }
         }
