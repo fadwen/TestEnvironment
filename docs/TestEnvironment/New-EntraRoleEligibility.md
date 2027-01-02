@@ -53,19 +53,14 @@ What this exists to break:
 
 Three safety properties, none of them configurable:
 
-1.
-**Only seeded custom roles.** The role is looked up the way teardown finds what the module
-   owns: among custom definitions carrying the seed prefix, never among built-ins.
-A row
-   naming a role that does not resolve that way is refused rather than guessed at, so
-   there is no path from this data to eligibility for Global Administrator.
-2.
-**Only seeded principals**, resolved the same way every other reference in this module
-   is.
-3.
-**The eligibility expires on its own.** Each schedule is created with an
-   afterDuration expiry rather than noExpiration, so a lab nobody ever tore down stops
-   granting the option to activate after thirty days.
+1. **Only seeded custom roles.** The role is looked up the way teardown finds what the module owns:
+   among custom definitions carrying the seed prefix, never among built-ins. A row naming a role
+   that does not resolve that way is refused rather than guessed at, so there is no path from this
+   data to eligibility for Global Administrator.
+2. **Only seeded principals**, resolved the same way every other reference in this module is.
+3. **The eligibility expires on its own.** Each schedule is created with an afterDuration expiry
+   rather than noExpiration, so a lab nobody ever tore down stops granting the option to activate
+   after thirty days.
 
 Privileged Identity Management needs Entra ID P2 or Entra ID Governance. Without either the create is
 refused, and this reports that plainly rather than failing in a way that reads like a bug.
