@@ -428,6 +428,16 @@ All notable changes to this module are recorded here. Format follows
 
 ### Fixed
 
+- **`New-ADTestUser` and `New-ADTestDevice` ask before they create an account.** Both offered `-Confirm` and
+  created every user or computer without a question, and `-WhatIf` gave a count that read as if they had been
+  created, with no name. They read now which accounts exist, ask about each of the others, and name each one in a
+  preview, whose count stays 0. When they cannot read which ones exist they end before they change anything.
+  (#572)
+
+- **A preview of the AD users and devices no longer prints the code of its background jobs.** It wrote the source
+  of a job to the console once for each batch, more than 8,000 lines for a whole seed, and left the jobs in the
+  session. (#562)
+
 - **The Okta seed says that a group is there when it is, and cannot be proved.** A group rule, a policy or an app
   that needs a group whose description somebody edited reported that the group does not exist and, for the rule,
   to run `New-OktaGroup`, which refuses the name. The three say now under which name it is there, that it is not

@@ -1911,9 +1911,11 @@ one machine.</maml:para>
 appropriate type OUs (Workstations, Servers, etc.).
 
 A device whose type has no OU under the seed OU is not created. Errors names the device and the OU, and
-so does a warning. A later run creates the device once New-ADTestOUStructure has made the OU. A preview
-of a domain without a seed has no OU yet and counts every device as one that would be created. A preview
-names the devices only with -Verbose.
+so does a warning. A later run creates the device once New-ADTestOUStructure has made the OU.
+
+The command first reads which of the devices exist, and ends when it cannot. -WhatIf names each device
+that it would create, also in a domain that has no OU yet, and CreatedDevices stays 0. -Confirm asks about
+each of them, and about each owner it writes to a device that exists.
 
 A device that lost the connection to the directory while it was created, or while its owner was set,
 is tried once more after the batches. What still failed is in Errors. A device whose owner is not in
@@ -1979,7 +1981,7 @@ may consume more resources.</maml:para>
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="false" position="Named" aliases="cf">
         <maml:name>Confirm</maml:name>
         <maml:description>
-          <maml:para>Prompts you for confirmation before running the cmdlet.</maml:para>
+          <maml:para>Asks for confirmation before each device is created, and before each owner of an existing one is written.</maml:para>
         </maml:description>
         <dev:type>
           <maml:name>System.Management.Automation.SwitchParameter</maml:name>
@@ -2008,7 +2010,7 @@ controller's capacity.</maml:para>
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="false" position="Named" aliases="wi">
         <maml:name>WhatIf</maml:name>
         <maml:description>
-          <maml:para>Shows what would be created without making changes</maml:para>
+          <maml:para>Names each device that would be created and each owner that would be written, and makes no change</maml:para>
         </maml:description>
         <dev:type>
           <maml:name>System.Management.Automation.SwitchParameter</maml:name>
@@ -3687,8 +3689,12 @@ appropriate department OUs and configured with photos, manager relationships, an
 
 A user whose department has no OU under the seed OU is not created, and no manager is set for that
 user. Errors names the user and the OU, and so does a warning. A later run creates the user once
-New-ADTestOUStructure has made the OU. A preview of a domain without a seed has no OU yet and counts
-every user as one that would be created. A preview names the users only with -Verbose.
+New-ADTestOUStructure has made the OU.
+
+The command first reads which of the users exist, and ends when it cannot. -WhatIf names each user that
+it would create, also in a domain that has no OU yet, and CreatedUsers stays 0. -Confirm asks about each
+of them, and once about the managers. A user who was declined is not created, gets no manager and is
+nobody's manager.
 
 A user that lost the connection to the directory while it was created, or while its manager was set,
 is tried once more after the batches. What still failed is in Errors.
@@ -3805,7 +3811,7 @@ consume more resources.</maml:para>
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="false" position="Named" aliases="cf">
         <maml:name>Confirm</maml:name>
         <maml:description>
-          <maml:para>Prompts you for confirmation before running the cmdlet.</maml:para>
+          <maml:para>Asks for confirmation before each user is created, and once before the managers are set.</maml:para>
         </maml:description>
         <dev:type>
           <maml:name>System.Management.Automation.SwitchParameter</maml:name>
@@ -3882,7 +3888,7 @@ A manager left out by the tier is not set, rather than looked for and reported m
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="false" position="Named" aliases="wi">
         <maml:name>WhatIf</maml:name>
         <maml:description>
-          <maml:para>Shows what would be created without making changes</maml:para>
+          <maml:para>Names each user that would be created, and makes no change</maml:para>
         </maml:description>
         <dev:type>
           <maml:name>System.Management.Automation.SwitchParameter</maml:name>

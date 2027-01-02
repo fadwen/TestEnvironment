@@ -61,7 +61,14 @@ Describe 'New-ADTestDevice' -Tag 'Unit', 'Public' {
             Mock Get-ADOrganizationalUnit { [PSCustomObject]@{ Name = 'Workstations' } }
             Mock Get-ADUser { [PSCustomObject]@{ DistinguishedName = 'CN=Ada Byron,DC=lab,DC=local' } }
             $script:Made = [System.Collections.Generic.List[string]]::new()
-            Mock Get-ADComputer { @($script:Made | Where-Object { $Filter -like "*'$_'*" }) }
+            # By a filter of the step before the jobs, and by the one of each job.
+            Mock Get-ADComputer {
+                foreach ($name in $script:Made) {
+                    if ($LDAPFilter -like "*(Name=$name)*" -or $Filter -like "*'$name'*") {
+                        [PSCustomObject]@{ Name = $name }
+                    }
+                }
+            }
             Mock New-ADComputer { $script:Made.Add($Name) }
 
             # Loses the connection as many times as a test asks, when the owner of WS-01 is written.
@@ -180,6 +187,41 @@ Describe 'New-ADTestDevice' -Tag 'Unit', 'Public' {
             }
         }
 
+        It 'writes the owner again when every device is there and the first attempt lost its connection' {
+            # No job starts then, and the second attempt needs the code of one.
+            InModuleScope TestEnvironment {
+                foreach ($name in 'ZZ-TEST-WS-01', 'ZZ-TEST-WS-02') { $script:Made.Add($name) }
+                Mock Update-ADTestOwner {
+                    $exception = [System.InvalidOperationException]::new(
+                        'Managed by error for WS-01: Unable to contact the server.')
+                    $failure = [System.Management.Automation.ErrorRecord]::new(
+                        $exception, 'ADTestOwnerNotSet', 'ConnectionError', 'WS-01')
+                    [PSCustomObject]@{ Updated = @(); Failures = @($failure) }
+                }
+
+                $r = New-ADTestDevice -PassThru -Confirm:$false
+
+                Should-NotInvoke Start-Job
+                @($r.Errors) | Should-BeCollection -Count 0
+                $r.OwnersUpdated | Should-Be 1
+                $r.SkippedDevices | Should-Be 2
+            }
+        }
+
+        It 'sends the jobs the approved devices only' {
+            InModuleScope TestEnvironment {
+                Mock Request-ADTestNewRow {
+                    [PSCustomObject]@{ Approved = @($Row[1]); Existing = @(); Declined = @($Row[0]) }
+                }
+
+                $r = New-ADTestDevice -PassThru -Confirm:$false
+
+                $r.CreatedDevices | Should-Be 1
+                $r.SkippedDevices | Should-Be 0
+                Should-Invoke New-ADComputer -Times 1 -Exactly -ExclusiveFilter { $Name -eq 'ZZ-TEST-WS-02' }
+            }
+        }
+
         It 'writes the owner again when the first attempt lost its connection' {
             InModuleScope TestEnvironment {
                 $script:OwnerFailuresLeft = 1
@@ -249,15 +291,24 @@ Describe 'New-ADTestDevice' -Tag 'Unit', 'Public' {
             }
         }
 
-        It 'reports a device whose OU cannot be read, and creates nothing for it, <Case>' -ForEach @(
-            @{ Case = 'in a seed'; Preview = $false }
-            @{ Case = 'in a preview'; Preview = $true }
-        ) {
-            InModuleScope TestEnvironment -Parameters @{ Preview = $Preview } {
-                param($Preview)
+        It 'ends before it changes anything when it cannot read which devices are there' {
+            InModuleScope TestEnvironment {
+                Mock Get-ADComputer { throw 'Access is denied' }
+                Mock Update-ADTestOwner { }
+
+                { New-ADTestDevice -Confirm:$false -ErrorAction Continue } |
+                    Should-Throw -ExceptionMessage '*which computers are there already: Access is denied'
+
+                Should-NotInvoke Start-Job
+                Should-NotInvoke Update-ADTestOwner
+            }
+        }
+
+        It 'reports a device whose OU cannot be read, and creates nothing for it' {
+            InModuleScope TestEnvironment {
                 Mock Get-ADOrganizationalUnit { throw 'Access is denied' }
 
-                $r = New-ADTestDevice -PassThru -Confirm:$false -WhatIf:$Preview
+                $r = New-ADTestDevice -PassThru -Confirm:$false
 
                 $r.CreatedDevices | Should-Be 0
                 @($r.Errors) | Should-BeCollection -Count 2
@@ -279,15 +330,23 @@ Describe 'New-ADTestDevice' -Tag 'Unit', 'Public' {
                 }
             }
 
-            It 'counts every device in a preview, and calls none a failure' {
+            It 'previews every device, and neither counts one as created nor calls one a failure' {
                 InModuleScope TestEnvironment {
+                    Mock Request-ADTestNewRow {
+                        [PSCustomObject]@{ Approved = @(); Existing = @(); Declined = @() }
+                    }
+
                     $output = @(New-ADTestDevice -PassThru -WhatIf 3>&1)
                     $warnings = @($output | Where-Object { $_ -is [System.Management.Automation.WarningRecord] })
                     $r = @($output | Where-Object { $_ -isnot [System.Management.Automation.WarningRecord] })[0]
 
-                    $r.CreatedDevices | Should-Be 2
+                    Should-Invoke Request-ADTestNewRow -Times 1 -Exactly -ExclusiveFilter {
+                        $Row.Count -eq 2 -and $ObjectClass -eq 'computer' -and $Prefix -eq 'ZZ-TEST-'
+                    }
+                    $r.CreatedDevices | Should-Be 0
                     @($r.Errors) | Should-BeCollection -Count 0
                     $warnings | Should-BeCollection -Count 0
+                    Should-NotInvoke Start-Job
                     Should-NotInvoke New-ADComputer
                 }
             }

@@ -3037,6 +3037,32 @@ Describe 'Module layout' -Tag 'Unit', 'Contract' {
         $offending | Should-BeCollection @()
     }
 
+    It 'tidies up its own jobs without a question and in a preview too' {
+        # Remove-Job and Stop-Job support ShouldProcess, so they inherit -WhatIf and -Confirm from the
+        # command that started the job. A preview then kept each job and printed its whole script block
+        # as the target, and -Confirm asked about a job that the person never heard of.
+        $calls = @(foreach ($source in $script:ModuleSource) {
+                $found = $source.Ast.FindAll({
+                        param($node)
+                        $node -is [System.Management.Automation.Language.CommandAst] -and
+                        $node.GetCommandName() -in 'Remove-Job', 'Stop-Job'
+                    }, $true)
+                foreach ($call in $found) {
+                    $switchedOff = @($call.CommandElements | Where-Object {
+                            $_ -is [System.Management.Automation.Language.CommandParameterAst] -and
+                            $_.ParameterName -in 'WhatIf', 'Confirm' -and "$($_.Argument)" -eq '$false'
+                        })
+                    [PSCustomObject]@{
+                        Place = '{0}:{1}' -f $source.Path, $call.Extent.StartLineNumber
+                        Pinned = $switchedOff.Count -eq 2
+                    }
+                }
+            })
+
+        $calls.Count | Should-BeGreaterThan 0
+        @($calls | Where-Object { -not $_.Pinned } | ForEach-Object { $_.Place }) | Should-BeCollection @()
+    }
+
     It 'lets no other condition decide in place of ShouldProcess' {
         # -WhatIf beats -Force on every command. "if ($Force -or $PSCmdlet.ShouldProcess(...))"
         # never calls ShouldProcess under -Force, so -Force -WhatIf makes the change, and the

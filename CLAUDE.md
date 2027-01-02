@@ -119,6 +119,12 @@ block inline; a suite that forgets to would call the real instance URL from the 
 DNS rather than pass. The groups sweep asks for one worker, because a group is deleted before the
 group it nests under and that order has to hold.
 
+A job can neither ask for confirmation nor write a `What if:` line, so the AD user and device steps ask
+before a job starts: `Request-ADTestNewRow` reads which rows exist, calls `ShouldProcess` for each of the
+others, and the jobs get the approved ones. Nothing in a job tests `$WhatIfPreference`. `Remove-Job` and
+`Stop-Job` carry `-WhatIf:$false -Confirm:$false`, because they inherit both from the step and then print
+the whole script block as their target; a contract test holds every such call to it.
+
 The Active Directory user and device steps stay on `Start-Job`, a process per batch, and that is
 not an oversight. Moving them onto the pool was tried on 2026-09-16 and measured on the lab domain
 controller: the users were created in 10 seconds instead of 28, and then 270 of 310 manager

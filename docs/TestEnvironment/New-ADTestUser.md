@@ -31,8 +31,12 @@ appropriate department OUs and configured with photos, manager relationships, an
 
 A user whose department has no OU under the seed OU is not created, and no manager is set for that
 user. Errors names the user and the OU, and so does a warning. A later run creates the user once
-New-ADTestOUStructure has made the OU. A preview of a domain without a seed has no OU yet and counts
-every user as one that would be created. A preview names the users only with -Verbose.
+New-ADTestOUStructure has made the OU.
+
+The command first reads which of the users exist, and ends when it cannot. -WhatIf names each user that
+it would create, also in a domain that has no OU yet, and CreatedUsers stays 0. -Confirm asks about each
+of them, and once about the managers. A user who was declined is not created, gets no manager and is
+nobody's manager.
 
 A user that lost the connection to the directory while it was created, or while its manager was set,
 is tried once more after the batches. What still failed is in Errors.
@@ -133,7 +137,7 @@ HelpMessage: ''
 
 ### -Confirm
 
-Prompts you for confirmation before running the cmdlet.
+Asks for confirmation before each user is created, and once before the managers are set.
 
 ```yaml
 Type: System.Management.Automation.SwitchParameter
@@ -292,7 +296,7 @@ HelpMessage: ''
 
 ### -WhatIf
 
-Shows what would be created without making changes
+Names each user that would be created, and makes no change
 
 ```yaml
 Type: System.Management.Automation.SwitchParameter
