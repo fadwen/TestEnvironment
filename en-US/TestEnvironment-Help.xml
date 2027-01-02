@@ -3176,6 +3176,11 @@ A group that exists is not created again, but it is given the owner in the data 
 or none: the directory clears ManagedBy when the person is deleted. A new group whose owner is not in
 the seed, as after a seed with -Tier Core, is created without one and named in OwnersNotFound.
 
+-Confirm asks about each group, each nesting that is missing and, once for each group, the members it
+lacks. A group whose creation is declined is neither nested nor filled. -WhatIf names the same changes.
+Where the group or the people are not there yet, as in a domain without a seed, it names the rule that
+decides in place of the number of members.
+
 A row is not created when its organizational unit is not there, or when the unit, the group or the
 owner could not be looked up. It is in Errors, and the next run creates it.
 

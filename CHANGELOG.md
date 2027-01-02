@@ -428,6 +428,11 @@ All notable changes to this module are recorded here. Format follows
 
 ### Fixed
 
+- **`New-ADTestSecurityGroups -WhatIf` names each nesting and membership, as its help says.** It named the groups
+  alone, and `-Confirm` asked about nothing else either. Each missing nesting is a question now, and so are the
+  members that a group lacks, once for each group; in a domain without a seed the preview names the rule that
+  decides them. A group whose creation was declined is no longer reported as missing. (#589)
+
 - **`New-ADTestPasswordPolicy` asks about the change that it makes.** It asked to create a policy that was there
   and that it then set back to the data, under `-Confirm` and in a preview. It looks the policy up first now and
   asks to create or to update it, a preview names a policy of that name that is not the seed's, and a refused
