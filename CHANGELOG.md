@@ -448,9 +448,10 @@ All notable changes to this module are recorded here. Format follows
   preview, whose count stays 0. When they cannot read which ones exist they end before they change anything.
   (#572)
 
-- **A seed of Active Directory with `-Confirm` asks once about each step.** `New-TestEnvironment` asked about a step
-  there and then about each unit, service account, group, policy and zone in it. On Okta, Authentik and FreeIPA the
-  one question about a step covered it already. A component command run by itself still asks about each object. (#572)
+- **A seed of Active Directory with `-Confirm` asks once about each step.** `New-TestEnvironment` asked about a
+  step there and then about each unit, service account, group, policy and zone in it. On Okta, Authentik and
+  FreeIPA the one question about a step covered it already. A component command run by itself still asks about
+  each object. (#572)
 
 - **A preview of the AD users and devices no longer prints the code of its background jobs.** It wrote the source
   of a job to the console once for each batch, more than 8,000 lines for a whole seed, and left the jobs in the

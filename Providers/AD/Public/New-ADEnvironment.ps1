@@ -301,7 +301,11 @@
             }
             if ($VaultPassword) { $serviceAccountArguments['VaultPassword'] = $VaultPassword }
             $edgeCasesWanted = [bool]$IncludeEdgeCase
-            $userArguments = @{ PassThru = $true; ExportPasswordFile = [bool]$ExportPasswordFile; Confirm = $false }
+            $userArguments = @{
+                PassThru = $true
+                ExportPasswordFile = [bool]$ExportPasswordFile
+                Confirm = $false
+            }
             if ($Tier) { $userArguments['Tier'] = $Tier }
             if ($AccountPassword) { $userArguments['AccountPassword'] = $AccountPassword }
             if ($ExportPasswordFile) {
