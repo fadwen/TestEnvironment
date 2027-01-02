@@ -184,6 +184,9 @@ Describe 'Test-OktaEnvironment' -Tag 'Unit', 'Public' {
                 $links = $result.Checks | Where-Object { $_.Name -eq 'Linked users' }
                 @($links.Missing) | Should-BeCollection @(
                     'oktalabLabMentor: awhitfield@oktalab.example.com -> praghunathan@oktalab.example.com')
+                Should-NotInvoke Invoke-OktaRequest -ParameterFilter {
+                    $Path -like '/api/v1/users/u-praghunathan/linkedObjects/*'
+                }
 
                 $users = $result.Checks | Where-Object { $_.Name -eq 'Users' }
                 @($users.Missing) | Should-BeCollection @('awhitfield@oktalab.example.com')
@@ -334,15 +337,22 @@ Describe 'Test-OktaEnvironment' -Tag 'Unit', 'Public' {
 
         It 'asks for no link and calls each one missing when the definition <State>' -ForEach @(
             @{ State = 'is gone' }
-            @{ State = 'has lost its marker' }
+            @{ State = 'has lost its marker'; Warned = 1 }
+            @{ State = 'has another associated name'; Unexpected = @('oktalabLabMentor / oktalabLabOther') }
         ) {
-            InModuleScope TestEnvironment -Parameters @{ IsGone = $State -eq 'is gone' } {
-                param($IsGone)
+            $case = @{ State = $State; Warned = [int]$Warned; Unexpected = @($Unexpected | Where-Object { $_ }) }
+            InModuleScope TestEnvironment -Parameters $case {
+                param($State, $Warned, $Unexpected)
                 $listing = '/api/v1/meta/schemas/user/linkedObjects'
-                if ($IsGone) {
-                    $script:LiveObject[$listing] = @()
-                } else {
-                    $script:LiveObject[$listing][0].primary.description = 'Edited by somebody'
+                switch ($State) {
+                    'is gone' { $script:LiveObject[$listing] = @() }
+                    'has lost its marker' {
+                        $script:LiveObject[$listing][0].primary.description = 'Edited by somebody'
+                    }
+                    # New-OktaLinkedObject refuses this one as somebody else's, and makes no links.
+                    'has another associated name' {
+                        $script:LiveObject[$listing][0].associated.name = 'oktalabLabOther'
+                    }
                 }
 
                 $output = @(Test-OktaEnvironment -Quiet 3>&1)
@@ -351,10 +361,11 @@ Describe 'Test-OktaEnvironment' -Tag 'Unit', 'Public' {
 
                 $failed = @($result.Checks | Where-Object { $_.Passed -eq $false })
                 $failed.Name | Should-BeCollection @('Linked objects', 'Linked users')
-                @($failed[0].Missing) | Should-BeCollection @('oktalabLabMentor')
+                @($failed[0].Missing) | Should-BeCollection @('oktalabLabMentor / oktalabLabMentee')
+                @($failed[0].Unexpected) | Should-BeCollection $Unexpected
                 @($failed[1].Missing) | Should-BeCollection -Count 3
                 Should-NotInvoke Invoke-OktaRequest -ParameterFilter { $Path -like '/api/v1/users/*' }
-                $warnings | Should-BeCollection -Count ([int](-not $IsGone))
+                $warnings | Should-BeCollection -Count $Warned
             }
         }
 
@@ -362,12 +373,14 @@ Describe 'Test-OktaEnvironment' -Tag 'Unit', 'Public' {
             @{ State = 'has none' }
             @{ State = 'is linked to somebody else' }
             @{ State = 'is not there' }
+            @{ State = 'was linked to one who is not there, whom Okta refuses to read' }
             @{ State = 'Okta answers is not there' }
         ) {
             InModuleScope TestEnvironment -Parameters @{ State = $State } {
                 param($State)
                 $script:RefusedPath = '/api/v1/users/u-zmueller/linkedObjects/oktalabLabMentor'
                 $expectedWarning = 0
+                $expectedLink = 'jnino@oktalab.example.com -> zmueller@oktalab.example.com'
                 switch ($State) {
                     'has none' { $script:LiveObject[$script:RefusedPath] = @() }
                     'is linked to somebody else' {
@@ -375,6 +388,13 @@ Describe 'Test-OktaEnvironment' -Tag 'Unit', 'Public' {
                     }
                     'is not there' {
                         $null = $script:Users.Remove(($script:Users | Where-Object { $_.id -eq 'u-zmueller' }))
+                    }
+                    'was linked to one who is not there, whom Okta refuses to read' {
+                        # Known to be missing without the answer, so a refused one cannot leave it open.
+                        $null = $script:Users.Remove(($script:Users | Where-Object { $_.id -eq 'u-awhitfield' }))
+                        $script:RefusedPath = '/api/v1/users/u-praghunathan/linkedObjects/oktalabLabMentor'
+                        $expectedLink = 'awhitfield@oktalab.example.com -> praghunathan@oktalab.example.com'
+                        Mock Invoke-OktaRequest -ParameterFilter { $Path -eq $script:RefusedPath } { throw 'HTTP 403: no' }
                     }
                     'Okta answers is not there' {
                         $expectedWarning = 1
@@ -388,8 +408,7 @@ Describe 'Test-OktaEnvironment' -Tag 'Unit', 'Public' {
 
                 $check = $result.Checks | Where-Object { $_.Name -eq 'Linked users' }
                 $check.Passed | Should-BeFalse
-                @($check.Missing) | Should-BeCollection @(
-                    'oktalabLabMentor: jnino@oktalab.example.com -> zmueller@oktalab.example.com')
+                @($check.Missing) | Should-BeCollection @("oktalabLabMentor: $expectedLink")
                 @($warnings) | Should-BeCollection -Count $expectedWarning
             }
         }
