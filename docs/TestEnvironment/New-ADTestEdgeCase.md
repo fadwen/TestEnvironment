@@ -58,6 +58,10 @@ Planting an unresolvable SID in an ACL is not something that should ever happen 
 New-ADTestEdgeCase -WhatIf
 ```
 
+Output: One WhatIf line for the organizational unit, which says whether it would be created, and one per
+edge case. The lines for the edge cases do not depend on what exists, because a run applies each state
+again.
+
 Worth doing first - this function writes access control entries.
 
 ### Example 2: Creates every edge case under OU=EdgeCases

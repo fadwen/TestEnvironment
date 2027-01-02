@@ -63,7 +63,8 @@ active, and the AD or Okta names otherwise.
 New-TestEnvironment -WhatIf
 ```
 
-Output: One WhatIf line per object that would be created.
+Output: One WhatIf line per object that would be created. On Active Directory an edge case is one line,
+whatever it consists of and whether or not it is there.
 
 Use case: The first run against any directory that also holds real work.
 

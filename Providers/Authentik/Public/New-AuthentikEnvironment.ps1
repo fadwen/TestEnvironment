@@ -264,11 +264,8 @@ function New-AuthentikEnvironment {
         if ($results.Summary.FailedOperations -gt 0) {
             Write-Warning "Failed operations: $($results.Summary.FailedOperations)"
             Write-Warning 'Inspect the results object with -PassThru for the detail.'
-            Write-TestMessage -Message ('Test environment creation finished with ' +
-                "$($results.Summary.FailedOperations) failed step(s).") -Type Error
-        } else {
-            Write-TestMessage -Message 'Test environment creation complete.' -Type Success
         }
+        Write-TestSeedConclusion -FailedStep $results.Summary.FailedOperations
 
         # The result goes out before the errors: under Stop the first of them ends this command.
         if ($PassThru) { $results }

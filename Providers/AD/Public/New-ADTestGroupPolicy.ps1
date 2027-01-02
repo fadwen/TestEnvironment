@@ -58,7 +58,8 @@
             } catch {
                 if (-not (Test-ADTestNotFoundError -ErrorRecord $_)) { throw }
             }
-            if (-not $linkOU) {
+            # A preview of a domain that has no seed yet has neither the unit nor the accounts.
+            if (-not $linkOU -and -not $WhatIfPreference) {
                 $msg = "Link target not found: $($policy.LinkTarget). Create the OU " +
                 'structure before the policy.'
                 Write-Warning $msg
@@ -74,14 +75,16 @@
             }
             $result.AccountCount = $accounts.Count
 
-            if ($accounts.Count -eq 0) {
+            if ($accounts.Count -eq 0 -and -not $WhatIfPreference) {
                 $msg = 'No service accounts found; the policy would name nobody'
                 Write-Warning $msg
                 $result.Warnings.Add($msg)
                 return
             }
 
-            Write-TestMessage -Message "Denying logon to $($accounts.Count) service accounts..." -Type Info
+            if (-not $WhatIfPreference) {
+                Write-TestMessage -Message "Denying logon to $($accounts.Count) service accounts..." -Type Info
+            }
 
             # A lookup that failed is not "no such policy": creating one then could leave two
             # policies with the name.
@@ -118,17 +121,19 @@
                 return
             }
 
-            if ($PSCmdlet.ShouldProcess($policy.LinkTarget, "Link GPO '$($policy.Name)'")) {
-                $alreadyLinked = $false
+            # Read before the question, so that nobody is asked about a link that is there. A preview can
+            # find the policy without the unit, and then no link either.
+            if ($linkOU) {
                 $inheritance = Get-GPInheritance -Target $policy.LinkTarget -ErrorAction Stop
                 if ($inheritance) {
-                    $alreadyLinked = @($inheritance.GpoLinks |
+                    $result.Linked = @($inheritance.GpoLinks |
                             Where-Object { $_.DisplayName -eq $policy.Name }).Count -gt 0
                 }
-
-                if (-not $alreadyLinked) {
-                    $null = New-GPLink -Guid $gpo.Id -Target $policy.LinkTarget -LinkEnabled Yes -ErrorAction Stop
-                }
+            }
+            if ($result.Linked) {
+                Write-Verbose "Already linked to $($policy.LinkTarget)"
+            } elseif ($PSCmdlet.ShouldProcess($policy.LinkTarget, "Link GPO '$($policy.Name)'")) {
+                $null = New-GPLink -Guid $gpo.Id -Target $policy.LinkTarget -LinkEnabled Yes -ErrorAction Stop
                 $result.Linked = $true
                 Write-Verbose "Linked to $($policy.LinkTarget)"
             }
@@ -138,9 +143,11 @@
                 Write-Verbose "Wrote $($policy.Right.Count) deny-logon rights"
             }
 
-            Write-TestInformation "  Policy: $($policy.Name)" -ForegroundColor Green
-            Write-TestInformation "  Linked to: $($policy.LinkTarget)" -ForegroundColor Green
-            Write-TestInformation "  Accounts denied logon: $($accounts.Count)" -ForegroundColor Green
+            if (-not $WhatIfPreference) {
+                Write-TestInformation "  Policy: $($policy.Name)" -ForegroundColor Green
+                Write-TestInformation "  Linked to: $($policy.LinkTarget)" -ForegroundColor Green
+                Write-TestInformation "  Accounts denied logon: $($accounts.Count)" -ForegroundColor Green
+            }
         } catch {
             $errorMsg = "Failed to create test Group Policy: $($_.Exception.Message)"
             $result.Errors.Add($errorMsg)

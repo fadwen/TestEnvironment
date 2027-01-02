@@ -58,12 +58,11 @@ function New-ADTestDnsZone {
 
     # --- the zones ---------------------------------------------------------------------
     $ready = @{}
+    # The zones a preview would create. They hold nothing to compare with, and every record is named.
+    $previewed = @{}
     foreach ($entry in @(
             @{ Name = $zone.Forward; Kind = 'Forward' }
             @{ Name = $zone.Reverse; Kind = 'Reverse' })) {
-        if (-not $PSCmdlet.ShouldProcess($entry.Name, "Create $($entry.Kind.ToLowerInvariant()) DNS zone")) {
-            continue
-        }
         try {
             # A server that did not answer has not said that there is no such zone.
             $existing = $null
@@ -89,6 +88,11 @@ function New-ADTestDnsZone {
                         'it alone.')
                 }
             } else {
+                $action = "Create $($entry.Kind.ToLowerInvariant()) DNS zone"
+                if (-not $PSCmdlet.ShouldProcess($entry.Name, $action)) {
+                    if ($WhatIfPreference) { $previewed[$entry.Kind] = $entry.Name }
+                    continue
+                }
                 if ($entry.Kind -eq 'Forward') {
                     $zoneArgs = @{ Name = $entry.Name; ReplicationScope = 'Domain'; ErrorAction = 'Stop' }
                     $null = Add-DnsServerPrimaryZone @zoneArgs @dnsTarget
@@ -161,6 +165,7 @@ function New-ADTestDnsZone {
             $ready.Remove($kind)
         }
     }
+    foreach ($kind in $previewed.Keys) { $ready[$kind] = $previewed[$kind] }
 
     # --- the records ---------------------------------------------------------------------
     # The devices come first, each address record followed by its reverse record.

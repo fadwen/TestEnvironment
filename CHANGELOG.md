@@ -428,6 +428,20 @@ All notable changes to this module are recorded here. Format follows
 
 ### Fixed
 
+- **A preview of the AD seed names every object it would create.** `New-TestEnvironment -WhatIf` with Active
+  Directory connected named the eight steps and nothing in them. It runs each step as a preview now, as the
+  other providers do, and lists the units, users, devices, accounts, groups, policies, zones and records. Under
+  `-Confirm` the seed still asks about each step, and a No leaves the step out. (#573)
+
+- **A preview of the DNS zones, the edge cases and the deny-logon policy says what would be made.**
+  `New-ADTestDnsZone` names each missing record as well as the zones, and under `-Confirm` it asks about a
+  zone only when it has to be created. `New-ADTestEdgeCase` names each edge case, and with `-PassThru` a run
+  that makes nothing returns a result. `New-ADTestGroupPolicy` no longer warns in a preview of a domain
+  without a seed, and neither previews nor asks about a link that is there. (#573)
+
+- **The last line of a preview no longer says that the test environment is complete.** The seeds of Active
+  Directory, Authentik, FreeIPA and Okta end a preview with a line that says nothing was created. (#573)
+
 - **`New-ADTestUser` and `New-ADTestDevice` ask before they create an account.** Both offered `-Confirm` and
   created every user or computer without a question, and `-WhatIf` gave a count that read as if they had been
   created, with no name. They read now which accounts exist, ask about each of the others, and name each one in a

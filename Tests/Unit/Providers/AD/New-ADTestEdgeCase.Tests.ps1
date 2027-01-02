@@ -366,6 +366,39 @@ Describe 'New-ADTestEdgeCase' -Tag 'Unit', 'Public', 'Safety' {
             }
         }
 
+        It 'names each edge case that was asked for in a preview, and says <Said> when the unit <Case>' -ForEach @(
+            @{ Case = 'is not there'; IsThere = $false; Said = 'Create edge case OU structure' }
+            @{ Case = 'is there'; IsThere = $true; Said = 'Create or refresh the edge cases in it' }
+        ) {
+            # What if lines go to the host itself, which a transcript records and no redirection does.
+            $transcriptPath = Join-Path -Path $TestDrive -ChildPath 'edge-preview.txt'
+            $case = @{ TranscriptPath = $transcriptPath; IsThere = $IsThere; Said = $Said }
+            InModuleScope TestEnvironment -Parameters $case {
+                param($TranscriptPath, $IsThere, $Said)
+                if ($IsThere) {
+                    Mock Get-ADOrganizationalUnit { [PSCustomObject]@{ DistinguishedName = 'OU=There' } }
+                }
+                $named = foreach ($asked in @('All'), @('MoveTarget', 'CommaName')) {
+                    $null = Start-Transcript -LiteralPath $TranscriptPath -Force
+                    try {
+                        New-ADTestEdgeCase -EdgeCase $asked -WhatIf
+                    } finally {
+                        $null = Stop-Transcript
+                    }
+                    # A transcript breaks a line at the width of the console.
+                    $text = [System.IO.File]::ReadAllText($TranscriptPath) -replace '\s+', ' '
+                    @([regex]::Matches($text, '"([^"]+)" on target "OU=EdgeCases,') |
+                            ForEach-Object { $_.Groups[1].Value }) | Should-BeCollection @($Said)
+                    @([regex]::Matches($text, '"Create or refresh edge case" on target "(\w+)"') |
+                            ForEach-Object { $_.Groups[1].Value }) -join ','
+                }
+
+                $named[0] | Should-Be ('AclDelegation,OrphanedSid,LegacyEncryption,PasswordExpiry,AmbiguousName,' +
+                    'MoveTarget,CommaName,MissingUpn,MixedMembership,FineGrainedPolicy,GovernanceAttribute')
+                $named[1] | Should-Be 'MoveTarget,CommaName'
+            }
+        }
+
         It 'ends when there is no seed OU, and only says so in a seed: <Case>' -ForEach @(
             @{ Case = 'in a seed'; Preview = $false }
             @{ Case = 'not in a preview'; Preview = $true }
@@ -373,12 +406,15 @@ Describe 'New-ADTestEdgeCase' -Tag 'Unit', 'Public', 'Safety' {
             InModuleScope TestEnvironment -Parameters @{ Preview = $Preview } {
                 param($Preview)
                 Mock Get-ADOrganizationalUnit { }
-                $call = { New-ADTestEdgeCase -Confirm:$false -WhatIf:$Preview -ErrorAction Stop }
+                $call = { New-ADTestEdgeCase -PassThru -Confirm:$false -WhatIf:$Preview -ErrorAction Stop }
 
                 if ($Preview) {
-                    & $call
+                    $result = & $call
+                    $result | Should-HaveType 'ADTestEdgeCaseResult'
+                    @($result.Created).Count | Should-Be 0
+                    @($result.Errors).Count | Should-Be 0
                     Should-Invoke Write-TestMessage -Times 1 -Exactly -ParameterFilter {
-                        $Message -like 'Would create edge cases under OU=EdgeCases,*'
+                        $Message -like 'Would create or refresh edge cases under OU=EdgeCases,*'
                     }
                 } else {
                     $call | Should-Throw -ExceptionMessage '*Test OU structure not found at*'
