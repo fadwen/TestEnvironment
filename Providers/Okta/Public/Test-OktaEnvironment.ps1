@@ -4,12 +4,12 @@ function Test-OktaEnvironment {
         Verifies that the seeded Okta org matches the seed data
     .DESCRIPTION
         Reads the users, groups, applications, user types, group rules, network zones, policies,
-        trusted origins and event hooks the module owns in the connected org, the same way
-        teardown finds them, and compares them with the seed files: every seeded login, group
+        trusted origins, event hooks and linked object definitions the module owns in the connected
+        org, the same way teardown finds them, and compares them with the seed files: every seeded login, group
         name, application label and object name should be present, nothing the module owns should be there that
         the data does not describe, every display name should match the data by codepoint, every
         user should have the manager the data names, by login and by name, and every membership a
-        group row lists should hold.
+        group row lists and every link between two users should hold.
 
         Names are compared ordinally, not with -eq, because a decomposed and a precomposed name are
         equal to -eq and different on the wire; a name that came back mangled is the fault this
@@ -22,12 +22,14 @@ function Test-OktaEnvironment {
         lists, and that is not a fault. A group whose members cannot be read is not judged, and a
         warning gives the reason. The check then fails for what the other groups lack, and is Unread
         when they lack nothing. A group that Okta answers is not there has no members, and they count as missing.
+        The links between users are asked for one linked user at a time and judged by the same rules.
 
         An org whose active-user limit stopped the seed short reports the users it could not create
         as missing. That is the truth of the org, and the report says so rather than adjusting the
         expectation.
     .PARAMETER SkipMembership
-        Do not read group memberships, which costs one call per seeded group
+        Do not read group memberships, which costs one call per seeded group, or the links between
+        users, which costs one per linked user
     .PARAMETER Quiet
         Return the result without writing to the console
     .INPUTS
@@ -161,6 +163,20 @@ function Test-OktaEnvironment {
     $found = @(Get-OktaSeededObject -Type EventHooks @seededArgs | ForEach-Object { [string]$_.name })
     $checks.Add((New-TestEnvironmentCheck -Name 'Event hooks' -Expected @(& $seedNames 'EventHooks') -Found $found))
 
+    $linkedObjectRows = & $read 'OktaLinkedObjects.csv'
+    # By both names, as New-OktaLinkedObject takes a definition for the seed's.
+    $definitionNames = @(Get-OktaSeededLinkedObject @seededArgs |
+            ForEach-Object { '{0} / {1}' -f $_.primary.name, $_.associated.name })
+    $definitionName = {
+        param($row)
+        $halves = foreach ($name in $row.PrimaryName, $row.AssociatedName) {
+            Get-OktaLinkedObjectName -Prefix $connection.Prefix -Name $name
+        }
+        $halves -join ' / '
+    }
+    $expected = @($linkedObjectRows | ForEach-Object { & $definitionName $_ })
+    $checks.Add((New-TestEnvironmentCheck -Name 'Linked objects' -Expected $expected -Found $definitionNames))
+
     # --- Memberships -----------------------------------------------------------------------
     if (-not $SkipMembership) {
         $groupByName = @{}
@@ -202,6 +218,60 @@ function Test-OktaEnvironment {
         }
         $pairs = @{ Expected = $expectedPairs; Found = $foundPairs; Unknown = $unknownPairs; IgnoreCase = $true }
         $checks.Add((New-TestEnvironmentPartialCheck -Name 'Group memberships' @pairs))
+
+        $loginById = @{}
+        foreach ($user in $users) { $loginById[[string]$user.id] = [string]$user.profile.login }
+
+        $expectedLinks = [System.Collections.Generic.List[string]]::new()
+        $foundLinks = [System.Collections.Generic.List[string]]::new()
+        $unknownLinks = [System.Collections.Generic.List[string]]::new()
+        foreach ($row in $linkedObjectRows) {
+            $primaryName = Get-OktaLinkedObjectName -Prefix $connection.Prefix -Name $row.PrimaryName
+            $hasDefinition = $definitionNames -ccontains (& $definitionName $row)
+            foreach ($link in @($row.Links -split ';' | Where-Object { $_ })) {
+                $primaryKey, $associatedKey = $link -split '>'
+                $associatedLogin = & $loginOf $associatedKey.Trim()
+                $pairText = { param($login) "${primaryName}: $login -> $associatedLogin" }
+                $primaryLogin = & $loginOf $primaryKey.Trim()
+                $expectedLink = & $pairText $primaryLogin
+                $expectedLinks.Add($expectedLink)
+
+                # Without the definition or one of the two people there is no link, and nothing to ask for.
+                $associatedUser = $userByLogin[$associatedLogin.ToLowerInvariant()]
+                $hasPrimary = $userByLogin.ContainsKey($primaryLogin.ToLowerInvariant())
+                if (-not $hasDefinition -or -not $associatedUser -or -not $hasPrimary) { continue }
+                try {
+                    $linkPath = "/api/v1/users/$($associatedUser.id)/linkedObjects/$primaryName"
+                    $answers = @(Invoke-OktaRequest -Method GET -Path $linkPath | Where-Object { $null -ne $_ })
+                } catch {
+                    $warning = @{
+                        What = "the links of '$associatedLogin'"
+                        Reason = Get-TestErrorMessage -ErrorRecord $_
+                        NotFound = $_.Exception.Message -match 'HTTP 404'
+                    }
+                    if (-not $warning.NotFound) { $unknownLinks.Add($expectedLink) }
+                    Write-TestPartialReadWarning @warning
+                    continue
+                }
+
+                # Okta names the other user by the address of its self link alone, which ends in the id.
+                foreach ($answer in $answers) {
+                    $address = Get-OktaObjectProperty -InputObject $answer -Path '_links.self.href'
+                    $primaryId = "$address" -split '/' | Where-Object { $_ } | Select-Object -Last 1
+                    if (-not $primaryId) {
+                        $unknownLinks.Add($expectedLink)
+                        $reason = 'the answer of Okta does not name the linked user.'
+                        Write-TestPartialReadWarning -What "the links of '$associatedLogin'" -Reason $reason
+                        continue
+                    }
+                    $isSeeded = $loginById.ContainsKey($primaryId)
+                    $foundLogin = if ($isSeeded) { $loginById[$primaryId] } else { $primaryId }
+                    $foundLinks.Add((& $pairText $foundLogin))
+                }
+            }
+        }
+        $links = @{ Expected = $expectedLinks; Found = $foundLinks; Unknown = $unknownLinks; IgnoreCase = $true }
+        $checks.Add((New-TestEnvironmentPartialCheck -Name 'Linked users' @links))
     }
 
     $verification = @{ Provider = 'Okta'; Target = $connection.OrgUrl; Check = $checks.ToArray(); Quiet = $Quiet }

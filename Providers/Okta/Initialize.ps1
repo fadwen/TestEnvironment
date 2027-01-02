@@ -31,6 +31,8 @@ $script:OktaRepairStep = @{
         'Policies' = 'Policies'
         'Trusted origins' = 'TrustedOrigins'
         'Event hooks' = 'EventHooks'
+        'Linked objects' = 'LinkedObjects'
+        'Linked users' = 'LinkedObjects'
     }
     # A user type put back has an empty schema, and the users on it cannot carry the seed tag until
     # the attributes are there. The step only ever writes the same definitions again.
