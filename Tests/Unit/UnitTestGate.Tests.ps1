@@ -207,6 +207,28 @@ Describe 'Get-UnitTestDurationBudget' -Tag 'Unit', 'Gate' {
             Get-UnitTestDurationBudget -Edition $Edition -TestCount $TestCount | Should-Be $Expected
         }
 
+        It 'is the time for each test that CLAUDE.md states, and no other file repeats it' {
+            $root = Split-Path -Path (Split-Path -Path $PSScriptRoot -Parent) -Parent
+            # The budget of a thousand tests in seconds is the time of one in milliseconds.
+            $milliseconds = @(foreach ($edition in 'Core', 'Desktop') {
+                    Get-UnitTestDurationBudget -Edition $edition -TestCount 1000
+                })
+            $figures = @($milliseconds | ForEach-Object { ($_ / 1000).ToString('0.00', [cultureinfo]::InvariantCulture) })
+            $read = {
+                param($Name)
+                [System.IO.File]::ReadAllText((Join-Path -Path $root -ChildPath $Name)) -replace '[\s#]+', ' '
+            }
+
+            & $read 'CLAUDE.md' | Should-BeLikeString ("*$($figures[0]) seconds for each test that ran on PowerShell 7 and " +
+                "$($figures[1]) on Windows PowerShell*")
+            $copy = '\b({0}) (seconds|on)\b|\b({1}) (milliseconds|on)\b' -f
+                (($figures | ForEach-Object { [regex]::Escape($_) }) -join '|'), ($milliseconds -join '|')
+            $elsewhere = 'README.md', 'CONTRIBUTING.md', 'Tests/README.md', 'Tests/Invoke-UnitTest.ps1',
+            'Tests/Helpers/UnitTestGate.ps1'
+            $repeated = @($elsewhere | Where-Object { (& $read $_) -match $copy })
+            $repeated | Should-BeCollection @()
+        }
+
         It 'gives a larger budget to a larger suite' {
             $smaller = Get-UnitTestDurationBudget -Edition 'Core' -TestCount 4000
             $larger = Get-UnitTestDurationBudget -Edition 'Core' -TestCount 5000
