@@ -949,7 +949,7 @@ Describe 'Remove-OktaEnvironment' -Tag 'Unit', 'Public', 'Destructive', 'Safety'
                         $Method -eq 'DELETE' -and
                         $Path -eq '/api/v1/meta/schemas/user/linkedObjects/labMentor'
                     }
-                    @($warnings | Where-Object { $_.Message -like "*'labMentor'*left in place*" }) |
+                    @($warnings | Where-Object { $_.Message -like "The linked object 'labMentor'*left alone*" }) |
                         Should-BeCollection -Count 1
                 }
             }

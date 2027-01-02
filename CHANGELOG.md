@@ -417,7 +417,8 @@ All notable changes to this module are recorded here. Format follows
 
 - **The Okta teardown, report and verification warn about a group or an app they cannot prove.** One that has a
   seeded name and not the proof, such as a group whose description somebody edited, was left in the org without a
-  word, while the other types got a warning. It is still left alone, and named now. (#561)
+  word, while the other types got a warning. It is still left alone, and named now. A group imported from an app or
+  a directory gets no warning. The report names an unproved linked object as well, as the teardown did. (#561)
 
 - **Okta errors name a refused deactivation.** Okta changes a group rule, and deletes an app, a rule, a zone, an
   origin or a hook, only when it is inactive. When the deactivation was refused, `New-OktaGroupRule`,

@@ -47,7 +47,8 @@ $script:OktaNamePath = @{
     Apps = 'label'
 }
 
-# What one object of each type Test-OktaSeededObject proves is called in a message.
+# What one object of each type is called in the warning that it has a seeded name and not the proof.
+# Test-OktaSeededObject proves them, and Test-OktaSeededLinkedObject the linked objects.
 $script:OktaProvedTypeLabel = @{
     EventHooks = 'event hook'
     TrustedOrigins = 'trusted origin'
@@ -57,6 +58,7 @@ $script:OktaProvedTypeLabel = @{
     UserTypes = 'user type'
     Groups = 'group'
     Apps = 'app'
+    LinkedObjects = 'linked object'
 }
 
 # What each -Keep type's step deletes, in the order the teardown runs them, for the one question

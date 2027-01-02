@@ -162,10 +162,7 @@
     $origins = @(Get-OktaSeededObject -Type TrustedOrigins @seededArgs)
     $hooks = @(Get-OktaSeededObject -Type EventHooks @seededArgs)
 
-    # Only the definitions teardown would remove, so the report names the same objects it does.
-    $proofArgs = @{ Prefix = $connection.Prefix; SeedMarker = $connection.SeedMarker }
-    $linkedObjects = @(Invoke-OktaRequest -Method GET -Path '/api/v1/meta/schemas/user/linkedObjects' |
-            Where-Object { Test-OktaSeededLinkedObject -Definition $_ @proofArgs })
+    $linkedObjects = @(Get-OktaSeededLinkedObject @seededArgs)
 
     $userReport = @(foreach ($user in $users) {
             [PSCustomObject]@{
