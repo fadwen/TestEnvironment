@@ -209,8 +209,9 @@ Describe 'Replacing a service app under SilentlyContinue' -Tag 'Unit', 'Public',
                 AppArgs = @{ Force = $true; UseSecretStore = $true }; Fails = ''; Id = 'OktaVaultNotUsable'; Writes = @()
             }
             @{ Command = 'New-OktaServiceApp'; Case = 'the deletion is refused'
-                AppArgs = @{ Force = $true }; Fails = 'DELETE /api/v1/apps/old1'; Id = 'DELETE /api/v1/apps/old1 failed'
+                AppArgs = @{ Force = $true }; Fails = 'DELETE /api/v1/apps/old1'; Id = 'OktaObjectNotDeleted'
                 Writes = @('POST /api/v1/apps/old1/lifecycle/deactivate', 'DELETE /api/v1/apps/old1')
+                Says = 'DELETE /api/v1/apps/old1 failed. It was deactivated before that and is inactive now.'
             }
             @{ Command = 'New-OktaServiceApp'; Case = 'the registration is refused'
                 AppArgs = @{ Force = $true }; Fails = 'POST /oauth2/v1/clients'; Id = 'POST /oauth2/v1/clients failed'
