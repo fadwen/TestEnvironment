@@ -299,10 +299,43 @@ BeforeAll {
         param([System.Management.Automation.Language.Ast]$Ast)
 
         $trimsDnsName = 'Get-FreeIPAHostAddressPlan', 'Get-FreeIPASeededObject'
-        $endsInMessage = {
+        $holdsMessage = {
             param([System.Management.Automation.Language.Ast]$Text)
             $quoted = 'Get-TestErrorMessage\b[^()]*\.Message\b'
-            ($Text.Extent.Text -replace $quoted, 'Get-TestErrorMessage') -match '\.Message\b[^.]*$'
+            ($Text.Extent.Text -replace $quoted, 'Get-TestErrorMessage') -match '\.Message\b'
+        }
+        # Whether the last value of a text is a message, whatever is called on it. Another value, or more of
+        # the string, can follow a message, and the period then stands after that.
+        $endsInMessage = {
+            param([System.Management.Automation.Language.Ast]$Text)
+            while ($true) {
+                if ($Text -is [System.Management.Automation.Language.ParenExpressionAst]) {
+                    $Text = $Text.Pipeline
+                } elseif ($Text -is [System.Management.Automation.Language.PipelineAst] -and
+                    $Text.PipelineElements.Count -eq 1) {
+                    $Text = $Text.PipelineElements[0]
+                } elseif ($Text -is [System.Management.Automation.Language.CommandExpressionAst]) {
+                    $Text = $Text.Expression
+                } elseif ($Text -is [System.Management.Automation.Language.BinaryExpressionAst] -and
+                    $Text.Operator -eq [System.Management.Automation.Language.TokenKind]::Plus) {
+                    $Text = $Text.Right
+                } elseif ($Text -is [System.Management.Automation.Language.BinaryExpressionAst] -and
+                    $Text.Operator -eq [System.Management.Automation.Language.TokenKind]::Format) {
+                    $last = [regex]::Match($Text.Left.Extent.Text, '\{(\d+)[^}]*\}[''")]*$')
+                    $values = @($Text.Right)
+                    if ($Text.Right -is [System.Management.Automation.Language.ArrayLiteralAst]) {
+                        $values = @($Text.Right.Elements)
+                    }
+                    if (-not $last.Success -or [int]$last.Groups[1].Value -ge $values.Count) { return $false }
+                    $Text = $values[[int]$last.Groups[1].Value]
+                } elseif ($Text -is [System.Management.Automation.Language.ExpandableStringExpressionAst]) {
+                    $end = $Text.Extent.EndOffset - 1
+                    $last = @($Text.NestedExpressions | Where-Object { $_.Extent.EndOffset -eq $end })
+                    return ($last.Count -eq 1 -and (& $holdsMessage $last[0]))
+                } else {
+                    return (& $holdsMessage $Text)
+                }
+            }
         }
         # The first string of a joined or formatted text, which can stand in parentheses.
         $startsWithPeriod = {
@@ -351,7 +384,7 @@ BeforeAll {
                 $text = $node.Extent.Text
                 foreach ($nested in $node.NestedExpressions) {
                     $after = $nested.Extent.EndOffset - $node.Extent.StartOffset
-                    if ((& $endsInMessage $nested) -and $after -lt $text.Length -and $text[$after] -eq '.') {
+                    if ((& $holdsMessage $nested) -and $after -lt $text.Length -and $text[$after] -eq '.') {
                         $nested
                     }
                 }
@@ -389,7 +422,7 @@ BeforeAll {
                 }
                 foreach ($match in [regex]::Matches($node.Left.Extent.Text, '\{(\d+)[^}]*\}\.')) {
                     $index = [int]$match.Groups[1].Value
-                    if ($index -lt $values.Count -and (& $endsInMessage $values[$index])) { $node }
+                    if ($index -lt $values.Count -and (& $holdsMessage $values[$index])) { $node }
                 }
             }
         }
@@ -4126,6 +4159,28 @@ Contoso.Files\Get-Content -Path $eleven
             Source = '$message = $message.TrimEnd(''.'') + ". Next."'
         }
         @{ Case = 'trimmed by hand with other characters'; Count = 1; Source = '$text.TrimEnd(''. '')' }
+        @{ Case = 'behind a method call, in the same string'; Count = 1
+            Source = '"Failed: $($_.Exception.Message.Trim()). Next."'
+        }
+        @{ Case = 'behind a replacement, in the same string'; Count = 1
+            Source = '"Failed: $($_.Exception.Message -replace ''\.x'', ''''). Next."'
+        }
+        @{ Case = 'joined behind a method call'; Count = 1; Source = '$_.Exception.Message.Trim() + ''. Next.''' }
+        @{ Case = 'behind a method call, in a format string'; Count = 1
+            Source = '''{0}. Next.'' -f $_.Exception.Message.Trim()'
+        }
+        @{ Case = 'added to a variable that holds it behind a method call'; Count = 1
+            Source = '$m = "Failed: $($_.Exception.Message.Trim())"; $m += ''. Next.'''
+        }
+        @{ Case = 'joined to a format string that ends in it'; Count = 1
+            Source = '(''{1}: {0}'' -f $_.Exception.Message.Trim(), $name) + ''. Next.'''
+        }
+        @{ Case = 'none, where a format string ends in another value'; Count = 0
+            Source = '(''{1}: {0}'' -f $name, $_.Exception.Message) + ''. Next.'''
+        }
+        @{ Case = 'none, where more of the string follows the message'; Count = 0
+            Source = '"Failed: $($_.Exception.Message) ($name)" + ''. Next.'''
+        }
         @{ Case = 'trimmed by hand on both sides'; Count = 1; Source = '$message.Trim(''.'') + ''. Next.''' }
         @{ Case = 'joined to it in parentheses'; Count = 1
             Source = '"Failed: $($_.Exception.Message)" + (". Its provider ''$p'' was created " + ''and not used.'')'
