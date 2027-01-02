@@ -61,7 +61,10 @@
 
             if (-not $PSCmdlet.ShouldProcess($edgeOU, 'Create edge case OU structure')) {
                 if ($WhatIfPreference) {
-                    foreach ($name in $caseNames) { $null = $PSCmdlet.ShouldProcess($name, 'Create edge case') }
+                    foreach ($name in $caseNames) {
+                        # The question is what names the edge case. In a preview the answer is always No.
+                        if ($PSCmdlet.ShouldProcess($name, 'Create edge case')) { Write-Verbose "Creating $name" }
+                    }
                 }
                 $results = [PSCustomObject]@{
                     PSTypeName = 'ADTestEdgeCaseResult'
