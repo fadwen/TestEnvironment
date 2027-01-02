@@ -29,7 +29,7 @@ AfterAll {
     InModuleScope TestEnvironment {
         Remove-Variable -Scope Script -ErrorAction SilentlyContinue -Name @(
             'Asked', 'ConfirmSeen', 'CredentialFile', 'Deletes', 'ForeignTarget', 'ListedStatus', 'OwnPassword',
-            'RecordFile', 'Reply', 'Sent', 'TestOrder'
+            'RecordFile', 'RefusedPath', 'Reply', 'Sent', 'TestOrder'
         )
     }
 }
@@ -331,7 +331,7 @@ Describe 'Remove-OktaEnvironment' -Tag 'Unit', 'Public', 'Destructive', 'Safety'
             Context 'An object that Okta deletes only when it is inactive' {
 
                 BeforeDiscovery {
-                    $targets = @(
+                    $script:InactiveFirst = @(
                         @{ Kind = 'event hook'; Key = 'EventHooks'; ObjectPath = '/api/v1/eventHooks/h1' }
                         @{ Kind = 'trusted origin'; Key = 'TrustedOrigins'
                             ObjectPath = '/api/v1/trustedOrigins/o1'
@@ -374,7 +374,7 @@ Describe 'Remove-OktaEnvironment' -Tag 'Unit', 'Public', 'Destructive', 'Safety'
                     }
                 }
 
-                It 'deactivates an active <Kind> and then deletes it' -ForEach $targets {
+                It 'deactivates an active <Kind> and then deletes it' -ForEach $script:InactiveFirst {
                     InModuleScope TestEnvironment -Parameters @{ ObjectPath = $ObjectPath; Key = $Key } {
                         param($ObjectPath, $Key)
                         $result = Remove-OktaEnvironment -Force -PassThru
@@ -385,7 +385,7 @@ Describe 'Remove-OktaEnvironment' -Tag 'Unit', 'Public', 'Destructive', 'Safety'
                     }
                 }
 
-                It 'deletes an inactive <Kind> without a deactivation' -ForEach $targets {
+                It 'deletes an inactive <Kind> without a deactivation' -ForEach $script:InactiveFirst {
                     InModuleScope TestEnvironment -Parameters @{ ObjectPath = $ObjectPath } {
                         param($ObjectPath)
                         $script:ListedStatus = 'INACTIVE'
@@ -396,11 +396,12 @@ Describe 'Remove-OktaEnvironment' -Tag 'Unit', 'Public', 'Destructive', 'Safety'
                     }
                 }
 
-                It 'names both refusals of a <Kind>, and does not call it removed' -ForEach $targets {
+                It 'names both refusals of a <Kind>, and does not call it removed' -ForEach $script:InactiveFirst {
                     InModuleScope TestEnvironment -Parameters @{ ObjectPath = $ObjectPath; Key = $Key } {
                         param($ObjectPath, $Key)
+                        $script:RefusedPath = $ObjectPath
                         Mock Invoke-OktaRequest { throw "$Method refused." } -ParameterFilter {
-                            $Method -ne 'GET' -and $Path -like "$ObjectPath*"
+                            $Method -ne 'GET' -and $Path -like "$($script:RefusedPath)*"
                         }
 
                         $runArgs = @{ Force = $true; PassThru = $true; WarningAction = 'SilentlyContinue' }
