@@ -50,7 +50,8 @@ function New-ADTestPasswordPolicy {
     foreach ($row in $rows) {
         $name = '{0}{1}' -f $seed.Prefix, $row.Name
         $groupName = '{0}{1}' -f $seed.Prefix, $row.AppliesToGroup
-        if (-not $PSCmdlet.ShouldProcess($name, 'Create AD fine-grained password policy')) { continue }
+        # What the row is at, for the error of a command that the directory refuses.
+        $action = 'look up'
 
         try {
             $settings = @{
@@ -83,6 +84,15 @@ function New-ADTestPasswordPolicy {
                         [System.Management.Automation.ErrorCategory]::ResourceExists, $name))
                 continue
             }
+
+            $action = if ($existing) { 'update' } else { 'create' }
+            $question = if ($existing) {
+                'Update AD fine-grained password policy'
+            } else {
+                'Create AD fine-grained password policy'
+            }
+            if (-not $PSCmdlet.ShouldProcess($name, $question)) { continue }
+
             if ($existing) {
                 Set-ADFineGrainedPasswordPolicy -Identity $existing.DistinguishedName @settings -ErrorAction Stop
                 $result.UpdatedPolicies++
@@ -148,11 +158,16 @@ function New-ADTestPasswordPolicy {
             }
             $result.Policies.Add($policyRecord)
         } catch {
-            $message = "Failed to create password policy '$name': $($_.Exception.Message)"
+            $message = "Failed to $action password policy '$name': $($_.Exception.Message)"
+            $errorId = if ($action -eq 'update') {
+                'ADTestPasswordPolicyNotUpdated'
+            } else {
+                'ADTestPasswordPolicyNotCreated'
+            }
             $result.Errors.Add($message)
             $passOn.Add([System.Management.Automation.ErrorRecord]::new(
                     [System.InvalidOperationException]::new($message, $_.Exception),
-                    'ADTestPasswordPolicyNotCreated', $_.CategoryInfo.Category, $name))
+                    $errorId, $_.CategoryInfo.Category, $name))
         }
     }
 

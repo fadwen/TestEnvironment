@@ -27,7 +27,7 @@ AfterAll {
     # so that the file the shuffle runs next does not meet them.
     InModuleScope TestEnvironment {
         Remove-Variable -Scope Script -ErrorAction SilentlyContinue -Name @(
-            'Applied', 'ForeignTag', 'TestCreated'
+            'Applied', 'ForeignTag', 'PolicyTag', 'TestCreated'
         )
     }
 }
@@ -84,6 +84,36 @@ Describe 'New-ADTestPasswordPolicy' -Tag 'Unit', 'Public', 'Safety' {
                 Should-NotInvoke New-ADFineGrainedPasswordPolicy
                 Should-NotInvoke Add-ADFineGrainedPasswordPolicySubject
             }
+        }
+
+        It 'says in a preview that it would <Expected> when <Case>' -ForEach @(
+            @{ Case = 'no policy is there'; Tag = $null; Expected = 'Create AD fine-grained password policy' }
+            @{ Case = 'the policy is there'; Tag = 'ZZ-TEST-seed'; Expected = 'Update AD fine-grained password policy' }
+        ) {
+            # The host prints the line of a preview, and a transcript is the one place it can be read from.
+            $transcript = Join-Path -Path $TestDrive -ChildPath "$(New-Guid).txt"
+            InModuleScope TestEnvironment -Parameters @{ Tag = $Tag; Transcript = $transcript } {
+                param($Tag, $Transcript)
+                $script:PolicyTag = $Tag
+                Mock Get-ADFineGrainedPasswordPolicy {
+                    if ($script:PolicyTag) {
+                        [PSCustomObject]@{ DistinguishedName = 'CN=policy'; adminDescription = $script:PolicyTag }
+                    }
+                }
+                $null = Start-Transcript -LiteralPath $Transcript
+                try {
+                    $null = New-ADTestPasswordPolicy -PolicyName contractors -WhatIf -ErrorAction Stop
+                } finally {
+                    $null = Stop-Transcript
+                }
+
+                Should-NotInvoke New-ADFineGrainedPasswordPolicy
+                Should-NotInvoke Set-ADFineGrainedPasswordPolicy
+                Should-NotInvoke Add-ADFineGrainedPasswordPolicySubject
+            }
+            $lines = @(Get-Content -LiteralPath $transcript | Where-Object { $_ -like 'What if:*' })
+            $lines | Should-BeCollection -Count 1
+            $lines[0] | Should-BeLikeString "*`"$Expected`"*ZZ-TEST-contractors*"
         }
 
         It 'creates each policy with the prefix, the tag, and protection off so teardown can remove it' {
@@ -200,6 +230,56 @@ Describe 'New-ADTestPasswordPolicy' -Tag 'Unit', 'Public', 'Safety' {
             }
         }
 
+        It 'names a policy that is not the seed''s in a preview too, and asks about none' {
+            $transcript = Join-Path -Path $TestDrive -ChildPath "$(New-Guid).txt"
+            InModuleScope TestEnvironment -Parameters @{ Transcript = $transcript } {
+                param($Transcript)
+                Mock Get-ADFineGrainedPasswordPolicy {
+                    [PSCustomObject]@{ DistinguishedName = 'CN=foreign'; adminDescription = 'somebody else' }
+                }
+                $null = Start-Transcript -LiteralPath $Transcript
+                try {
+                    $output = @(New-ADTestPasswordPolicy -PolicyName contractors -WhatIf -ErrorAction Continue 2>&1)
+                } finally {
+                    $null = Stop-Transcript
+                }
+
+                $output | Should-BeCollection -Count 1
+                $output[0].FullyQualifiedErrorId | Should-BeLikeString 'ADTestPasswordPolicyNotOwned*'
+            }
+            @(Get-Content -LiteralPath $transcript | Where-Object { $_ -like 'What if:*' }) |
+                Should-BeCollection -Count 0
+        }
+
+        It 'says that a policy was not updated when the directory refused that, under <Preference>' -ForEach @(
+            @{ Preference = 'Stop' }
+            @{ Preference = 'Continue' }
+        ) {
+            InModuleScope TestEnvironment -Parameters @{ Preference = $Preference } {
+                param($Preference)
+                Mock Get-ADFineGrainedPasswordPolicy {
+                    [PSCustomObject]@{ DistinguishedName = 'CN=policy'; adminDescription = 'ZZ-TEST-seed' }
+                }
+                Mock Set-ADFineGrainedPasswordPolicy { throw 'access denied' }
+                $received = [System.Collections.Generic.List[object]]::new()
+                try {
+                    $policyArgs = @{ PassThru = $true; Confirm = $false; ErrorAction = $Preference }
+                    New-ADTestPasswordPolicy @policyArgs 2>&1 | ForEach-Object { $received.Add($_) }
+                } catch {
+                    $received.Add($_)
+                }
+
+                # Every policy is tried, whatever the caller wants done with the first error.
+                Should-Invoke Set-ADFineGrainedPasswordPolicy -Times 3 -Exactly
+                Should-NotInvoke Add-ADFineGrainedPasswordPolicySubject
+                $received.Count | Should-BeGreaterThan 1
+                @($received[0].Errors) | Should-BeCollection -Count 3
+                $received[1].FullyQualifiedErrorId | Should-BeLikeString 'ADTestPasswordPolicyNotUpdated*'
+                "$($received[1])" |
+                    Should-Be "Failed to update password policy 'ZZ-TEST-executives': access denied"
+            }
+        }
+
         It 'does not read a lookup that failed as a policy that is not there' {
             InModuleScope TestEnvironment {
                 # Written as the cmdlet writes it: non-terminating, which -ErrorAction Stop raises.
@@ -212,7 +292,8 @@ Describe 'New-ADTestPasswordPolicy' -Tag 'Unit', 'Public', 'Safety' {
                 Should-NotInvoke Add-ADFineGrainedPasswordPolicySubject
                 $output | Should-BeCollection -Count 2
                 @($output[0].Errors) | Should-BeCollection -Count 1
-                "$($output[1])" | Should-BeLikeString "*'ZZ-TEST-contractors'*is not operational*"
+                "$($output[1])" |
+                    Should-BeLikeString "Failed to look up password policy 'ZZ-TEST-contractors'*is not operational*"
             }
         }
 
