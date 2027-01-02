@@ -3098,13 +3098,13 @@ New-ADTestPasswordPolicy -PolicyName contractors -PassThru
         <dev:remarks />
       </command:example>
       <command:example>
-        <maml:title>--------- Example 3: Lists what would be created without creating it ---------</maml:title>
+        <maml:title>--------- Example 3: Lists what would be created or updated without changing it ---------</maml:title>
         <maml:introduction>
           <maml:para>```powershell
 New-ADTestPasswordPolicy -WhatIf
 ```</maml:para>
           <maml:para>&#x80;</maml:para>
-          <maml:para>Output: One WhatIf line per policy</maml:para>
+          <maml:para>Output: One WhatIf line per policy, which says whether it would be created or updated</maml:para>
           <maml:para>&#x80;</maml:para>
           <maml:para>Use case: Confirming the precedences before seeding a domain you care about</maml:para>
         </maml:introduction>

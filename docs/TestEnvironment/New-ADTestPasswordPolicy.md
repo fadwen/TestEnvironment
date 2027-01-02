@@ -68,13 +68,13 @@ Output: The result object with one policy
 
 Use case: Testing a report that should flag reversible encryption
 
-### Example 3: Lists what would be created without creating it
+### Example 3: Lists what would be created or updated without changing it
 
 ```powershell
 New-ADTestPasswordPolicy -WhatIf
 ```
 
-Output: One WhatIf line per policy
+Output: One WhatIf line per policy, which says whether it would be created or updated
 
 Use case: Confirming the precedences before seeding a domain you care about
 

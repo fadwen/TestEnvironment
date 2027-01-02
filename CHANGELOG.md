@@ -428,6 +428,11 @@ All notable changes to this module are recorded here. Format follows
 
 ### Fixed
 
+- **`New-ADTestPasswordPolicy` asks about the change that it makes.** It asked to create a policy that was there
+  and that it then set back to the data, under `-Confirm` and in a preview. It looks the policy up first now and
+  asks to create or to update it, a preview names a policy of that name that is not the seed's, and a refused
+  update is an error of its own, `ADTestPasswordPolicyNotUpdated`. (#577)
+
 - **`Get-Help` shows the paragraphs of 22 help pages in one piece.** A sentence started on a line of its own, or
   broke off after a word or two, in the middle of a description, a note or the text of a parameter. Two
   parameters of `New-OneLoginApp` were described twice. (#586)
