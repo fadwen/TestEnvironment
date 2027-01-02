@@ -97,7 +97,9 @@
                 $owner = if ($Provider -eq 'AD') { 'ADTest' } else { $Provider }
                 $release = 'Clear-{0}Connection' -f $owner
                 if (Get-Command -Name $release -ErrorAction SilentlyContinue) { & $release }
-                Set-Variable -Name "${Provider}Connection" -Scope Script -Value $null
+                # Assigned, not set with Set-Variable: that asks ShouldProcess, and a caller with
+                # $WhatIfPreference on would keep the connection. The connect ran for real as well.
+                (Get-Variable -Name "${Provider}Connection" -Scope Script).Value = $null
             }
         }
 

@@ -99,12 +99,14 @@ Describe 'The commands every provider shares' -Tag 'Unit', 'Public' {
 
         It 'drops the earlier <Provider> connection when <Case>, and no other' -ForEach @(
             foreach ($row in $script:ProviderCase) {
-                $row + @{ Case = 'the new one is refused'; IsRefused = $true }
-                $row + @{ Case = 'the provider returns none'; IsRefused = $false }
+                $row + @{ Case = 'the new one is refused'; IsRefused = $true; IsPreview = $false }
+                $row + @{ Case = 'the provider returns none'; IsRefused = $false; IsPreview = $false }
+                $row + @{ Case = 'one is refused in a preview'; IsRefused = $true; IsPreview = $true }
             }
         ) {
-            InModuleScope TestEnvironment -Parameters @{ Provider = $Provider; IsRefused = $IsRefused } {
-                param($Provider, $IsRefused)
+            $testArgs = @{ Provider = $Provider; IsRefused = $IsRefused; IsPreview = $IsPreview }
+            InModuleScope TestEnvironment -Parameters $testArgs {
+                param($Provider, $IsRefused, $IsPreview)
                 if ($IsRefused) {
                     Mock Resolve-TestProviderCommand { { throw 'The token was refused.' } }
                     $message = 'The token was refused.'
@@ -122,8 +124,11 @@ Describe 'The commands every provider shares' -Tag 'Unit', 'Public' {
                 }
                 $script:ActiveProvider = $Provider
 
-                { Connect-TestEnvironment -Provider $Provider -ErrorAction Continue } |
-                    Should-Throw -ExceptionMessage $message
+                {
+                    # A connect runs for real under this preference, and so does what a failed one undoes.
+                    $WhatIfPreference = $IsPreview
+                    Connect-TestEnvironment -Provider $Provider -ErrorAction Continue
+                } | Should-Throw -ExceptionMessage $message
 
                 $script:ActiveProvider | Should-BeNull
                 Get-Variable -Name "${Provider}Connection" -Scope Script -ValueOnly | Should-BeNull
