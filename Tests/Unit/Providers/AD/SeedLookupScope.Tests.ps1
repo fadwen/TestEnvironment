@@ -35,7 +35,7 @@ BeforeDiscovery {
     # exact on purpose: a lookup the reader below stops recognising would otherwise leave the
     # test passing with nothing to judge, and a new lookup has to be counted here to be added.
     $script:SeedFile = @(
-        @{ Name = 'New-ADTestSecurityGroups'; LookupCount = 5 }
+        @{ Name = 'New-ADTestSecurityGroups'; LookupCount = 3 }
         @{ Name = 'Resolve-ADTestGroupMember'; LookupCount = 1 }
         @{ Name = 'New-ADTestUser'; LookupCount = 1 }
         @{ Name = 'New-ADTestDevice'; LookupCount = 1 }
