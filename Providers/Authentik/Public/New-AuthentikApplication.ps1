@@ -270,8 +270,8 @@ function New-AuthentikApplication {
         } catch {
             $message = "Failed to $action application '$name': $($_.Exception.Message)"
             if ($newProvider) {
-                $message = $message.TrimEnd('.') + (". Its provider '$newProvider' was created and no " +
-                    'application uses it. A new run takes it.')
+                $message = ("Failed to $action application '$name': $(Get-TestErrorMessage -ErrorRecord $_). " +
+                    "Its provider '$newProvider' was created and no application uses it. A new run takes it.")
             }
             $errorArgs = @{
                 Message = $message
