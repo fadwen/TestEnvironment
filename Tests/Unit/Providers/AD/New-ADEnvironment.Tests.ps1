@@ -22,6 +22,7 @@ BeforeAll {
     # Pester can only mock a command it can resolve, and no CI runner has every module that these
     # suites mock. The stubs supply the commands it lacks. See Tests/Stubs/README.md.
     . (Join-Path -Path $moduleRoot -ChildPath 'Tests\Stubs\Add-ADTestStubPath.ps1')
+    . (Join-Path -Path $moduleRoot -ChildPath 'Tests\Helpers\AnsweringHost.ps1')
 
     # Imported once per run, not once per file: a warm forced import costs about 190 ms, and 111
     # files paid it. CI runs the suite shuffled, so state one file leaves behind for another
@@ -142,14 +143,52 @@ Describe 'New-ADEnvironment' -Tag 'Unit', 'Public' {
             }
         }
 
-        It 'calls no step under -WhatIf' {
+        It 'runs every step as a preview under -WhatIf, because a step is what names its objects' -Tag 'Safety' {
             InModuleScope TestEnvironment {
-                $null = New-ADEnvironment -WhatIf
+                $commands = @('New-ADTestOUStructure', 'New-ADTestUser', 'New-ADTestDevice', 'New-ADTestServiceAccount',
+                    'New-ADTestGroupPolicy', 'New-ADTestSecurityGroups', 'New-ADTestPasswordPolicy', 'New-ADTestDnsZone',
+                    'New-ADTestEdgeCase')
+                foreach ($command in $commands) {
+                    Mock $command {
+                        $script:StepOrder.Add("preview $WhatIfPreference")
+                        [PSCustomObject]@{ Created = @(); Errors = @(); Warnings = @() }
+                    }
+                }
 
-                $script:StepOrder.Count | Should-Be 0
-                Should-NotInvoke New-ADTestUser
-                Should-NotInvoke New-ADTestGroupPolicy
+                $result = New-ADEnvironment -IncludeEdgeCase -PassThru -WhatIf
+
+                foreach ($command in $commands) { Should-Invoke $command -Times 1 -Exactly }
+                $script:StepOrder | Should-BeCollection -Count 9
+                $script:StepOrder | Should-All { $_ -eq 'preview True' }
+                $result.Summary.SuccessfulOperations | Should-Be 8
+                Should-Invoke Write-TestMessage -Times 1 -Exactly -ParameterFilter {
+                    $Message -eq 'This was a preview. Nothing was created.'
+                }
+                Should-NotInvoke Write-TestMessage -ParameterFilter { $Message -like '*creation complete*' }
             }
+        }
+
+        It 'leaves a whole step out when the question about it is answered with No' -Tag 'Safety' {
+            # Mocks do not reach the runspace that answers, so the steps are stand-ins in the module there.
+            $manifest = Join-Path -Path (Get-Module TestEnvironment).ModuleBase -ChildPath 'TestEnvironment.psd1'
+            $run = Invoke-WithAnswer -Answer 'No', 'Yes' -Argument $manifest -ScriptBlock {
+                param($Manifest)
+                Import-Module -Name $Manifest
+                & (Get-Module -Name TestEnvironment) {
+                    function script:Test-ADTestPrerequisite { $true }
+                    function script:Write-TestMessage { }
+                    function script:Write-TestInformation { }
+                    function script:New-ADTestUser { [PSCustomObject]@{ Ran = 'Users'; Errors = @() } }
+                    function script:New-ADTestDevice { [PSCustomObject]@{ Ran = 'Devices'; Errors = @() } }
+                    $skip = 'OUStructure', 'ServiceAccounts', 'Groups', 'PasswordPolicies', 'Dns'
+                    New-ADEnvironment -Skip $skip -PassThru -Confirm
+                }
+            }
+
+            $run.Question | Should-BeCollection -Count 2
+            $run.Question[0] | Should-BeLikeString '*"Create AD Test Users" on target "User Accounts"*'
+            $run.Output[0].Operations.Users.Results | Should-BeNull
+            $run.Output[0].Operations.Devices.Results.Ran | Should-Be 'Devices'
         }
 
         It 'passes -Tier through to the users step and nowhere else' {
@@ -417,7 +456,7 @@ Describe 'New-ADEnvironment' -Tag 'Unit', 'Public' {
                 $r.Summary.SuccessfulOperations | Should-Be 7
                 $failures | Should-BeCollection -Count 1
                 $failures[0].ToString() | Should-BeLikeString '*reported 1 error(s): one row was lost'
-                Should-NotInvoke Write-TestMessage -ParameterFilter { $Message -like '*creation complete!*' }
+                Should-NotInvoke Write-TestMessage -ParameterFilter { $Message -like '*creation complete*' }
             }
         }
 
@@ -553,7 +592,7 @@ Describe 'New-ADEnvironment' -Tag 'Unit', 'Public' {
                 $r.Summary.FailedOperations | Should-Be 1
                 ($r.Summary.SuccessfulOperations + $r.Summary.FailedOperations) |
                     Should-Be $r.Summary.TotalOperations
-                Should-NotInvoke Write-TestMessage -ParameterFilter { $Message -like '*creation complete!*' }
+                Should-NotInvoke Write-TestMessage -ParameterFilter { $Message -like '*creation complete*' }
             }
         }
 

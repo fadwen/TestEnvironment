@@ -195,6 +195,31 @@ Describe 'New-ADTestGroupPolicy' -Tag 'Unit', 'Public' {
                 }
             }
 
+            It 'names the policy in a preview of a domain that has no seed yet, and warns of nothing' {
+                # What if lines go to the host itself, which a transcript records and no redirection does.
+                $transcriptPath = Join-Path -Path $TestDrive -ChildPath 'policy-preview.txt'
+                InModuleScope TestEnvironment -Parameters @{ TranscriptPath = $transcriptPath } {
+                    param($TranscriptPath)
+                    Mock Get-ADOrganizationalUnit { }
+                    Mock Get-ADUser { }
+
+                    $null = Start-Transcript -LiteralPath $TranscriptPath -Force
+                    try {
+                        $result = New-ADTestGroupPolicy -PassThru -WhatIf
+                    } finally {
+                        $null = Stop-Transcript
+                    }
+
+                    # A transcript breaks a line at the width of the console.
+                    $text = [System.IO.File]::ReadAllText($TranscriptPath) -replace '\s+', ' '
+                    $text | Should-BeLikeString ('*"Create Group Policy object" on target ' +
+                        '"ZZ-TEST-Deny Service Account Logon"*')
+                    @($result.Warnings).Count | Should-Be 0
+                    $result.Created | Should-BeFalse
+                    Should-NotInvoke New-GPO
+                }
+            }
+
             It 'does not create the policy under -WhatIf' {
                 InModuleScope TestEnvironment {
                     $null = New-ADTestGroupPolicy -WhatIf

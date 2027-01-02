@@ -280,8 +280,66 @@ Describe 'New-ADTestDnsZone' -Tag 'Unit', 'Public', 'Safety' {
         It 'creates nothing under -WhatIf' {
             InModuleScope TestEnvironment {
                 $null = New-ADTestDnsZone -WhatIf
+                Should-Invoke Get-DnsServerZone -Times 2 -Exactly
                 Should-NotInvoke Add-DnsServerPrimaryZone
                 Should-NotInvoke Add-DnsServerResourceRecordA
+                Should-NotInvoke Set-ADObject
+            }
+        }
+    }
+
+    Context 'A preview' {
+
+        It 'names both zones and every record when there is no zone yet, and only the records that are missing when there is: <Case>' -ForEach @(
+            @{ Case = 'no zone'; ZonesThere = $false; ZoneLines = 2 }
+            @{ Case = 'zones of the seed'; ZonesThere = $true; ZoneLines = 0 }
+        ) {
+            # What if lines go to the host itself, which a transcript records and no redirection does.
+            $transcriptPath = Join-Path -Path $TestDrive -ChildPath 'dns-preview.txt'
+            $case = @{ TranscriptPath = $transcriptPath; ZonesThere = $ZonesThere; ZoneLines = $ZoneLines }
+            InModuleScope TestEnvironment -Parameters $case {
+                param($TranscriptPath, $ZonesThere, $ZoneLines)
+                $expected = @(Get-ADTestSeedDnsRecord -Zone (Get-ADTestSeedZone)).Count
+                if ($ZonesThere) {
+                    Mock Get-DnsServerZone { [PSCustomObject]@{ ZoneName = $Name } }
+                    Mock Get-ADObject {
+                        [PSCustomObject]@{ DistinguishedName = 'DC=zone,CN=MicrosoftDNS'; adminDescription = 'ZZ-TEST-seed' }
+                    }
+                    $held = @(Get-ADTestSeedDnsRecord -Zone (Get-ADTestSeedZone) | Where-Object { $_.Kind -eq 'Forward' })[0]
+                    $script:Held = [PSCustomObject]@{ Name = $held.Name; Type = $held.Type; Value = $held.Value }
+                    Mock Get-ADTestDnsRecord { if ($ZoneName -notlike '*.arpa') { $script:Held } }
+                    $expected--
+                }
+
+                $null = Start-Transcript -LiteralPath $TranscriptPath -Force
+                try {
+                    $result = New-ADTestDnsZone -PassThru -WhatIf
+                } finally {
+                    $null = Stop-Transcript
+                }
+
+                # A transcript breaks a line at the width of the console.
+                $text = [System.IO.File]::ReadAllText($TranscriptPath) -replace '\s+', ' '
+                [regex]::Matches($text, '"Create (forward|reverse) DNS zone"').Count | Should-Be $ZoneLines
+                [regex]::Matches($text, '"Create DNS \w+ record"').Count | Should-Be $expected
+                $result.ZonesCreated | Should-Be 0
+                $result.DeviceRecords | Should-Be 0
+                @($result.Errors).Count | Should-Be 0
+                Should-NotInvoke Add-DnsServerPrimaryZone
+                Should-NotInvoke Add-DnsServerResourceRecordA
+            }
+        }
+
+        It 'says in a preview already that a zone of the name is somebody else''s, and names no record for it' {
+            InModuleScope TestEnvironment {
+                Mock Get-DnsServerZone { [PSCustomObject]@{ ZoneName = $Name } }
+                Mock Get-ADObject { [PSCustomObject]@{ DistinguishedName = 'DC=zone'; adminDescription = 'theirs' } }
+
+                $output = @(New-ADTestDnsZone -PassThru -WhatIf -ErrorAction Continue 2>&1)
+                $failures = @($output | Where-Object { $_ -is [System.Management.Automation.ErrorRecord] })
+
+                $failures | Should-BeCollection -Count 2
+                $failures[0].FullyQualifiedErrorId | Should-BeLikeString 'ADTestDnsZoneNotCreated*'
                 Should-NotInvoke Set-ADObject
             }
         }

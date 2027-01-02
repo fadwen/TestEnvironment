@@ -125,6 +125,10 @@ others, and the jobs get the approved ones. Nothing in a job tests `$WhatIfPrefe
 `Stop-Job` carry `-WhatIf:$false -Confirm:$false`, because they inherit both from the step and then print
 the whole script block as their target; a contract test holds every such call to it.
 
+`New-ADEnvironment` asks `ShouldProcess` about a whole step only outside a preview. Under `-WhatIf` it runs
+every step, because the step is what names its objects, so each step has to preview without a failure in a
+domain that holds no seed: a unit or an account that is not there yet is no error then.
+
 The Active Directory user and device steps stay on `Start-Job`, a process per batch, and that is
 not an oversight. Moving them onto the pool was tried on 2026-09-16 and measured on the lab domain
 controller: the users were created in 10 seconds instead of 28, and then 270 of 310 manager

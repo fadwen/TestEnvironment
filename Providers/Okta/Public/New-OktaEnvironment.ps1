@@ -465,14 +465,8 @@
         if ($results.Summary.FailedOperations -gt 0) {
             Write-Warning "Failed operations: $($results.Summary.FailedOperations)"
             Write-Warning 'Inspect the results object with -PassThru for the detail.'
-
-            # Not "complete". A closing line that says success regardless of what happened is
-            # the last thing a person reads, and it was overriding a screen of red above it.
-            Write-TestMessage -Message ('Test environment creation finished with ' +
-                "$($results.Summary.FailedOperations) failed step(s).") -Type Error
-        } else {
-            Write-TestMessage -Message 'Test environment creation complete.' -Type Success
         }
+        Write-TestSeedConclusion -FailedStep $results.Summary.FailedOperations
 
         # The result goes out before the errors: under Stop the first of them ends this command.
         if ($PassThru) { $results }

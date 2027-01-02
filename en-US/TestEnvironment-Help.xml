@@ -2292,7 +2292,7 @@ New-ADTestDnsZone -SkipDeviceRecords -PassThru
 New-ADTestDnsZone -WhatIf
 ```</maml:para>
           <maml:para>&#x80;</maml:para>
-          <maml:para>Output: One WhatIf line per zone and record</maml:para>
+          <maml:para>Output: One WhatIf line per zone and record that is not there yet</maml:para>
           <maml:para>&#x80;</maml:para>
           <maml:para>Use case: Confirming the zone names before seeding a domain you care about</maml:para>
         </maml:introduction>
@@ -2544,6 +2544,8 @@ reproduced on demand by mapping a column to it.</maml:para>
           <maml:para>```powershell
 New-ADTestEdgeCase -WhatIf
 ```</maml:para>
+          <maml:para>&#x80;</maml:para>
+          <maml:para>Output: One WhatIf line for the organizational unit and one per edge case</maml:para>
           <maml:para>&#x80;</maml:para>
           <maml:para>Worth doing first - this function writes access control entries.</maml:para>
         </maml:introduction>

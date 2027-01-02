@@ -27,6 +27,10 @@
         $edgeOU = "OU=$($script:ADTestEdgeCaseOUName),$testDataOU"
 
         $wanted = { param($name) $EdgeCase -contains 'All' -or $EdgeCase -contains $name }
+        $validSet = $MyInvocation.MyCommand.Parameters['EdgeCase'].Attributes |
+            Where-Object { $_ -is [System.Management.Automation.ValidateSetAttribute] }
+        $caseNames = @($validSet.ValidValues | Where-Object { $_ -ne 'All' -and (& $wanted $_) })
+        $results = $null
 
         $created = [System.Collections.Generic.List[object]]::new()
         $edgeErrors = [System.Collections.Generic.List[string]]::new()
@@ -45,9 +49,6 @@
     }
 
     process {
-        # Written after the try, so that an error from a command further down the caller's pipeline
-        # is not caught there and reported as this step's.
-        $results = $null
         try {
             Write-TestMessage -Message "Creating Active Directory Test Edge Cases" -Type Header
 
@@ -59,6 +60,17 @@
             }
 
             if (-not $PSCmdlet.ShouldProcess($edgeOU, 'Create edge case OU structure')) {
+                if ($WhatIfPreference) {
+                    foreach ($name in $caseNames) { $null = $PSCmdlet.ShouldProcess($name, 'Create edge case') }
+                }
+                $results = [PSCustomObject]@{
+                    PSTypeName = 'ADTestEdgeCaseResult'
+                    CorrelationId = $correlationId
+                    EdgeCaseRoot = $edgeOU
+                    Requested = $EdgeCase
+                    Created = $created
+                    Errors = @()
+                }
                 Write-TestMessage -Message "Would create edge cases under $edgeOU" -Type Info
                 return
             }
@@ -826,7 +838,11 @@
         } catch {
             Write-Error "Failed to create edge cases: $($_.Exception.Message)" -ErrorAction Stop
         }
+    }
 
+    end {
+        # Written here, after the try, so that an error from a command further down the caller's pipeline
+        # is not caught there and reported as this step's. A run that creates nothing leaves process early.
         if ($PassThru) {
             $results
         }
@@ -834,9 +850,6 @@
         foreach ($record in $passOn) {
             $PSCmdlet.WriteError($record)
         }
-    }
-
-    end {
         Write-Verbose "Completed New-ADTestEdgeCase - CorrelationId: $correlationId"
     }
 }

@@ -41,7 +41,7 @@
         - Dns: Skip creating the DNS zones and records
 
     .PARAMETER WhatIf
-        Shows what would be created without making changes
+        Runs every step as a preview, which names each object it would create, and makes no changes
 
     .PARAMETER ShowProgress
         Display detailed progress information during execution
@@ -315,8 +315,8 @@
             # The companion policy carries the deny-logon rights the service accounts are
             # documented to have and that New-ADUser cannot express. It only makes sense once
             # the accounts it names exist, so it runs right after them rather than as a step of
-            # its own, only when the accounts step returned - not after it threw, and not
-            # under -WhatIf, where nothing it could name exists. One account that failed does
+            # its own, only when the accounts step returned - not after it threw. A preview
+            # names the policy, as it names the accounts. One account that failed does
             # not cost the others their policy, which names whoever is there. A failure is a warning:
             # the accounts are still valid test data without it, and the environment should
             # not fail over a policy. The call is made with Stop whatever the caller's preference,
@@ -348,7 +348,7 @@
             #
             #   Key        the -Skip name and the key under Operations
             #   Title      announced when the step runs; Skipped names it in the skip message
-            #   Target,    the ShouldProcess pair, so a -WhatIf transcript reads as it always has
+            #   Target,    the ShouldProcess pair, which -Confirm asks before the step runs
             #   Action
             #   Run        the call; what it returns is the step's Results
             #   Failed     what the error names when the call throws
@@ -556,7 +556,14 @@
                 $stepResult = $null
                 $stepFailure = $null
                 $stepErrors = @()
-                if ($PSCmdlet.ShouldProcess($step.Target, $step.Action)) {
+                # A No to the question leaves the whole step out. In a preview the step runs: it asks
+                # ShouldProcess for each object, and that is what makes -WhatIf list the users and
+                # the groups by name rather than say that a step would create some.
+                $isWanted = $true
+                if (-not $WhatIfPreference) {
+                    $isWanted = $PSCmdlet.ShouldProcess($step.Target, $step.Action)
+                }
+                if ($isWanted) {
                     $called = $true
                     # The result and the error of a step that ends on one: under Stop the service
                     # account step does, after it wrote the passwords it generated.
@@ -629,16 +636,8 @@
             if ($results.Summary.FailedOperations -gt 0) {
                 Write-Warning "Failed Operations: $($results.Summary.FailedOperations)"
                 Write-Warning "Check the results object for detailed error information."
-
-                # Not "complete". A closing line that reports success regardless of what
-                # happened is the last thing a person reads, and it was overriding the warnings
-                # immediately above it. The Okta provider had the same line and a live run
-                # there announced success over four failed steps.
-                Write-TestMessage -Message ("Test environment creation finished with " +
-                    "$($results.Summary.FailedOperations) failed operation(s).") -Type Error
-            } else {
-                Write-TestMessage -Message "Test environment creation complete!" -Type Success
             }
+            Write-TestSeedConclusion -FailedStep $results.Summary.FailedOperations
 
         } catch {
             Write-Error "Failed to create test environment: $($_.Exception.Message)" -ErrorAction Stop

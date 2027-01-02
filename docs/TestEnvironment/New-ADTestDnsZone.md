@@ -82,7 +82,7 @@ Use case: A domain where the seeded computers should not resolve
 New-ADTestDnsZone -WhatIf
 ```
 
-Output: One WhatIf line per zone and record
+Output: One WhatIf line per zone and record that is not there yet
 
 Use case: Confirming the zone names before seeding a domain you care about
 
