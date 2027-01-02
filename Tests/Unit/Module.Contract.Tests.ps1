@@ -4166,7 +4166,8 @@ Contoso.Files\Get-Content -Path $eleven
         @{ Provider = 'FreeIPA'; Listing = @('Get-FreeIPASeededObject'); Step = 18 }
         @{
             Provider = 'Okta'
-            Listing = 'Get-OktaSeededApp', 'Get-OktaSeededGroup', 'Get-OktaSeededObject', 'Get-OktaSeededUser'
+            Listing = 'Get-OktaSeededApp', 'Get-OktaSeededGroup', 'Get-OktaSeededObject', 'Get-OktaSeededUser',
+            'Get-OktaSeedReference'
             Step = 6
         }
         @{ Provider = 'OneLogin'; Listing = @('Get-OneLoginSeededObject'); Step = 11 }

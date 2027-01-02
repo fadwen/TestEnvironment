@@ -62,12 +62,15 @@ Describe 'Get-OktaSeededObject' -Tag 'Unit', 'Private', 'Safety' {
             }
         }
 
-        It 'says nothing about an unproved object unless asked' {
+        It 'warns about no unproved object unless asked, and gives its name to a caller with a list' {
             InModuleScope TestEnvironment {
-                $output = @(Get-OktaSeededObject -Type EventHooks -Connection $script:Tenant 3>&1)
+                $unproven = [System.Collections.Generic.List[string]]::new()
+                $listArgs = @{ Type = 'EventHooks'; Connection = $script:Tenant; UnprovenName = $unproven }
+                $output = @(Get-OktaSeededObject @listArgs 3>&1)
 
                 $output | Should-BeCollection -Count 1
                 $output[0].id | Should-Be 'h1'
+                $unproven | Should-BeCollection @('ZZ-TEST-Lifecycle-Watcher')
             }
         }
 

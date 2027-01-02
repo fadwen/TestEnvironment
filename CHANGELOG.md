@@ -423,6 +423,11 @@ All notable changes to this module are recorded here. Format follows
 
 ### Fixed
 
+- **The Okta seed says that a group is there when it is, and cannot be proved.** A group rule, a policy or an app
+  that needs a group whose description somebody edited reported that the group does not exist and, for the rule,
+  to run `New-OktaGroup`, which refuses the name. The three say now under which name it is there, that it is not
+  proved to be the seed's, and what to do. A policy rule says the same of its network zone. (#574)
+
 - **`Get-Help` shows the lists in 13 help pages in one piece.** A sentence in the middle of a list item started on
   a line of its own without an indent, so the item broke off there and the rest read as a new paragraph. (#571)
 

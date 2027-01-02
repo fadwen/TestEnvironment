@@ -222,6 +222,36 @@ Describe 'New-OktaPolicy' -Tag 'Unit', 'Public', 'Safety' {
             }
         }
 
+        It 'says that a group is there and not proved, and creates no policy for it' {
+            InModuleScope TestEnvironment {
+                Mock Get-OktaSeededGroup { $UnprovenName.Add('OKTALAB-Application Administrators') }
+
+                $runArgs = @{ PolicyName = 'Admin-Session'; PassThru = $true; Confirm = $false }
+                $r = New-OktaPolicy @runArgs -WarningAction SilentlyContinue
+
+                @($r.Errors) | Should-BeCollection -Count 2
+                $r.Errors[0] | Should-Be ("Policy 'OKTALAB-Admin-Session' scopes to group 'App-Admins', which is " +
+                    "there as 'OKTALAB-Application Administrators' but is not proved to be the seed's. Delete it " +
+                    'by hand if it is, and run New-OktaGroup. Skipped.')
+                $r.CreatedPolicies | Should-Be 0
+            }
+        }
+
+        It 'says that the zone of a rule is there and not proved' {
+            InModuleScope TestEnvironment {
+                Mock Get-OktaSeededObject { $UnprovenName.Add('OKTALAB-Corporate-Egress') }
+
+                $runArgs = @{ PolicyName = 'Admin-Session'; PassThru = $true; Confirm = $false }
+                $r = New-OktaPolicy @runArgs -WarningAction SilentlyContinue
+
+                @($r.Errors) | Should-BeCollection @(
+                    "Policy 'OKTALAB-Admin-Session' rule references seeded zone 'Corporate-Egress', which is " +
+                    "there as 'OKTALAB-Corporate-Egress' but is not proved to be the seed's. Delete it by hand " +
+                    'if it is, and run New-OktaNetworkZone. The rule was created for ANYWHERE instead.')
+                $r.RulesCreated | Should-Be 1
+            }
+        }
+
         It 'still creates the rule when the named zone is missing, and says so' {
             # A missing zone should not cost you the policy; it should cost you the restriction,
             # loudly. Silently creating an ALLOW-from-anywhere rule that was meant to be

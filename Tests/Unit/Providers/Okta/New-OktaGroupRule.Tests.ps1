@@ -165,6 +165,20 @@ Describe 'New-OktaGroupRule' -Tag 'Unit', 'Public' {
 
     Context 'Error Handling' {
 
+        It 'says that the target group is there and not proved, and creates no rule' {
+            InModuleScope TestEnvironment {
+                Mock Get-OktaSeededGroup { $UnprovenName.Add('OKTALAB-Automatic Contractors') }
+
+                $r = New-OktaGroupRule -RuleName Contractors -PassThru -Confirm:$false -WarningAction SilentlyContinue
+
+                @($r.Errors) | Should-BeCollection @(
+                    "Rule 'OKTALAB-Rule-Contractors' targets group 'Auto-Contractors', which is there as " +
+                    "'OKTALAB-Automatic Contractors' but is not proved to be the seed's. Delete it by hand if it " +
+                    'is, and run New-OktaGroup. Skipped.')
+                Should-NotInvoke Invoke-OktaRequest -ParameterFilter { $Method -eq 'POST' }
+            }
+        }
+
         It 'sends no deactivation for a rule that Okta lists as inactive' {
             InModuleScope TestEnvironment {
                 Mock Invoke-OktaRequest {

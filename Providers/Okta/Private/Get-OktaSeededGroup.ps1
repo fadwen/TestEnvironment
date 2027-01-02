@@ -34,6 +34,11 @@
         teardown, the report and the verifier ask for the warning. The seed steps that look groups up
         do not. New-OktaGroup refuses an unproved group of a name it is about to create by itself.
 
+    .PARAMETER UnprovenName
+        A list that receives the name of each group that has the prefix in its name and not the proof, an
+        imported one among them. Get-OktaSeedReference tells with it a group that is not there from one
+        that is not the seed's.
+
     .INPUTS
         None.
 
@@ -57,7 +62,11 @@
         [string]$SeedMarker,
 
         [Parameter()]
-        [switch]$WarnUnproven
+        [switch]$WarnUnproven,
+
+        [Parameter()]
+        [AllowEmptyCollection()]
+        [System.Collections.Generic.List[string]]$UnprovenName
     )
 
     $requestArgs = @{
@@ -76,11 +85,10 @@
                 continue
             }
 
-            if (-not $WarnUnproven) { continue }
             $name = [string](Get-OktaObjectProperty -InputObject $group -Path 'profile.name')
+            if (-not (Test-OktaSeedName -Name $name @proofArgs)) { continue }
+            if ($null -ne $UnprovenName) { $UnprovenName.Add($name) }
             $isOktaGroup = (Get-OktaObjectProperty -InputObject $group -Path 'type') -eq 'OKTA_GROUP'
-            if ($isOktaGroup -and (Test-OktaSeedName -Name $name @proofArgs)) {
-                Write-OktaUnprovedWarning -Type Groups -Name $name
-            }
+            if ($WarnUnproven -and $isOktaGroup) { Write-OktaUnprovedWarning -Type Groups -Name $name }
         })
 }

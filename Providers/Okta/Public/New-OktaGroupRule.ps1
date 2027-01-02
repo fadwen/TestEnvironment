@@ -22,7 +22,6 @@
 
     $dataPath = Get-OktaDataPath
     $rows = @(Import-Csv -LiteralPath (Join-Path -Path $dataPath -ChildPath 'OktaGroupRules.csv') -Encoding UTF8)
-    $groupRows = @(Import-Csv -LiteralPath (Join-Path -Path $dataPath -ChildPath 'OktaGroups.csv') -Encoding UTF8)
 
     if ($RuleName) {
         $rows = @($rows | Where-Object { $RuleName -contains $_.Name })
@@ -42,21 +41,8 @@
     # Written once the result is out: under -ErrorAction Stop an error ends the function where it is written.
     $passOn = [System.Collections.Generic.List[System.Management.Automation.ErrorRecord]]::new()
 
-    # The CSV names a target by its ASCII key; Okta knows it by its prefixed display name.
-    $oktaNameByKey = @{}
-    foreach ($groupRow in $groupRows) {
-        $oktaNameByKey[$groupRow.Name] = '{0}-{1}' -f $connection.Prefix, $groupRow.DisplayName
-    }
-
     try {
-        $groupArgs = @{
-            Prefix = $connection.Prefix
-            SeedMarker = $connection.SeedMarker
-            ErrorAction = 'Stop'
-        }
-        $existingGroups = @(Get-OktaSeededGroup @groupArgs)
-        $groupIdByName = @{}
-        foreach ($group in $existingGroups) { $groupIdByName[$group.profile.name] = $group.id }
+        $groups = Get-OktaSeedReference -Type Groups -Connection $connection -ErrorAction Stop
 
         $requestArgs = @{
             Method = 'GET'
@@ -74,14 +60,14 @@
 
     foreach ($row in $rows) {
         $ruleFullName = '{0}-Rule-{1}' -f $connection.Prefix, $row.Name
-        $targetOktaName = $oktaNameByKey[$row.TargetGroup]
 
-        if (-not $targetOktaName -or -not $groupIdByName.ContainsKey($targetOktaName)) {
-            $message = ("Rule '$ruleFullName' targets group '$($row.TargetGroup)', which does not " +
-                'exist. Run New-OktaGroup first. Skipped.')
+        if (-not $groups.ByKey.ContainsKey($row.TargetGroup)) {
+            $reason = Get-OktaMissingReferenceReason -Reference $groups -Key $row.TargetGroup
+            $message = "Rule '$ruleFullName' targets group '$($row.TargetGroup)', $reason. Skipped."
             Add-TestStepFailure -ErrorList $result.Errors -Message $message
             continue
         }
+        $targetGroup = $groups.ByKey[$row.TargetGroup]
 
         $activate = (-not $SkipActivation) -and ([bool]::Parse($row.Activate))
 
@@ -101,7 +87,7 @@
                 }
             }
             actions = @{
-                assignUserToGroups = @{ groupIds = @($groupIdByName[$targetOktaName]) }
+                assignUserToGroups = @{ groupIds = @($targetGroup.id) }
             }
         }
 
@@ -111,7 +97,7 @@
             $proofArgs = @{
                 Type = 'GroupRules'
                 Connection = $connection
-                SeededGroupId = @($existingGroups | ForEach-Object { [string]$_.id })
+                SeededGroupId = @($groups.Object | ForEach-Object { [string]$_.id })
             }
             $existing = Select-OktaSeededObject -Name $ruleFullName -Existing $existingRules @proofArgs
 
@@ -162,7 +148,7 @@
                 PSTypeName = 'OktaGroupRule'
                 Id = $rule.id
                 Name = $ruleFullName
-                TargetGroup = $targetOktaName
+                TargetGroup = $targetGroup.profile.name
                 Expression = $row.Expression
                 Active = $isActive
             })

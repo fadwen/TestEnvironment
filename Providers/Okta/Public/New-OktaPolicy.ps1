@@ -19,7 +19,6 @@
 
     $dataPath = Get-OktaDataPath
     $rows = @(Import-Csv -LiteralPath (Join-Path -Path $dataPath -ChildPath 'OktaPolicies.csv') -Encoding UTF8)
-    $groupRows = @(Import-Csv -LiteralPath (Join-Path -Path $dataPath -ChildPath 'OktaGroups.csv') -Encoding UTF8)
 
     if ($PolicyName) {
         $rows = @($rows | Where-Object { $PolicyName -contains $_.Name })
@@ -39,32 +38,9 @@
     # Written once the result is out: under -ErrorAction Stop an error ends the function where it is written.
     $passOn = [System.Collections.Generic.List[System.Management.Automation.ErrorRecord]]::new()
 
-    $oktaNameByKey = @{}
-    foreach ($groupRow in $groupRows) {
-        $oktaNameByKey[$groupRow.Name] = '{0}-{1}' -f $connection.Prefix, $groupRow.DisplayName
-    }
-
     try {
-        $groupIdByKey = @{}
-        $groupKeyById = @{}
-        $groupArgs = @{
-            Prefix = $connection.Prefix
-            SeedMarker = $connection.SeedMarker
-            ErrorAction = 'Stop'
-        }
-        $seededGroups = @(Get-OktaSeededGroup @groupArgs)
-        foreach ($group in $seededGroups) {
-            $key = @($oktaNameByKey.Keys | Where-Object { $oktaNameByKey[$_] -eq $group.profile.name })
-            if ($key.Count -eq 1) {
-                $groupIdByKey[$key[0]] = $group.id
-                $groupKeyById[$group.id] = $key[0]
-            }
-        }
-
-        $zoneIdByKey = @{}
-        foreach ($zone in (Get-OktaSeededObject -Type NetworkZones -Connection $connection -ErrorAction Stop)) {
-            $zoneIdByKey[$zone.name.Substring($connection.Prefix.Length + 1)] = $zone.id
-        }
+        $groups = Get-OktaSeedReference -Type Groups -Connection $connection -ErrorAction Stop
+        $zones = Get-OktaSeedReference -Type NetworkZones -Connection $connection -ErrorAction Stop
     } catch {
         $PSCmdlet.ThrowTerminatingError($_)
     }
@@ -76,8 +52,9 @@
 
         $groupIds = @(
             foreach ($key in @($row.Groups -split ';' | Where-Object { $_ })) {
-                if ($groupIdByKey.ContainsKey($key)) { $groupIdByKey[$key] } else {
-                    $message = "Policy '$name' scopes to group '$key', which does not exist. Skipped."
+                if ($groups.ByKey.ContainsKey($key)) { $groups.ByKey[$key].id } else {
+                    $reason = Get-OktaMissingReferenceReason -Reference $groups -Key $key
+                    $message = "Policy '$name' scopes to group '$key', $reason. Skipped."
                     Add-TestStepFailure -ErrorList $result.Errors -Message $message
                 }
             }
@@ -179,11 +156,12 @@
                 if ($existingRules.Count -eq 0) {
                     $network = @{ connection = 'ANYWHERE' }
                     if ($row.RuleZone) {
-                        if ($zoneIdByKey.ContainsKey($row.RuleZone)) {
-                            $network = @{ connection = 'ZONE'; include = @($zoneIdByKey[$row.RuleZone]) }
+                        if ($zones.ByKey.ContainsKey($row.RuleZone)) {
+                            $network = @{ connection = 'ZONE'; include = @($zones.ByKey[$row.RuleZone].id) }
                         } else {
+                            $reason = Get-OktaMissingReferenceReason -Reference $zones -Key $row.RuleZone
                             $message = ("Policy '$name' rule references seeded zone '$($row.RuleZone)', " +
-                                'which does not exist. The rule was created for ANYWHERE instead.')
+                                "$reason. The rule was created for ANYWHERE instead.")
                             Add-TestStepFailure -ErrorList $result.Errors -Message $message
                         }
                     }
@@ -233,7 +211,7 @@
                 Rule = $ruleName
                 Groups = @(
                     foreach ($id in $scopeIds) {
-                        if ($groupKeyById.ContainsKey($id)) { $groupKeyById[$id] } else { $id }
+                        if ($groups.KeyById.ContainsKey($id)) { $groups.KeyById[$id] } else { $id }
                     }
                 )
             })
