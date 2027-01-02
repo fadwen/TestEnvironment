@@ -11,13 +11,13 @@
 #>
 
 BeforeAll {
-    $moduleRoot = (Split-Path -Path (Split-Path -Path (Split-Path -Path (Split-Path -Path $PSScriptRoot -Parent) -Parent) -Parent) -Parent)
-    . (Join-Path -Path $moduleRoot -ChildPath 'Tests\Stubs\Add-ADTestStubPath.ps1')
+    $script:ModuleRoot = (Split-Path -Path (Split-Path -Path (Split-Path -Path (Split-Path -Path $PSScriptRoot -Parent) -Parent) -Parent) -Parent)
+    . (Join-Path -Path $script:ModuleRoot -ChildPath 'Tests\Stubs\Add-ADTestStubPath.ps1')
     # Imported once per run, not once per file: a warm forced import costs about 190 ms, and 111
     # files paid it. CI runs the suite shuffled, so state one file leaves behind for another
     # fails there rather than hiding in file order.
     if (-not (Get-Module TestEnvironment)) {
-        Import-Module (Join-Path -Path $moduleRoot -ChildPath 'TestEnvironment.psd1')
+        Import-Module (Join-Path -Path $script:ModuleRoot -ChildPath 'TestEnvironment.psd1')
     }
 }
 
@@ -26,7 +26,7 @@ AfterAll {
     # so that the file the shuffle runs next does not meet them.
     InModuleScope TestEnvironment {
         Remove-Variable -Scope Script -ErrorAction SilentlyContinue -Name @(
-            'Added', 'Root', 'Rows', 'TestCreated', 'TestLostLookup', 'TestNotFound',
+            'Added', 'HeldMember', 'Root', 'Rows', 'TestCreated', 'TestLostLookup', 'TestNotFound',
             'TestRefused'
         )
     }
@@ -61,9 +61,15 @@ Describe 'New-ADTestSecurityGroups' -Tag 'Unit', 'Public', 'Safety' {
             # lookup pattern is what nesting and membership use.
             Mock Get-ADGroup {
                 if ($Filter -match "Name -eq '(?<n>[^']+)'" -and $script:TestCreated -contains $Matches.n) {
-                    [PSCustomObject]@{ Name = $Matches.n; DistinguishedName = "CN=$($Matches.n),OU=Groups,$($script:Root)" }
+                    [PSCustomObject]@{
+                        Name = $Matches.n
+                        DistinguishedName = "CN=$($Matches.n),OU=Groups,$($script:Root)"
+                        # Not in the default set, so the directory leaves it out unless asked.
+                        member = if ($Properties -contains 'member') { $script:HeldMember[$Matches.n] } else { $null }
+                    }
                 }
             }
+            $script:HeldMember = @{}
             Mock Get-ADUser { [PSCustomObject]@{ SamAccountName = 'alopez'; DistinguishedName = "CN=alopez,OU=Users,$($script:Root)" } }
             Mock Resolve-ADTestGroupMember {
                 switch ($Rule.GroupName) {
@@ -144,14 +150,148 @@ Describe 'New-ADTestSecurityGroups' -Tag 'Unit', 'Public', 'Safety' {
             }
         }
 
-        It 'creates, nests and adds nothing under -WhatIf' {
-            InModuleScope TestEnvironment {
-                $null = New-ADTestSecurityGroups -WhatIf
+        It 'names every group, nesting and membership in a preview when <Case>, and changes nothing' -ForEach @(
+            @{ Case = 'the domain has no seed'; Existing = @(); Held = @{}; People = $false; Expected = @(
+                    '"Create AD Security Group" on target "Sales"'
+                    '"Create AD Security Group" on target "Sales Management"'
+                    '"Create AD Security Group" on target "Site Access"'
+                    '"Nest the group ''Sales Management''" on target "Sales"'
+                    ('"Add the members that its rule finds: Department -eq ''Sales''" on target "Sales"')
+                    ('"Add the owners of the devices that its rule finds: Department -eq ''Sales'' -and ' +
+                        'Title -like ''*Manager*'' (at most 2)" on target "Sales Management"')
+                )
+            }
+            @{ Case = 'the groups are there and empty'
+                Existing = @('ZZ-TEST-Sales', 'ZZ-TEST-Sales Management', 'ZZ-TEST-Site Access')
+                Held = @{}; People = $true; Expected = @(
+                    '"Nest the group ''Sales Management''" on target "Sales"'
+                    '"Add 2 member(s)" on target "Sales"'
+                    '"Add 1 member(s)" on target "Sales Management"'
+                )
+            }
+            @{ Case = 'one member is missing'
+                Existing = @('ZZ-TEST-Sales', 'ZZ-TEST-Sales Management', 'ZZ-TEST-Site Access')
+                Held = @{
+                    'ZZ-TEST-Sales' = @('CN=ZZ-TEST-Sales Management,OU=Groups,OU=ZZ-TEST-TestData,DC=contoso,DC=com',
+                        'CN=alopez,OU=Users,OU=ZZ-TEST-TestData,DC=contoso,DC=com')
+                    'ZZ-TEST-Sales Management' = @('CN=alopez,OU=Users,OU=ZZ-TEST-TestData,DC=contoso,DC=com')
+                }
+                People = $true; Expected = @('"Add 1 member(s)" on target "Sales"')
+            }
+        ) {
+            # The host prints the line of a preview, and a transcript is the one place it can be read from.
+            $transcript = Join-Path -Path $TestDrive -ChildPath "$(New-Guid).txt"
+            $case = @{ Existing = $Existing; Held = $Held; People = $People; Transcript = $transcript }
+            InModuleScope TestEnvironment -Parameters $case {
+                param($Existing, $Held, $People, $Transcript)
+                # A transcript of Windows PowerShell does not keep every letter.
+                $script:Rows[2].GroupName = 'Site Access'
+                $script:Rows[1].MemberSource = 'DeviceOwner'
+                $script:Rows[1].MemberLimit = '2'
+                foreach ($name in $Existing) { $script:TestCreated.Add($name) }
+                $script:HeldMember = $Held
+                if (-not $People) {
+                    Mock Resolve-ADTestGroupMember {
+                        throw [System.Management.Automation.ErrorRecord]::new(
+                            [System.Exception]::new('Directory object not found'), 'NotFound',
+                            [System.Management.Automation.ErrorCategory]::ObjectNotFound, $null)
+                    }
+                }
 
+                $null = Start-Transcript -LiteralPath $Transcript
+                try {
+                    $r = New-ADTestSecurityGroups -WhatIf -PassThru -ErrorAction Stop
+                } finally {
+                    $null = Stop-Transcript
+                }
+
+                @($r.Errors) | Should-BeCollection @()
+                $r.MembersAdded | Should-Be 0
+                $r.GroupsNested | Should-Be 0
                 Should-NotInvoke New-ADGroup
                 Should-NotInvoke Add-ADGroupMember
-                Should-NotInvoke Resolve-ADTestGroupMember
             }
+            # A transcript wraps a long line at the width of the console.
+            $text = (Get-Content -LiteralPath $transcript -Raw) -replace '\r?\n(?!What if:)', ''
+            $lines = @([regex]::Matches($text, 'What if: Performing the operation (".*?" on target ".*?")') |
+                    ForEach-Object { $_.Groups[1].Value })
+            $lines | Should-BeCollection $Expected
+        }
+
+        It 'asks about no nesting and adds only the members a group lacks, by the letters of the name' {
+            InModuleScope TestEnvironment {
+                foreach ($name in 'ZZ-TEST-Sales', 'ZZ-TEST-Sales Management') { $script:TestCreated.Add($name) }
+                # The group holds the person whose accent is one letter with it, not the decomposed one.
+                $composed = "CN=Jos$([char]0xE9),OU=Users,$($script:Root)"
+                $decomposed = "CN=Jose$([char]0x301),OU=Users,$($script:Root)"
+                $script:HeldMember = @{
+                    'ZZ-TEST-Sales' = @("CN=ZZ-TEST-Sales Management,OU=Groups,$($script:Root)", $composed)
+                }
+                $script:Rows[1].AutoAssignment = 'False'
+                Mock Resolve-ADTestGroupMember {
+                    foreach ($dn in "CN=Jos$([char]0xE9)", "CN=Jose$([char]0x301)") {
+                        [PSCustomObject]@{ SamAccountName = 'j'; DistinguishedName = "$dn,OU=Users,$($script:Root)" }
+                    }
+                }
+
+                $r = New-ADTestSecurityGroups -PassThru -Confirm:$false
+
+                $r.GroupsNested | Should-Be 0
+                $r.MembersAdded | Should-Be 1
+                $script:Added | Should-BeCollection -Count 1
+                [string]::Equals($script:Added[0].Members[0], $decomposed, 'Ordinal') | Should-BeTrue
+            }
+        }
+
+        It 'nests and fills no group when the answer is No, and calls that no error' {
+            # The runspace has none of this suite's mocks, so the directory is made of functions there.
+            . (Join-Path -Path $script:ModuleRoot -ChildPath 'Tests/Helpers/AnsweringHost.ps1')
+            $manifest = Join-Path -Path $script:ModuleRoot -ChildPath 'TestEnvironment.psd1'
+            $run = Invoke-WithAnswer -Answer 'Yes', 'No', 'Yes', 'No', 'No' -Argument $manifest -ScriptBlock {
+                param($Manifest)
+                Import-Module -Name $Manifest
+                & (Get-Module -Name TestEnvironment) {
+                    $script:Written = [System.Collections.Generic.List[string]]::new()
+                    function script:Write-TestInformation { }
+                    function script:Get-ADTestDomain { @{ DNSName = 'lab.local'; DomainDN = 'DC=lab,DC=local' } }
+                    function script:Import-Csv {
+                        foreach ($pair in 'Sales>', 'Managers>Sales', 'Visitors>Sales') {
+                            $name, $parent = $pair -split '>'
+                            [PSCustomObject]@{
+                                GroupName = $name; GroupType = 'Security'; GroupScope = 'Global'; Description = 'd'
+                                Category = ''; MembershipCriteria = ''; AutoAssignment = "$($name -ne 'Visitors')"
+                                MemberFilter = 'Enabled -eq $true'; MemberSource = ''; MemberLimit = ''; Mail = ''
+                                Info = ''; ManagedBy = ''; MemberOfGroup = $parent
+                            }
+                        }
+                    }
+                    function script:Update-ADTestOwner { [PSCustomObject]@{ Updated = @(); Failures = @() } }
+                    function script:Get-ADOrganizationalUnit { }
+                    function script:Get-ADGroup {
+                        param($Filter)
+                        $name = $Filter -replace "^Name -eq '(.+)'$", '$1'
+                        if ($script:Written -contains $name) {
+                            [PSCustomObject]@{ DistinguishedName = "CN=$name"; member = @() }
+                        }
+                    }
+                    function script:New-ADGroup { param($Name) $script:Written.Add($Name) }
+                    function script:Resolve-ADTestGroupMember { [PSCustomObject]@{ DistinguishedName = 'CN=Ada' } }
+                    function script:Add-ADGroupMember {
+                        param($Identity, $Members)
+                        $script:Written.Add("$Members in $Identity")
+                    }
+                    $result = New-ADTestSecurityGroups -PassThru -Confirm
+                    [PSCustomObject]@{ Written = $script:Written.ToArray(); Errors = @($result.Errors) }
+                }
+            }
+
+            # Managers was declined, so nothing more is asked about it, and it is missing nowhere.
+            $run.Question | Should-BeCollection -Count 5
+            $run.Question[3] | Should-BeLikeString "*Nest the group 'Visitors'*Sales*"
+            $run.Question[4] | Should-BeLikeString '*Add 1 member(s)*Sales*'
+            $run.Output | Should-BeCollection -Count 1
+            @($run.Output[0].Written) | Should-BeCollection @('ZZ-TEST-Sales', 'ZZ-TEST-Visitors')
+            @($run.Output[0].Errors) | Should-BeCollection @()
         }
     }
 

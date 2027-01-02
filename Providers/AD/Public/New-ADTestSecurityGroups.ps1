@@ -82,8 +82,9 @@
                 $passOn.Add($failure)
             }
 
-            # The rows that are in Errors already. The passes after this one leave them out, or one cause
-            # would be reported again for each nesting and membership of the group.
+            # The rows that are in Errors already, and the ones that the caller declined to create. The
+            # passes after this one leave them out, or one cause would be reported again for each nesting
+            # and membership of the group.
             $notMade = [System.Collections.Generic.HashSet[string]]::new(
                 [System.StringComparer]::OrdinalIgnoreCase)
             foreach ($group in $groups) {
@@ -233,6 +234,7 @@
                         $wouldCreate = 'Would create security group: ' +
                         "$($group.GroupName) in $ouPath"
                         Write-TestInformation $wouldCreate -ForegroundColor Green
+                        if (-not $WhatIfPreference) { $null = $notMade.Add($group.GroupName) }
                     }
                 } catch {
                     $null = $notMade.Add($group.GroupName)
@@ -242,6 +244,36 @@
                     $passOn.Add([System.Management.Automation.ErrorRecord]::new(
                             $notCreated, 'ADTestSecurityGroupNotCreated',
                             $_.CategoryInfo.Category, $group.GroupName))
+                }
+            }
+
+            # A group by its name in the file, with the names of its members in a set that compares them
+            # as written: two seeded people can differ in nothing but how an accent is composed, which
+            # -contains takes for one. The directory name carries the prefix:
+            # comparing the bare name reported all 38 nestings as "child not found" while the groups were
+            # sitting right there. A unit that is not there holds no group, as in a preview of a domain
+            # without a seed; any other failure is the caller's to report.
+            $findGroup = {
+                param([string]$Name)
+                $adGroupArgs = @{
+                    Filter = "Name -eq '$($seedPrefix)$($Name.Replace("'", "''"))'"
+                    SearchBase = $seedRoot
+                    Properties = 'member'
+                    ErrorAction = 'Stop'
+                }
+                $found = $null
+                try {
+                    $found = Get-ADGroup @adGroupArgs
+                } catch {
+                    if (-not (Test-ADTestNotFoundError -ErrorRecord $_)) { throw }
+                }
+                if ($found) {
+                    @{
+                        DistinguishedName = $found.DistinguishedName
+                        Member = [System.Collections.Generic.HashSet[string]]::new(
+                            [string[]]@($found.member | Where-Object { $_ }),
+                            [System.StringComparer]::OrdinalIgnoreCase)
+                    }
                 }
             }
 
@@ -255,7 +287,10 @@
             # Scope rules are the CSV's responsibility - Global may nest into any scope,
             # Universal into Universal or DomainLocal, DomainLocal into DomainLocal only. An
             # illegal pairing surfaces here as a per-row error rather than stopping the run.
-            if (-not $SkipMemberAssignment -and -not $WhatIfPreference) {
+            #
+            # Each nesting that is not there yet is asked about, also in a preview. A preview of a domain
+            # without a seed has neither group, and the pair of names is then all there is to say.
+            if (-not $SkipMemberAssignment) {
                 $nestingRow = @($groups | Where-Object {
                         $_.MemberOfGroup -and -not $notMade.Contains($_.GroupName) })
 
@@ -264,29 +299,18 @@
                     'parent groups...'
                     Write-TestMessage -Message $nestingMessage -Type Info
 
-                    # Both sides of a nesting pair are looked up by their directory name, which
-                    # carries the prefix. Comparing the bare CSV name reported all 38 pairs as
-                    # "child not found" while the groups were sitting right there.
-                    $nestPrefix = (Get-ADTestSeedMarker).Prefix
-
                     foreach ($row in $nestingRow) {
-                        $childFilter = "Name -eq '$($nestPrefix)$($row.GroupName.Replace("'", "''"))'"
                         # A lookup that fails costs its own row. Outside a try it ended the step, and
                         # with it went the result and every error kept so far.
                         try {
-                            $adGroupArgs = @{
-                                Filter = $childFilter
-                                SearchBase = $seedRoot
-                                ErrorAction = 'Stop'
-                            }
-                            $child = Get-ADGroup @adGroupArgs
+                            $child = & $findGroup $row.GroupName
                         } catch {
                             $errors.Add(("Nesting skipped: child '$($row.GroupName)' could not be " +
                                     "looked up: $($_.Exception.Message)"))
                             continue
                         }
 
-                        if (-not $child) {
+                        if (-not $child -and -not $WhatIfPreference) {
                             $errors.Add("Nesting skipped: child '$($row.GroupName)' not found")
                             continue
                         }
@@ -298,24 +322,25 @@
                                 continue
                             }
 
-                            $parentFilter = "Name -eq '$($nestPrefix)$($parentName.Replace("'", "''"))'"
                             try {
-                                $adGroupArgs = @{
-                                    Filter = $parentFilter
-                                    SearchBase = $seedRoot
-                                    ErrorAction = 'Stop'
-                                }
-                                $parent = Get-ADGroup @adGroupArgs
+                                $parent = & $findGroup $parentName
                             } catch {
                                 $errors.Add(("Nesting skipped: parent '$parentName' of " +
                                         "'$($row.GroupName)' could not be looked up: $($_.Exception.Message)"))
                                 continue
                             }
 
-                            if (-not $parent) {
+                            if (-not $parent -and -not $WhatIfPreference) {
                                 $nestingError = ("Nesting skipped: parent '$parentName' " +
                                     "not found for '$($row.GroupName)'")
                                 $errors.Add($nestingError)
+                                continue
+                            }
+
+                            if ($child -and $parent -and $parent.Member.Contains($child.DistinguishedName)) {
+                                continue
+                            }
+                            if (-not $PSCmdlet.ShouldProcess($parentName, "Nest the group '$($row.GroupName)'")) {
                                 continue
                             }
 
@@ -337,7 +362,9 @@
                         }
                     }
 
-                    Write-TestMessage -Message "Group nesting completed" -Type Success
+                    if (-not $WhatIfPreference) {
+                        Write-TestMessage -Message "Group nesting completed" -Type Success
+                    }
                 }
             }
 
@@ -348,7 +375,10 @@
             # unit-tested. They used to be a regex switch on group names inside a background
             # job, searching the whole domain, which is how twelve real accounts came to be in
             # seeded groups and how a group matching two rules counted its members twice.
-            if (-not $SkipMemberAssignment -and -not $WhatIfPreference) {
+            #
+            # Each group is asked about once, with the number of members it lacks. In a preview the people
+            # may not be there yet, and then the rule is named, because it is what decides.
+            if (-not $SkipMemberAssignment) {
                 $groupsForMembership = @($groups | Where-Object {
                         [bool]::Parse($_.AutoAssignment) -and -not $notMade.Contains($_.GroupName) })
 
@@ -370,19 +400,39 @@
                         Write-Progress @progressArgs
 
                         try {
-                            $groupArgs = @{
-                                Filter = "Name -eq '$($seedPrefix)$($group.GroupName.Replace("'", "''"))'"
-                                SearchBase = $seedRoot
-                                ErrorAction = 'Stop'
-                            }
-                            $adGroup = Get-ADGroup @groupArgs
-                            if (-not $adGroup) {
+                            $adGroup = & $findGroup $group.GroupName
+                            if (-not $adGroup -and -not $WhatIfPreference) {
                                 $errors.Add("Group not found: $($group.GroupName)")
                                 continue
                             }
 
-                            $members = @(Resolve-ADTestGroupMember -Rule $group -SeedRoot $seedRoot)
-                            if ($members.Count -eq 0) { continue }
+                            try {
+                                $members = @(Resolve-ADTestGroupMember -Rule $group -SeedRoot $seedRoot)
+                            } catch {
+                                # A preview of a domain that has no seed yet has no unit to search either.
+                                if (-not $WhatIfPreference -or -not (Test-ADTestNotFoundError -ErrorRecord $_)) {
+                                    throw
+                                }
+                                $members = @()
+                            }
+
+                            if ($members.Count -gt 0) {
+                                $missing = @($members | Where-Object {
+                                        -not $adGroup -or -not $adGroup.Member.Contains($_.DistinguishedName) })
+                                if ($missing.Count -eq 0) { continue }
+                                $members = $missing
+                                $question = "Add $($members.Count) member(s)"
+                            } elseif ($WhatIfPreference) {
+                                $question = "Add the members that its rule finds: $($group.MemberFilter)"
+                                if ($group.MemberSource -eq 'DeviceOwner') {
+                                    $question = ('Add the owners of the devices that its rule finds: ' +
+                                        $group.MemberFilter)
+                                }
+                                if ($group.MemberLimit) { $question += " (at most $($group.MemberLimit))" }
+                            } else {
+                                continue
+                            }
+                            if (-not $PSCmdlet.ShouldProcess($group.GroupName, $question)) { continue }
 
                             try {
                                 $adGroupMemberArgs = @{
@@ -420,7 +470,9 @@
                         }
                     }
 
-                    Write-TestMessage -Message "Membership assignment completed" -Type Success
+                    if (-not $WhatIfPreference) {
+                        Write-TestMessage -Message "Membership assignment completed" -Type Success
+                    }
                 }
             }
 
