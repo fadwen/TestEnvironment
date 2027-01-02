@@ -1901,7 +1901,8 @@ appropriate type OUs (Workstations, Servers, etc.).
 
 A device whose type has no OU under the seed OU is not created. Errors names the device and the OU, and
 so does a warning. A later run creates the device once New-ADTestOUStructure has made the OU. A preview
-of a domain without a seed has no OU yet and lists every device.
+of a domain without a seed has no OU yet and counts every device as one that would be created. A preview
+names the devices only with -Verbose.
 
 A device that lost the connection to the directory while it was created, or while its owner was set,
 is tried once more after the batches. What still failed is in Errors. A device whose owner is not in
@@ -1956,7 +1957,7 @@ written: the directory clears it when the person is deleted, also when they are 
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="false" position="0" aliases="none">
         <maml:name>BatchSize</maml:name>
         <maml:description>
-          <maml:para>Number of devices to process in each batch. Default is 10. Larger batches improve performance but
+          <maml:para>Number of devices to process in each batch. Larger batches improve performance but
 may consume more resources.</maml:para>
         </maml:description>
         <command:parameterValue required="true" variableLength="true">System.Int32</command:parameterValue>
@@ -1985,7 +1986,7 @@ may consume more resources.</maml:para>
       <command:parameter required="false" variableLength="false" globbing="false" pipelineInput="false" position="1" aliases="none">
         <maml:name>ThrottleLimit</maml:name>
         <maml:description>
-          <maml:para>Maximum number of concurrent batch operations. Default is 5. Adjust based on your domain
+          <maml:para>Maximum number of concurrent batch operations. Adjust based on your domain
 controller's capacity.</maml:para>
         </maml:description>
         <command:parameterValue required="true" variableLength="true">System.Int32</command:parameterValue>
@@ -3677,8 +3678,8 @@ appropriate department OUs and configured with photos, manager relationships, an
 
 A user whose department has no OU under the seed OU is not created, and no manager is set for that
 user. Errors names the user and the OU, and so does a warning. A later run creates the user once
-New-ADTestOUStructure has made the OU. A preview of a domain without a seed has no OU yet and lists
-every user.
+New-ADTestOUStructure has made the OU. A preview of a domain without a seed has no OU yet and counts
+every user as one that would be created. A preview names the users only with -Verbose.
 
 A user that lost the connection to the directory while it was created, or while its manager was set,
 is tried once more after the batches. What still failed is in Errors.
@@ -20297,6 +20298,10 @@ and its private key are removed once the new record is written. That is so when 
 application, and also without -Force when the application is already gone from the tenant. An
 application deleted in the portal can be restored for 30 days and would need that key, so the question
 and -WhatIf name the certificate.
+
+On Okta, -Force deactivates the old app before it deletes it. When Okta refuses the deletion, the command
+ends and registers nothing, and the error says whether the old app is inactive now. Its key gets no token
+until the app is activated in the admin console, or a later run replaces it.
 
 When the previous record keeps its credential in a vault, the question and -WhatIf say what happens to it,
 on every provider. The previous record is the only thing that names it, so it is removed from the vault

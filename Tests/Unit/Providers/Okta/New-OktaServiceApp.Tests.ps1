@@ -36,7 +36,7 @@ AfterAll {
     # so that the file the shuffle runs next does not meet them.
     InModuleScope TestEnvironment {
         Remove-Variable -Scope Script -ErrorAction SilentlyContinue -Name @(
-            'OwnPassword'
+            'AppStatus', 'OwnPassword', 'RefusedMethods'
         )
     }
 }
@@ -183,6 +183,44 @@ Describe 'New-OktaServiceApp' -Tag 'Unit', 'Public', 'Safety' {
                     Should-Invoke Invoke-OktaRequest -Times 1 -Exactly -ParameterFilter {
                         $Method -eq 'DELETE' -and $Path -eq '/api/v1/apps/existing1' -and
                         $IgnoreStatus -contains 404
+                    }
+                }
+            }
+
+            It 'registers nothing under -Force when the old app <Case>' -ForEach @(
+                @{ Case = 'could neither be deactivated nor deleted'; Status = 'ACTIVE'; Refused = 'POST', 'DELETE'
+                    Message = 'DELETE refused. It could not be deactivated before that: POST refused.'
+                }
+                @{ Case = 'was deactivated and could not be deleted'; Status = 'ACTIVE'; Refused = @('DELETE')
+                    Message = 'DELETE refused. It was deactivated before that and is inactive now.'
+                }
+                @{ Case = 'was inactive and could not be deleted'; Status = 'INACTIVE'; Refused = @('DELETE')
+                    Message = 'DELETE refused.'
+                }
+            ) {
+                $testArgs = @{ Status = $Status; Refused = $Refused; Message = $Message }
+                InModuleScope TestEnvironment -Parameters $testArgs {
+                    param($Status, $Refused, $Message)
+                    $script:AppStatus = $Status
+                    $script:RefusedMethods = $Refused
+                    Mock Invoke-OktaRequest {
+                        if ($Method -eq 'GET' -and $Path -eq '/api/v1/apps') {
+                            return @([PSCustomObject]@{
+                                    id = 'existing1'; label = 'OKTALAB Test Environment Automation'
+                                    status = $script:AppStatus
+                                })
+                        }
+                        if ($Path -like '/api/v1/apps/existing1*' -and $Method -in $script:RefusedMethods) {
+                            throw "$Method refused."
+                        }
+                    }
+
+                    { New-OktaServiceApp -Force -Confirm:$false } | Should-Throw -ExceptionMessage $Message
+
+                    Should-NotInvoke Invoke-OktaRequest -ParameterFilter { $Path -eq '/oauth2/v1/clients' }
+                    $posts = if ($Status -eq 'ACTIVE') { 1 } else { 0 }
+                    Should-Invoke Invoke-OktaRequest -Times $posts -Exactly -ParameterFilter {
+                        $Method -eq 'POST' -and $Path -eq '/api/v1/apps/existing1/lifecycle/deactivate'
                     }
                 }
             }

@@ -279,7 +279,7 @@ Describe 'New-ADTestDevice' -Tag 'Unit', 'Public' {
                 }
             }
 
-            It 'lists every device in a preview, and calls none a failure' {
+            It 'counts every device in a preview, and calls none a failure' {
                 InModuleScope TestEnvironment {
                     $output = @(New-ADTestDevice -PassThru -WhatIf 3>&1)
                     $warnings = @($output | Where-Object { $_ -is [System.Management.Automation.WarningRecord] })
@@ -307,6 +307,18 @@ Describe 'New-ADTestDevice' -Tag 'Unit', 'Public' {
                     $r.Errors[0] | Should-BeLikeString 'OU not found: OU=Workstations,OU=Devices,*WS-01*'
                     $r.Errors[1] | Should-BeLikeString 'OU not found: OU=Workstations,OU=Devices,*WS-02*'
                     @($warnings | ForEach-Object { $_.Message }) | Should-BeCollection @($r.Errors)
+                    Should-NotInvoke New-ADComputer
+                }
+            }
+
+            It 'names a device whose batch came back while the next one waited for its place' {
+                # Two devices in one batch never meet the loop that waits for a free place, which is where
+                # most batches of a real seed come back.
+                InModuleScope TestEnvironment {
+                    $runArgs = @{ PassThru = $true; Confirm = $false; BatchSize = 1; ThrottleLimit = 1 }
+                    $r = New-ADTestDevice @runArgs -WarningAction SilentlyContinue
+
+                    @($r.Errors) | Should-BeCollection -Count 2
                     Should-NotInvoke New-ADComputer
                 }
             }

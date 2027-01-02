@@ -28,9 +28,11 @@
         The description suffix that confirms ownership
 
     .PARAMETER WarnUnproven
-        Writes a warning for each group that has the prefix in its name and not the proof, saying that it is left
-        alone. The teardown, the report and the verifier ask for it. A seed step does not, because it
-        names one that is in its way itself.
+        Writes a warning for each Okta group that has the prefix in its name and not the proof, saying
+        that it is left alone. A group imported from an app or a directory gets none: the seed never
+        makes one, and in a hybrid lab the seeded groups of the directory arrive that way. The
+        teardown, the report and the verifier ask for the warning. The seed steps that look groups up
+        do not. New-OktaGroup refuses an unproved group of a name it is about to create by itself.
 
     .INPUTS
         None.
@@ -74,8 +76,10 @@
                 continue
             }
 
+            if (-not $WarnUnproven) { continue }
             $name = [string](Get-OktaObjectProperty -InputObject $group -Path 'profile.name')
-            if ($WarnUnproven -and (Test-OktaSeedName -Name $name @proofArgs)) {
+            $isOktaGroup = (Get-OktaObjectProperty -InputObject $group -Path 'type') -eq 'OKTA_GROUP'
+            if ($isOktaGroup -and (Test-OktaSeedName -Name $name @proofArgs)) {
                 Write-OktaUnprovedWarning -Type Groups -Name $name
             }
         })

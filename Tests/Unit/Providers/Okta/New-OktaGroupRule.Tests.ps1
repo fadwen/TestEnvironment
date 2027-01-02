@@ -227,7 +227,7 @@ Describe 'New-OktaGroupRule' -Tag 'Unit', 'Public' {
             }
         }
 
-        It 'treats an already-inactive rule as fine rather than failing the update' {
+        It 'updates the rule when its deactivation is refused, because the reply may have been lost' {
             InModuleScope TestEnvironment {
                 Mock Invoke-OktaRequest {
                     if ($Method -eq 'GET') {

@@ -8,7 +8,7 @@ function Write-OktaUnprovedWarning {
     same words for every type, because nobody else tells a person that it is still there.
 
     .PARAMETER Type
-    The kind of object, as Test-OktaSeededObject takes it.
+    The kind of object, a key of $script:OktaProvedTypeLabel.
 
     .PARAMETER Name
     The name of the object.

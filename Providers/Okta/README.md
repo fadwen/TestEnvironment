@@ -46,7 +46,8 @@ convention. So the prefix is never enough:
 The seed, the report, `Test-TestEnvironment` and the teardown use the same proof. An object with a
 seeded name and not the proof is named in a warning and left alone, also under `-Force`. That covers
 a hook, origin, zone, rule or app without the tag that somebody has since pointed at something real: a
-zone with a real range added to it is no longer only test data. The marker and the tag say who made an
+zone with a real range added to it is no longer only test data. Only a group that was imported from an app
+or a directory gets no warning, because the seed never makes one. The marker and the tag say who made an
 object and nothing of what it holds. A group, a policy, a user type or an app that was changed and kept
 them is still the seed's, and the teardown deletes it.
 

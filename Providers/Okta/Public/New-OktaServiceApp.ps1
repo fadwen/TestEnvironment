@@ -95,6 +95,9 @@
         for the old app stops working the moment it is superseded. A session that is not
         connected with an SSWS token is refused before anything is deleted, -Force or not,
         because it could not register the replacement.
+        The old app is deactivated before it is deleted. When Okta refuses the deletion, the command
+        ends and registers nothing. The error then says whether the old app is inactive now: its key
+        gets no token until the app is activated in the admin console, or a later run replaces it.
         It also writes over a credential file at the record path that is not JSON or names no
         service, but never over the record of another app that still exists: use -CredentialPath
         for that.

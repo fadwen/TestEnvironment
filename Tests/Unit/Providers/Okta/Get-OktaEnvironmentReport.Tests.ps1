@@ -248,6 +248,28 @@ Describe 'Get-OktaEnvironmentReport' -Tag 'Unit', 'Public' {
             }
         }
 
+        It 'leaves out a linked object with the name and not the proof, and warns' {
+            InModuleScope TestEnvironment {
+                Mock Invoke-OktaRequest {
+                    if ($Path -eq '/api/v1/meta/schemas/user/linkedObjects') {
+                        return [PSCustomObject]@{
+                            primary = @{ name = 'oktalabLabMentor'; description = 'Edited' }
+                            associated = @{ name = 'oktalabLabMentee'; description = 'Edited' }
+                        }
+                    }
+                    return @()
+                }
+
+                $output = @(Get-OktaEnvironmentReport -PassThru 3>&1)
+                $warnings = @($output | Where-Object { $_ -is [System.Management.Automation.WarningRecord] })
+                $report = @($output | Where-Object { $_ -isnot [System.Management.Automation.WarningRecord] })[0]
+
+                @($report.LinkedObjects) | Should-BeCollection -Count 0
+                @($warnings | Where-Object { $_.Message -like "*linked object 'oktalabLabMentor'*left alone*" }) |
+                    Should-BeCollection -Count 1
+            }
+        }
+
         It 'asks for a warning about a group and an app that it cannot prove' {
             # Both listings leave such an object out, so without the warning nothing says that it is there.
             InModuleScope TestEnvironment {

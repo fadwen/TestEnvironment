@@ -80,18 +80,21 @@ Describe 'Get-OktaSeededGroup' -Tag 'Unit', 'Private', 'Destructive', 'Safety' {
             }
         }
 
-        It 'warns about the group that only has the name when asked, and about no other' {
+        It 'warns about the Okta group that only has the name when asked, and about no other' {
+            # An imported group is the other directory's: the AD seed's own groups reach Okta that way.
             InModuleScope TestEnvironment {
-                $listed = [ordered]@{
-                    'ZZ-TEST-Engineering' = 'Engineering [ZZ-TEST-seed]'
-                    'ZZ-TEST-Sales' = 'Edited by somebody'
-                    'ZZ-TEST2-Sales' = 'Another lab'
-                }
-                $script:ListedGroup = foreach ($name in $listed.Keys) {
+                $rows = @(
+                    @{ Name = 'ZZ-TEST-Engineering'; Type = 'OKTA_GROUP'; Text = 'Engineering [ZZ-TEST-seed]' }
+                    @{ Name = 'ZZ-TEST-Sales'; Type = 'OKTA_GROUP'; Text = 'Edited by somebody' }
+                    @{ Name = 'ZZ-TEST2-Sales'; Type = 'OKTA_GROUP'; Text = 'Another lab' }
+                    @{ Name = 'ZZ-TEST-Domain Admins'; Type = 'APP_GROUP'; Text = 'Imported' }
+                    @{ Name = 'ZZ-TEST-Domain Users'; Type = 'APP_GROUP'; Text = 'Imported [ZZ-TEST-seed]' }
+                )
+                $script:ListedGroup = foreach ($row in $rows) {
                     [PSCustomObject]@{
-                        id = $name
-                        type = 'OKTA_GROUP'
-                        profile = [PSCustomObject]@{ name = $name; description = $listed[$name] }
+                        id = $row.Name
+                        type = $row.Type
+                        profile = [PSCustomObject]@{ name = $row.Name; description = $row.Text }
                     }
                 }
                 Mock Invoke-OktaRequest { $script:ListedGroup }

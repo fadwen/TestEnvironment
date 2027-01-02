@@ -43,8 +43,8 @@
 
     .PARAMETER WarnUnproven
         Writes a warning for each lab app that has the prefix in its label and not the proof, saying that
-        it is left alone. The teardown, the report and the verifier ask for it. A seed step does not, because it
-        names one that is in its way itself.
+        it is left alone. The teardown, the report and the verifier ask for it. No seed step calls this
+        function: New-OktaApp refuses an unproved app of a label it is about to create by itself.
 
     .INPUTS
         None.

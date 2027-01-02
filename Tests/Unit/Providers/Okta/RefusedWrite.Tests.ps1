@@ -267,7 +267,7 @@ Describe 'A write that Okta refused' -Tag 'Unit', 'Safety' {
         }
         @{
             Step = 'GroupRule'; Refused = 'PUT /api/v1/groups/rules/*'; Id = 'OktaGroupRuleNotCreated'
-            Said = "Failed to update rule '*', which was deactivated for the update and is inactive now: *"
+            Said = "Failed to update rule '*': *. It was deactivated before that and is inactive now."
         }
         @{
             Step = 'User'; Refused = 'POST /api/v1/users/*'; Id = 'OktaUserNotCreated'
