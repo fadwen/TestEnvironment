@@ -96,8 +96,10 @@
         connected with an SSWS token is refused before anything is deleted, -Force or not,
         because it could not register the replacement.
         The old app is deactivated before it is deleted. When Okta refuses the deletion, the command
-        ends and registers nothing. The error then says whether the old app is inactive now: its key
-        gets no token until the app is activated in the admin console, or a later run replaces it.
+        ends and registers nothing. If the old app was deactivated by then, the error says so, and its
+        key gets no token until the app is activated in the admin console or a later run replaces it.
+        If the deactivation was refused too, the error says why, and the app and its key are as they
+        were.
         It also writes over a credential file at the record path that is not JSON or names no
         service, but never over the record of another app that still exists: use -CredentialPath
         for that.
