@@ -165,7 +165,69 @@ Describe 'New-OktaGroupRule' -Tag 'Unit', 'Public' {
 
     Context 'Error Handling' {
 
-        It 'treats an already-inactive rule as fine rather than failing the update' {
+        It 'sends no deactivation for a rule that Okta lists as inactive' {
+            InModuleScope TestEnvironment {
+                Mock Invoke-OktaRequest {
+                    if ($Method -eq 'GET') {
+                        return @([PSCustomObject]@{
+                                id = 'rule-existing'; name = 'OKTALAB-Rule-Contractors'; status = 'INACTIVE'
+                                actions = @{ assignUserToGroups = @{ groupIds = @('grp-AutomaticContractors') } }
+                            })
+                    }
+                    if ($Method -eq 'PUT') { throw 'Okta PUT failed with HTTP 403' }
+                }
+
+                $stepArgs = @{ RuleName = 'Contractors'; PassThru = $true; Confirm = $false }
+                $output = @(New-OktaGroupRule @stepArgs -ErrorAction Continue 2>&1)
+                $failures = @($output | Where-Object { $_ -is [Management.Automation.ErrorRecord] })
+
+                Should-Invoke Invoke-OktaRequest -Times 1 -Exactly -ParameterFilter { $Method -eq 'PUT' }
+                Should-NotInvoke Invoke-OktaRequest -ParameterFilter { $Method -notin 'GET', 'PUT' }
+                # It was inactive before the run, so the message does not say that the run did that.
+                $failures | Should-BeCollection -Count 1
+                $failures[0].Exception.Message |
+                    Should-Be "Failed to update rule 'OKTALAB-Rule-Contractors': Okta PUT failed with HTTP 403"
+            }
+        }
+
+        It 'names the refused deactivation when the update is refused too, under <Preference>' -ForEach @(
+            @{ Preference = 'Stop' }
+            @{ Preference = 'Continue' }
+        ) {
+            InModuleScope TestEnvironment -Parameters @{ Preference = $Preference } {
+                param($Preference)
+                Mock Invoke-OktaRequest {
+                    if ($Method -eq 'GET') {
+                        return @([PSCustomObject]@{
+                                id = 'rule-existing'; name = 'OKTALAB-Rule-Contractors'; status = 'ACTIVE'
+                                actions = @{ assignUserToGroups = @{ groupIds = @('grp-AutomaticContractors') } }
+                            })
+                    }
+                    if ($Path -like '*lifecycle/deactivate') { throw 'Okta POST failed with HTTP 403' }
+                    if ($Method -eq 'PUT') { throw 'Okta PUT failed with HTTP 400: the rule is active' }
+                }
+
+                $written = [System.Collections.Generic.List[object]]::new()
+                $failure = $null
+                try {
+                    $stepArgs = @{ RuleName = 'Contractors'; PassThru = $true; Confirm = $false }
+                    New-OktaGroupRule @stepArgs -ErrorAction $Preference 2>&1 | ForEach-Object { $written.Add($_) }
+                } catch {
+                    $failure = $_
+                }
+
+                $result = @($written | Where-Object { $_ -isnot [Management.Automation.ErrorRecord] })
+                $result | Should-BeCollection -Count 1
+                $result[0].UpdatedRules | Should-Be 0
+                @($result[0].Errors) | Should-BeCollection -Count 1
+                $result[0].Errors[0] | Should-Be ("Failed to update rule 'OKTALAB-Rule-Contractors': " +
+                    'Okta PUT failed with HTTP 400: the rule is active. It could not be deactivated before ' +
+                    'that: Okta POST failed with HTTP 403')
+                ($null -ne $failure) | Should-Be ($Preference -eq 'Stop')
+            }
+        }
+
+        It 'updates the rule when its deactivation is refused, because the reply may have been lost' {
             InModuleScope TestEnvironment {
                 Mock Invoke-OktaRequest {
                     if ($Method -eq 'GET') {

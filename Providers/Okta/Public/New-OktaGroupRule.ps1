@@ -106,7 +106,7 @@
         }
 
         $action = 'create'
-        $wasDeactivated = $false
+        $deactivation = $null
         try {
             $proofArgs = @{
                 Type = 'GroupRules'
@@ -119,31 +119,19 @@
                 $ruleId = $existing.id
                 $action = 'update'
 
-                # Okta refuses to modify an active rule. Deactivating first is not optional,
-                # and doing it unconditionally is simpler than reading the current status and
-                # costs one call that would usually be made anyway.
-                try {
-                    $requestArgs = @{
-                        Method = 'POST'
-                        Path = "/api/v1/groups/rules/$ruleId/lifecycle/deactivate"
-                    }
-                    $null = Invoke-OktaRequest @requestArgs
-                    $wasDeactivated = $true
-                } catch {
-                    Write-Verbose "Rule $ruleFullName was already inactive."
-                }
-
-                $rule = Invoke-OktaRequest -Method PUT -Path "/api/v1/groups/rules/$ruleId" -Body $body
+                # Okta refuses to modify an active rule.
+                $rulePath = "/api/v1/groups/rules/$ruleId"
+                $deactivation = Invoke-OktaDeactivation -Path $rulePath -InputObject $existing
+                $rule = Invoke-OktaRequest -Method PUT -Path $rulePath -Body $body
                 $result.UpdatedRules++
             } else {
                 $rule = Invoke-OktaRequest -Method POST -Path '/api/v1/groups/rules' -Body $body
                 $result.CreatedRules++
             }
         } catch {
-            $left = ''
-            if ($wasDeactivated) { $left = ', which was deactivated for the update and is inactive now' }
+            $reason = Get-OktaRefusalMessage -ErrorRecord $_ -Deactivation $deactivation
             $errorArgs = @{
-                Message = "Failed to $action rule '$ruleFullName'${left}: $($_.Exception.Message)"
+                Message = "Failed to $action rule '$ruleFullName': $reason"
                 ErrorId = 'OktaGroupRuleNotCreated'
                 TargetObject = $ruleFullName
                 InnerException = $_.Exception

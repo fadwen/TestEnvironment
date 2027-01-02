@@ -40,6 +40,11 @@ application, and also without -Force when the application is already gone from t
 application deleted in the portal can be restored for 30 days and would need that key, so the question
 and -WhatIf name the certificate.
 
+On Okta, -Force deactivates the old app before it deletes it. When Okta refuses the deletion, the command
+ends and registers nothing. If the old app was deactivated by then, the error says so, and its key gets no
+token until the app is activated in the admin console or a later run replaces it. If the deactivation was
+refused too, the error says why, and the app and its key are as they were.
+
 When the previous record keeps its credential in a vault, the question and -WhatIf say what happens to it,
 on every provider. The previous record is the only thing that names it, so it is removed from the vault
 once the new record is written, unless the new one was stored in its place. On Okta it never is, because

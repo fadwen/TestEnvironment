@@ -14752,7 +14752,7 @@ Active of a rule says whether it is active, and not whether the data wants it to
 
 Each request that Okta refused is an entry in Errors and, after the result, an error with one of these ids:
 
-- OktaGroupRuleNotCreated: the rule could not be created or updated, or one of its name was not created by the seed. It is not in the result. Okta updates only an inactive rule, so one that was deactivated first and then refused is left inactive, and the message says so.
+- OktaGroupRuleNotCreated: the rule could not be created or updated, or one of its name was not created by the seed. It is not in the result. Okta updates only an inactive rule, so one that was deactivated first and then refused is left inactive, and the message says so. When the deactivation was refused too, the message names both refusals.
 - OktaGroupRuleNotActivated: the rule stands and is in the result, and is not active.</maml:para>
         </maml:description>
       </command:returnValue>
@@ -20239,6 +20239,11 @@ and its private key are removed once the new record is written. That is so when 
 application, and also without -Force when the application is already gone from the tenant. An
 application deleted in the portal can be restored for 30 days and would need that key, so the question
 and -WhatIf name the certificate.
+
+On Okta, -Force deactivates the old app before it deletes it. When Okta refuses the deletion, the command
+ends and registers nothing. If the old app was deactivated by then, the error says so, and its key gets no
+token until the app is activated in the admin console or a later run replaces it. If the deactivation was
+refused too, the error says why, and the app and its key are as they were.
 
 When the previous record keeps its credential in a vault, the question and -WhatIf say what happens to it,
 on every provider. The previous record is the only thing that names it, so it is removed from the vault

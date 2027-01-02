@@ -28,8 +28,8 @@ AfterAll {
     # so that the file the shuffle runs next does not meet them.
     InModuleScope TestEnvironment {
         Remove-Variable -Scope Script -ErrorAction SilentlyContinue -Name @(
-            'Asked', 'ConfirmSeen', 'CredentialFile', 'Deletes', 'ForeignTarget', 'OwnPassword',
-            'RecordFile', 'Reply', 'TestOrder'
+            'Asked', 'ConfirmSeen', 'CredentialFile', 'Deletes', 'ForeignTarget', 'ListedStatus', 'OwnPassword',
+            'RecordFile', 'RefusedPath', 'Reply', 'Sent', 'TestOrder'
         )
     }
 }
@@ -328,15 +328,93 @@ Describe 'Remove-OktaEnvironment' -Tag 'Unit', 'Public', 'Destructive', 'Safety'
                 }
             }
 
-            It 'deactivates a group rule before deleting it' {
-                InModuleScope TestEnvironment {
-                    $null = Remove-OktaEnvironment -WarningAction SilentlyContinue -Force
+            Context 'An object that Okta deletes only when it is inactive' {
 
-                    Should-Invoke Invoke-OktaRequest -Times 1 -Exactly -ParameterFilter {
-                        $Method -eq 'POST' -and $Path -eq '/api/v1/groups/rules/r1/lifecycle/deactivate'
+                BeforeDiscovery {
+                    $script:InactiveFirst = @(
+                        @{ Kind = 'event hook'; Key = 'EventHooks'; ObjectPath = '/api/v1/eventHooks/h1' }
+                        @{ Kind = 'trusted origin'; Key = 'TrustedOrigins'
+                            ObjectPath = '/api/v1/trustedOrigins/o1'
+                        }
+                        @{ Kind = 'network zone'; Key = 'NetworkZones'; ObjectPath = '/api/v1/zones/z1' }
+                        @{ Kind = 'group rule'; Key = 'GroupRules'; ObjectPath = '/api/v1/groups/rules/r1' }
+                        @{ Kind = 'lab app'; Key = 'Apps'; ObjectPath = '/api/v1/apps/lab1' }
+                        @{ Kind = 'service app'; Key = 'ServiceApp'; ObjectPath = '/api/v1/apps/a1' }
+                    )
+                }
+
+                BeforeEach {
+                    InModuleScope TestEnvironment {
+                        # One of each kind, every one in the state that the test asks for.
+                        $script:ListedStatus = 'ACTIVE'
+                        $script:Sent = [System.Collections.Generic.List[string]]::new()
+                        Mock Get-OktaSeededObject {
+                            $id, $name = switch ($Type) {
+                                'EventHooks' { 'h1', 'OKTALAB-Hook' }
+                                'TrustedOrigins' { 'o1', 'OKTALAB-Origin' }
+                                'NetworkZones' { 'z1', 'OKTALAB-Zone' }
+                                'GroupRules' { 'r1', 'OKTALAB-Rule' }
+                                default { return }
+                            }
+                            [PSCustomObject]@{ id = $id; name = $name; status = $script:ListedStatus }
+                        }
+                        Mock Get-OktaSeededApp {
+                            [PSCustomObject]@{
+                                id = 'lab1'; label = 'OKTALAB-Lab App'; status = $script:ListedStatus
+                            }
+                            if ($IncludeServiceApp) {
+                                [PSCustomObject]@{
+                                    id = 'a1'; label = 'OKTALAB Automation'; status = $script:ListedStatus
+                                }
+                            }
+                        }
+                        Mock Invoke-OktaRequest {
+                            if ($Method -ne 'GET') { $script:Sent.Add("$Method $Path") }
+                        }
                     }
-                    Should-Invoke Invoke-OktaRequest -Times 1 -Exactly -ParameterFilter {
-                        $Method -eq 'DELETE' -and $Path -eq '/api/v1/groups/rules/r1'
+                }
+
+                It 'deactivates an active <Kind> and then deletes it' -ForEach $script:InactiveFirst {
+                    InModuleScope TestEnvironment -Parameters @{ ObjectPath = $ObjectPath; Key = $Key } {
+                        param($ObjectPath, $Key)
+                        $result = Remove-OktaEnvironment -Force -PassThru
+
+                        @($script:Sent | Where-Object { $_ -like "*$ObjectPath*" }) | Should-BeCollection @(
+                            "POST $ObjectPath/lifecycle/deactivate", "DELETE $ObjectPath")
+                        @($result.$Key.Removed) | Should-BeCollection -Count 1
+                    }
+                }
+
+                It 'deletes an inactive <Kind> without a deactivation' -ForEach $script:InactiveFirst {
+                    InModuleScope TestEnvironment -Parameters @{ ObjectPath = $ObjectPath } {
+                        param($ObjectPath)
+                        $script:ListedStatus = 'INACTIVE'
+                        $null = Remove-OktaEnvironment -Force
+
+                        @($script:Sent | Where-Object { $_ -like "*$ObjectPath*" }) |
+                            Should-BeCollection @("DELETE $ObjectPath")
+                    }
+                }
+
+                It 'names both refusals of a <Kind>, and does not call it removed' -ForEach $script:InactiveFirst {
+                    InModuleScope TestEnvironment -Parameters @{ ObjectPath = $ObjectPath; Key = $Key } {
+                        param($ObjectPath, $Key)
+                        $script:RefusedPath = $ObjectPath
+                        Mock Invoke-OktaRequest { throw "$Method refused." } -ParameterFilter {
+                            $Method -ne 'GET' -and $Path -like "$($script:RefusedPath)*"
+                        }
+
+                        $runArgs = @{ Force = $true; PassThru = $true; WarningAction = 'SilentlyContinue' }
+                        $output = Remove-OktaEnvironment @runArgs -ErrorAction Continue 2>&1
+                        $failures = @($output | Where-Object { $_ -is [Management.Automation.ErrorRecord] })
+                        $result = @($output | Where-Object { $_ -isnot [Management.Automation.ErrorRecord] })
+
+                        $failures | Should-BeCollection -Count 1
+                        $result | Should-BeCollection -Count 1
+                        @($result[0].$Key.Removed) | Should-BeCollection -Count 0
+                        @($result[0].$Key.Errors) | Should-BeCollection -Count 1
+                        $result[0].$Key.Errors[0] | Should-BeLikeString (
+                            '*: DELETE refused. It could not be deactivated before that: POST refused.')
                     }
                 }
             }

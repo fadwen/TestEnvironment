@@ -95,6 +95,11 @@
         for the old app stops working the moment it is superseded. A session that is not
         connected with an SSWS token is refused before anything is deleted, -Force or not,
         because it could not register the replacement.
+        The old app is deactivated before it is deleted. When Okta refuses the deletion, the command
+        ends and registers nothing. If the old app was deactivated by then, the error says so, and its
+        key gets no token until the app is activated in the admin console or a later run replaces it.
+        If the deactivation was refused too, the error says why, and the app and its key are as they
+        were.
         It also writes over a credential file at the record path that is not JSON or names no
         service, but never over the record of another app that still exists: use -CredentialPath
         for that.
@@ -324,12 +329,7 @@
         }
 
         foreach ($app in $existing) {
-            try {
-                $null = Invoke-OktaRequest -Method POST -Path "/api/v1/apps/$($app.id)/lifecycle/deactivate"
-            } catch {
-                Write-Verbose "App $($app.id) was already inactive."
-            }
-            $null = Invoke-OktaRequest -Method DELETE -IgnoreStatus 404 -Path "/api/v1/apps/$($app.id)"
+            Remove-OktaObject -Path "/api/v1/apps/$($app.id)" -InputObject $app
             Write-Verbose "Deleted existing app $($app.id)"
         }
 
