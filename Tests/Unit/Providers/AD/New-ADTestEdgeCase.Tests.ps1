@@ -338,7 +338,7 @@ Describe 'New-ADTestEdgeCase' -Tag 'Unit', 'Public', 'Safety' {
                 } else {
                     "Could not look up OU '$Unit', so it is not known whether it exists"
                 }
-                $received[0].Errors[0] | Should-Be "${EdgeCase}: ${said}: Access is denied."
+                $received[0].Errors[0] | Should-Be "${EdgeCase}: ${said}: Access is denied"
                 @($received[0].Created) | Should-BeCollection -Count 0
                 $received[1].FullyQualifiedErrorId | Should-BeLikeString 'ADTestEdgeOUNotCreated*'
             }
@@ -354,7 +354,7 @@ Describe 'New-ADTestEdgeCase' -Tag 'Unit', 'Public', 'Safety' {
                 $caseArgs = @{ PassThru = $true; Confirm = $false; ErrorAction = $Preference }
 
                 { New-ADTestEdgeCase @caseArgs } |
-                    Should-Throw -ExceptionMessage "*Failed to create OU 'EdgeCases': Access is denied.*"
+                    Should-Throw -ExceptionMessage "*Failed to create OU 'EdgeCases': Access is denied*"
 
                 Should-Invoke New-ADOrganizationalUnit -Times 1 -Exactly
                 Should-NotInvoke New-ADGroup
