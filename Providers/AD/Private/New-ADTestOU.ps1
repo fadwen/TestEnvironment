@@ -45,9 +45,10 @@
         System.Collections.Hashtable
 
         Success, Action ('Created', 'Skipped', 'WhatIf', 'Failed' or 'LookupFailed'), Message, and
-        DistinguishedName. DistinguishedName is returned whatever the action, so a caller
-        that needs the path does not have to rebuild it. Exception is there as well when Success is
-        false. WhatIf is also the answer for a unit that the caller declined under -Confirm.
+        DistinguishedName. Message has no period at its end, so a caller can add a sentence to it.
+        DistinguishedName is returned whatever the action, so a caller that needs the path does not
+        have to rebuild it. Exception is there as well when Success is false. WhatIf is also the
+        answer for a unit that the caller declined under -Confirm.
 
     .NOTES
         Author: Jeffrey Stuhr
@@ -81,7 +82,7 @@
         return @{
             Success = $false; Action = 'LookupFailed'
             Message = ("Could not look up OU '$Name', so it is not known whether it exists: " +
-                $_.Exception.Message)
+                (Get-TestErrorMessage -ErrorRecord $_))
             DistinguishedName = $fullPath; Exception = $_.Exception
         }
     }
@@ -127,7 +128,7 @@
     } catch {
         return @{
             Success = $false; Action = 'Failed'
-            Message = "Failed to create OU '$Name': $($_.Exception.Message)"
+            Message = "Failed to create OU '$Name': $(Get-TestErrorMessage -ErrorRecord $_)"
             DistinguishedName = $fullPath; Exception = $_.Exception
         }
     }

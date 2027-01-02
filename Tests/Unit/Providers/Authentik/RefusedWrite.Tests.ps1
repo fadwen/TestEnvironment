@@ -73,12 +73,14 @@ BeforeDiscovery {
         @{
             Step = 'New-AuthentikApplication'; Refused = 'POST /core/applications/'; Lost = 1
             Id = 'AuthentikApplicationNotCreated'
-            Said = "Failed to create application '*': *. Its provider '*' was created and no application uses it*"
+            Said = ("Failed to create application '*': HTTP 403 from Authentik. Its provider '*' was created and no " +
+                'application uses it. A new run takes it.')
         }
         @{
             Step = 'New-AuthentikNotificationRule'; Refused = 'POST /events/rules/'; Lost = 1
             Id = 'AuthentikNotificationRuleNotCreated'
-            Said = "Failed to create notification rule '*': *. Its transport '*' was created and no rule uses it*"
+            Said = ("Failed to create notification rule '*': HTTP 403 from Authentik. Its transport '*' was created and " +
+                'no rule uses it. A new run takes it.')
         }
     )
     $script:LaterCases = foreach ($case in $later) {
@@ -208,7 +210,8 @@ Describe 'A write that Authentik refused' -Tag 'Unit', 'Safety' {
                 if ($script:LabRefuse -and -not $script:LabRefused -and $request -like $script:LabRefuse -and
                     ($Method -ne 'GET' -or $script:LabRefuse -like 'GET *')) {
                     $script:LabRefused = $true
-                    throw 'HTTP 403 from Authentik'
+                    # As most messages end, so that a sentence which quotes it shows what it does with that.
+                    throw "HTTP 403 from Authentik.`r`n"
                 }
                 if ($request -like 'GET /providers/*') { return [PSCustomObject]@{ property_mappings = @() } }
                 if ($Method -eq 'GET') { return }
@@ -264,7 +267,7 @@ Describe 'A write that Authentik refused' -Tag 'Unit', 'Safety' {
             # The first write of the flow step is a stage, and the flow that wanted it says that it lacks it.
             $said = if ($Step -eq 'New-AuthentikFlow') { 2 } else { 1 }
             $result.Errors | Should-BeCollection -Count $said
-            $result.Errors[0] | Should-BeLikeString 'Failed to create * HTTP 403 from Authentik'
+            $result.Errors[0] | Should-BeLikeString 'Failed to create *: HTTP 403 from Authentik*'
 
             $received[1] | Should-HaveType ([System.Management.Automation.ErrorRecord])
             "$($received[1])" | Should-Be $result.Errors[0]

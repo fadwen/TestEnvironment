@@ -288,6 +288,146 @@ BeforeAll {
         }
     }
 
+    # The places that put a period after a message that can have one of its own: a message in a string
+    # and the period right after it, in the same string, in one joined with + or in a format string; a
+    # variable that was given a message, and then text that starts with a period by +=; and every Trim()
+    # or TrimEnd() that takes periods off, which stops at a line break or a space behind them. Two
+    # functions trim the period at the end of a DNS name. A message that Get-TestErrorMessage quotes is
+    # left out. Not seen is a message that reaches the sentence through a variable or a property, and a
+    # format string that is held in a variable.
+    $script:FindQuotedPeriod = {
+        param([System.Management.Automation.Language.Ast]$Ast)
+
+        $trimsDnsName = 'Get-FreeIPAHostAddressPlan', 'Get-FreeIPASeededObject'
+        $holdsMessage = {
+            param([System.Management.Automation.Language.Ast]$Text)
+            $quoted = 'Get-TestErrorMessage\b[^()]*\.Message\b'
+            ($Text.Extent.Text -replace $quoted, 'Get-TestErrorMessage') -match '\.Message\b'
+        }
+        # Whether the last value of a text is a message, whatever is called on it. Another value, or more of
+        # the string, can follow a message, and the period then stands after that.
+        $endsInMessage = {
+            param([System.Management.Automation.Language.Ast]$Text)
+            while ($true) {
+                if ($Text -is [System.Management.Automation.Language.ParenExpressionAst]) {
+                    $Text = $Text.Pipeline
+                } elseif ($Text -is [System.Management.Automation.Language.PipelineAst] -and
+                    $Text.PipelineElements.Count -eq 1) {
+                    $Text = $Text.PipelineElements[0]
+                } elseif ($Text -is [System.Management.Automation.Language.CommandExpressionAst]) {
+                    $Text = $Text.Expression
+                } elseif ($Text -is [System.Management.Automation.Language.BinaryExpressionAst] -and
+                    $Text.Operator -eq [System.Management.Automation.Language.TokenKind]::Plus) {
+                    $Text = $Text.Right
+                } elseif ($Text -is [System.Management.Automation.Language.BinaryExpressionAst] -and
+                    $Text.Operator -eq [System.Management.Automation.Language.TokenKind]::Format) {
+                    $last = [regex]::Match($Text.Left.Extent.Text, '\{(\d+)[^}]*\}[''")]*$')
+                    $values = @($Text.Right)
+                    if ($Text.Right -is [System.Management.Automation.Language.ArrayLiteralAst]) {
+                        $values = @($Text.Right.Elements)
+                    }
+                    if (-not $last.Success -or [int]$last.Groups[1].Value -ge $values.Count) { return $false }
+                    $Text = $values[[int]$last.Groups[1].Value]
+                } elseif ($Text -is [System.Management.Automation.Language.ExpandableStringExpressionAst]) {
+                    $end = $Text.Extent.EndOffset - 1
+                    $last = @($Text.NestedExpressions | Where-Object { $_.Extent.EndOffset -eq $end })
+                    return ($last.Count -eq 1 -and (& $holdsMessage $last[0]))
+                } else {
+                    return (& $holdsMessage $Text)
+                }
+            }
+        }
+        # The first string of a joined or formatted text, which can stand in parentheses.
+        $startsWithPeriod = {
+            param([System.Management.Automation.Language.Ast]$Text)
+            while ($true) {
+                if ($Text -is [System.Management.Automation.Language.ParenExpressionAst]) {
+                    $Text = $Text.Pipeline
+                } elseif ($Text -is [System.Management.Automation.Language.PipelineAst]) {
+                    $Text = $Text.PipelineElements[0]
+                } elseif ($Text -is [System.Management.Automation.Language.CommandExpressionAst]) {
+                    $Text = $Text.Expression
+                } elseif ($Text -is [System.Management.Automation.Language.BinaryExpressionAst]) {
+                    $Text = $Text.Left
+                } else {
+                    break
+                }
+            }
+            $Text.PSObject.Properties['Value'] -and ([string]$Text.Value).StartsWith('.')
+        }
+        foreach ($node in $Ast.FindAll({
+                    param($candidate)
+                    $candidate -is [System.Management.Automation.Language.ExpandableStringExpressionAst] -or
+                    $candidate -is [System.Management.Automation.Language.BinaryExpressionAst] -or
+                    $candidate -is [System.Management.Automation.Language.AssignmentStatementAst] -or
+                    $candidate -is [System.Management.Automation.Language.InvokeMemberExpressionAst]
+                }, $true)) {
+            if ($node -is [System.Management.Automation.Language.AssignmentStatementAst]) {
+                $isAppend = $node.Operator -eq [System.Management.Automation.Language.TokenKind]::PlusEquals
+                if (-not $isAppend -or -not (& $startsWithPeriod $node.Right)) { continue }
+                $scope = $node.Parent
+                while ($null -ne $scope.Parent -and
+                    $scope -isnot [System.Management.Automation.Language.FunctionDefinitionAst]) {
+                    $scope = $scope.Parent
+                }
+                $given = @($scope.FindAll({
+                            param($candidate)
+                            $candidate -is [System.Management.Automation.Language.AssignmentStatementAst]
+                        }, $true) | Where-Object {
+                        $_.Left.Extent.Text -eq $node.Left.Extent.Text -and (& $endsInMessage $_.Right)
+                    })
+                if ($given.Count -gt 0) { $node }
+                continue
+            }
+
+            if ($node -is [System.Management.Automation.Language.ExpandableStringExpressionAst]) {
+                $text = $node.Extent.Text
+                foreach ($nested in $node.NestedExpressions) {
+                    $after = $nested.Extent.EndOffset - $node.Extent.StartOffset
+                    if ((& $holdsMessage $nested) -and $after -lt $text.Length -and $text[$after] -eq '.') {
+                        $nested
+                    }
+                }
+                continue
+            }
+
+            if ($node -is [System.Management.Automation.Language.InvokeMemberExpressionAst]) {
+                if ([string]$node.Member -notin 'Trim', 'TrimEnd') { continue }
+                # A period among the characters that are given, not one in the source of the argument.
+                $periods = @($node.Arguments | Where-Object { $null -ne $_ } | ForEach-Object {
+                        $_.FindAll({
+                                param($candidate)
+                                $candidate -is [System.Management.Automation.Language.StringConstantExpressionAst]
+                            }, $true)
+                    } | Where-Object { $_.Value.Contains('.') })
+                if ($periods.Count -eq 0) { continue }
+                $parent = $node.Parent
+                while ($null -ne $parent -and
+                    $parent -isnot [System.Management.Automation.Language.FunctionDefinitionAst]) {
+                    $parent = $parent.Parent
+                }
+                if ($null -eq $parent -or $parent.Name -notin $trimsDnsName) { $node }
+                continue
+            }
+
+            if ($node.Operator -eq [System.Management.Automation.Language.TokenKind]::Plus) {
+                if ((& $startsWithPeriod $node.Right) -and (& $endsInMessage $node.Left)) { $node }
+                continue
+            }
+
+            if ($node.Operator -eq [System.Management.Automation.Language.TokenKind]::Format) {
+                $values = @($node.Right)
+                if ($node.Right -is [System.Management.Automation.Language.ArrayLiteralAst]) {
+                    $values = @($node.Right.Elements)
+                }
+                foreach ($match in [regex]::Matches($node.Left.Extent.Text, '\{(\d+)[^}]*\}\.')) {
+                    $index = [int]$match.Groups[1].Value
+                    if ($index -lt $values.Count -and (& $holdsMessage $values[$index])) { $node }
+                }
+            }
+        }
+    }
+
     # What one such call's blocks reach that is not there when they run: $script: state, and with
     # -ModuleFunctions the module's functions, which a job does not have and a worker does. A
     # splat this cannot read, and a call with no block at all, are findings too, because judging
@@ -3966,33 +4106,96 @@ Contoso.Files\Get-Content -Path $eleven
     It 'quotes an error''s message through Get-TestErrorMessage where a period follows it' {
         # Most .NET and SecretManagement messages end with a period, so a message written as
         # "...: $($_.Exception.Message). The next sentence" showed "vault.. If the vault is
-        # locked". Get-TestErrorMessage removes the trailing periods, and this finds a message
-        # read in a subexpression and followed by a period in the same string.
+        # locked". Get-TestErrorMessage removes the trailing periods.
         $script:ModuleSource.Count | Should-BeGreaterThan 300
         $sources = @($script:ModuleSource) + @($script:ScriptSource)
 
         $offending = @(
             foreach ($source in $sources) {
-                $strings = $source.Ast.FindAll({
-                        param($node)
-                        $node -is [System.Management.Automation.Language.ExpandableStringExpressionAst]
-                    }, $true)
-                foreach ($string in $strings) {
-                    $text = $string.Extent.Text
-                    foreach ($nested in $string.NestedExpressions) {
-                        if ($nested.Extent.Text -notmatch '\.Message\b') {
-                            continue
-                        }
-                        $after = $nested.Extent.EndOffset - $string.Extent.StartOffset
-                        if ($after -lt $text.Length -and $text[$after] -eq '.') {
-                            '{0}:{1} {2}' -f $source.Path, $nested.Extent.StartLineNumber, $nested.Extent.Text
-                        }
-                    }
+                foreach ($node in & $script:FindQuotedPeriod $source.Ast) {
+                    '{0}:{1} {2}' -f $source.Path, $node.Extent.StartLineNumber, $node.Extent.Text
                 }
             }
         )
 
         $offending | Should-BeCollection @()
+    }
+
+    It 'finds a period after a quoted message: <Case>' -ForEach @(
+        @{ Case = 'in the same string'; Count = 1; Source = '"Failed: $($_.Exception.Message). Next."' }
+        @{ Case = 'joined to it'; Count = 1; Source = '"Failed: " + $_.Exception.Message + ". Next."' }
+        @{ Case = 'joined to a string that ends with it'; Count = 1
+            Source = '("Failed: $($_.Exception.Message)" + ''. Next.'')'
+        }
+        @{ Case = 'in a format string'; Count = 1; Source = '''{0}: {1}. Next.'' -f $name, $_.Exception.Message' }
+        @{ Case = 'in a format string with one value'; Count = 1; Source = '''{0}.'' -f $_.Exception.Message' }
+        @{ Case = 'after the periods were trimmed by hand'; Count = 1
+            Source = '$message = $message.TrimEnd(''.'') + ". Next."'
+        }
+        @{ Case = 'trimmed by hand with other characters'; Count = 1; Source = '$text.TrimEnd(''. '')' }
+        @{ Case = 'behind a method call, in the same string'; Count = 1
+            Source = '"Failed: $($_.Exception.Message.Trim()). Next."'
+        }
+        @{ Case = 'behind a replacement, in the same string'; Count = 1
+            Source = '"Failed: $($_.Exception.Message -replace ''\.x'', ''''). Next."'
+        }
+        @{ Case = 'joined behind a method call'; Count = 1; Source = '$_.Exception.Message.Trim() + ''. Next.''' }
+        @{ Case = 'behind a method call, in a format string'; Count = 1
+            Source = '''{0}. Next.'' -f $_.Exception.Message.Trim()'
+        }
+        @{ Case = 'added to a variable that holds it behind a method call'; Count = 1
+            Source = '$m = "Failed: $($_.Exception.Message.Trim())"; $m += ''. Next.'''
+        }
+        @{ Case = 'joined to a format string that ends in it'; Count = 1
+            Source = '(''{1}: {0}'' -f $_.Exception.Message.Trim(), $name) + ''. Next.'''
+        }
+        @{ Case = 'none, where a format string ends in another value'; Count = 0
+            Source = '(''{1}: {0}'' -f $name, $_.Exception.Message) + ''. Next.'''
+        }
+        @{ Case = 'none, where more of the string follows the message'; Count = 0
+            Source = '"Failed: $($_.Exception.Message) ($name)" + ''. Next.'''
+        }
+        @{ Case = 'trimmed by hand on both sides'; Count = 1; Source = '$message.Trim(''.'') + ''. Next.''' }
+        @{ Case = 'joined to it in parentheses'; Count = 1
+            Source = '"Failed: $($_.Exception.Message)" + (". Its provider ''$p'' was created " + ''and not used.'')'
+        }
+        @{ Case = 'joined to it as a format string'; Count = 1
+            Source = '"Failed: $($_.Exception.Message)" + (''. Its provider {0}'' -f $p)'
+        }
+        @{ Case = 'added to a variable that holds it'; Count = 1
+            Source = '$m = "Failed: $($_.Exception.Message)"; if ($p) { $m += ''. Next.'' }'
+        }
+        @{ Case = 'none, where the helper quotes it'; Count = 0
+            Source = '"Failed: $(Get-TestErrorMessage -ErrorRecord $_). Next."'
+        }
+        @{ Case = 'none, where the helper quotes a text'; Count = 0
+            Source = '"$(Get-TestErrorMessage -Text $result.Message). The units in it were not tried."'
+        }
+        @{ Case = 'none, where the helper quotes a text that is joined'; Count = 0
+            Source = '"$(Get-TestErrorMessage -Text $result.Message)" + ''. Next.'''
+        }
+        @{ Case = 'none, where the helper quotes a text in a format string'; Count = 0
+            Source = '''{0}. Next.'' -f (Get-TestErrorMessage -Text $result.Message)'
+        }
+        @{ Case = 'none, where the variable holds a quoted one'; Count = 0
+            Source = '$m = "Failed: $(Get-TestErrorMessage -ErrorRecord $_)"; $m += ''. Next.'''
+        }
+        @{ Case = 'none, where a path separator is trimmed'; Count = 0
+            Source = '$path.TrimEnd([System.IO.Path]::DirectorySeparatorChar) + $text.TrimEnd($given.Character)'
+        }
+        @{ Case = 'none, where the message ends the text'; Count = 0
+            Source = '"Failed: " + $_.Exception.Message; ''{0}: {1}'' -f $name, $_.Exception.Message'
+        }
+        @{ Case = 'none, where another value is followed by one'; Count = 0
+            Source = '''{0}. {1}'' -f $name, $_.Exception.Message; $path.TrimEnd(''/'')'
+        }
+        @{ Case = 'none, in a function that trims DNS names'; Count = 0
+            Source = 'function Get-FreeIPAHostAddressPlan { $record.TrimEnd(''.'') }'
+        }
+    ) {
+        $ast = [System.Management.Automation.Language.Parser]::ParseInput($Source, [ref]$null, [ref]$null)
+
+        @(& $script:FindQuotedPeriod $ast).Count | Should-Be $Count
     }
 
     It 'keeps provider-specific calls out of Core' {

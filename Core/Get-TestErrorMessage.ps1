@@ -16,8 +16,15 @@ function Get-TestErrorMessage {
     message is empty, or only periods and whitespace, is named by its type instead, so the
     sentence still says what failed.
 
+    With -Text it does the same for a message that arrived without its record, such as the one
+    in the result of a helper. There is no type to name then, so a text of periods and whitespace
+    alone gives an empty string.
+
     .PARAMETER ErrorRecord
     The error to quote, usually $_ in a catch block.
+
+    .PARAMETER Text
+    The message to quote, where no error record came with it.
 
     .EXAMPLE
     try {
@@ -28,33 +35,42 @@ function Get-TestErrorMessage {
 
     Warns with the message of the failure followed by one period, whatever the failure's text ends with.
 
+    .EXAMPLE
+    $message = "$(Get-TestErrorMessage -Text $result.Message). The units in it were not tried."
+
+    Adds a sentence to the message that a helper put in its result.
+
     .INPUTS
     None. This function does not accept pipeline input.
 
     .OUTPUTS
     System.String. The exception's message without trailing periods or whitespace.
     #>
-    [CmdletBinding()]
+    [CmdletBinding(DefaultParameterSetName = 'ErrorRecord')]
     [OutputType([string])]
     param(
-        [Parameter(Mandatory)]
-        [System.Management.Automation.ErrorRecord]$ErrorRecord
+        [Parameter(Mandatory, ParameterSetName = 'ErrorRecord')]
+        [System.Management.Automation.ErrorRecord]$ErrorRecord,
+
+        [Parameter(Mandatory, ParameterSetName = 'Text')]
+        [AllowEmptyString()]
+        [string]$Text
     )
 
+    $isRecord = $PSCmdlet.ParameterSetName -eq 'ErrorRecord'
     # An ErrorRecord cannot be built without an exception, and an exception's Message is never
     # null: .NET falls back to a generic text when none was given.
-    $exception = $ErrorRecord.Exception
+    $quoted = if ($isRecord) { $ErrorRecord.Exception.Message } else { $Text }
     # One pass over the tail, so periods and whitespace are removed in any order: a message that
     # ends '. .' or in a period, a line break and another period loses all of them.
-    $text = $exception.Message
-    $end = $text.Length
-    while ($end -gt 0 -and ($text[$end - 1] -eq '.' -or [char]::IsWhiteSpace($text[$end - 1]))) {
+    $end = $quoted.Length
+    while ($end -gt 0 -and ($quoted[$end - 1] -eq '.' -or [char]::IsWhiteSpace($quoted[$end - 1]))) {
         $end--
     }
-    $text = $text.Substring(0, $end)
-    if ($text.Length -eq 0) {
-        return $exception.GetType().FullName
+    $quoted = $quoted.Substring(0, $end)
+    if ($isRecord -and $quoted.Length -eq 0) {
+        return $ErrorRecord.Exception.GetType().FullName
     }
 
-    $text
+    $quoted
 }

@@ -423,6 +423,11 @@ All notable changes to this module are recorded here. Format follows
 
 ### Fixed
 
+- **Three error messages that quote another error have one period after it.** They took the periods off by hand,
+  which stops at a line break or a space, so an error from the operating system could still give two. They are the
+  ones of a unit that Active Directory refused, and of an Authentik application and notification rule that
+  could not be made after the object behind it was. (#570)
+
 - **`Get-Help` shows the lists in 16 help pages in one piece.** A sentence in the middle of a list item, or the
   text after the number of a numbered one, started on a line of its own without an indent, so the item broke off
   there and the rest read as a new paragraph. (#571)

@@ -137,7 +137,7 @@
                     $errorId = 'ADTestOUNotCreated'
                     $category = [System.Management.Automation.ErrorCategory]::WriteError
                     if (@($units | Where-Object { $_.Under -eq $unit.Label }).Count -gt 0) {
-                        $message = $message.TrimEnd('.') + '. The units in it were not tried.'
+                        $message = "$message. The units in it were not tried."
                     }
                 }
                 'LookupFailed' {

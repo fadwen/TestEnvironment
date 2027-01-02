@@ -151,6 +151,25 @@ Describe 'New-ADTestOU' -Tag 'Unit', 'Private' {
             }
         }
 
+        It 'quotes an error <Why> without a period, and names one that has no text by its type' -ForEach @(
+            @{ Why = 'that ends in one'; Text = "Access is denied.`r`n"; Quoted = 'Access is denied' }
+            @{ Why = 'with an empty message'; Text = ''; Quoted = 'System.TimeoutException' }
+        ) {
+            InModuleScope TestEnvironment -Parameters @{ Text = $Text; Quoted = $Quoted } {
+                param($Text, $Quoted)
+                $ouArgs = @{ Name = 'Widgets'; Path = 'OU=Test,DC=contoso,DC=com'; Description = 'd' }
+                $refusal = [System.TimeoutException]::new($Text)
+                Mock New-ADOrganizationalUnit { throw $refusal }
+
+                Mock Get-ADOrganizationalUnit { $null }
+                (New-ADTestOU @ouArgs).Message | Should-Be "Failed to create OU 'Widgets': $Quoted"
+
+                Mock Get-ADOrganizationalUnit { throw $refusal }
+                (New-ADTestOU @ouArgs).Message | Should-Be (
+                    "Could not look up OU 'Widgets', so it is not known whether it exists: $Quoted")
+            }
+        }
+
         It 'reports <Action> when <Command> writes its refusal without ending' -ForEach @(
             @{
                 Command = 'Get-ADOrganizationalUnit'; Created = 0; Action = 'LookupFailed'
