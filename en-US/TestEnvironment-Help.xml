@@ -2541,7 +2541,9 @@ reproduced on demand by mapping a column to it.</maml:para>
 New-ADTestEdgeCase -WhatIf
 ```</maml:para>
           <maml:para>&#x80;</maml:para>
-          <maml:para>Output: One WhatIf line for the organizational unit and one per edge case</maml:para>
+          <maml:para>Output: One WhatIf line for the organizational unit, which says whether it would be created, and one per
+edge case. The lines for the edge cases do not depend on what exists, because a run applies each state
+again.</maml:para>
           <maml:para>&#x80;</maml:para>
           <maml:para>Worth doing first - this function writes access control entries.</maml:para>
         </maml:introduction>
@@ -20218,7 +20220,8 @@ active, and the AD or Okta names otherwise.</maml:para>
 New-TestEnvironment -WhatIf
 ```</maml:para>
           <maml:para>&#x80;</maml:para>
-          <maml:para>Output: One WhatIf line per object that would be created.</maml:para>
+          <maml:para>Output: One WhatIf line per object that would be created. On Active Directory an edge case is one line,
+whatever it consists of and whether or not it is there.</maml:para>
           <maml:para>&#x80;</maml:para>
           <maml:para>Use case: The first run against any directory that also holds real work.</maml:para>
         </maml:introduction>

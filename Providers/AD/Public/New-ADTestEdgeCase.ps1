@@ -59,11 +59,17 @@
                 throw "Test OU structure not found at $testDataOU. Run New-ADTestOUStructure first."
             }
 
-            if (-not $PSCmdlet.ShouldProcess($edgeOU, 'Create edge case OU structure')) {
+            $edgeUnit = Get-ADOrganizationalUnit -Filter "DistinguishedName -eq '$edgeOU'" -ErrorAction Stop
+            $question = 'Create edge case OU structure'
+            if ($null -ne $edgeUnit) { $question = 'Create or refresh the edge cases in it' }
+            if (-not $PSCmdlet.ShouldProcess($edgeOU, $question)) {
                 if ($WhatIfPreference) {
                     foreach ($name in $caseNames) {
                         # The question is what names the edge case. In a preview the answer is always No.
-                        if ($PSCmdlet.ShouldProcess($name, 'Create edge case')) { Write-Verbose "Creating $name" }
+                        # A run applies each state again to what is there, so the text holds for both.
+                        if ($PSCmdlet.ShouldProcess($name, 'Create or refresh edge case')) {
+                            Write-Verbose "Creating $name"
+                        }
                     }
                 }
                 $results = [PSCustomObject]@{
@@ -74,7 +80,7 @@
                     Created = $created
                     Errors = @()
                 }
-                Write-TestMessage -Message "Would create edge cases under $edgeOU" -Type Info
+                Write-TestMessage -Message "Would create or refresh edge cases under $edgeOU" -Type Info
                 return
             }
 

@@ -102,6 +102,37 @@ Describe 'New-FreeIPAEnvironment' -Tag 'Unit', 'Public' {
 
     Context 'Error Handling' {
 
+        It 'closes <Case>' -ForEach @(
+            @{
+                Case = 'a preview by saying that nothing was created'; Preview = $true; Refused = $false
+                Said = 'This was a preview. Nothing was created.'
+            }
+            @{
+                Case = 'a run with a failed step by counting it'; Preview = $false; Refused = $true
+                Said = 'Test environment creation finished with 1 failed step(s).'
+            }
+            @{
+                Case = 'a run without one as complete'; Preview = $false; Refused = $false
+                Said = 'Test environment creation complete.'
+            }
+        ) {
+            InModuleScope TestEnvironment -Parameters @{ Preview = $Preview; Refused = $Refused; Said = $Said } {
+                param($Preview, $Refused, $Said)
+                if ($Refused) {
+                    Mock New-FreeIPAUser { [PSCustomObject]@{ CreatedUsers = 0; UpdatedUsers = 0; Errors = @('refused') } }
+                }
+
+                $runArgs = @{ WhatIf = $Preview; Confirm = $false; WarningAction = 'SilentlyContinue' }
+                $closing = $Said
+                $null = New-FreeIPAEnvironment @runArgs -ErrorAction Continue 2>&1
+
+                Should-Invoke Write-TestMessage -Times 1 -Exactly -ParameterFilter { $Message -eq $closing }
+                Should-Invoke Write-TestMessage -Times 1 -Exactly -ParameterFilter {
+                    $Message -like 'Test environment creation *' -or $Message -like 'This was a preview*'
+                }
+            }
+        }
+
         It 'counts a step that reported errors as failed, and a step that threw, and still runs the rest' {
             InModuleScope TestEnvironment {
                 Mock New-FreeIPAUser { $script:StepOrder.Add('Users'); [PSCustomObject]@{ CreatedUsers = 300; UpdatedUsers = 0; MembershipsApplied = 0; Errors = @('Failed to create user ''x'': boom') } }

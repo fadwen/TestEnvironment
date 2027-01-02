@@ -387,6 +387,37 @@ Describe 'New-OktaEnvironment' -Tag 'Unit', 'Public' {
 
     Context 'Error Handling' {
 
+        It 'closes <Case>' -ForEach @(
+            @{
+                Case = 'a preview by saying that nothing was created'; Preview = $true; Refused = $false
+                Said = 'This was a preview. Nothing was created.'
+            }
+            @{
+                Case = 'a run with a failed step by counting it'; Preview = $false; Refused = $true
+                Said = 'Test environment creation finished with 1 failed step(s).'
+            }
+            @{
+                Case = 'a run without one as complete'; Preview = $false; Refused = $false
+                Said = 'Test environment creation complete.'
+            }
+        ) {
+            InModuleScope TestEnvironment -Parameters @{ Preview = $Preview; Refused = $Refused; Said = $Said } {
+                param($Preview, $Refused, $Said)
+                if ($Refused) {
+                    Mock New-OktaGroup { [PSCustomObject]@{ CreatedGroups = 0; MembersAdded = 0; Errors = @('refused') } }
+                }
+
+                $runArgs = @{ WhatIf = $Preview; Confirm = $false; WarningAction = 'SilentlyContinue' }
+                $closing = $Said
+                $null = New-OktaEnvironment @runArgs -ErrorAction Continue 2>&1
+
+                Should-Invoke Write-TestMessage -Times 1 -Exactly -ParameterFilter { $Message -eq $closing }
+                Should-Invoke Write-TestMessage -Times 1 -Exactly -ParameterFilter {
+                    $Message -like 'Test environment creation *' -or $Message -like 'This was a preview*'
+                }
+            }
+        }
+
         It 'says the password is lost under <Preference> with -PassThru <PassThru>: <Lost>, when <Case>' -Tag 'Safety' -ForEach @(
             foreach ($case in @(
                     @{ Case = 'one user was refused'; FailingStep = 'Users' }

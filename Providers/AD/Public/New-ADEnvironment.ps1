@@ -138,7 +138,7 @@
     .EXAMPLE
         New-ADEnvironment -Skip OUStructure,Users,Devices,ServiceAccounts,Groups -WhatIf
 
-        Shows what would happen if all components were skipped (essentially a no-op)
+        Previews the password policies and the DNS zones and records alone
 
     .PARAMETER IncludeEdgeCase
         Also runs New-ADTestEdgeCase, which creates the awkward directory states the CSV data

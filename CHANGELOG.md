@@ -437,7 +437,7 @@ All notable changes to this module are recorded here. Format follows
   `New-ADTestDnsZone` names each missing record as well as the zones, and under `-Confirm` it asks about a
   zone only when it has to be created. `New-ADTestEdgeCase` names each edge case, and with `-PassThru` a run
   that makes nothing returns a result. `New-ADTestGroupPolicy` no longer warns in a preview of a domain
-  without a seed. (#573)
+  without a seed, and neither previews nor asks about a link that is there. (#573)
 
 - **The last line of a preview no longer says that the test environment is complete.** The seeds of Active
   Directory, Authentik, FreeIPA and Okta end a preview with a line that says nothing was created. (#573)

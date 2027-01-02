@@ -329,15 +329,33 @@ Describe 'New-ADTestDnsZone' -Tag 'Unit', 'Public', 'Safety' {
                 }
             }
 
-            It 'says in a preview already that a zone of the name is somebody else''s, and names no record for it' {
-                InModuleScope TestEnvironment {
-                    Mock Get-DnsServerZone { [PSCustomObject]@{ ZoneName = $Name } }
+            It 'says in a preview already that <Case>, and names no record' -ForEach @(
+                @{ Case = 'both zones of the names are somebody else''s'; Foreign = '*'; Failed = 2; ZoneLines = 0 }
+                @{ Case = 'the forward zone is somebody else''s'; Foreign = '*lab.*'; Failed = 1; ZoneLines = 1 }
+            ) {
+                $case = @{
+                    TranscriptPath = Join-Path -Path $TestDrive -ChildPath 'dns-foreign.txt'
+                    Foreign = $Foreign; Failed = $Failed; ZoneLines = $ZoneLines
+                }
+                InModuleScope TestEnvironment -Parameters $case {
+                    param($TranscriptPath, $Foreign, $Failed, $ZoneLines)
+                    $foreignName = $Foreign
+                    Mock Get-DnsServerZone { if ($Name -like $foreignName) { [PSCustomObject]@{ ZoneName = $Name } } }
                     Mock Get-ADObject { [PSCustomObject]@{ DistinguishedName = 'DC=zone'; adminDescription = 'theirs' } }
 
-                    $output = @(New-ADTestDnsZone -PassThru -WhatIf -ErrorAction Continue 2>&1)
+                    $null = Start-Transcript -LiteralPath $TranscriptPath -Force
+                    try {
+                        $output = @(New-ADTestDnsZone -PassThru -WhatIf -ErrorAction Continue 2>&1)
+                    } finally {
+                        $null = Stop-Transcript
+                    }
                     $failures = @($output | Where-Object { $_ -is [System.Management.Automation.ErrorRecord] })
 
-                    $failures | Should-BeCollection -Count 2
+                    # A transcript breaks a line at the width of the console.
+                    $text = [System.IO.File]::ReadAllText($TranscriptPath) -replace '\s+', ' '
+                    [regex]::Matches($text, '"Create (forward|reverse) DNS zone"').Count | Should-Be $ZoneLines
+                    [regex]::Matches($text, '"Create DNS \w+ record"').Count | Should-Be 0
+                    $failures | Should-BeCollection -Count $Failed
                     $failures[0].FullyQualifiedErrorId | Should-BeLikeString 'ADTestDnsZoneNotCreated*'
                     Should-NotInvoke Set-ADObject
                 }

@@ -220,6 +220,50 @@ Describe 'New-ADTestGroupPolicy' -Tag 'Unit', 'Public' {
                 }
             }
 
+            It 'previews a policy that exists, and its link only when it has none: <Case>' -ForEach @(
+                @{ Case = 'linked'; IsLinked = $true; HasUnit = $true; LinkLines = 0 }
+                @{ Case = 'not linked'; IsLinked = $false; HasUnit = $true; LinkLines = 1 }
+                @{ Case = 'without the unit to link it to'; IsLinked = $false; HasUnit = $false; LinkLines = 1 }
+            ) {
+                $case = @{
+                    TranscriptPath = Join-Path -Path $TestDrive -ChildPath 'policy-there.txt'
+                    IsLinked = $IsLinked; HasUnit = $HasUnit; LinkLines = $LinkLines
+                }
+                InModuleScope TestEnvironment -Parameters $case {
+                    param($TranscriptPath, $IsLinked, $HasUnit, $LinkLines)
+                    $setting = Get-ADTestPolicySetting -DomainDN 'DC=contoso,DC=com'
+                    Mock Get-GPO { [PSCustomObject]@{ Id = [guid]::NewGuid(); Description = $setting.Comment } }
+                    if (-not $HasUnit) { Mock Get-ADOrganizationalUnit { } }
+                    $link = [PSCustomObject]@{ DisplayName = $setting.Name }
+                    Mock Get-GPInheritance {
+                        if (-not $HasUnit) { throw 'There is no such unit.' }
+                        [PSCustomObject]@{ GpoLinks = @($link | Where-Object { $IsLinked }) }
+                    }
+                    Mock Write-TestInformation { }
+                    Mock Write-TestMessage { }
+
+                    $null = Start-Transcript -LiteralPath $TranscriptPath -Force
+                    try {
+                        $result = New-ADTestGroupPolicy -PassThru -WhatIf
+                    } finally {
+                        $null = Stop-Transcript
+                    }
+
+                    # A transcript breaks a line at the width of the console.
+                    $text = [System.IO.File]::ReadAllText($TranscriptPath) -replace '\s+', ' '
+                    [regex]::Matches($text, '"Link GPO ').Count | Should-Be $LinkLines
+                    [regex]::Matches($text, '"Write deny-logon user rights"').Count | Should-Be 1
+                    [regex]::Matches($text, '"Create Group Policy object"').Count | Should-Be 0
+                    $result.Linked | Should-Be $IsLinked
+                    @($result.Errors).Count | Should-Be 0
+                    Should-NotInvoke New-GPLink
+                    Should-NotInvoke Set-ADTestPolicyUserRight
+                    # These say what a run has done.
+                    Should-NotInvoke Write-TestInformation
+                    Should-NotInvoke Write-TestMessage -ParameterFilter { $Message -like 'Denying logon to *' }
+                }
+            }
+
             It 'does not create the policy under -WhatIf' {
                 InModuleScope TestEnvironment {
                     $null = New-ADTestGroupPolicy -WhatIf
