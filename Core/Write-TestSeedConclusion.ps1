@@ -37,7 +37,8 @@
     )
 
     if ($FailedStep -gt 0) {
-        Write-TestMessage -Message "Test environment creation finished with $FailedStep failed step(s)." -Type Error
+        $message = "Test environment creation finished with $FailedStep failed step(s)."
+        Write-TestMessage -Message $message -Type Error
     } elseif ($WhatIfPreference) {
         Write-TestMessage -Message 'This was a preview. Nothing was created.' -Type Warning
     } else {
