@@ -112,7 +112,7 @@ function Get-PingOneAccessToken {
             $template = 'Could not get a PingOne access token from {0}: {1}. An invalid_client here ' +
             'usually means the worker application lives in a different environment from the ' +
             'one named by -AuthEnvironmentId, or that it is disabled.'
-            throw ($template -f $uri, $detail.Summary)
+            throw ($template -f $uri, (Get-TestErrorMessage -Text $detail.Summary))
         } finally {
             $basic = $null
             $pair = $null

@@ -271,7 +271,8 @@ function New-EntraRoleEligibility {
             # message names the subscription rather than the request, which reads like a bug in the
             # caller unless it is said out loud.
             if ($message -match 'AadPremium|subscription|licen[cs]e|RoleAssignmentPolicy|not enabled') {
-                Write-Warning ("Could not create the eligibility '$($definition.Key)': $message. Privileged Identity " +
+                Write-Warning ("Could not create the eligibility '$($definition.Key)': " +
+                    "$(Get-TestErrorMessage -ErrorRecord $_). Privileged Identity " +
                     'Management requires Entra ID P2 or Entra ID Governance - without either the custom roles ' +
                     'still exist, and nothing is eligible for them. Skip this step with -Skip RoleEligibilities.')
             } else {

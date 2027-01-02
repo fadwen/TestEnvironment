@@ -87,7 +87,7 @@ function Get-EntraBootstrapState {
         # A delegated token without Application.Read.All lands here. Not knowing is a
         # scenario of its own, not a failure of the connect that just succeeded.
         $tenantChecked = $false
-        $checkError = $_.Exception.Message
+        $checkError = Get-TestErrorMessage -ErrorRecord $_
     }
 
     # --- This machine ----------------------------------------------------------------------

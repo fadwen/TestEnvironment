@@ -220,7 +220,7 @@ Describe 'New-AuthentikUser' -Tag 'Unit', 'Public' {
 
         It 'counts a user whose password was refused as created, and says that no later run sets it' {
             InModuleScope TestEnvironment {
-                Mock Invoke-AuthentikRequest { throw 'HTTP 400' } -ParameterFilter {
+                Mock Invoke-AuthentikRequest { throw "HTTP 400: This password is too common.`r`n" } -ParameterFilter {
                     $Path -like '*/set_password/'
                 }
                 $runArgs = @{
@@ -231,8 +231,8 @@ Describe 'New-AuthentikUser' -Tag 'Unit', 'Public' {
                 $output = @(New-AuthentikUser @runArgs -ErrorAction Continue 2>&1)
 
                 $output | Should-BeCollection -Count 2
-                "$($output[1])" | Should-Be ("User 'awhitfield' was created without the password: HTTP 400. " +
-                    'A later run leaves a user that exists alone, so set it in Authentik.')
+                "$($output[1])" | Should-Be ("User 'awhitfield' was created without the password: " +
+                    'HTTP 400: This password is too common. A later run leaves a user that exists alone, so set it in Authentik.')
                 $output[1].FullyQualifiedErrorId | Should-Be 'AuthentikUserPasswordNotSet,New-AuthentikUser'
                 $output[0].CreatedUsers | Should-Be 1
                 $output[0].PasswordsSet | Should-Be 0

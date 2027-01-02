@@ -241,14 +241,15 @@ Describe 'Get-EntraBootstrapState' -Tag 'Unit' {
             # A delegated token without Application.Read.All. Not knowing is reported as such
             # rather than as "nothing yet", which would send the person to create a duplicate.
             InModuleScope TestEnvironment {
-                Mock Invoke-EntraRequest { throw 'Graph GET v1.0/applications failed with HTTP 403: accessDenied' }
+                Mock Invoke-EntraRequest { throw "HTTP 403: Insufficient privileges to complete the operation.`r`n" }
                 @{ clientId = 'client-1'; keyProtection = 'SecretStore' } | ConvertTo-Json | Set-Content -LiteralPath $script:RecordPath
 
                 $state = Get-EntraBootstrapState
 
                 $state.Scenario | Should-Be 'Unknown'
                 $state.TenantChecked | Should-BeFalse
-                $state.CheckError | Should-MatchString '403'
+                # The advice adds a sentence to it.
+                $state.CheckError | Should-Be 'HTTP 403: Insufficient privileges to complete the operation'
                 $state.Commands[0] | Should-MatchString '^Connect-TestEnvironment -Provider Entra'
                 $state.Commands[1] | Should-Be 'New-TestServiceApp -Force'
             }
