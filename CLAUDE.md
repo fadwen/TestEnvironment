@@ -480,15 +480,17 @@ chosen value is kept as the value and never tested for truth; a version that did
 
 `ADSecurityGroups.csv` carries each group's rule in `MemberFilter`, `MemberSource` and
 `MemberLimit`, and `Resolve-ADTestGroupMember` is the only place they are interpreted. They used to
-be a 68-branch regex switch on group names inside a `Start-Job` block, searching the whole domain:
-a rule of "every enabled account" put twelve real accounts, Administrator among them, into seeded
+be a 68-branch regex switch on group names inside a `Start-Job` block, searching the whole domain: a
+rule of "every enabled account" put twelve real accounts, Administrator among them, into seeded
 groups on the lab domain and would have added everyone on a production one, and a group whose name
 matched two branches counted its members twice. Every `Get-ADUser` and `Get-ADGroup` lookup in the
 seed steps now takes `-SearchBase` on the seed root; `-Identity` cannot, so a device owner is kept
 only when its distinguished name sits under the root. `SeedLookupScope.Tests.ps1` parses the step
 files and fails on any search that is not scoped, apart from the domain-wide check that a
-sAMAccountName is free, which has to be. `SeedData.Tests.ps1` refuses a row that asks for members
-and names no rule.
+sAMAccountName is free, which has to be. `Request-ADTestNewRow` is the other place that searches the
+whole domain: it reads which of the seed's users and computers exist before the steps ask about the
+rest, and a name that is taken anywhere is not free. A test counts its two searches.
+`SeedData.Tests.ps1` refuses a row that asks for members and names no rule.
 
 ### The AD provider writes DNS, but never into the domain's own zone
 

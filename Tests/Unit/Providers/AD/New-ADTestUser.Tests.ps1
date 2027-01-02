@@ -298,6 +298,36 @@ Describe 'New-ADTestUser' -Tag 'Unit', 'Public' {
             }
         }
 
+        It 'keeps no password when one user was there, one was declined and the last one has no unit' -Tag 'Safety' {
+            InModuleScope TestEnvironment {
+                Set-TestUserSeed
+                Mock Select-ADTestSeedUser {
+                    $rows = foreach ($name in 'Ada', 'Grace', 'Alan') {
+                        [PSCustomObject]@{
+                            Name = $name; SamAccountName = $name; Manager = ''; Department = 'IT'; Enabled = 'TRUE'
+                        }
+                    }
+                    [PSCustomObject]@{ Users = @($rows); ManagerAssignments = @() }
+                }
+                Mock Request-ADTestNewRow {
+                    [PSCustomObject]@{ Existing = @($Row[0]); Declined = @($Row[1]); Approved = @($Row[2]) }
+                }
+                Mock Get-ADOrganizationalUnit {
+                    Write-Error -Message 'not found' -Category ObjectNotFound -ErrorAction Stop
+                }
+
+                $r = New-ADTestUser -ExportPasswordFile -PassThru -Confirm:$false -WarningAction SilentlyContinue
+
+                # The user who was there is counted, and nobody was created who has the password.
+                $r.SkippedUsers | Should-Be 1
+                $r.CreatedUsers | Should-Be 0
+                $r.Errors | Should-BeCollection -Count 1
+                $r.GeneratedPassword | Should-BeNull
+                Should-NotInvoke New-ADUser
+                Should-NotInvoke Export-TestPasswordDocumentation
+            }
+        }
+
         It 'writes the password to the file it was given' {
             InModuleScope TestEnvironment {
                 Set-TestUserSeed

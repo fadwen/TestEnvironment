@@ -34,9 +34,9 @@ user. Errors names the user and the OU, and so does a warning. A later run creat
 New-ADTestOUStructure has made the OU.
 
 The command first reads which of the users exist, and ends when it cannot. -WhatIf names each user that
-it would create, also in a domain that has no OU yet, and CreatedUsers stays 0. -Confirm asks about each
-of them, and once about the managers. A user who was declined is not created, gets no manager and is
-nobody's manager.
+it would create, also in a domain that has no OU yet, and gives one line for the managers, with the number
+of users who would get one. CreatedUsers stays 0. -Confirm asks about each of them, and once about the
+managers. A user who was declined is not created, gets no manager and is nobody's manager.
 
 A user that lost the connection to the directory while it was created, or while its manager was set,
 is tried once more after the batches. What still failed is in Errors.
@@ -296,7 +296,7 @@ HelpMessage: ''
 
 ### -WhatIf
 
-Names each user that would be created, and makes no change
+Names each user that would be created, and says how many would get a manager, and makes no change
 
 ```yaml
 Type: System.Management.Automation.SwitchParameter
