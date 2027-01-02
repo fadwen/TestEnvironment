@@ -474,7 +474,7 @@ Describe 'New-EntraRoleEligibility' -Tag 'Unit', 'Safety' {
 
                     $output | Should-BeCollection -Count 0
                     $warnings | Should-BeCollection -Count 3
-                    $named = "Could not create the eligibility '*'*requires Entra ID P2 or Entra ID Governance*"
+                    $named = "Could not create the eligibility '*'*Governance license. Privileged Identity * requires *"
                     "$($warnings[0])" | Should-BeLikeString $named
                 }
             }

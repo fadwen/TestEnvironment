@@ -37,4 +37,22 @@ Describe 'Get-OneLoginAccessToken' -Tag 'Unit', 'Public', 'Safety' {
             }
         }
     }
+
+    Context 'Error Handling' {
+
+        It 'quotes the refusal with one period, and says what it can mean' {
+            InModuleScope TestEnvironment {
+                $connection = @{
+                    Subdomain = 'contoso'; ApiHost = 'contoso.onelogin.com'; ClientId = 'abc'
+                    ClientSecret = ConvertTo-TestSecureString -PlainText 'example'
+                }
+                Mock Get-OneLoginErrorDetail { [PSCustomObject]@{ Summary = "Invalid client credentials.`r`n" } }
+                Mock Invoke-TestWebRequest { throw 'HTTP 401' }
+
+                { Get-OneLoginAccessToken -Connection $connection } | Should-Throw -ExceptionMessage (
+                    'Could not get a OneLogin access token from https://contoso.onelogin.com/auth/oauth2/v2/token: ' +
+                    'Invalid client credentials. A 401 here means*')
+            }
+        }
+    }
 }

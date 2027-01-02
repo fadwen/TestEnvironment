@@ -209,7 +209,7 @@ function New-AuthentikUser {
                     $passwordSet = $true
                 } catch {
                     # Kept apart from a user that was not created: no later run sets this password.
-                    $passwordError = $_.Exception.Message
+                    $passwordError = Get-TestErrorMessage -ErrorRecord $_
                 }
             }
             [PSCustomObject]@{ Pk = [int]$user.pk; PasswordSet = $passwordSet; PasswordError = $passwordError }

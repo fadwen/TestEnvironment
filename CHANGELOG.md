@@ -428,6 +428,10 @@ All notable changes to this module are recorded here. Format follows
 
 ### Fixed
 
+- **Five more messages end a quoted error with one period.** A refused token request of OneLogin and PingOne, a
+  refused eligibility of Entra, a password that Authentik refused, and the bootstrap advice after a listing that
+  Graph refused put a period after an error that had one. (#585)
+
 - **`New-ADTestSecurityGroups -WhatIf` names each nesting and membership, as its help says.** It named the groups
   alone, and `-Confirm` asked about nothing else either. Each missing nesting is a question now, and so are the
   members that a group lacks, once for each group; in a domain without a seed the preview names the rule that
