@@ -14,6 +14,8 @@ BeforeAll {
         Import-Module (Join-Path -Path $moduleRoot -ChildPath 'TestEnvironment.psd1')
     }
     . (Join-Path -Path (Get-Module -Name TestEnvironment).ModuleBase -ChildPath 'Tests/Helpers/ModuleConnection.ps1')
+    . (Join-Path -Path $moduleRoot -ChildPath 'Tests/Helpers/AnsweringHost.ps1')
+    $script:Manifest = Join-Path -Path $moduleRoot -ChildPath 'TestEnvironment.psd1'
     # The suite sets a provider connection in the module the whole run shares; AfterAll puts it back.
     $script:SavedModuleConnection = Save-TestModuleConnection
 }
@@ -163,7 +165,13 @@ Describe 'New-ADTestUser' -Tag 'Unit', 'Public' {
         ) {
             InModuleScope TestEnvironment -Parameters @{ Existing = $Existing; WhatIfRun = $WhatIfRun } {
                 Set-TestUserSeed
-                if ($Existing) { Mock Get-ADUser { [PSCustomObject]@{ DistinguishedName = 'CN=Ada Byron,DC=lab,DC=local' } } }
+                if ($Existing) {
+                    Mock Get-ADUser {
+                        [PSCustomObject]@{
+                            SamAccountName = 'abyron'; DistinguishedName = 'CN=Ada Byron,DC=lab,DC=local'
+                        }
+                    }
+                }
 
                 $r = New-ADTestUser -ExportPasswordFile -PassThru -Confirm:$false -WhatIf:$WhatIfRun -WarningVariable warnings -WarningAction SilentlyContinue
 
@@ -208,6 +216,115 @@ Describe 'New-ADTestUser' -Tag 'Unit', 'Public' {
                 $script:UserExists = $false
                 $null = New-ADTestUser -Confirm:$false
                 Should-Invoke Write-TestUserPasswordWarning -Times 1 -Exactly
+            }
+        }
+
+        It 'asks about each user under -Confirm, and once about the managers, and leaves out who was declined' {
+            # The runspace has none of this suite's mocks, so the directory is made of functions there.
+            $run = Invoke-WithAnswer -Answer 'Yes', 'No', 'Yes', 'Yes' -Argument $script:Manifest -ScriptBlock {
+                param($Manifest)
+                Import-Module -Name $Manifest
+                & (Get-Module -Name TestEnvironment) {
+                    $script:Written = [System.Collections.Generic.List[string]]::new()
+                    function script:Write-TestInformation { }
+                    function script:Import-Module { }
+                    function script:Get-ADTestDomain { @{ DNSName = 'lab.local'; DomainDN = 'DC=lab,DC=local' } }
+                    function script:Select-ADTestSeedUser {
+                        $rows = foreach ($pair in 'Ada>Grace', 'Grace>Ada', 'Alan>Ada') {
+                            $name, $manager = $pair -split '>'
+                            [PSCustomObject]@{
+                                Name = $name; SamAccountName = $name; Manager = "CN=$manager"; Department = 'IT'
+                                GivenName = ''; Surname = ''; mail = ''; UserPrincipalName = ''; Title = ''
+                                OfficePhone = ''; MobilePhone = ''; Office = ''; StreetAddress = ''; City = ''
+                                State = ''; PostalCode = ''; Description = ''; EmployeeID = ''
+                                EmployeeType = ''; Enabled = 'TRUE'
+                            }
+                        }
+                        [PSCustomObject]@{ Users = @($rows); ManagerAssignments = @($rows) }
+                    }
+                    function script:Start-Job {
+                        param($Name, $ScriptBlock, $ArgumentList)
+                        $output = & $ScriptBlock @ArgumentList
+                        [PSCustomObject]@{ Name = $Name; State = 'Completed'; Output = $output }
+                    }
+                    function script:Receive-Job { param($Job) $Job.Output }
+                    # Asks as the real one does, so a job that is tidied up without -Confirm:$false shows.
+                    function script:Remove-Job {
+                        [CmdletBinding(SupportsShouldProcess)]
+                        param($Job, [switch]$Force)
+                        $null = $PSCmdlet.ShouldProcess($Job.Name, "Remove-Job, force $Force")
+                    }
+                    function script:Get-ADOrganizationalUnit { }
+                    function script:Get-ADUser {
+                        param($Filter)
+                        if ($Filter -match "^Name -eq '(.+)'$") {
+                            [PSCustomObject]@{ DistinguishedName = "CN=$($Matches[1])" }
+                        }
+                    }
+                    function script:New-ADUser { param($Name) $script:Written.Add("new $Name") }
+                    function script:Set-ADUser {
+                        param($Identity, $Manager)
+                        $script:Written.Add("$Identity under $Manager")
+                    }
+
+                    $quiet = @{ WarningAction = 'SilentlyContinue' }
+                    $result = New-ADTestUser -PassThru -Confirm @quiet
+                    [PSCustomObject]@{ Created = $result.CreatedUsers; Written = $script:Written.ToArray() }
+                }
+            }
+
+            $run.Question | Should-BeCollection -Count 4
+            $run.Question[1] | Should-BeLikeString '*"Create AD User" on target "Grace"*'
+            $run.Question[3] | Should-BeLikeString '*"Set the manager" on target "1 users"*'
+            $run.Output[0].Created | Should-Be 2
+            # Ada's manager and Grace were declined, which leaves Alan.
+            $run.Output[0].Written | Should-BeCollection @('new Ada', 'new Alan', 'Alan under CN=Ada')
+        }
+
+        It 'keeps no password for a run in which every new user was declined' -Tag 'Safety' {
+            InModuleScope TestEnvironment {
+                Set-TestUserSeed
+                Mock Request-ADTestNewRow {
+                    [PSCustomObject]@{ Approved = @(); Existing = @(); Declined = @($Row) }
+                }
+
+                $r = New-ADTestUser -ExportPasswordFile -PassThru -Confirm:$false
+
+                $r.CreatedUsers | Should-Be 0
+                $r.ManagersSet | Should-Be 0
+                $r.GeneratedPassword | Should-BeNull
+                Should-NotInvoke Start-Job
+                Should-NotInvoke Export-TestPasswordDocumentation
+            }
+        }
+
+        It 'keeps no password when one user was there, one was declined and the last one has no unit' -Tag 'Safety' {
+            InModuleScope TestEnvironment {
+                Set-TestUserSeed
+                Mock Select-ADTestSeedUser {
+                    $rows = foreach ($name in 'Ada', 'Grace', 'Alan') {
+                        [PSCustomObject]@{
+                            Name = $name; SamAccountName = $name; Manager = ''; Department = 'IT'; Enabled = 'TRUE'
+                        }
+                    }
+                    [PSCustomObject]@{ Users = @($rows); ManagerAssignments = @() }
+                }
+                Mock Request-ADTestNewRow {
+                    [PSCustomObject]@{ Existing = @($Row[0]); Declined = @($Row[1]); Approved = @($Row[2]) }
+                }
+                Mock Get-ADOrganizationalUnit {
+                    Write-Error -Message 'not found' -Category ObjectNotFound -ErrorAction Stop
+                }
+
+                $r = New-ADTestUser -ExportPasswordFile -PassThru -Confirm:$false -WarningAction SilentlyContinue
+
+                # The user who was there is counted, and nobody was created who has the password.
+                $r.SkippedUsers | Should-Be 1
+                $r.CreatedUsers | Should-Be 0
+                $r.Errors | Should-BeCollection -Count 1
+                $r.GeneratedPassword | Should-BeNull
+                Should-NotInvoke New-ADUser
+                Should-NotInvoke Export-TestPasswordDocumentation
             }
         }
 
@@ -443,18 +560,38 @@ Describe 'New-ADTestUser' -Tag 'Unit', 'Public' {
             }
         }
 
-        It 'counts every user in a preview of a domain that has no unit yet' {
+        It 'previews every user of a domain that has no unit yet, and counts none as created' {
             InModuleScope TestEnvironment {
                 Set-TestUserSeed
+                Mock Request-ADTestNewRow {
+                    [PSCustomObject]@{ Approved = @(); Existing = @(); Declined = @() }
+                }
                 Mock Get-ADOrganizationalUnit {
                     Write-Error -Message 'not found' -Category ObjectNotFound -ErrorAction Stop
                 }
 
                 $r = New-ADTestUser -PassThru -WhatIf
 
-                $r.CreatedUsers | Should-Be 1
+                Should-Invoke Request-ADTestNewRow -Times 1 -Exactly -ExclusiveFilter {
+                    $Row.SamAccountName -eq 'abyron' -and $ObjectClass -eq 'user'
+                }
+                $r.CreatedUsers | Should-Be 0
                 @($r.Errors) | Should-BeCollection -Count 0
+                Should-NotInvoke Start-Job
                 Should-NotInvoke New-ADUser
+                Should-NotInvoke Set-ADUser
+            }
+        }
+
+        It 'ends before it starts a job when it cannot read which users are there' {
+            InModuleScope TestEnvironment {
+                Set-TestUserSeed
+                Mock Get-ADUser { throw 'Access is denied' }
+
+                { New-ADTestUser -Confirm:$false -ErrorAction Continue } |
+                    Should-Throw -ExceptionMessage '*which users are there already: Access is denied'
+
+                Should-NotInvoke Start-Job
             }
         }
 

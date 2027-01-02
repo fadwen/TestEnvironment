@@ -116,6 +116,9 @@ function Invoke-ADTestTransientRetry {
             'once more after a lost directory connection...')
         Start-Sleep -Seconds $DelaySeconds
 
+        # The rows were approved before the jobs got them, and a job has no -Confirm of the caller. In this
+        # session the cmdlets of the block would inherit it and ask about each row again.
+        $ConfirmPreference = 'None'
         $result = & $ScriptBlock $lostRows @ArgumentList
         $batchErrorArgs = @{ Kind = $Kind; JobName = 'retry'; State = 'Completed'; Result = $result }
         foreach ($entry in @(Get-ADTestBatchError @batchErrorArgs)) {

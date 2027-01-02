@@ -136,8 +136,12 @@
             $totalUsers = $sortedUsers.Count
             Write-TestMessage -Message "Processing $totalUsers users in batches of $BatchSize..." -Type Info
 
+            # A job cannot ask, so each new user is asked about here and the jobs get the approved ones.
+            $newUsers = Request-ADTestNewRow -Row $sortedUsers -ObjectClass user
+            $usersSkipped += $newUsers.Existing.Count
+
             # Group users into batches
-            $userBatches = @(Split-ADTestBatch -InputObject $sortedUsers -Size $BatchSize)
+            $userBatches = @(Split-ADTestBatch -InputObject $newUsers.Approved -Size $BatchSize)
 
             Write-Verbose "Created $($userBatches.Count) batches for processing"
 
@@ -169,7 +173,7 @@
                         foreach ($job in $finished) {
                             $result = Receive-Job -Job $job -ErrorAction SilentlyContinue
                             $null = $processingJobs.Remove($job)
-                            Remove-Job -Job $job -Force
+                            Remove-Job -Job $job -Force -WhatIf:$false -Confirm:$false
 
                             $batchErrorArgs = @{
                                 Kind = 'User'
@@ -210,7 +214,7 @@
                         # scope does not travel, so $script:ADTestRootName is empty inside here and
                         # every OU path built from it would be 'OU=Users,OU=,DC=...'.
                         param($BatchRecord, $Domain, $IncludePhotos, $imageFolder,
-                            $WhatIfPreference, $VerbosePreference, $AccountPassword, $RootName, $SeedTag, $Server)
+                            $VerbosePreference, $AccountPassword, $RootName, $SeedTag, $Server)
 
                         # Import required modules in job
                         Import-Module ActiveDirectory -Verbose:$false
@@ -264,16 +268,13 @@
                                 } catch {
                                     if ($_.CategoryInfo.Category -ne 'ObjectNotFound') { throw }
                                     # The user goes nowhere else: no later step looks for one outside
-                                    # the seed OU, and teardown would leave it behind. A preview of a
-                                    # domain that has no seed yet has no unit either.
-                                    if (-not $WhatIfPreference) {
-                                        $batchResults.UnitMissing.Add(@{
-                                                Name = $user.Name
-                                                SamAccountName = $user.SamAccountName
-                                                Unit = $ouPath
-                                            })
-                                        continue
-                                    }
+                                    # the seed OU, and teardown would leave it behind.
+                                    $batchResults.UnitMissing.Add(@{
+                                            Name = $user.Name
+                                            SamAccountName = $user.SamAccountName
+                                            Unit = $ouPath
+                                        })
+                                    continue
                                 }
 
                                 # Generate domain-dependent fields dynamically
@@ -331,31 +332,26 @@
                                 }
 
                                 # Create user
-                                if (-not $WhatIfPreference) {
-                                    Write-Verbose "Creating user: $($user.Name) in $ouPath"
-                                    New-ADUser @userParams
-                                    $batchResults.Created++
+                                Write-Verbose "Creating user: $($user.Name) in $ouPath"
+                                New-ADUser @userParams
+                                $batchResults.Created++
 
-                                    # Add photo if requested and available
-                                    if ($IncludePhotos) {
-                                        $photoPath = Join-Path -Path $imageFolder -ChildPath "$($user.Name).jpg"
-                                        if (Test-Path -LiteralPath $photoPath) {
-                                            try {
-                                                $photo = [System.IO.File]::ReadAllBytes($photoPath)
-                                                Set-ADUser -Identity $user.SamAccountName -Replace @{
-                                                    thumbnailPhoto = $photo
-                                                }
-                                                Write-Verbose "Added photo for $($user.Name)"
-                                                $batchResults.PhotosAdded++
-                                            } catch {
-                                                $batchResults.Errors.Add("Photo error for $($user.Name): " +
-                                                    "$($_.Exception.Message)")
+                                # Add photo if requested and available
+                                if ($IncludePhotos) {
+                                    $photoPath = Join-Path -Path $imageFolder -ChildPath "$($user.Name).jpg"
+                                    if (Test-Path -LiteralPath $photoPath) {
+                                        try {
+                                            $photo = [System.IO.File]::ReadAllBytes($photoPath)
+                                            Set-ADUser -Identity $user.SamAccountName -Replace @{
+                                                thumbnailPhoto = $photo
                                             }
+                                            Write-Verbose "Added photo for $($user.Name)"
+                                            $batchResults.PhotosAdded++
+                                        } catch {
+                                            $batchResults.Errors.Add("Photo error for $($user.Name): " +
+                                                "$($_.Exception.Message)")
                                         }
                                     }
-                                } else {
-                                    Write-Verbose "Would create user: $($user.Name) in $ouPath"
-                                    $batchResults.Created++
                                 }
                             } catch {
                                 $batchResults.Errors.Add("User creation error for $($user.Name): " +
@@ -366,10 +362,10 @@
                         return $batchResults
                     }
                     ArgumentList = @($batch, $domain, $IncludePhotos, $imageFolder,
-                        $WhatIfPreference, $VerbosePreference, $userPassword,
+                        $VerbosePreference, $userPassword,
                         $script:ADTestRootName, $seedMarker.Tag, $server)
                 }
-                $passwordInUse = $null -ne $generatedPassword -and -not $WhatIfPreference
+                $passwordInUse = $null -ne $generatedPassword
                 $keepPassword = $passwordInUse
                 $job = Start-Job @jobArgs
 
@@ -388,7 +384,7 @@
                     foreach ($job in $finished) {
                         $result = Receive-Job -Job $job -ErrorAction SilentlyContinue
                         $null = $processingJobs.Remove($job)
-                        Remove-Job -Job $job -Force
+                        Remove-Job -Job $job -Force -WhatIf:$false -Confirm:$false
 
                         $batchErrorArgs = @{
                             Kind = 'User'
@@ -431,7 +427,7 @@
                     NameProperty = 'Name'
                     ScriptBlock = $jobArgs.ScriptBlock
                     ArgumentList = @($domain, $IncludePhotos, $imageFolder,
-                        $WhatIfPreference, $VerbosePreference, $userPassword,
+                        $VerbosePreference, $userPassword,
                         $script:ADTestRootName, $seedMarker.Tag, $server)
                 }
                 $retry = Invoke-ADTestTransientRetry @retryArgs
@@ -444,7 +440,7 @@
                 }
             }
             # A user without a unit was never sent, whichever attempt found that out.
-            if ($foundAtFirst + $unitMissing.Count -ge $totalUsers) {
+            if ($foundAtFirst + $unitMissing.Count -ge $newUsers.Existing.Count + $newUsers.Approved.Count) {
                 $passwordInUse = $false
                 $keepPassword = $false
             }
@@ -472,154 +468,53 @@
             }
 
             # Second pass: Set manager relationships using batch processing
-            if (-not $WhatIfPreference) {
+            # A user who was declined gets none and is nobody's, because neither account is there.
+            $declinedNames = [System.Collections.Generic.HashSet[string]]::new(
+                [string[]]@($newUsers.Declined | ForEach-Object { $_.Name }),
+                [System.StringComparer]::OrdinalIgnoreCase)
+            $usersWithManagers = @($selection.ManagerAssignments | Where-Object {
+                    -not $unitMissing.Contains($_.SamAccountName) -and
+                    -not $declinedNames.Contains([string]$_.Name) -and
+                    -not $declinedNames.Contains(([string]$_.Manager -replace '^CN=', ''))
+                })
+            $managerTarget = "$($usersWithManagers.Count) users"
+            if ($usersWithManagers.Count -gt 0 -and $PSCmdlet.ShouldProcess($managerTarget, 'Set the manager')) {
                 Write-TestMessage -Message "Setting manager relationships..." -Type Info
                 Write-Progress -Activity "Creating Users" -Status ("Setting manager " +
                     "relationships") -PercentComplete 85
 
-                # Filter users that need manager assignments
-                $usersWithManagers = @($selection.ManagerAssignments |
-                        Where-Object { -not $unitMissing.Contains($_.SamAccountName) })
+                Write-Verbose "Processing manager assignments for $($usersWithManagers.Count) users"
 
-                if ($usersWithManagers.Count -gt 0) {
-                    Write-Verbose "Processing manager assignments for $($usersWithManagers.Count) users"
+                # Group manager assignments into batches
+                $managerBatchSize = [Math]::Min($BatchSize, 20)  # Smaller batches for manager operations
 
-                    # Group manager assignments into batches
-                    $managerBatchSize = [Math]::Min($BatchSize, 20)  # Smaller batches for manager operations
+                $managerBatches = @(Split-ADTestBatch -InputObject $usersWithManagers -Size $managerBatchSize)
 
-                    $managerBatches = @(Split-ADTestBatch -InputObject $usersWithManagers -Size $managerBatchSize)
+                Write-Verbose ("Created $($managerBatches.Count) manager assignment batches of size " +
+                    "$managerBatchSize")
 
-                    Write-Verbose ("Created $($managerBatches.Count) manager assignment batches of size " +
-                        "$managerBatchSize")
+                # Process manager batches with throttling
+                $managerBatchNumber = 0
+                $completedManagerBatches = 0
 
-                    # Process manager batches with throttling
-                    $managerBatchNumber = 0
-                    $completedManagerBatches = 0
+                foreach ($batch in $managerBatches) {
+                    $managerBatchNumber++
 
-                    foreach ($batch in $managerBatches) {
-                        $managerBatchNumber++
-
-                        # Wait for available slot if at throttle limit
-                        while ($managerJobs.Count -ge $ThrottleLimit) {
-                            Start-Sleep -Milliseconds 300
-
-                            # The same single reading as the user batches above. This loop took two
-                            # readings after the user loop was fixed, and lost the tally of every
-                            # manager batch that finished between them: two runs over the same 311
-                            # rows, 310 of which name a manager, reported 220 and 160 managers set.
-                            $finished = @($managerJobs |
-                                    Where-Object { $_.State -in 'Completed', 'Failed', 'Stopped' })
-                            if ($finished) {
-                                foreach ($job in $finished) {
-                                    $result = Receive-Job -Job $job -ErrorAction SilentlyContinue
-                                    $null = $managerJobs.Remove($job)
-                                    Remove-Job -Job $job -Force
-
-                                    $batchErrorArgs = @{
-                                        Kind = 'Manager'
-                                        JobName = $job.Name
-                                        State = $job.State
-                                        Result = $result
-                                    }
-                                    $errors.AddRange([string[]]@(Get-ADTestBatchError @batchErrorArgs))
-                                    if ($job.State -ne 'Completed') {
-                                        continue
-                                    }
-
-                                    # Aggregate results
-                                    $managersSet += $result.ManagersSet
-
-                                    $completedManagerBatches++
-                                }
-
-                                # Update progress
-                                $percentComplete = 85 + (($completedManagerBatches / $managerBatches.Count) * 10)
-                                Write-Progress -Activity "Creating Users" -Status ("Manager assignments: " +
-                                    "$completedManagerBatches of $($managerBatches.Count) " +
-                                    "batches") -PercentComplete $percentComplete
-                            }
-                        }
-
-                        # Start new manager batch job
-                        $jobName = "ManagerBatch_$managerBatchNumber"
-                        Write-Verbose "Starting manager batch $managerBatchNumber with $($batch.Count) assignments"
-
-                        $managerJobArgs = @{
-                            Name = $jobName
-                            ScriptBlock = {
-                                # $SeedRoot scopes the manager lookup to the seed's own OU. A lookup by
-                                # display name across the whole domain would give a seeded person a real
-                                # account of the same name as their manager.
-                                param($BatchRecord, $VerbosePreference, $SeedRoot, $Server)
-
-                                # Import required modules in job
-                                Import-Module ActiveDirectory -Verbose:$false
-
-                                # The session's pin does not reach a job, and discovery can hand back a controller
-                                # that is registered and switched off.
-                                if ($Server) { $PSDefaultParameterValues['*-AD*:Server'] = $Server }
-
-                                $batchResults = @{
-                                    ManagersSet = 0
-                                    Errors = [System.Collections.Generic.List[string]]::new()
-                                }
-
-                                foreach ($user in $BatchRecord) {
-                                    try {
-                                        # Extract manager name from CN format
-                                        $managerName = $user.Manager -replace "^CN=", ""
-                                        # Escape single quotes in the name for AD filter
-                                        $escapedManagerName = $managerName -replace "'", "''"
-                                        $managerArgs = @{
-                                            Filter = "Name -eq '$escapedManagerName'"
-                                            SearchBase = $SeedRoot
-                                            # Stop, so a lookup that lost its connection is
-                                            # retried and not reported as a missing manager.
-                                            ErrorAction = 'Stop'
-                                        }
-                                        $managerUser = Get-ADUser @managerArgs
-
-                                        if ($managerUser) {
-                                            $setADUserArgs1 = @{
-                                                Identity = $user.SamAccountName
-                                                Manager = $managerUser.DistinguishedName
-                                            }
-                                            Set-ADUser @setADUserArgs1
-                                            Write-Verbose "Set manager for $($user.Name): $managerName"
-                                            $batchResults.ManagersSet++
-                                        } else {
-                                            $batchResults.Errors.Add(("Manager not found for $($user.Name): " +
-                                                    "$managerName"))
-                                        }
-                                    } catch {
-                                        $batchResults.Errors.Add("Manager assignment error for $($user.Name): " +
-                                            "$($_.Exception.Message)")
-                                    }
-                                }
-
-                                return $batchResults
-                            }
-                            ArgumentList = @($batch, $VerbosePreference,
-                                "OU=$($script:ADTestRootName),$($domain.DomainDN)", $server)
-                        }
-                        $job = Start-Job @managerJobArgs
-
-                        $managerJobs.Add($job)
-                    }
-
-                    # Wait for all manager assignment jobs to complete
-                    Write-Verbose "Waiting for all manager assignment jobs to complete..."
-                    while ($managerJobs.Count -gt 0) {
+                    # Wait for available slot if at throttle limit
+                    while ($managerJobs.Count -ge $ThrottleLimit) {
                         Start-Sleep -Milliseconds 300
 
-                        # Same single reading as the throttle loop above, for the same reason.
+                        # The same single reading as the user batches above. This loop took two
+                        # readings after the user loop was fixed, and lost the tally of every
+                        # manager batch that finished between them: two runs over the same 311
+                        # rows, 310 of which name a manager, reported 220 and 160 managers set.
                         $finished = @($managerJobs |
                                 Where-Object { $_.State -in 'Completed', 'Failed', 'Stopped' })
                         if ($finished) {
                             foreach ($job in $finished) {
                                 $result = Receive-Job -Job $job -ErrorAction SilentlyContinue
                                 $null = $managerJobs.Remove($job)
-                                Remove-Job -Job $job -Force
+                                Remove-Job -Job $job -Force -WhatIf:$false -Confirm:$false
 
                                 $batchErrorArgs = @{
                                     Kind = 'Manager'
@@ -646,25 +541,128 @@
                         }
                     }
 
-                    $retryArgs = @{
-                        Message = $errors.ToArray()
-                        Kind = 'Manager'
-                        Row = $usersWithManagers
-                        NameProperty = 'Name'
-                        ScriptBlock = $managerJobArgs.ScriptBlock
-                        ArgumentList = @($VerbosePreference,
+                    # Start new manager batch job
+                    $jobName = "ManagerBatch_$managerBatchNumber"
+                    Write-Verbose "Starting manager batch $managerBatchNumber with $($batch.Count) assignments"
+
+                    $managerJobArgs = @{
+                        Name = $jobName
+                        ScriptBlock = {
+                            # $SeedRoot scopes the manager lookup to the seed's own OU. A lookup by
+                            # display name across the whole domain would give a seeded person a real
+                            # account of the same name as their manager.
+                            param($BatchRecord, $VerbosePreference, $SeedRoot, $Server)
+
+                            # Import required modules in job
+                            Import-Module ActiveDirectory -Verbose:$false
+
+                            # The session's pin does not reach a job, and discovery can hand back a controller
+                            # that is registered and switched off.
+                            if ($Server) { $PSDefaultParameterValues['*-AD*:Server'] = $Server }
+
+                            $batchResults = @{
+                                ManagersSet = 0
+                                Errors = [System.Collections.Generic.List[string]]::new()
+                            }
+
+                            foreach ($user in $BatchRecord) {
+                                try {
+                                    # Extract manager name from CN format
+                                    $managerName = $user.Manager -replace "^CN=", ""
+                                    # Escape single quotes in the name for AD filter
+                                    $escapedManagerName = $managerName -replace "'", "''"
+                                    $managerArgs = @{
+                                        Filter = "Name -eq '$escapedManagerName'"
+                                        SearchBase = $SeedRoot
+                                        # Stop, so a lookup that lost its connection is
+                                        # retried and not reported as a missing manager.
+                                        ErrorAction = 'Stop'
+                                    }
+                                    $managerUser = Get-ADUser @managerArgs
+
+                                    if ($managerUser) {
+                                        $setADUserArgs1 = @{
+                                            Identity = $user.SamAccountName
+                                            Manager = $managerUser.DistinguishedName
+                                        }
+                                        Set-ADUser @setADUserArgs1
+                                        Write-Verbose "Set manager for $($user.Name): $managerName"
+                                        $batchResults.ManagersSet++
+                                    } else {
+                                        $batchResults.Errors.Add(("Manager not found for $($user.Name): " +
+                                                "$managerName"))
+                                    }
+                                } catch {
+                                    $batchResults.Errors.Add("Manager assignment error for $($user.Name): " +
+                                        "$($_.Exception.Message)")
+                                }
+                            }
+
+                            return $batchResults
+                        }
+                        ArgumentList = @($batch, $VerbosePreference,
                             "OU=$($script:ADTestRootName),$($domain.DomainDN)", $server)
                     }
-                    $retry = Invoke-ADTestTransientRetry @retryArgs
-                    $errors = [System.Collections.Generic.List[string]]::new([string[]]$retry.Errors)
-                    if ($null -ne $retry.Result) {
-                        $managersSet += $retry.Result.ManagersSet
-                    }
+                    $job = Start-Job @managerJobArgs
 
-                    Write-Verbose "Manager assignment processing completed"
-                } else {
-                    Write-Verbose "No users require manager assignments"
+                    $managerJobs.Add($job)
                 }
+
+                # Wait for all manager assignment jobs to complete
+                Write-Verbose "Waiting for all manager assignment jobs to complete..."
+                while ($managerJobs.Count -gt 0) {
+                    Start-Sleep -Milliseconds 300
+
+                    # Same single reading as the throttle loop above, for the same reason.
+                    $finished = @($managerJobs |
+                            Where-Object { $_.State -in 'Completed', 'Failed', 'Stopped' })
+                    if ($finished) {
+                        foreach ($job in $finished) {
+                            $result = Receive-Job -Job $job -ErrorAction SilentlyContinue
+                            $null = $managerJobs.Remove($job)
+                            Remove-Job -Job $job -Force -WhatIf:$false -Confirm:$false
+
+                            $batchErrorArgs = @{
+                                Kind = 'Manager'
+                                JobName = $job.Name
+                                State = $job.State
+                                Result = $result
+                            }
+                            $errors.AddRange([string[]]@(Get-ADTestBatchError @batchErrorArgs))
+                            if ($job.State -ne 'Completed') {
+                                continue
+                            }
+
+                            # Aggregate results
+                            $managersSet += $result.ManagersSet
+
+                            $completedManagerBatches++
+                        }
+
+                        # Update progress
+                        $percentComplete = 85 + (($completedManagerBatches / $managerBatches.Count) * 10)
+                        Write-Progress -Activity "Creating Users" -Status ("Manager assignments: " +
+                            "$completedManagerBatches of $($managerBatches.Count) " +
+                            "batches") -PercentComplete $percentComplete
+                    }
+                }
+
+                $retryArgs = @{
+                    Message = $errors.ToArray()
+                    Kind = 'Manager'
+                    Row = $usersWithManagers
+                    NameProperty = 'Name'
+                    ScriptBlock = $managerJobArgs.ScriptBlock
+                    ArgumentList = @($VerbosePreference,
+                        "OU=$($script:ADTestRootName),$($domain.DomainDN)", $server)
+                }
+                $retry = Invoke-ADTestTransientRetry @retryArgs
+                $errors = [System.Collections.Generic.List[string]]::new([string[]]$retry.Errors)
+                if ($null -ne $retry.Result) {
+                    $managersSet += $retry.Result.ManagersSet
+                }
+
+                Write-Verbose "Manager assignment processing completed"
             }
 
             Write-Progress -Activity "Creating Users" -Status "Complete" -PercentComplete 100 -Completed
@@ -712,8 +710,8 @@
                 Write-Verbose ("Cleaning up $($processingJobs.Count) user creation background jobs due " +
                     "to error")
                 foreach ($job in $processingJobs) {
-                    Stop-Job -Job $job -ErrorAction SilentlyContinue
-                    Remove-Job -Job $job -ErrorAction SilentlyContinue
+                    Stop-Job -Job $job -ErrorAction SilentlyContinue -WhatIf:$false -Confirm:$false
+                    Remove-Job -Job $job -ErrorAction SilentlyContinue -WhatIf:$false -Confirm:$false
                 }
                 $processingJobs.Clear()
             }
@@ -722,8 +720,8 @@
                 Write-Verbose ("Cleaning up $($managerJobs.Count) manager assignment background jobs due " +
                     "to error")
                 foreach ($job in $managerJobs) {
-                    Stop-Job -Job $job -ErrorAction SilentlyContinue
-                    Remove-Job -Job $job -ErrorAction SilentlyContinue
+                    Stop-Job -Job $job -ErrorAction SilentlyContinue -WhatIf:$false -Confirm:$false
+                    Remove-Job -Job $job -ErrorAction SilentlyContinue -WhatIf:$false -Confirm:$false
                 }
                 $managerJobs.Clear()
             }

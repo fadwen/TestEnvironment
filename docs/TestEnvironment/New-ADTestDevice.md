@@ -29,9 +29,11 @@ Creates computer objects in Active Directory based on data from ADDevices.csv. D
 appropriate type OUs (Workstations, Servers, etc.).
 
 A device whose type has no OU under the seed OU is not created. Errors names the device and the OU, and
-so does a warning. A later run creates the device once New-ADTestOUStructure has made the OU. A preview
-of a domain without a seed has no OU yet and counts every device as one that would be created. A preview
-names the devices only with -Verbose.
+so does a warning. A later run creates the device once New-ADTestOUStructure has made the OU.
+
+The command first reads which of the devices exist, and ends when it cannot. -WhatIf names each device
+that it would create, also in a domain that has no OU yet, and CreatedDevices stays 0. -Confirm asks about
+each of them, and about each owner it writes to a device that exists.
 
 A device that lost the connection to the directory while it was created, or while its owner was set,
 is tried once more after the batches. What still failed is in Errors. A device whose owner is not in
@@ -86,7 +88,7 @@ HelpMessage: ''
 
 ### -Confirm
 
-Prompts you for confirmation before running the cmdlet.
+Asks for confirmation before each device is created, and before each owner of an existing one is written.
 
 ```yaml
 Type: System.Management.Automation.SwitchParameter
@@ -151,7 +153,7 @@ HelpMessage: ''
 
 ### -WhatIf
 
-Shows what would be created without making changes
+Names each device that would be created and each owner that would be written, and makes no change
 
 ```yaml
 Type: System.Management.Automation.SwitchParameter

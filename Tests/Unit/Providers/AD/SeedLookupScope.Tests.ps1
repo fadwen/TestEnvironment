@@ -17,7 +17,9 @@
     account's manager, a group's owner, the groups a nesting or a password policy names. Each finds
     an object by display name, and a real account of the same name must never be linked to a seeded
     object, so each is scoped to the seed OU as well. A sAMAccountName is unique across the domain,
-    so the checks that an account name is free are the one kind of lookup allowed to search it.
+    so the checks that an account name is free are the one kind of lookup allowed to search it. The
+    user and device steps ask Request-ADTestNewRow for those before their jobs start, and a test
+    counts its two searches, so that another search of the whole domain there is noticed.
 #>
 
 BeforeDiscovery {
@@ -40,6 +42,7 @@ BeforeDiscovery {
         @{ Name = 'New-ADTestServiceAccount'; LookupCount = 1 }
         @{ Name = 'New-ADTestPasswordPolicy'; LookupCount = 1 }
         @{ Name = 'New-ADTestEdgeCase'; LookupCount = 0 }
+        @{ Name = 'Request-ADTestNewRow'; LookupCount = 0 }
     )
 }
 
@@ -166,6 +169,16 @@ Describe 'AD seed lookups inside background jobs' -Tag 'Unit', 'Contract' {
 
         $lookups.Count | Should-Be $LookupCount
         @($lookups | Where-Object { -not $_.Scoped } | ForEach-Object Text) | Should-BeCollection -Count 0
+    }
+
+    It 'lets Request-ADTestNewRow search the domain for the names of its rows, and for nothing else' {
+        # A name that is taken anywhere in the domain is not free, for a user or for a computer.
+        $searches = @(& $script:GetJobSearch 'Request-ADTestNewRow' -WholeFile | Where-Object -Property Searches)
+
+        $searches | Should-BeCollection -Count 2
+        @($searches | ForEach-Object { ($_.Text -split ' ')[0] } | Sort-Object) |
+            Should-BeCollection @('Get-ADComputer', 'Get-ADUser')
+        $searches | Should-All { $_.Text.Contains('LDAPFilter = "(|$(-join $clauses))"') }
     }
 
     It 'counts a search splatted from a branch as scoped only when every branch scopes it: <Case>' -ForEach @(

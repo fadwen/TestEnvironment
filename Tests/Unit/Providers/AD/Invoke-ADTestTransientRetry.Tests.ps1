@@ -63,6 +63,19 @@ Describe 'Invoke-ADTestTransientRetry' -Tag 'Unit', 'Private' {
             }
         }
 
+        It 'does not pass a -Confirm of the caller on to the block, whose rows were approved before' {
+            InModuleScope TestEnvironment {
+                $ConfirmPreference = 'Low'
+                $script:RetryArgs['ScriptBlock'] = { $script:Ran.Add("$ConfirmPreference") }
+
+                $message = 'Device creation error for WS-01: Unable to contact the server.'
+                $null = Invoke-ADTestTransientRetry @script:RetryArgs -Message $message
+
+                $script:Ran | Should-BeCollection @('None')
+                $ConfirmPreference | Should-Be 'Low'
+            }
+        }
+
         It 'runs a row once when two messages name it' {
             InModuleScope TestEnvironment {
                 $messages = 'Managed by error for WS-01: transient condition', 'Device creation error for WS-01: transient condition'
