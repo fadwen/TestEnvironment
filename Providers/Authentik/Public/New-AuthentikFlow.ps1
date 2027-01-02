@@ -344,8 +344,8 @@ function New-AuthentikFlow {
             }
             if (-not $application -or -not $application.provider -or
                 -not $providerPathByComponent.ContainsKey($component)) {
-                $message = ("Flow '$slug' names application '$applicationSlug', which does not exist or " +
-                    'has no provider the seed can edit. Skipped.')
+                $message = ("Flow '$slug' names application '$applicationSlug', which does not exist, is not " +
+                    'one the seed may use, or has no provider the seed can edit. Skipped.')
                 Add-TestStepFailure -ErrorList $result.Errors -Message $message
                 continue
             }

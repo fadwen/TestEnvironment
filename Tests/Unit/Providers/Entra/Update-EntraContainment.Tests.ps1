@@ -100,7 +100,8 @@ Describe 'Update-EntraContainment' -Tag 'Unit', 'Public' {
 
                 $output | Should-BeCollection -Count 0
                 $warnings | Should-BeCollection -Count 1
-                "$($warnings[0])" | Should-BeLikeString "No administrative unit called 'ZZ-TEST-Users' exists*"
+                "$($warnings[0])" |
+                    Should-BeLikeString "No seeded administrative unit called 'ZZ-TEST-Users' exists*"
                 Should-Invoke -CommandName Add-EntraUnitMember -Times 0 -Exactly
             }
         }

@@ -124,6 +124,26 @@ Describe 'New-FreeIPAGroup' -Tag 'Unit', 'Public' {
             }
         }
 
+        It 'does not say that a parent without the marker is missing' {
+            InModuleScope TestEnvironment {
+                # The listing that proves the groups is the real one, and the realm answers it with the
+                # group as somebody left it who wrote another description.
+                $listing = (Get-Command -Name Get-FreeIPASeededObject -CommandType Function).ScriptBlock
+                Mock Get-FreeIPASeededObject { & $listing @PesterBoundParameters }
+                Mock Invoke-FreeIPARequest -ParameterFilter { $Method -eq 'group_find' } -MockWith {
+                    [PSCustomObject]@{ cn = @('zz-test-all-staff'); description = @('Everybody') }
+                }
+
+                $runArgs = @{ GroupName = 'dept-sales'; PassThru = $true; Confirm = $false }
+                $r = New-FreeIPAGroup @runArgs -WarningAction SilentlyContinue
+
+                Should-Invoke Invoke-FreeIPARequest -Times 1 -Exactly -ParameterFilter { $Method -eq 'group_find' }
+                $r.Errors | Should-BeCollection -Count 1
+                $r.Errors[0] | Should-Be ("Group 'zz-test-dept-sales' names parent 'all-staff', which does not " +
+                    'exist, or is not one the seed may use. Left unnested.')
+            }
+        }
+
         It 'names no parent in the result that refused the group' {
             InModuleScope TestEnvironment {
                 Mock Invoke-FreeIPARequest -ParameterFilter { $Method -eq 'group_add_member' } -MockWith {

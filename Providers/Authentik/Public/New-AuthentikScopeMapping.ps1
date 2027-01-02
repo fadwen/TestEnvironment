@@ -126,8 +126,8 @@ function New-AuthentikScopeMapping {
         foreach ($applicationKey in @($row.Applications -split ';' | Where-Object { $_ })) {
             $slug = '{0}-{1}' -f $marker.SlugPrefix, $applicationKey
             if (-not $providerBySlug.ContainsKey($slug)) {
-                $message = ("Scope mapping '$name' names application '$slug', which does not exist or " +
-                    'has no provider. Skipped.')
+                $message = ("Scope mapping '$name' names application '$slug', which does not exist, is not " +
+                    'one the seed may use, or has no provider. Skipped.')
                 Add-TestStepFailure -ErrorList $result.Errors -Message $message
                 continue
             }

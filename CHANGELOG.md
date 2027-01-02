@@ -428,6 +428,13 @@ All notable changes to this module are recorded here. Format follows
 
 ### Fixed
 
+- **A seed step no longer says that an object does not exist when it is there and not the seed's.** A group,
+  an application, a user or a host that has the seed's name and has lost the tag or the marker is not one
+  that a step may use. Eleven messages of the Authentik steps and two of the FreeIPA steps called it missing,
+  which sent a person to create it again. They now say that it does not exist, or is not one the seed may
+  use. The Conditional Access, role eligibility and containment steps of Entra say so of an application and
+  of an administrative unit, and the password policy step of AD says under which unit it looked for the
+  group. (#588)
 - **Five more messages end a quoted error with one period.** A refused token request of OneLogin and PingOne, a
   refused eligibility of Entra, a password that Authentik refused, and the bootstrap advice after a listing that
   Graph refused put a period after an error that had one. (#585)

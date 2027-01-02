@@ -162,7 +162,8 @@ function New-AuthentikGroup {
 
         # Said once the group stands, because a group that was refused is not one without a parent.
         foreach ($parentKey in $missingParents) {
-            $message = "Group '$name' names parent '$parentKey', which does not exist. Left without it."
+            $message = ("Group '$name' names parent '$parentKey', which does not exist, or is not one the " +
+                'seed may use. Left without it.')
             Add-TestStepFailure -ErrorList $result.Errors -Message $message
         }
     }

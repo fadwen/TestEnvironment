@@ -277,7 +277,8 @@ function New-FreeIPAHost {
         $managerKey = $managedBy[$fqdn]
         $managerFqdn = Resolve-FreeIPASeedName -Key $managerKey -Kind Host -Marker $marker -Connection $connection
         if (-not ($created.ContainsKey($managerKey) -or $existing.ContainsKey($managerFqdn))) {
-            $message = "Host '$fqdn' is managed by '$managerKey', which does not exist. Left unmanaged."
+            $message = ("Host '$fqdn' is managed by '$managerKey', which does not exist, or is not one the " +
+                'seed may use. Left unmanaged.')
             Add-TestStepFailure -ErrorList $result.Errors -Message $message
             continue
         }

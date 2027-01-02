@@ -220,7 +220,8 @@ Describe 'New-AuthentikPolicy' -Tag 'Unit', 'Public', 'Safety' {
 
                 $r.BindingsCreated | Should-Be 0
                 $r.Errors | Should-BeCollection -Count 1
-                $r.Errors[0] | Should-BeLikeString "*'zz-test-payroll', which does not exist. It $Outcome"
+                $r.Errors[0] | Should-BeLikeString ("*'zz-test-payroll', which does not exist, or is not one " +
+                    "the seed may use. It $Outcome")
                 $r.Policies | Should-BeCollection -Count 1
                 $r.Policies[0].Bound | Should-Be $Bound
             }

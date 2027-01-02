@@ -162,7 +162,7 @@ Describe 'New-AuthentikGroup' -Tag 'Unit', 'Public' {
 
                 $r.UpdatedGroups | Should-Be 1
                 $r.Errors | Should-BeCollection -Count 1
-                $r.Errors[0] | Should-BeLikeString "*'testdomainadmins', which does not exist. Left without it."
+                $r.Errors[0] | Should-BeLikeString "*'testdomainadmins', which does not exist, or is * without it."
             }
         }
 

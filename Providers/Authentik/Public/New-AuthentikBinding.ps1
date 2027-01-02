@@ -83,12 +83,14 @@ function New-AuthentikBinding {
 
         try {
             if (-not $targets.ContainsKey($row.Target)) {
-                $message = "Binding '$label' names target '$($row.Target)', which does not exist. Skipped."
+                $message = ("Binding '$label' names target '$($row.Target)', which does not exist, or is not " +
+                    'one the seed may use. Skipped.')
                 Add-TestStepFailure -ErrorList $result.Errors -Message $message
                 continue
             }
             if (-not $subjects.ContainsKey($row.Subject)) {
-                $message = "Binding '$label' names subject '$($row.Subject)', which does not exist. Skipped."
+                $message = ("Binding '$label' names subject '$($row.Subject)', which does not exist, or is not " +
+                    'one the seed may use. Skipped.')
                 Add-TestStepFailure -ErrorList $result.Errors -Message $message
                 continue
             }
