@@ -431,7 +431,13 @@ All notable changes to this module are recorded here. Format follows
 - **The Okta seed says that a group is there when it is, and cannot be proved.** A group rule, a policy or an app
   that needs a group whose description somebody edited reported that the group does not exist and, for the rule,
   to run `New-OktaGroup`, which refuses the name. The three say now under which name it is there, that it is not
-  proved to be the seed's, and what to do. A policy rule says the same of its network zone. (#574)
+  proved to be the seed's, and how to put that right without losing the group. A policy rule says the same of its
+  network zone. (#574)
+
+- **A later run of `New-OktaPolicy` gives a rule the network zone that it was made without.** The rule that lets
+  administrators in from the corporate ranges alone is made for ANYWHERE when the zone is missing. It stayed that
+  way once the zone was there, and the run reported nothing. The run now updates the rule, and says so for as long
+  as the zone is missing. `New-OktaPolicy -PassThru` counts it in `RulesUpdated`. (#574)
 
 - **Three error messages that quote another error have one period after it.** They took the periods off by hand,
   which stops at a line break or a space, so an error from the operating system could still give two. They are the
