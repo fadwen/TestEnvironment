@@ -225,8 +225,8 @@
                     InnerException = $_.Exception
                 }
                 if ($isToUpdate) {
-                    $errorArgs.Message = ("Policy '$name' exists, but its rule '$ruleName' could not be given the " +
-                        "network zone '$($row.RuleZone)': $($_.Exception.Message)")
+                    $errorArgs.Message = ("Policy '$name' exists, but its rule '$ruleName' could not be given " +
+                        "the network zone '$($row.RuleZone)': $($_.Exception.Message)")
                     $errorArgs.ErrorId = 'OktaPolicyRuleNotUpdated'
                 }
                 Add-TestStepError -ErrorList $result.Errors -RecordList $passOn @errorArgs

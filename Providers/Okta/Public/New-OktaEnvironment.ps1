@@ -365,7 +365,10 @@
                 Key = 'Policies'
                 Title = 'Step 9: Creating policies and rules'
                 Run = { New-OktaPolicy -PassThru -Confirm:$false }
-                Report = { param($r) "$($r.CreatedPolicies) policies, $($r.RulesCreated) rules, $($r.RulesUpdated) rules updated" }
+                Report = {
+                    param($r)
+                    "$($r.CreatedPolicies) policies, $($r.RulesCreated) rules, $($r.RulesUpdated) rules updated"
+                }
             }
             @{
                 Key = 'TrustedOrigins'
