@@ -25,6 +25,11 @@ All notable changes to this module are recorded here. Format follows
   owns a failed one, and always the attribute step, because a user type put back has an empty
   schema. (#269)
 
+- **`Test-TestEnvironment -Provider Okta` checks the linked object definition and its links.** An org whose
+  definition was deleted, was never created or lost its marker passed, and so did one whose users were no longer
+  linked. Both are checks now, and `Repair-TestEnvironment` runs the linked object step for them. The links cost
+  one read for each linked user, and `-SkipMembership` leaves them out. (#575)
+
 - **`Test-TestEnvironment` checks the manager of each user on FreeIPA, Okta and Authentik.** A manager that was
   changed or removed after the seed went unnoticed there, while Active Directory, Entra and OneLogin were
   checked already. `Repair-TestEnvironment` runs the user step for it, which writes the manager again. The

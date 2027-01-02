@@ -79,6 +79,10 @@ On Authentik and PingOne every group has to be in the parents that the data name
 for the parents of each nested group and for the groups of each person by itself. -SkipMembership leaves the
 nesting out on all three, and the member managers and the managers of the hosts of FreeIPA.
 
+On Okta the linked object definition of the data has to be there, and each pair of users that the data links
+with it has to be linked. Okta is asked for the links of one user at a time. -SkipMembership leaves the links
+out, and the definition is judged either way.
+
 Active Directory, Entra and Okta are asked for the members of one group at a time, PingOne as above, and the
 DNS server of a domain for the records of one zone at a time. When one of those reads fails, what the data
 puts there is not called missing, and a warning gives the reason. The check fails for what the other reads

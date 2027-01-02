@@ -232,6 +232,8 @@ and a group without its users, unless a check of the users fails as well. A user
 back then manages its groups again but not its host groups, unless a check of the host groups fails as
 well, and a group that is put back stays without the users who manage it, unless a check of the users
 fails as well.
+On Okta a user who is put back then stays without the links to other users, unless the linked object
+definition is missing as well.
 
 ```yaml
 Type: System.Management.Automation.SwitchParameter

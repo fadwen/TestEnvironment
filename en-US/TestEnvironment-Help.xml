@@ -20922,7 +20922,9 @@ On FreeIPA a host group that is put back then stays without its hosts, unless a 
 and a group without its users, unless a check of the users fails as well. A user or a group that is put
 back then manages its groups again but not its host groups, unless a check of the host groups fails as
 well, and a group that is put back stays without the users who manage it, unless a check of the users
-fails as well.</maml:para>
+fails as well.
+On Okta a user who is put back then stays without the links to other users, unless the linked object
+definition is missing as well.</maml:para>
         </maml:description>
         <dev:type>
           <maml:name>System.Management.Automation.SwitchParameter</maml:name>
@@ -21400,6 +21402,10 @@ that the data puts under another one has to be managed by it. A realm that was s
 On Authentik and PingOne every group has to be in the parents that the data names as well. PingOne is asked
 for the parents of each nested group and for the groups of each person by itself. -SkipMembership leaves the
 nesting out on all three, and the member managers and the managers of the hosts of FreeIPA.
+
+On Okta the linked object definition of the data has to be there, and each pair of users that the data links
+with it has to be linked. Okta is asked for the links of one user at a time. -SkipMembership leaves the links
+out, and the definition is judged either way.
 
 Active Directory, Entra and Okta are asked for the members of one group at a time, PingOne as above, and the
 DNS server of a domain for the records of one zone at a time. When one of those reads fails, what the data
