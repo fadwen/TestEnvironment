@@ -124,11 +124,10 @@ Describe 'The commands every provider shares' -Tag 'Unit', 'Public' {
                 }
                 $script:ActiveProvider = $Provider
 
-                {
-                    # A connect runs for real under this preference, and so does what a failed one undoes.
-                    $WhatIfPreference = $IsPreview
-                    Connect-TestEnvironment -Provider $Provider -ErrorAction Continue
-                } | Should-Throw -ExceptionMessage $message
+                # A connect runs for real under this preference, and so does what a failed one undoes.
+                $WhatIfPreference = $IsPreview
+                { Connect-TestEnvironment -Provider $Provider -ErrorAction Continue } |
+                    Should-Throw -ExceptionMessage $message
 
                 $script:ActiveProvider | Should-BeNull
                 Get-Variable -Name "${Provider}Connection" -Scope Script -ValueOnly | Should-BeNull
