@@ -1040,26 +1040,29 @@ fixes most findings, but not a statement continued on the next line: the formatt
 to the column the rule reads, which can make it look like an argument of the call above. Rewrite such
 a statement by hand, in parentheses or with a variable first, as STY-03 asks.
 
-The unit suite has a time budget in place of TST-47's 30 seconds, which a suite of about 6,400 tests
-cannot meet: 0.18 seconds for each test that ran on PowerShell 7 and 0.20 on Windows PowerShell,
-which is 1,152 and 1,280 seconds for 6,400 tests. That is the slowest of the CI jobs from 2026-12-13
-to 2026-12-17, with 4,898 to 6,406 tests: 293 jobs on 7.6 with coverage took 0.060 to 0.179 seconds
-a test, median 0.096, and 292 on 5.1 took 0.069 to 0.199, median 0.122. Both slowest came on
-2026-12-17, when every test file of a run took about twice as long as on another runner the same
-day. The figures before, 0.12 and 0.15 from 2026-12-08 to 2026-12-12, failed 12 and 13 of those jobs
-with every test passing. The suite itself also got slower over those days: the fastest run went from
-0.060 to 0.068 seconds a test, mostly from the contract tests and a few AD test files (#389). The
-DNS zone and verifier files have since been given small data (#395); the edge-case file's time is
-its per-test mocks, which the decision recorded on #389 kept under TST-24. The contract suite parses
-each file once and shares the trees, and the rest of its time is spent walking every shipped file,
-so it grows with the source rather than with its own tests. `Invoke-UnitTest.ps1` warns over the
+The unit suite has a time budget in place of TST-47's 30 seconds, which a suite of more than 8,000
+tests cannot meet: 0.21 seconds for each test that ran on PowerShell 7 and 0.25 on Windows
+PowerShell, which is 1,785 and 2,125 seconds for 8,500 tests. That is the slowest of the CI jobs
+from 2026-12-27 to 2027-01-02, with 6,899 to 8,520 tests: 231 jobs on 7.6 with coverage took 0.079
+to 0.210 seconds a test, median 0.129, and 232 on 5.1 took 0.090 to 0.249, median 0.156. The Linux
+job has the budget of PowerShell 7 and took at most 0.098. The figures before, 0.18 and 0.20 from
+2026-12-13 to 2026-12-17, had 23 and 52 of those jobs over the budget with every test passing, and
+the slowest on 5.1 ended just below the 0.25 at which it would have failed. The suite itself also got
+slower over those days: the fastest run of a day went from 0.079 to 0.099 seconds a test. About half
+of the added time is the suites that run every step with each read and each write refused,
+`RefusedRead`, `RefusedListing` and `RefusedWrite`, which took 98 seconds on a fast runner where they
+took 8 before; most of the rest is the suite of the PingOne verifier and the contract tests. The
+contract suite parses each file once and shares the trees, and the rest of its time is spent walking
+every shipped file, so it grows with the source rather than with its own tests. The edge-case file of
+AD spends its time on per-test mocks, which the decision recorded on #389 kept under TST-24.
+`Invoke-UnitTest.ps1` warns over the
 budget and fails a quarter over it; `-DurationBudget 0` turns that off on a slower workstation, and
 a run of part of the suite, by `-Path` or `-TagFilter`, has no budget unless one is passed. A time
 for each test grows with the suite, so adding tests needs no new figure. The time a job takes varies
 by more than two to one with the runner it lands on, so the budget is set at about the slowest run
 and catches a large slowdown, not every one. Measure over enough days to meet a slow runner: 0.1
-seconds on 7.6 came from three days without one, and 0.12 and 0.15 from five days whose slowest
-runner was not as slow as later ones. The figure is Pester's own duration, the `in S seconds` line
+seconds on 7.6 came from three days without one, and 0.12 and 0.15, and then 0.18 and 0.20, from five
+days whose slowest runner was not as slow as later ones. The figure is Pester's own duration, the `in S seconds` line
 the script prints in each test job, not the step time on the Actions page, which adds the import and
 the coverage report and is about 50 seconds longer on 7.6. A change that makes each test slower
 raises the time for a test in `Tests/Helpers/UnitTestGate.ps1` and here, measured the same way; look
