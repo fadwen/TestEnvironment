@@ -249,15 +249,96 @@ Describe 'New-ADTestDevice' -Tag 'Unit', 'Public' {
             }
         }
 
-        It 'reports a device whose OU cannot be read, and creates nothing for it' {
-            InModuleScope TestEnvironment {
-                Mock Get-ADOrganizationalUnit { throw 'Directory object not found' }
+        It 'reports a device whose OU cannot be read, and creates nothing for it, <Case>' -ForEach @(
+            @{ Case = 'in a seed'; Preview = $false }
+            @{ Case = 'in a preview'; Preview = $true }
+        ) {
+            InModuleScope TestEnvironment -Parameters @{ Preview = $Preview } {
+                param($Preview)
+                Mock Get-ADOrganizationalUnit { throw 'Access is denied' }
 
-                $r = New-ADTestDevice -PassThru -Confirm:$false
+                $r = New-ADTestDevice -PassThru -Confirm:$false -WhatIf:$Preview
 
+                $r.CreatedDevices | Should-Be 0
                 @($r.Errors) | Should-BeCollection -Count 2
-                $r.Errors[0] | Should-BeLikeString 'OU check error for WS-01: *Directory object not found'
+                $r.Errors[0] | Should-BeLikeString 'OU check error for WS-01: *Access is denied'
                 Should-NotInvoke New-ADComputer
+            }
+        }
+
+        Context 'A domain whose OU for a device does not exist' {
+
+            BeforeEach {
+                InModuleScope TestEnvironment {
+                    Mock Get-ADOrganizationalUnit {
+                        $exception = [System.InvalidOperationException]::new('Directory object not found')
+                        $category = [System.Management.Automation.ErrorCategory]::ObjectNotFound
+                        throw [System.Management.Automation.ErrorRecord]::new(
+                            $exception, 'Missing', $category, $Identity)
+                    }
+                }
+            }
+
+            It 'counts every device in a preview, and calls none a failure' {
+                InModuleScope TestEnvironment {
+                    $output = @(New-ADTestDevice -PassThru -WhatIf 3>&1)
+                    $warnings = @($output | Where-Object { $_ -is [System.Management.Automation.WarningRecord] })
+                    $r = @($output | Where-Object { $_ -isnot [System.Management.Automation.WarningRecord] })[0]
+
+                    $r.CreatedDevices | Should-Be 2
+                    @($r.Errors) | Should-BeCollection -Count 0
+                    $warnings | Should-BeCollection -Count 0
+                    Should-NotInvoke New-ADComputer
+                }
+            }
+
+            It 'creates nothing and names the device and its OU, under <Preference>' -ForEach @(
+                @{ Preference = 'Stop' }
+                @{ Preference = 'Continue' }
+            ) {
+                InModuleScope TestEnvironment -Parameters @{ Preference = $Preference } {
+                    param($Preference)
+                    $output = @(New-ADTestDevice -PassThru -Confirm:$false -ErrorAction $Preference 3>&1)
+                    $warnings = @($output | Where-Object { $_ -is [System.Management.Automation.WarningRecord] })
+                    $r = @($output | Where-Object { $_ -isnot [System.Management.Automation.WarningRecord] })[0]
+
+                    $r.CreatedDevices | Should-Be 0
+                    @($r.Errors) | Should-BeCollection -Count 2
+                    $r.Errors[0] | Should-BeLikeString 'OU not found: OU=Workstations,OU=Devices,*WS-01*'
+                    $r.Errors[1] | Should-BeLikeString 'OU not found: OU=Workstations,OU=Devices,*WS-02*'
+                    @($warnings | ForEach-Object { $_.Message }) | Should-BeCollection @($r.Errors)
+                    Should-NotInvoke New-ADComputer
+                }
+            }
+
+            It 'names a device whose batch came back while the next one waited for its place' {
+                # Two devices in one batch never meet the loop that waits for a free place, which is where
+                # most batches of a real seed come back.
+                InModuleScope TestEnvironment {
+                    $runArgs = @{ PassThru = $true; Confirm = $false; BatchSize = 1; ThrottleLimit = 1 }
+                    $r = New-ADTestDevice @runArgs -WarningAction SilentlyContinue
+
+                    @($r.Errors) | Should-BeCollection -Count 2
+                    Should-NotInvoke New-ADComputer
+                }
+            }
+
+            It 'names a device whose missing OU only the second attempt found' {
+                InModuleScope TestEnvironment {
+                    $script:LookupFailuresLeft = 1
+                    Mock Get-ADComputer {
+                        if ($Filter -like '*WS-01*' -and $script:LookupFailuresLeft -gt 0) {
+                            $script:LookupFailuresLeft--
+                            throw 'Unable to contact the server.'
+                        }
+                    }
+
+                    $r = New-ADTestDevice -PassThru -Confirm:$false -WarningAction SilentlyContinue
+
+                    @($r.Errors) | Should-BeCollection -Count 2
+                    @($r.Errors | Where-Object { $_ -like 'OU not found:*WS-01*' }) | Should-BeCollection -Count 1
+                    Should-NotInvoke New-ADComputer
+                }
             }
         }
     }

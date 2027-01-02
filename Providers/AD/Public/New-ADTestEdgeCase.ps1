@@ -51,7 +51,9 @@
         try {
             Write-TestMessage -Message "Creating Active Directory Test Edge Cases" -Type Header
 
-            if (-not (Get-ADOrganizationalUnit -Filter ("DistinguishedName -eq " +
+            # A preview of a domain that has no seed yet has no unit either.
+            if (-not $WhatIfPreference -and
+                -not (Get-ADOrganizationalUnit -Filter ("DistinguishedName -eq " +
                         "'$testDataOU'") -ErrorAction Stop)) {
                 throw "Test OU structure not found at $testDataOU. Run New-ADTestOUStructure first."
             }

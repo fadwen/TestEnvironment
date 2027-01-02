@@ -52,6 +52,8 @@
         # Counters
         $devicesCreated = 0
         $devicesSkipped = 0
+        # The devices whose unit does not exist, by name. They are not created.
+        $unitMissing = [ordered]@{}
         $ownersNotFound = [System.Collections.Generic.List[string]]::new()
         $errors = [System.Collections.Generic.List[string]]::new()
         # Untyped, so a suite can stand a recorded object in for a job.
@@ -138,6 +140,7 @@
                             $devicesSkipped += $result.Skipped
                             $owners = [string[]]@($result.OwnersNotFound | Where-Object { $_ })
                             $ownersNotFound.AddRange($owners)
+                            foreach ($row in $result.UnitMissing) { $unitMissing[$row.DeviceName] = $row }
 
                             $completedBatches++
                         }
@@ -172,6 +175,7 @@
                             Skipped = 0
                             OwnersSet = [System.Collections.Generic.List[string]]::new()
                             OwnersNotFound = [System.Collections.Generic.List[string]]::new()
+                            UnitMissing = [System.Collections.Generic.List[object]]::new()
                             Errors = [System.Collections.Generic.List[string]]::new()
                         }
 
@@ -220,9 +224,21 @@
                                 try {
                                     Get-ADOrganizationalUnit -Identity $ouPath -ErrorAction Stop | Out-Null
                                 } catch {
-                                    $batchResults.Errors.Add("OU check error for $($device.DeviceName): " +
-                                        "$ouPath - $($_.Exception.Message)")
-                                    continue
+                                    if ($_.CategoryInfo.Category -ne 'ObjectNotFound') {
+                                        $batchResults.Errors.Add("OU check error for $($device.DeviceName): " +
+                                            "$ouPath - $($_.Exception.Message)")
+                                        continue
+                                    }
+                                    # The device goes nowhere else: no later step looks for one outside
+                                    # the seed OU, and teardown would leave it behind. A preview of a
+                                    # domain that has no seed yet has no unit either.
+                                    if (-not $WhatIfPreference) {
+                                        $batchResults.UnitMissing.Add(@{
+                                                DeviceName = $device.DeviceName
+                                                Unit = $ouPath
+                                            })
+                                        continue
+                                    }
                                 }
 
                                 # Prepare device parameters
@@ -383,6 +399,7 @@
                         $devicesCreated += $result.Created
                         $devicesSkipped += $result.Skipped
                         $ownersNotFound.AddRange([string[]]@($result.OwnersNotFound | Where-Object { $_ }))
+                        foreach ($row in $result.UnitMissing) { $unitMissing[$row.DeviceName] = $row }
 
                         $completedBatches++
                     }
@@ -413,10 +430,18 @@
                     $devicesCreated += $retry.Result.Created
                     $owners = [string[]]@($retry.Result.OwnersNotFound | Where-Object { $_ })
                     $ownersNotFound.AddRange($owners)
+                    foreach ($row in $retry.Result.UnitMissing) { $unitMissing[$row.DeviceName] = $row }
                     # The retry also finishes devices this run made, whose owner is not an update.
                     $failedLabels = @($ownerUpdate.Failures | ForEach-Object { $_.TargetObject })
                     $ownersUpdated += @($retry.Result.OwnersSet | Where-Object { $_ -in $failedLabels }).Count
                 }
+            }
+
+            # After the retry, which takes the list of errors apart and builds it again.
+            foreach ($row in $unitMissing.Values) {
+                $message = ("OU not found: $($row.Unit). Skipping device creation for $($row.DeviceName). " +
+                    'Please ensure OU structure is created first.')
+                Add-TestStepFailure -ErrorList $errors -Message $message
             }
 
             # Create summary
