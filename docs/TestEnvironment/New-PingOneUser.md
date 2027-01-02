@@ -41,17 +41,15 @@ What the core rows are for, beyond volume:
 - A disabled user who still holds every group membership, which membership reports
   routinely count as active.
 - MFA switched off where most of the directory has it on.
-- A contractor flag stored as the text "true" or "false", because PingOne refuses a
-  custom attribute of any type but STRING or JSON.
-The string "false" is not falsy in
-  PowerShell, so anything casting it reads every contractor as one.
+- A contractor flag stored as the text "true" or "false", because PingOne refuses a custom
+  attribute of any type but STRING or JSON. The string "false" is not falsy in PowerShell, so
+  anything casting it reads every contractor as one.
 - A unique badge attribute, which PingOne really does enforce: a second user carrying
   the same value is refused with INVALID_DATA rather than accepted.
-- The writing systems - Han, Cyrillic, Greek, Arabic, Devanagari, a decomposed name, a
-  Turkish dotless i, an eszett and a surname above the basic plane - each of which is
-  the only coverage this module has for one way string handling goes wrong.
-Every
-  username stays plain ASCII, because that is the field PingOne constrains.
+- The writing systems - Han, Cyrillic, Greek, Arabic, Devanagari, a decomposed name, a Turkish
+  dotless i, an eszett and a surname above the basic plane - each of which is the only coverage
+  this module has for one way string handling goes wrong. Every username stays plain ASCII,
+  because that is the field PingOne constrains.
 
 Two user states are deliberately not seeded.
 verifyStatus belongs to the Verify service

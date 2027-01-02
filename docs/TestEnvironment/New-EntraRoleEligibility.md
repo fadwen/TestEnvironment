@@ -39,37 +39,28 @@ and a contract test asserts their absence.
 
 What this exists to break:
 
-- `GET /roleManagement/directory/roleAssignments` returns **nothing** for these roles.
-  A standing-privilege report that reads that endpoint and stops - which is most of them -
-  concludes the custom roles are held by nobody, while three principals are one click from
-  holding them.
-The absence is the finding.
-- **elig-userwriter-au** is scoped to an administrative unit, not the directory.
-Its
-  directoryScopeId is /administrativeUnits/{id} rather than /, so the write it grants
-  reaches only seeded users.
-Anything that reads roleDefinitionId and ignores
-  directoryScopeId reports it as tenant-wide, which is the wrong answer in the
-  direction that matters.
+- `GET /roleManagement/directory/roleAssignments` returns **nothing** for these roles. A
+  standing-privilege report that reads that endpoint and stops - which is most of them - concludes
+  the custom roles are held by nobody, while three principals are one click from holding them. The
+  absence is the finding.
+- **elig-userwriter-au** is scoped to an administrative unit, not the directory. Its
+  directoryScopeId is /administrativeUnits/{id} rather than /, so the write it grants reaches only
+  seeded users. Anything that reads roleDefinitionId and ignores directoryScopeId reports it as
+  tenant-wide, which is the wrong answer in the direction that matters.
 - **elig-appreader-group** is held by a role-assignable group rather than a person, so
   the humans who can actually activate it are one membership expansion away and a report
   listing principals shows a group name in a column it formats as a user.
 
 Three safety properties, none of them configurable:
 
-1.
-**Only seeded custom roles.** The role is looked up the way teardown finds what the module
-   owns: among custom definitions carrying the seed prefix, never among built-ins.
-A row
-   naming a role that does not resolve that way is refused rather than guessed at, so
-   there is no path from this data to eligibility for Global Administrator.
-2.
-**Only seeded principals**, resolved the same way every other reference in this module
-   is.
-3.
-**The eligibility expires on its own.** Each schedule is created with an
-   afterDuration expiry rather than noExpiration, so a lab nobody ever tore down stops
-   granting the option to activate after thirty days.
+1. **Only seeded custom roles.** The role is looked up the way teardown finds what the module owns:
+   among custom definitions carrying the seed prefix, never among built-ins. A row naming a role
+   that does not resolve that way is refused rather than guessed at, so there is no path from this
+   data to eligibility for Global Administrator.
+2. **Only seeded principals**, resolved the same way every other reference in this module is.
+3. **The eligibility expires on its own.** Each schedule is created with an afterDuration expiry
+   rather than noExpiration, so a lab nobody ever tore down stops granting the option to activate
+   after thirty days.
 
 Privileged Identity Management needs Entra ID P2 or Entra ID Governance. Without either the create is
 refused, and this reports that plainly rather than failing in a way that reads like a bug.

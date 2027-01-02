@@ -40,14 +40,12 @@ flattens into four siblings rather than a hierarchy.
 
 Two properties of an AU shape how teardown uses it, and both differ from an OU:
 
-- **An AU is a container, not a parent.** Deleting it does not delete its members -
-  verified live, all three test members survived.
-So the units are deleted last, after
-  their contents, and they exist to identify what to delete rather than to do it.
-- **Membership is not exclusive.** An object can belong to several AUs, or to none, and
-  it still lives in the tenant root regardless.
-Membership is therefore proof that this
-  module created something, not proof of where it lives.
+- **An AU is a container, not a parent.** Deleting it does not delete its members - verified live,
+  all three test members survived. So the units are deleted last, after their contents, and they
+  exist to identify what to delete rather than to do it.
+- **Membership is not exclusive.** An object can belong to several AUs, or to none, and it still
+  lives in the tenant root regardless. Membership is therefore proof that this module created
+  something, not proof of where it lives.
 
 Restricted management units are deliberately not used. They would stop anything outside the unit's
 own scoped administrators from modifying the members, including the credential this module

@@ -32,11 +32,9 @@ per machine, not attributes New-ADUser can set. This creates the GPO that carrie
 The policy is deliberately narrow:
 
 - It is named and commented so it is obviously test data.
-- It is linked ONLY to OU=Devices,OU=TestData.
-User rights assignment is Computer
-  Configuration, so it must be linked where the machines are; linking it over the
-  ServiceAccounts OU would have no effect.
-It is never linked at the domain root.
+- It is linked ONLY to OU=Devices,OU=TestData. User rights assignment is Computer Configuration,
+  so it must be linked where the machines are; linking it over the ServiceAccounts OU would have
+  no effect. It is never linked at the domain root.
 - It names only accounts found in the test ServiceAccounts OU.
 - Remove-TestEnvironment deletes it, matching on the marker in its comment as
   well as the name so it cannot remove a real policy that happens to share a name.

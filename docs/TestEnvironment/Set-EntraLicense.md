@@ -29,10 +29,10 @@ Creates the one licensing shape that reporting scripts consistently get wrong: a
 same licence twice, once inherited from a group and once assigned directly to the account.
 
 That user is Priya. She is a member of the seeded licence group, and the same SKU is also assigned
-to her account. Graph reports her assignedLicenses identically in both cases - the same skuId, once
-- and the only way to tell the paths apart is licenseAssignmentStates, where the inherited entry
-carries the group's object id in assignedByGroup and the direct entry carries null. A script that
-reads assignedLicenses and stops there cannot distinguish "remove this user from the group" from
+to her account. Graph reports her assignedLicenses identically in both cases - the same skuId,
+once - and the only way to tell the paths apart is licenseAssignmentStates, where the inherited
+entry carries the group's object id in assignedByGroup and the direct entry carries null. A script
+that reads assignedLicenses and stops there cannot distinguish "remove this user from the group" from
 "remove the licence from this user", and will report the wrong remediation for one of them.
 
 Marcus is the second case worth having: he is disabled and still licensed, because disabling an

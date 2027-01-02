@@ -30,13 +30,10 @@ the office". Policies reference zones by id, so these have to exist before New-O
 
 Two zones, because one is not enough to test with:
 
-- Corporate-Egress, a POLICY zone, referenced by the admin sign-on rule.
-This is the
-  allow case.
-- Suspect-Range, a BLOCKLIST zone.
-Blocklist zones behave differently from policy zones
-  in evaluation and in the admin console, and a report that treats every zone the same
-  gets this wrong.
+- Corporate-Egress, a POLICY zone, referenced by the admin sign-on rule. This is the allow case.
+- Suspect-Range, a BLOCKLIST zone. Blocklist zones behave differently from policy zones in
+  evaluation and in the admin console, and a report that treats every zone the same gets this
+  wrong.
 
 The ranges are all IANA documentation blocks - 198.51.100.0/24, 203.0.113.0/24 and 192.0.2.0/24.
 They are reserved precisely so they can appear in examples without belonging to anybody, which

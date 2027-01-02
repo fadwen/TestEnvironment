@@ -30,11 +30,10 @@ behaviour. Three are created, chosen so that precedence and scoping are both obs
 
 - Admin-Session, scoped to the administrators group, whose rule only permits sign-in
   from the Corporate-Egress network zone.
-- Standard-Session, scoped to everyone, allowing sign-in from anywhere with a longer
-  session.
-Two overlapping sign-on policies is the interesting part: a user in both
-  groups is governed by the higher-priority one, and a report that lists policies
-  without their order tells you nothing about what actually applies.
+- Standard-Session, scoped to everyone, allowing sign-in from anywhere with a longer session. Two
+  overlapping sign-on policies is the interesting part: a user in both groups is governed by the
+  higher-priority one, and a report that lists policies without their order tells you nothing
+  about what actually applies.
 - Contractor-Password, scoped to the rule-driven contractors group, with a longer
   minimum length and a shorter maximum age than the org default.
 

@@ -35,9 +35,8 @@ What is seeded instead covers each shape an access review has to understand:
 
 - An ordinary confidential web application with a secret, assigned to a group.
 - A second one assigned to a one-member group, so widening access by one person shows.
-- A single-page application with no secret at all.
-A public client that authenticates
-  with PKCE instead is the shape a review most often mistakes for a misconfiguration.
+- A single-page application with no secret at all. A public client that authenticates with PKCE
+  instead is the shape a review most often mistakes for a misconfiguration.
 - A native application with a custom-scheme redirect and a refresh token, which URL
   validation routinely rejects.
 - A SAML application, so anything that assumes every application has an OIDC client id

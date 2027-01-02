@@ -36,10 +36,9 @@ kind is wrong about the second.
 
 What the groups are for:
 
-- A chain three deep - All Staff, Engineering, Team Platform - so membership has to be
-  resolved transitively.
-Nesting is a membership of one group in another, verified
-  against a live environment, not a parent field.
+- A chain three deep - All Staff, Engineering, Team Platform - so membership has to be resolved
+  transitively. Nesting is a membership of one group in another, verified against a live
+  environment, not a parent field.
 - A dynamic group whose filter matches the whole staff population, and one whose filter
   is perfectly valid and matches nobody, which looks identical to a broken filter in
   every report.

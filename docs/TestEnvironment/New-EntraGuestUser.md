@@ -32,20 +32,16 @@ is precisely what most scripts assume.
 
 Four rows, arranged so that no single test separates the insiders from the outsiders:
 
-- **gpending** is invited and never redeems.
-Its externalUserState stays
-  PendingAcceptance, which means the account exists, is enabled, and cannot sign in.
-  Anything that counts active accounts by accountEnabled counts this one.
-- **gmember** is a guest inside dept-engineering, one level down the nesting chain, so
-  all-staff reaches an external identity transitively without holding one directly.
-Its
-  department also satisfies the dyn-engineering rule, so Entra puts it in a dynamic
-  group whose author never considered guests.
-- **gconverted** is invited as a B2B **member**, which is what a long-running contractor
-  becomes.
-Its userType is Member, and its UPN still carries #EXT# and its mail is still
-  external.
-A headcount keyed on userType counts it as staff.
+- **gpending** is invited and never redeems. Its externalUserState stays PendingAcceptance, which
+  means the account exists, is enabled, and cannot sign in. Anything that counts active accounts
+  by accountEnabled counts this one.
+- **gmember** is a guest inside dept-engineering, one level down the nesting chain, so all-staff
+  reaches an external identity transitively without holding one directly. Its department also
+  satisfies the dyn-engineering rule, so Entra puts it in a dynamic group whose author never
+  considered guests.
+- **gconverted** is invited as a B2B **member**, which is what a long-running contractor becomes.
+  Its userType is Member, and its UPN still carries #EXT# and its mail is still external. A
+  headcount keyed on userType counts it as staff.
 - **glocal** is created directly with userType Guest, so it has an ordinary in-tenant
   UPN, no #EXT# and no externalUserState at all - the exact inverse of gconverted.
 
