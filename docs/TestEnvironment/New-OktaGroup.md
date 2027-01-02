@@ -206,9 +206,8 @@ Each request that Okta refused is an entry in Errors and, after the result, an e
 
 Author: Jeffrey Stuhr
 
-Members are matched to users by login, so run New-OktaUser first.
-A member that
-does not resolve is reported and skipped rather than failing the group.
+Members are matched to users by login, so run New-OktaUser first. A member that does not
+resolve is reported and skipped rather than failing the group.
 
 ## RELATED LINKS
 

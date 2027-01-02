@@ -103,8 +103,6 @@ HelpMessage: ''
 ### -Key
 
 Create only the rows with these keys, from the seed data file. All of them by default.
-Create only the rows with these keys, from the seed data file.
-All of them by default.
 
 ```yaml
 Type: System.String[]
@@ -169,10 +167,8 @@ HelpMessage: ''
 
 ### -Tier
 
-Grant apps only to the roles the chosen tiers create. Both tiers by default. With -Tier Bulk alone no role is created, so the apps are created and granted to nothing.
-Grant apps only to the roles the chosen tiers create.
-Both tiers by default.
-With -Tier Bulk alone no role is created, so the apps are created and granted to nothing.
+Grant apps only to the roles the chosen tiers create. Both tiers by default. With -Tier Bulk alone
+no role is created, so the apps are created and granted to nothing.
 
 ```yaml
 Type: System.String[]

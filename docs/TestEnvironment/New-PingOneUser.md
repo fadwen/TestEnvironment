@@ -31,8 +31,7 @@ Each carries its real given and family name, which are never prefixed; the usern
 take the prefix, and the email is under the connection's email domain.
 
 Each person is placed in exactly one seeded population, which is what teardown asks
-first.
-Each also carries the seed tag in the custom zzTestSeedTag attribute, because a
+first. Each also carries the seed tag in the custom zzTestSeedTag attribute, because a
 PingOne user has no description field and a user moved out of a seeded population by
 hand would otherwise become impossible to prove as ours.
 
@@ -51,18 +50,14 @@ What the core rows are for, beyond volume:
   this module has for one way string handling goes wrong. Every username stays plain ASCII,
   because that is the field PingOne constrains.
 
-Two user states are deliberately not seeded.
-verifyStatus belongs to the Verify service
-and is NOT_INITIATED on every user created through this API.
-An account lock is its own
-operation with its own vendor content type rather than a field.
-A column written and
+Two user states are deliberately not seeded. verifyStatus belongs to the Verify service
+and is NOT_INITIATED on every user created through this API. An account lock is its own
+operation with its own vendor content type rather than a field. A column written and
 silently ignored would be worse than none.
 
 Group memberships are applied here, once every user exists, rather than in the group
 step: a group can be created before anyone is in it, but a person cannot be put into a
-group that does not exist yet.
-A group with a userFilter is skipped, because PingOne
+group that does not exist yet. A group with a userFilter is skipped, because PingOne
 maintains that membership itself and refuses a manual addition.
 
 Re-running is safe: a user that already exists is reused, and a membership already
@@ -169,8 +164,7 @@ HelpMessage: ''
 ### -Tier
 
 Create only the Core rows (the hand-designed edge cases) or only the Bulk rows (the
-generated volume).
-Both by default.
+generated volume). Both by default.
 
 ```yaml
 Type: System.String[]

@@ -217,9 +217,8 @@ Only when -PassThru is supplied: one object for the whole run. CorrelationId ide
 
 Author: Jeffrey Stuhr
 
-Requires rights to modify security descriptors in the test OU, which is more than
-the rest of this module needs.
-Run it as an account that can write ACLs.
+Requires rights to modify security descriptors in the test OU, which is more than the
+rest of this module needs. Run it as an account that can write ACLs.
 
 Remove-TestEnvironment removes OU=EdgeCases and everything beneath it, and the
 password settings object created by FineGrainedPolicy, which lives outside that OU
@@ -241,9 +240,8 @@ that has never had Exchange prepared, because those attributes reach the group c
 through the Exchange schema extension and are simply absent here.
 
 The honest options are to prepare the Exchange schema, or to extend the schema with
-custom attributes.
-Both are effectively irreversible - an attribute can be
-deactivated but never removed from a forest - so neither is done here.
+custom attributes. Both are effectively irreversible - an attribute can be deactivated
+but never removed from a forest - so neither is done here.
 
 What GovernanceAttribute does instead is populate attributes the base schema already
 has and that genuinely mean something close to the columns wanted, so an export can
@@ -253,17 +251,14 @@ be pointed at them and its populated path actually runs:
     Reviewer      -> adminDescription   administrative annotation
     Documentation -> wWWHomePage        a URL field, holding a runbook link
 
-Three columns exercise the same per-column loop nine would.
-Mapping the remaining
-six onto unrelated attributes - a yes/no answer written into a URL field, say -
-would populate a report with data that means nothing, which is worse than an empty
-column because it looks correct.
+Three columns exercise the same per-column loop nine would. Mapping the remaining six
+onto unrelated attributes - a yes/no answer written into a URL field, say - would
+populate a report with data that means nothing, which is worse than an empty column
+because it looks correct.
 
-All three are single-valued.
-That is deliberate: an export that assigns an attribute
+All three are single-valued. That is deliberate: an export that assigns an attribute
 straight into a CSV cell writes a MULTI-valued one out as the literal string
-"Microsoft.ActiveDirectory.Management.ADPropertyValueCollection".
-extensionName is
+"Microsoft.ActiveDirectory.Management.ADPropertyValueCollection". extensionName is
 multi-valued and is populated on these groups precisely so that behaviour can be
 reproduced on demand by mapping a column to it.
 

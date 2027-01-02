@@ -191,9 +191,8 @@ Each request that Okta refused is an entry in Errors and, after the result, an e
 
 Author: Jeffrey Stuhr
 
-Okta creates these ACTIVE but unverified.
-Verification requires the endpoint to answer
-a challenge, which nothing here does, so they are created and left alone.
+Okta creates these ACTIVE but unverified. Verification requires the endpoint to answer a
+challenge, which nothing here does, so they are created and left alone.
 
 ## RELATED LINKS
 

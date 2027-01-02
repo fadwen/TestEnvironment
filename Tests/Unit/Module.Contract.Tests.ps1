@@ -4925,6 +4925,52 @@ Describe 'Compiled help' -Tag 'Unit', 'Contract' {
         $broken | Should-BeCollection @()
     }
 
+    It 'keeps each paragraph of a help page in one piece, and says nothing twice in it' {
+        # Get-Help prints the lines as they are stored, so a line that breaks off in the middle of a
+        # paragraph shows in the console. A line is broken where the next word would still fit within 80
+        # characters. A line that starts with a label, as Author: and USE CASE: do, stands on its own.
+        $findBreak = {
+            param([string[]]$Line)
+
+            $inFence = $false
+            $previous = ''
+            $paragraph = [System.Collections.Generic.List[string]]::new()
+            for ($index = 0; $index -le $Line.Count; $index++) {
+                $text = if ($index -lt $Line.Count) { $Line[$index] } else { '' }
+                if ($text -match '^\s*```') { $inFence = -not $inFence }
+                if ($inFence -or $text -match '^(\s|$|#|```|[-*+|]|\d+\.)') {
+                    $sentences = @(($paragraph -join ' ') -split '(?<=[.!?])\s+' | Where-Object { $_ })
+                    if (@($sentences | Select-Object -Unique).Count -lt $sentences.Count) { "$index twice" }
+                    $paragraph.Clear()
+                    $previous = ''
+                    continue
+                }
+                $label = '^[A-Z]\w*( \w+)?: '
+                if ($previous -and $previous -cnotmatch $label -and $text -cnotmatch $label -and
+                    $previous.Length + 1 + ($text -split '\s')[0].Length -le 80) {
+                    "$($index + 1)"
+                }
+                $previous = $text
+                $paragraph.Add($text)
+            }
+        }
+        $planted = @('The tag is removed last.', 'That', ('order matters. ' + 'x' * 70), 'end.', '', 'Author: A',
+            'Blog: B', '', 'All of them. All of them.', '', '```', 'one', 'two', '```', '- item', '  more')
+        @(& $findBreak $planted) | Should-BeCollection @('2', '3', '9 twice')
+
+        $docsPath = Join-Path -Path (Join-Path -Path $script:ModuleRoot -ChildPath 'docs') -ChildPath 'TestEnvironment'
+        $pages = @(Get-ChildItem -LiteralPath $docsPath -Filter *.md)
+        $pages.Count | Should-BeGreaterThan 50
+        $broken = foreach ($page in $pages) {
+            # The header of a page is data and not text.
+            $lines = [System.IO.File]::ReadAllLines($page.FullName)
+            $end = [System.Array]::IndexOf($lines, '---', 1)
+            for ($index = 0; $index -le $end; $index++) { $lines[$index] = '' }
+            foreach ($found in & $findBreak $lines) { '{0}:{1}' -f $page.Name, $found }
+        }
+        @($broken) | Should-BeCollection @()
+    }
+
     It 'carries .EXTERNALHELP inside the help block of every exported function' {
         # Inside the <# #> block, on the same line as the keyword, filename only. Each of
         # those is a way the keyword can be present and still silently ignored.

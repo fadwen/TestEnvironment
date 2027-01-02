@@ -207,8 +207,7 @@ Each request that Okta refused is an entry in Errors and, after the result, an e
 Author: Jeffrey Stuhr
 
 Editing the default user type's schema affects every user in the tenant, including your
-own admin account.
-On a shared tenant, prefer a dedicated user type.
+own admin account. On a shared tenant, prefer a dedicated user type.
 
 Attributes on a non-default type need that type to exist, so run New-OktaUserType
 first, or let New-TestEnvironment order it for you.

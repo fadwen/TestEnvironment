@@ -27,33 +27,26 @@ New-PingOneProfileAttribute [[-Name] <string[]>] [-PassThru] [-WhatIf] [-Confirm
 
 The first step of a PingOne seed, and the one the rest depends on.
 
-A PingOne user has nowhere to put an ownership marker.
-Verified against a live
+A PingOne user has nowhere to put an ownership marker. Verified against a live
 environment, a user object carries account, address, email, enabled, identityProvider,
 lifecycle, mfaEnabled, name, population, username and verifyStatus, and not one of them
 is free text this module could claim without overwriting something a person might care
-about.
-Every other object type - group, population, application, resource - has a
+about. Every other object type - group, population, application, resource - has a
 description field and takes the tag there.
 
 So the marker is a custom schema attribute that the seed creates, every seeded user
-carries the tag in, and teardown removes last, after the users referencing it.
-That
+carries the tag in, and teardown removes last, after the users referencing it. That
 ordering is not cosmetic: PingOne refuses to delete an attribute while users hold a
 value in it.
 
-The other attributes exist to be awkward in ways a directory really is.
-One is unique,
-so a second user carrying the same value is refused rather than quietly accepted.
-One
-is multivalued, which a report assuming a single value silently truncates.
-One holds a
+The other attributes exist to be awkward in ways a directory really is. One is unique,
+so a second user carrying the same value is refused rather than quietly accepted. One is
+multivalued, which a report assuming a single value silently truncates. One holds a
 yes-or-no flag as the text "true" or "false", because PingOne refuses a BOOLEAN custom
-attribute, and the text "false" is truthy to anything that casts it.
-One is JSON, so the seed covers every type PingOne allows.
+attribute, and the text "false" is truthy to anything that casts it. One is JSON, so the
+seed covers every type PingOne allows.
 
-Re-running is safe.
-An attribute that already exists is left as it is rather than
+Re-running is safe. An attribute that already exists is left as it is rather than
 replaced, because replacing it would drop the values every seeded user holds.
 
 ## EXAMPLES
@@ -114,8 +107,7 @@ HelpMessage: ''
 
 ### -Name
 
-Create only the named attributes.
-All of them by default.
+Create only the named attributes. All of them by default.
 
 ```yaml
 Type: System.String[]

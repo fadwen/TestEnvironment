@@ -26,8 +26,7 @@ New-PingOneApplication [[-Key] <string[]>] [-PassThru] [-WhatIf] [-Confirm]
 ## DESCRIPTION
 
 The trial's sample data ships no customer application at all: every application in a
-fresh environment is PingOne's own console, portal or self-service page.
-Those are
+fresh environment is PingOne's own console, portal or self-service page. Those are
 platform applications, recognised here by type rather than name, and this module never
 creates, edits or deletes any of them.
 
@@ -45,12 +44,10 @@ What is seeded instead covers each shape an access review has to understand:
   a review still has to explain.
 
 Access is restricted to groups through the application's access control, set when the
-application is created.
-Scopes are granted afterwards, one grant per resource, because
-a grant names a resource and the scopes on it that the application may request.
+application is created. Scopes are granted afterwards, one grant per resource, because a
+grant names a resource and the scopes on it that the application may request.
 
-A public client is created with PKCE required.
-That is not a test condition, it is the
+A public client is created with PKCE required. That is not a test condition, it is the
 only safe way to run one, and seeding an unsafe public client would be seeding a live
 weakness rather than inert data.
 
@@ -119,8 +116,7 @@ HelpMessage: ''
 
 ### -Key
 
-Create only the named applications.
-All of them by default.
+Create only the named applications. All of them by default.
 
 ```yaml
 Type: System.String[]

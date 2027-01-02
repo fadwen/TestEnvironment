@@ -202,10 +202,9 @@ HelpMessage: ''
 
 ### -Tier
 
-Create only the Core users or only the Bulk users.
-Every Okta user is Core, because eight designed people leave no room for volume, so -Tier Bulk
-creates nobody and -Tier Core is the default; the parameter exists so a script written for one
-provider runs on all of them.
+Create only the Core users or only the Bulk users. Every Okta user is Core, because eight
+designed people leave no room for volume, so -Tier Bulk creates nobody and -Tier Core is the
+default; the parameter exists so a script written for one provider runs on all of them.
 
 ```yaml
 Type: System.String[]
@@ -296,9 +295,8 @@ Each request that Okta refused is an entry in Errors and, after the result, an e
 
 Author: Jeffrey Stuhr
 
-The custom attributes these users carry must exist first.
-Run
-New-OktaProfileAttribute, or let New-TestEnvironment order it for you.
+The custom attributes these users carry must exist first. Run New-OktaProfileAttribute,
+or let New-TestEnvironment order it for you.
 
 ## RELATED LINKS
 
