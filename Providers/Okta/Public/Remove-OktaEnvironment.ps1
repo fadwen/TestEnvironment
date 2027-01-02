@@ -319,6 +319,7 @@
             $groupArgs = @{
                 Prefix = $connection.Prefix
                 SeedMarker = $connection.SeedMarker
+                WarnUnproven = $true
                 ErrorAction = 'Stop'
             }
             $groups = @(Get-OktaSeededGroup @groupArgs)
@@ -350,6 +351,7 @@
             $labAppArgs = @{
                 Prefix = $connection.Prefix
                 EmailDomain = $connection.EmailDomain
+                WarnUnproven = $true
                 ErrorAction = 'Stop'
             }
             $labApps = @(Get-OktaSeededApp @labAppArgs)
@@ -444,26 +446,7 @@
     if ('LinkedObjects' -notin $Keep) {
         Write-TestMessage -Message 'Removing linked object definitions' -Type Info
         try {
-            $linkFile = Join-Path -Path (Get-OktaDataPath) -ChildPath 'OktaLinkedObjects.csv'
-            $linkRows = @(Import-Csv -LiteralPath $linkFile -Encoding UTF8)
-            $defined = @(Invoke-OktaRequest -Method GET -Path '/api/v1/meta/schemas/user/linkedObjects')
-            $proofArgs = @{ Prefix = $connection.Prefix; SeedMarker = $connection.SeedMarker }
-            $owned = @($defined | Where-Object { Test-OktaSeededLinkedObject -Definition $_ @proofArgs })
-
-            # A definition that carries a name from the seed data but not the proof is somebody
-            # else's, or one an earlier version seeded under the bare name. Deleting it would take
-            # every link made with it, on every user, so it is named and left in place.
-            $seedNames = foreach ($linkRow in $linkRows) {
-                $linkRow.PrimaryName
-                Get-OktaLinkedObjectName -Prefix $connection.Prefix -Name $linkRow.PrimaryName
-            }
-            foreach ($definition in $defined) {
-                $primaryName = [string]$definition.primary.name
-                if ($seedNames -ccontains $primaryName -and $owned -notcontains $definition) {
-                    Write-Warning ("Linked object '$primaryName' is not proved to be the seed's, " +
-                        'so it was left in place. Delete it by hand if it is.')
-                }
-            }
+            $owned = @(Get-OktaSeededLinkedObject @listArgs)
 
             foreach ($definition in $owned) {
                 $primaryName = [string]$definition.primary.name

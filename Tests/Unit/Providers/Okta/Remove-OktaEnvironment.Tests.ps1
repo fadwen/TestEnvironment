@@ -898,6 +898,16 @@ Describe 'Remove-OktaEnvironment' -Tag 'Unit', 'Public', 'Destructive', 'Safety'
                 }
             }
 
+            It 'asks for a warning about a group and an app that it cannot prove' {
+                # Both listings leave such an object out, so without the warning nothing says that it is there.
+                InModuleScope TestEnvironment {
+                    $null = Remove-OktaEnvironment -Force -WarningAction SilentlyContinue
+
+                    Should-Invoke Get-OktaSeededGroup -Times 1 -Exactly -ParameterFilter { $WarnUnproven }
+                    Should-Invoke Get-OktaSeededApp -Times 1 -Exactly -ParameterFilter { $WarnUnproven }
+                }
+            }
+
             It 'leaves a user type of our name without the marker, under -Force' {
                 InModuleScope TestEnvironment {
                     Mock Invoke-OktaRequest {
@@ -940,7 +950,7 @@ Describe 'Remove-OktaEnvironment' -Tag 'Unit', 'Public', 'Destructive', 'Safety'
                         $Method -eq 'DELETE' -and
                         $Path -eq '/api/v1/meta/schemas/user/linkedObjects/labMentor'
                     }
-                    @($warnings | Where-Object { $_.Message -like "*'labMentor'*left in place*" }) |
+                    @($warnings | Where-Object { $_.Message -like "The linked object 'labMentor'*left alone*" }) |
                         Should-BeCollection -Count 1
                 }
             }

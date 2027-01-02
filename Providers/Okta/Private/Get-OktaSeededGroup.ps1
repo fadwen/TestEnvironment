@@ -27,6 +27,13 @@
     .PARAMETER SeedMarker
         The description suffix that confirms ownership
 
+    .PARAMETER WarnUnproven
+        Writes a warning for each Okta group that has the prefix in its name and not the proof, saying
+        that it is left alone. A group imported from an app or a directory gets none: the seed never
+        makes one, and in a hybrid lab the seeded groups of the directory arrive that way. The
+        teardown, the report and the verifier ask for the warning. The seed steps that look groups up
+        do not. New-OktaGroup refuses an unproved group of a name it is about to create by itself.
+
     .INPUTS
         None.
 
@@ -47,7 +54,10 @@
         [string]$Prefix,
 
         [Parameter(Mandatory = $true)]
-        [string]$SeedMarker
+        [string]$SeedMarker,
+
+        [Parameter()]
+        [switch]$WarnUnproven
     )
 
     $requestArgs = @{
@@ -59,5 +69,18 @@
     $groups = @(Invoke-OktaRequest @requestArgs)
 
     $proofArgs = @{ Type = 'Groups'; Connection = @{ Prefix = $Prefix; SeedMarker = $SeedMarker } }
-    return @($groups | Where-Object { Test-OktaSeededObject -InputObject $_ @proofArgs })
+    return @(foreach ($group in $groups) {
+            if ($null -eq $group) { continue }
+            if (Test-OktaSeededObject -InputObject $group @proofArgs) {
+                $group
+                continue
+            }
+
+            if (-not $WarnUnproven) { continue }
+            $name = [string](Get-OktaObjectProperty -InputObject $group -Path 'profile.name')
+            $isOktaGroup = (Get-OktaObjectProperty -InputObject $group -Path 'type') -eq 'OKTA_GROUP'
+            if ($isOktaGroup -and (Test-OktaSeedName -Name $name @proofArgs)) {
+                Write-OktaUnprovedWarning -Type Groups -Name $name
+            }
+        })
 }

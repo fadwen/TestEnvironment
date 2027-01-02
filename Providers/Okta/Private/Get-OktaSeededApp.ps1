@@ -41,6 +41,11 @@
     .PARAMETER IncludeServiceApp
         Return the service app as well as the lab apps
 
+    .PARAMETER WarnUnproven
+        Writes a warning for each lab app that has the prefix in its label and not the proof, saying that
+        it is left alone. The teardown, the report and the verifier ask for it. No seed step calls this
+        function: New-OktaApp refuses an unproved app of a label it is about to create by itself.
+
     .INPUTS
         None.
 
@@ -64,20 +69,29 @@
         [string]$EmailDomain,
 
         [Parameter()]
-        [switch]$IncludeServiceApp
+        [switch]$IncludeServiceApp,
+
+        [Parameter()]
+        [switch]$WarnUnproven
     )
 
     $apps = @(Invoke-OktaRequest -Method GET -Path '/api/v1/apps' -Query @{ q = $Prefix; limit = 200 } -Paginate)
 
     $proofArgs = @{ Type = 'Apps'; Connection = @{ Prefix = $Prefix; EmailDomain = $EmailDomain } }
-    return @($apps | Where-Object {
+    return @(foreach ($app in $apps) {
+            if ($null -eq $app) { continue }
             # The service app carries neither marker: it predates them, and its OIDC profile is
             # not set. It is identified by its label alone, which is safe because the prefix is
             # followed by a space rather than being an open-ended pattern.
-            $label = [string](Get-OktaObjectProperty -InputObject $_ -Path 'label')
+            $label = [string](Get-OktaObjectProperty -InputObject $app -Path 'label')
             if ($label.StartsWith("$Prefix ", [StringComparison]::OrdinalIgnoreCase)) {
-                return $IncludeServiceApp
+                if ($IncludeServiceApp) { $app }
+                continue
             }
-            Test-OktaSeededObject -InputObject $_ @proofArgs
+            if (Test-OktaSeededObject -InputObject $app @proofArgs) {
+                $app
+            } elseif ($WarnUnproven -and (Test-OktaSeedName -Name $label @proofArgs)) {
+                Write-OktaUnprovedWarning -Type Apps -Name $label
+            }
         })
 }

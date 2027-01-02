@@ -79,5 +79,37 @@ Describe 'Get-OktaSeededGroup' -Tag 'Unit', 'Private', 'Destructive', 'Safety' {
                 }
             }
         }
+
+        It 'warns about the Okta group that only has the name when asked, and about no other' {
+            # An imported group is the other directory's: the AD seed's own groups reach Okta that way.
+            InModuleScope TestEnvironment {
+                $rows = @(
+                    @{ Name = 'ZZ-TEST-Engineering'; Type = 'OKTA_GROUP'; Text = 'Engineering [ZZ-TEST-seed]' }
+                    @{ Name = 'ZZ-TEST-Sales'; Type = 'OKTA_GROUP'; Text = 'Edited by somebody' }
+                    @{ Name = 'ZZ-TEST2-Sales'; Type = 'OKTA_GROUP'; Text = 'Another lab' }
+                    @{ Name = 'ZZ-TEST-Domain Admins'; Type = 'APP_GROUP'; Text = 'Imported' }
+                    @{ Name = 'ZZ-TEST-Domain Users'; Type = 'APP_GROUP'; Text = 'Imported [ZZ-TEST-seed]' }
+                )
+                $script:ListedGroup = foreach ($row in $rows) {
+                    [PSCustomObject]@{
+                        id = $row.Name
+                        type = $row.Type
+                        profile = [PSCustomObject]@{ name = $row.Name; description = $row.Text }
+                    }
+                }
+                Mock Invoke-OktaRequest { $script:ListedGroup }
+                $groupArgs = @{ Prefix = 'ZZ-TEST'; SeedMarker = '[ZZ-TEST-seed]' }
+
+                $asked = @(Get-OktaSeededGroup @groupArgs -WarnUnproven 3>&1)
+                $notAsked = @(Get-OktaSeededGroup @groupArgs 3>&1)
+
+                $notAsked | Should-BeCollection -Count 1
+                $notAsked[0].id | Should-Be 'ZZ-TEST-Engineering'
+                $warnings = @($asked | Where-Object { $_ -is [System.Management.Automation.WarningRecord] })
+                $asked | Should-BeCollection -Count 2
+                $warnings | Should-BeCollection -Count 1
+                $warnings[0].Message | Should-BeLikeString "The group 'ZZ-TEST-Sales' *left alone*"
+            }
+        }
     }
 }

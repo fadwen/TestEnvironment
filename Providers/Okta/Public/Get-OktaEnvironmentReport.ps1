@@ -88,14 +88,16 @@
 
     $headroom = Get-OktaUserHeadroom -ActiveUserLimit $connection.ActiveUserLimit
     $users = @(Get-OktaSeededUser -Prefix $connection.Prefix -EmailDomain $connection.EmailDomain)
-    $groups = @(Get-OktaSeededGroup -Prefix $connection.Prefix -SeedMarker $connection.SeedMarker)
+    $groupArgs = @{ Prefix = $connection.Prefix; SeedMarker = $connection.SeedMarker; WarnUnproven = $true }
+    $groups = @(Get-OktaSeededGroup @groupArgs)
 
     # Found the way teardown finds them, so the report names the same objects it would remove.
     $seededArgs = @{ Connection = $connection; WarnUnproven = $true }
     $groupIds = @($groups | ForEach-Object { [string]$_.id })
     $rules = @(Get-OktaSeededObject -Type GroupRules -SeededGroupId $groupIds @seededArgs)
 
-    $apps = @(Get-OktaSeededApp -Prefix $connection.Prefix -EmailDomain $connection.EmailDomain -IncludeServiceApp)
+    $appArgs = @{ Prefix = $connection.Prefix; EmailDomain = $connection.EmailDomain; WarnUnproven = $true }
+    $apps = @(Get-OktaSeededApp @appArgs -IncludeServiceApp)
 
     # The seeded user type as well as the default. Reading only the default schema is the exact
     # mistake the second user type exists to expose, so the report must not make it.
@@ -160,10 +162,7 @@
     $origins = @(Get-OktaSeededObject -Type TrustedOrigins @seededArgs)
     $hooks = @(Get-OktaSeededObject -Type EventHooks @seededArgs)
 
-    # Only the definitions teardown would remove, so the report names the same objects it does.
-    $proofArgs = @{ Prefix = $connection.Prefix; SeedMarker = $connection.SeedMarker }
-    $linkedObjects = @(Invoke-OktaRequest -Method GET -Path '/api/v1/meta/schemas/user/linkedObjects' |
-            Where-Object { Test-OktaSeededLinkedObject -Definition $_ @proofArgs })
+    $linkedObjects = @(Get-OktaSeededLinkedObject @seededArgs)
 
     $userReport = @(foreach ($user in $users) {
             [PSCustomObject]@{
