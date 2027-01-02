@@ -16,6 +16,12 @@ BeforeAll {
     }
 }
 
+AfterAll {
+    # A variable these tests write into the module's scope, which every test file shares.
+    InModuleScope TestEnvironment {
+        Remove-Variable -Scope Script -Name 'GroupKeys' -ErrorAction SilentlyContinue
+    }
+}
 
 Describe 'New-OktaApp' -Tag 'Unit', 'Public' {
 
@@ -84,7 +90,6 @@ Describe 'New-OktaApp' -Tag 'Unit', 'Public' {
     AfterEach {
         InModuleScope TestEnvironment {
             Remove-Item -LiteralPath 'function:script:New-TestOktaApp'
-            Remove-Variable -Scope Script -Name 'GroupKeys' -ErrorAction SilentlyContinue
         }
     }
 
