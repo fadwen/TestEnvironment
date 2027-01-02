@@ -33,17 +33,14 @@ for a colleague or a second admin.
 Because there are only eight, each one has to earn its place. They differ from each other along the
 axes that actually break scripts:
 
-- Three carry non-ASCII names (José Niño, Zoë Müller, Tomás Álvarez) while their
-  logins stay ASCII, which is what a real directory looks like.
-Windows PowerShell
-  writes CSV as ASCII unless told otherwise and silently replaces those characters
-  with question marks, so without them that data loss is invisible.
-- Three lifecycle states: active, suspended and staged.
-A staged user has never signed
-  in and has no established credentials, but it still counts against the tenant's
-  active user licence and it is still evaluated by group rules.
-Both of those were
-  verified against a real tenant, and both are the opposite of what people assume.
+- Three carry non-ASCII names (José Niño, Zoë Müller, Tomás Álvarez) while their logins stay
+  ASCII, which is what a real directory looks like. Windows PowerShell writes CSV as ASCII unless
+  told otherwise and silently replaces those characters with question marks, so without them that
+  data loss is invisible.
+- Three lifecycle states: active, suspended and staged. A staged user has never signed in and has
+  no established credentials, but it still counts against the tenant's active user licence and it
+  is still evaluated by group rules. Both of those were verified against a real tenant, and both
+  are the opposite of what people assume.
 - Two contractors with an end date, and six permanent staff without one, so empty
   optional attributes are represented rather than assumed away.
 - A manager chain three deep, so a script that resolves managers has something to

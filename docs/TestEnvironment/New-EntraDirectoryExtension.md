@@ -38,18 +38,16 @@ DateTime and Binary.
 Three things make these genuinely different from the `extensionAttribute1-15` the module already
 uses as a seed tag, and all three are worth knowing:
 
-- **They are filterable.** Verified live: a directory extension can be used in `$filter`
-  and returns the right user, where `extensionAttribute15`, `employeeType` and
-  `companyName` are all rejected with `Request_UnsupportedQuery`.
-That makes an
-  extension the only writable, queryable marker on a user.
+- **They are filterable.** Verified live: a directory extension can be used in `$filter` and
+  returns the right user, where `extensionAttribute15`, `employeeType` and `companyName` are all
+  rejected with `Request_UnsupportedQuery`. That makes an extension the only writable, queryable
+  marker on a user.
 - **They can target objects other than users.** Two of the ten sit on groups and devices,
   which Okta's profile attributes cannot do at all.
 - **They are namespaced to the application that owns them.** The real property name is
-  `extension_<appId-without-dashes>_<name>`, so the same short name on two apps is two
-  different attributes.
-Deleting the owning application takes the attributes and every
-  value stored in them with it.
+  `extension_<appId-without-dashes>_<name>`, so the same short name on two apps is two different
+  attributes. Deleting the owning application takes the attributes and every value stored in them
+  with it.
 
 What they cannot do is worth stating too, because Okta can: there is **no enum type** and **no
 multi-valued type**. Okta's `labClearanceLevel` is validated against a list and its

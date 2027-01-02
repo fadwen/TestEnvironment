@@ -38,16 +38,13 @@ Three rules ship, each reading a different kind of attribute:
 
 Two behaviours are worth knowing, both confirmed against a real tenant rather than assumed:
 
-- Rules are evaluated against staged and suspended users, not only active ones.
-The
-  contractor rule picks up both seeded contractors even though one has never been
-  activated and the other is suspended.
-That is worth knowing because it is the
-  opposite of what "only active users are in scope" would suggest, and it means a
-  rule granting an entitlement reaches accounts nobody has signed into.
-- Rules apply asynchronously.
-Membership appears a short while after activation rather
-  than immediately, so a report run straight afterwards can understate it.
+- Rules are evaluated against staged and suspended users, not only active ones. The contractor
+  rule picks up both seeded contractors even though one has never been activated and the other is
+  suspended. That is worth knowing because it is the opposite of what "only active users are in
+  scope" would suggest, and it means a rule granting an entitlement reaches accounts nobody has
+  signed into.
+- Rules apply asynchronously. Membership appears a short while after activation rather than
+  immediately, so a report run straight afterwards can understate it.
 
 A re-run updates a rule of its name only when every group the rule fills is a seeded one, or when
 its groups are gone and its expression is the one in the seed data, which is also what teardown

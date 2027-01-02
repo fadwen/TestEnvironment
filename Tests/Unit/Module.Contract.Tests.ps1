@@ -4687,6 +4687,40 @@ Describe 'Compiled help' -Tag 'Unit', 'Contract' {
         $documented | Should-BeCollection ($script:Exported | Sort-Object)
     }
 
+    It 'keeps each list item of a help page in one piece' {
+        # Get-Help prints the text as it is stored. A continued line that has lost its indent ends the
+        # item there, and the rest reads as a paragraph of its own. A line that only happens to start
+        # with a dash is found as well, because it is an item for everything that reads Markdown.
+        $docsPath = Join-Path -Path (Join-Path -Path $script:ModuleRoot -ChildPath 'docs') -ChildPath 'TestEnvironment'
+        $pages = @(Get-ChildItem -LiteralPath $docsPath -Filter *.md)
+        $itemCount = 0
+        $broken = @(
+            foreach ($page in $pages) {
+                $inFence = $false
+                $inItem = $false
+                $number = 0
+                foreach ($line in [System.IO.File]::ReadAllLines($page.FullName)) {
+                    $number++
+                    if ($line -match '^\s*```') {
+                        $inFence = -not $inFence
+                        $inItem = $false
+                    } elseif ($inFence) {
+                        continue
+                    } elseif ($line -match '^\s*([-*+]|\d+\.)\s') {
+                        $inItem = $true
+                        $itemCount++
+                    } elseif ($line -match '^\s*$' -or $line -match '^(#|---)') {
+                        $inItem = $false
+                    } elseif ($inItem -and $line -notmatch '^\s') {
+                        '{0}:{1}' -f $page.Name, $number
+                    }
+                }
+            }
+        )
+        $itemCount | Should-BeGreaterThan 100
+        $broken | Should-BeCollection @()
+    }
+
     It 'carries .EXTERNALHELP inside the help block of every exported function' {
         # Inside the <# #> block, on the same line as the keyword, filename only. Each of
         # those is a way the keyword can be present and still silently ignored.

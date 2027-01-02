@@ -31,19 +31,15 @@ produce far more interesting membership shapes than eight users in eight groups.
 
 The shapes are chosen on purpose:
 
-- Overlapping membership.
-Tomás is in both Engineering and IT, so a script that
-  assumes one department per user is wrong about him.
-- A group with exactly one member, and a group with none.
-Empty is the case reports
-  get wrong, because a group that is empty and a group that failed to resolve look
-  identical in most output.
+- Overlapping membership. Tomás is in both Engineering and IT, so a script that assumes one
+  department per user is wrong about him.
+- A group with exactly one member, and a group with none. Empty is the case reports get wrong,
+  because a group that is empty and a group that failed to resolve look identical in most output.
 - Two groups whose display names are not ASCII, Zürich Site Access and Ingénierie
   Réseau, for the same reason the users have accented names.
-- Three groups reserved for group rules, never assigned to directly.
-If a rule stops
-  working, its group empties out and the manually assigned ones do not, which makes
-  the failure visible instead of ambiguous.
+- Three groups reserved for group rules, never assigned to directly. If a rule stops working, its
+  group empties out and the manually assigned ones do not, which makes the failure visible instead
+  of ambiguous.
 
 Okta groups do not nest, so there is no group-inside-a-group structure to model here. Group rules
 are the nearest equivalent, and they live in New-OktaGroupRule.

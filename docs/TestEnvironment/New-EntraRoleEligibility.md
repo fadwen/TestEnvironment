@@ -39,18 +39,14 @@ and a contract test asserts their absence.
 
 What this exists to break:
 
-- `GET /roleManagement/directory/roleAssignments` returns **nothing** for these roles.
-  A standing-privilege report that reads that endpoint and stops - which is most of them -
-  concludes the custom roles are held by nobody, while three principals are one click from
-  holding them.
-The absence is the finding.
-- **elig-userwriter-au** is scoped to an administrative unit, not the directory.
-Its
-  directoryScopeId is /administrativeUnits/{id} rather than /, so the write it grants
-  reaches only seeded users.
-Anything that reads roleDefinitionId and ignores
-  directoryScopeId reports it as tenant-wide, which is the wrong answer in the
-  direction that matters.
+- `GET /roleManagement/directory/roleAssignments` returns **nothing** for these roles. A
+  standing-privilege report that reads that endpoint and stops - which is most of them - concludes
+  the custom roles are held by nobody, while three principals are one click from holding them. The
+  absence is the finding.
+- **elig-userwriter-au** is scoped to an administrative unit, not the directory. Its
+  directoryScopeId is /administrativeUnits/{id} rather than /, so the write it grants reaches only
+  seeded users. Anything that reads roleDefinitionId and ignores directoryScopeId reports it as
+  tenant-wide, which is the wrong answer in the direction that matters.
 - **elig-appreader-group** is held by a role-assignable group rather than a person, so
   the humans who can actually activate it are one membership expansion away and a report
   listing principals shows a group name in a column it formats as a user.

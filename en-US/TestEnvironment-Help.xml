@@ -2611,11 +2611,9 @@ per machine, not attributes New-ADUser can set. This creates the GPO that carrie
 The policy is deliberately narrow:
 
 - It is named and commented so it is obviously test data.
-- It is linked ONLY to OU=Devices,OU=TestData.
-User rights assignment is Computer
-  Configuration, so it must be linked where the machines are; linking it over the
-  ServiceAccounts OU would have no effect.
-It is never linked at the domain root.
+- It is linked ONLY to OU=Devices,OU=TestData. User rights assignment is Computer Configuration,
+  so it must be linked where the machines are; linking it over the ServiceAccounts OU would have
+  no effect. It is never linked at the domain root.
 - It names only accounts found in the test ServiceAccounts OU.
 - Remove-TestEnvironment deletes it, matching on the marker in its comment as
   well as the name so it cannot remove a real policy that happens to share a name.
@@ -6936,14 +6934,12 @@ flattens into four siblings rather than a hierarchy.
 
 Two properties of an AU shape how teardown uses it, and both differ from an OU:
 
-- **An AU is a container, not a parent.** Deleting it does not delete its members -
-  verified live, all three test members survived.
-So the units are deleted last, after
-  their contents, and they exist to identify what to delete rather than to do it.
-- **Membership is not exclusive.** An object can belong to several AUs, or to none, and
-  it still lives in the tenant root regardless.
-Membership is therefore proof that this
-  module created something, not proof of where it lives.
+- **An AU is a container, not a parent.** Deleting it does not delete its members - verified live,
+  all three test members survived. So the units are deleted last, after their contents, and they
+  exist to identify what to delete rather than to do it.
+- **Membership is not exclusive.** An object can belong to several AUs, or to none, and it still
+  lives in the tenant root regardless. Membership is therefore proof that this module created
+  something, not proof of where it lives.
 
 Restricted management units are deliberately not used. They would stop anything outside the unit's
 own scoped administrators from modifying the members, including the credential this module
@@ -8114,18 +8110,16 @@ DateTime and Binary.
 Three things make these genuinely different from the `extensionAttribute1-15` the module already
 uses as a seed tag, and all three are worth knowing:
 
-- **They are filterable.** Verified live: a directory extension can be used in `$filter`
-  and returns the right user, where `extensionAttribute15`, `employeeType` and
-  `companyName` are all rejected with `Request_UnsupportedQuery`.
-That makes an
-  extension the only writable, queryable marker on a user.
+- **They are filterable.** Verified live: a directory extension can be used in `$filter` and
+  returns the right user, where `extensionAttribute15`, `employeeType` and `companyName` are all
+  rejected with `Request_UnsupportedQuery`. That makes an extension the only writable, queryable
+  marker on a user.
 - **They can target objects other than users.** Two of the ten sit on groups and devices,
   which Okta's profile attributes cannot do at all.
 - **They are namespaced to the application that owns them.** The real property name is
-  `extension_&lt;appId-without-dashes&gt;_&lt;name&gt;`, so the same short name on two apps is two
-  different attributes.
-Deleting the owning application takes the attributes and every
-  value stored in them with it.
+  `extension_&lt;appId-without-dashes&gt;_&lt;name&gt;`, so the same short name on two apps is two different
+  attributes. Deleting the owning application takes the attributes and every value stored in them
+  with it.
 
 What they cannot do is worth stating too, because Okta can: there is **no enum type** and **no
 multi-valued type**. Okta's `labClearanceLevel` is validated against a list and its
@@ -8836,20 +8830,16 @@ is precisely what most scripts assume.
 
 Four rows, arranged so that no single test separates the insiders from the outsiders:
 
-- **gpending** is invited and never redeems.
-Its externalUserState stays
-  PendingAcceptance, which means the account exists, is enabled, and cannot sign in.
-  Anything that counts active accounts by accountEnabled counts this one.
-- **gmember** is a guest inside dept-engineering, one level down the nesting chain, so
-  all-staff reaches an external identity transitively without holding one directly.
-Its
-  department also satisfies the dyn-engineering rule, so Entra puts it in a dynamic
-  group whose author never considered guests.
-- **gconverted** is invited as a B2B **member**, which is what a long-running contractor
-  becomes.
-Its userType is Member, and its UPN still carries #EXT# and its mail is still
-  external.
-A headcount keyed on userType counts it as staff.
+- **gpending** is invited and never redeems. Its externalUserState stays PendingAcceptance, which
+  means the account exists, is enabled, and cannot sign in. Anything that counts active accounts
+  by accountEnabled counts this one.
+- **gmember** is a guest inside dept-engineering, one level down the nesting chain, so all-staff
+  reaches an external identity transitively without holding one directly. Its department also
+  satisfies the dyn-engineering rule, so Entra puts it in a dynamic group whose author never
+  considered guests.
+- **gconverted** is invited as a B2B **member**, which is what a long-running contractor becomes.
+  Its userType is Member, and its UPN still carries #EXT# and its mail is still external. A
+  headcount keyed on userType counts it as staff.
 - **glocal** is created directly with userType Guest, so it has an ordinary in-tenant
   UPN, no #EXT# and no externalUserState at all - the exact inverse of gconverted.
 
@@ -9313,18 +9303,14 @@ and a contract test asserts their absence.
 
 What this exists to break:
 
-- `GET /roleManagement/directory/roleAssignments` returns **nothing** for these roles.
-  A standing-privilege report that reads that endpoint and stops - which is most of them -
-  concludes the custom roles are held by nobody, while three principals are one click from
-  holding them.
-The absence is the finding.
-- **elig-userwriter-au** is scoped to an administrative unit, not the directory.
-Its
-  directoryScopeId is /administrativeUnits/{id} rather than /, so the write it grants
-  reaches only seeded users.
-Anything that reads roleDefinitionId and ignores
-  directoryScopeId reports it as tenant-wide, which is the wrong answer in the
-  direction that matters.
+- `GET /roleManagement/directory/roleAssignments` returns **nothing** for these roles. A
+  standing-privilege report that reads that endpoint and stops - which is most of them - concludes
+  the custom roles are held by nobody, while three principals are one click from holding them. The
+  absence is the finding.
+- **elig-userwriter-au** is scoped to an administrative unit, not the directory. Its
+  directoryScopeId is /administrativeUnits/{id} rather than /, so the write it grants reaches only
+  seeded users. Anything that reads roleDefinitionId and ignores directoryScopeId reports it as
+  tenant-wide, which is the wrong answer in the direction that matters.
 - **elig-appreader-group** is held by a role-assignable group rather than a person, so
   the humans who can actually activate it are one membership expansion away and a report
   listing principals shows a group name in a column it formats as a user.
@@ -14463,19 +14449,15 @@ produce far more interesting membership shapes than eight users in eight groups.
 
 The shapes are chosen on purpose:
 
-- Overlapping membership.
-Tomás is in both Engineering and IT, so a script that
-  assumes one department per user is wrong about him.
-- A group with exactly one member, and a group with none.
-Empty is the case reports
-  get wrong, because a group that is empty and a group that failed to resolve look
-  identical in most output.
+- Overlapping membership. Tomás is in both Engineering and IT, so a script that assumes one
+  department per user is wrong about him.
+- A group with exactly one member, and a group with none. Empty is the case reports get wrong,
+  because a group that is empty and a group that failed to resolve look identical in most output.
 - Two groups whose display names are not ASCII, Zürich Site Access and Ingénierie
   Réseau, for the same reason the users have accented names.
-- Three groups reserved for group rules, never assigned to directly.
-If a rule stops
-  working, its group empties out and the manually assigned ones do not, which makes
-  the failure visible instead of ambiguous.
+- Three groups reserved for group rules, never assigned to directly. If a rule stops working, its
+  group empties out and the manually assigned ones do not, which makes the failure visible instead
+  of ambiguous.
 
 Okta groups do not nest, so there is no group-inside-a-group structure to model here. Group rules
 are the nearest equivalent, and they live in New-OktaGroupRule.
@@ -14686,16 +14668,13 @@ Three rules ship, each reading a different kind of attribute:
 
 Two behaviours are worth knowing, both confirmed against a real tenant rather than assumed:
 
-- Rules are evaluated against staged and suspended users, not only active ones.
-The
-  contractor rule picks up both seeded contractors even though one has never been
-  activated and the other is suspended.
-That is worth knowing because it is the
-  opposite of what "only active users are in scope" would suggest, and it means a
-  rule granting an entitlement reaches accounts nobody has signed into.
-- Rules apply asynchronously.
-Membership appears a short while after activation rather
-  than immediately, so a report run straight afterwards can understate it.
+- Rules are evaluated against staged and suspended users, not only active ones. The contractor
+  rule picks up both seeded contractors even though one has never been activated and the other is
+  suspended. That is worth knowing because it is the opposite of what "only active users are in
+  scope" would suggest, and it means a rule granting an entitlement reaches accounts nobody has
+  signed into.
+- Rules apply asynchronously. Membership appears a short while after activation rather than
+  immediately, so a report run straight afterwards can understate it.
 
 A re-run updates a rule of its name only when every group the rule fills is a seeded one, or when
 its groups are gone and its expression is the one in the seed data, which is also what teardown
@@ -15097,13 +15076,10 @@ the office". Policies reference zones by id, so these have to exist before New-O
 
 Two zones, because one is not enough to test with:
 
-- Corporate-Egress, a POLICY zone, referenced by the admin sign-on rule.
-This is the
-  allow case.
-- Suspect-Range, a BLOCKLIST zone.
-Blocklist zones behave differently from policy zones
-  in evaluation and in the admin console, and a report that treats every zone the same
-  gets this wrong.
+- Corporate-Egress, a POLICY zone, referenced by the admin sign-on rule. This is the allow case.
+- Suspect-Range, a BLOCKLIST zone. Blocklist zones behave differently from policy zones in
+  evaluation and in the admin console, and a report that treats every zone the same gets this
+  wrong.
 
 The ranges are all IANA documentation blocks - 198.51.100.0/24, 203.0.113.0/24 and 192.0.2.0/24.
 They are reserved precisely so they can appear in examples without belonging to anybody, which
@@ -15290,11 +15266,10 @@ behaviour. Three are created, chosen so that precedence and scoping are both obs
 
 - Admin-Session, scoped to the administrators group, whose rule only permits sign-in
   from the Corporate-Egress network zone.
-- Standard-Session, scoped to everyone, allowing sign-in from anywhere with a longer
-  session.
-Two overlapping sign-on policies is the interesting part: a user in both
-  groups is governed by the higher-priority one, and a report that lists policies
-  without their order tells you nothing about what actually applies.
+- Standard-Session, scoped to everyone, allowing sign-in from anywhere with a longer session. Two
+  overlapping sign-on policies is the interesting part: a user in both groups is governed by the
+  higher-priority one, and a report that lists policies without their order tells you nothing
+  about what actually applies.
 - Contractor-Password, scoped to the rule-driven contractors group, with a longer
   minimum length and a shorter maximum age than the org default.
 
@@ -15908,17 +15883,14 @@ for a colleague or a second admin.
 Because there are only eight, each one has to earn its place. They differ from each other along the
 axes that actually break scripts:
 
-- Three carry non-ASCII names (José Niño, Zoë Müller, Tomás Álvarez) while their
-  logins stay ASCII, which is what a real directory looks like.
-Windows PowerShell
-  writes CSV as ASCII unless told otherwise and silently replaces those characters
-  with question marks, so without them that data loss is invisible.
-- Three lifecycle states: active, suspended and staged.
-A staged user has never signed
-  in and has no established credentials, but it still counts against the tenant's
-  active user licence and it is still evaluated by group rules.
-Both of those were
-  verified against a real tenant, and both are the opposite of what people assume.
+- Three carry non-ASCII names (José Niño, Zoë Müller, Tomás Álvarez) while their logins stay
+  ASCII, which is what a real directory looks like. Windows PowerShell writes CSV as ASCII unless
+  told otherwise and silently replaces those characters with question marks, so without them that
+  data loss is invisible.
+- Three lifecycle states: active, suspended and staged. A staged user has never signed in and has
+  no established credentials, but it still counts against the tenant's active user licence and it
+  is still evaluated by group rules. Both of those were verified against a real tenant, and both
+  are the opposite of what people assume.
 - Two contractors with an end date, and six permanent staff without one, so empty
   optional attributes are represented rather than assumed away.
 - A manager chain three deep, so a script that resolves managers has something to
@@ -18819,9 +18791,8 @@ What is seeded instead covers each shape an access review has to understand:
 
 - An ordinary confidential web application with a secret, assigned to a group.
 - A second one assigned to a one-member group, so widening access by one person shows.
-- A single-page application with no secret at all.
-A public client that authenticates
-  with PKCE instead is the shape a review most often mistakes for a misconfiguration.
+- A single-page application with no secret at all. A public client that authenticates with PKCE
+  instead is the shape a review most often mistakes for a misconfiguration.
 - A native application with a custom-scheme redirect and a refresh token, which URL
   validation routinely rejects.
 - A SAML application, so anything that assumes every application has an OIDC client id
@@ -19027,10 +18998,9 @@ kind is wrong about the second.
 
 What the groups are for:
 
-- A chain three deep - All Staff, Engineering, Team Platform - so membership has to be
-  resolved transitively.
-Nesting is a membership of one group in another, verified
-  against a live environment, not a parent field.
+- A chain three deep - All Staff, Engineering, Team Platform - so membership has to be resolved
+  transitively. Nesting is a membership of one group in another, verified against a live
+  environment, not a parent field.
 - A dynamic group whose filter matches the whole staff population, and one whose filter
   is perfectly valid and matches nobody, which looks identical to a broken filter in
   every report.
@@ -19816,17 +19786,15 @@ What the core rows are for, beyond volume:
 - A disabled user who still holds every group membership, which membership reports
   routinely count as active.
 - MFA switched off where most of the directory has it on.
-- A contractor flag stored as the text "true" or "false", because PingOne refuses a
-  custom attribute of any type but STRING or JSON.
-The string "false" is not falsy in
-  PowerShell, so anything casting it reads every contractor as one.
+- A contractor flag stored as the text "true" or "false", because PingOne refuses a custom
+  attribute of any type but STRING or JSON. The string "false" is not falsy in PowerShell, so
+  anything casting it reads every contractor as one.
 - A unique badge attribute, which PingOne really does enforce: a second user carrying
   the same value is refused with INVALID_DATA rather than accepted.
-- The writing systems - Han, Cyrillic, Greek, Arabic, Devanagari, a decomposed name, a
-  Turkish dotless i, an eszett and a surname above the basic plane - each of which is
-  the only coverage this module has for one way string handling goes wrong.
-Every
-  username stays plain ASCII, because that is the field PingOne constrains.
+- The writing systems - Han, Cyrillic, Greek, Arabic, Devanagari, a decomposed name, a Turkish
+  dotless i, an eszett and a surname above the basic plane - each of which is the only coverage
+  this module has for one way string handling goes wrong. Every username stays plain ASCII,
+  because that is the field PingOne constrains.
 
 Two user states are deliberately not seeded.
 verifyStatus belongs to the Verify service
@@ -21159,10 +21127,10 @@ Repair-TestEnvironment -UseSecretStore -ExportPasswordFile
 same licence twice, once inherited from a group and once assigned directly to the account.
 
 That user is Priya. She is a member of the seeded licence group, and the same SKU is also assigned
-to her account. Graph reports her assignedLicenses identically in both cases - the same skuId, once
-- and the only way to tell the paths apart is licenseAssignmentStates, where the inherited entry
-carries the group's object id in assignedByGroup and the direct entry carries null. A script that
-reads assignedLicenses and stops there cannot distinguish "remove this user from the group" from
+to her account. Graph reports her assignedLicenses identically in both cases - the same skuId,
+once - and the only way to tell the paths apart is licenseAssignmentStates, where the inherited
+entry carries the group's object id in assignedByGroup and the direct entry carries null. A script
+that reads assignedLicenses and stops there cannot distinguish "remove this user from the group" from
 "remove the licence from this user", and will report the wrong remediation for one of them.
 
 Marcus is the second case worth having: he is disabled and still licensed, because disabling an
