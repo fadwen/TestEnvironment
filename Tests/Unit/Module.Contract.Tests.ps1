@@ -263,6 +263,31 @@ BeforeAll {
         }
     }
 
+    # Every throw and Write-Error that could have been $PSCmdlet.ThrowTerminatingError(). A block that
+    # runs in the function, such as one given to ForEach-Object, has the function's $PSCmdlet. Only the
+    # body of a job or of a worker runs where there is none.
+    $script:FindOwnError = {
+        param([System.Management.Automation.Language.Ast]$Ast)
+
+        $isolated = @(
+            foreach ($commandName in 'Start-Job', 'Invoke-TestParallel') {
+                foreach ($call in @(& $script:FindIsolatedCall -CommandName $commandName -Ast $Ast)) {
+                    $call.Blocks
+                }
+            }
+        )
+        foreach ($node in $Ast.FindAll({
+                    param($candidate)
+                    $candidate -is [System.Management.Automation.Language.ThrowStatementAst] -or
+                    ($candidate -is [System.Management.Automation.Language.CommandAst] -and
+                        $candidate.GetCommandName() -eq 'Write-Error')
+                }, $true)) {
+            $parent = $node.Parent
+            while ($null -ne $parent -and -not ($isolated -contains $parent)) { $parent = $parent.Parent }
+            if ($null -eq $parent) { $node }
+        }
+    }
+
     # What one such call's blocks reach that is not there when they run: $script: state, and with
     # -ModuleFunctions the module's functions, which a job does not have and a worker does. A
     # splat this cannot read, and a call with no block at all, are findings too, because judging
@@ -1404,15 +1429,36 @@ Describe 'Module layout' -Tag 'Unit', 'Contract' {
         (@($throws | Where-Object { -not $_.Returns }).Place -join '; ') | Should-Be ''
     }
 
+    It 'finds an error raised without $PSCmdlet: <Case>' -ForEach @(
+        @{ Case = 'a throw in a function'; Lines = 1; Source = "function A { throw 'x' }" }
+        @{ Case = 'a Write-Error in a function'; Lines = 1
+            Source = "function A { Write-Error 'x' -ErrorAction Stop }"
+        }
+        @{ Case = 'both in a pipeline block'; Lines = 2
+            Source = "function A { 1 | ForEach-Object { throw 'x' }`n1 | Where-Object { Write-Error 'x' } }"
+        }
+        @{ Case = 'a throw in a block that is called'; Lines = 1; Source = "function A { & { throw 'x' } }" }
+        @{ Case = 'none in a job, a worker or a splatted job'; Lines = 0
+            Source = @(
+                "function A { Start-Job -ScriptBlock { throw 'x' }"
+                "Invoke-TestParallel -ScriptBlock { 1 | ForEach-Object { throw 'x' } }"
+                "`$jobArgs = @{ ScriptBlock = { Write-Error 'x' } }"
+                'Start-Job @jobArgs }'
+            ) -join "`n"
+        }
+    ) {
+        $ast = [System.Management.Automation.Language.Parser]::ParseInput($Source, [ref]$null, [ref]$null)
+
+        @(& $script:FindOwnError -Ast $ast) | Should-BeCollection -Count $Lines
+    }
+
     It 'ends a function in <Folder> only through $PSCmdlet.ThrowTerminatingError()' -ForEach @(
         # The folders that are converted. Each one that #80 converts is added here.
         @{ Folder = 'Public' }
     ) {
         # A throw is stepped over when a caller up the stack passed -ErrorAction SilentlyContinue, and the
         # function then goes on as if it had worked. Write-Error -ErrorAction Stop ends the caller's
-        # script whatever the caller asked for, and has no id. A script block of its own has no $PSCmdlet,
-        # so a throw there is left out.
-        $language = 'System.Management.Automation.Language'
+        # script whatever the caller asked for, and has no id.
         $sources = @($script:ModuleSource | Where-Object {
                 (Split-Path -Path $_.Path -Parent) -eq $Folder
             })
@@ -1420,13 +1466,8 @@ Describe 'Module layout' -Tag 'Unit', 'Contract' {
 
         $offending = @(
             foreach ($source in $sources) {
-                $functions = $source.Ast.FindAll({ $args[0] -is "$language.FunctionDefinitionAst" }, $true)
-                foreach ($function in $functions) {
-                    $function.Body.FindAll({
-                            param($node)
-                            $node -is "$language.ThrowStatementAst" -or
-                            ($node -is "$language.CommandAst" -and $node.GetCommandName() -eq 'Write-Error')
-                        }, $false) | ForEach-Object { '{0}:{1}' -f $source.Path, $_.Extent.StartLineNumber }
+                foreach ($node in @(& $script:FindOwnError -Ast $source.Ast)) {
+                    '{0}:{1}' -f $source.Path, $node.Extent.StartLineNumber
                 }
             }
         )

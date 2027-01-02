@@ -171,15 +171,17 @@ can be rebuilt without re-seeding everything: `New-Entra*`, `New-ADTest*`, `New-
 
 ### Errors in a script
 
-A command that cannot do its work ends with a terminating error, as a cmdlet does, and the script that called it
-goes on with its next line. Set the preference at the top of an unattended script, so that it stops there instead:
+A command that every provider shares, such as `New-TestEnvironment`, ends with a terminating error as a cmdlet
+does, and the script that called it goes on with its next line. Set the preference at the top of an unattended
+script, so that it stops there instead:
 
 ```powershell
 $ErrorActionPreference = 'Stop'
 ```
 
-`-ErrorAction Stop` on the call does not do that. Each error has an id, such as `TestEnvironmentNotConnected`,
-in `$_.FullyQualifiedErrorId`, and the help of the command lists its own.
+`-ErrorAction Stop` on the call does not do that. Each error of a shared command has an id, such as
+`TestEnvironmentNotConnected`, in `$_.FullyQualifiedErrorId`, and the help of the command lists its own. A command
+of one provider, such as `New-OktaGroup`, can still end the script by itself and give an error without an id.
 
 ## 🧹 Teardown
 

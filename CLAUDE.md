@@ -341,6 +341,12 @@ the name of the provider's command, in `begin`, and passes its error on. The hel
 one wording and one id. A contract test requires the pattern that the command asks for to be the one its
 `dynamicparam` mirrors.
 
+`Connect-TestEnvironment` has one duty more, because a script can go on after it: when it fails, no provider is
+active and the earlier connection of the provider it names is gone. The component commands read
+`$script:<Provider>Connection` and never the active provider, so a connection that was left there took the
+writes meant for the one that was refused. It does this for every provider in one place, and a provider's own
+connect command need not.
+
 #80 replaces `throw` and `Write-Error -ErrorAction Stop` with `$PSCmdlet.ThrowTerminatingError()`, one folder
 at a time. A contract test in `Module.Contract.Tests.ps1` lists the folders that are done, and each conversion
 adds its own. It cannot be a search and replace: `ThrowTerminatingError` ends only the function that calls it,

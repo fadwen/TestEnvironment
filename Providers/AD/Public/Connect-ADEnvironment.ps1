@@ -99,7 +99,8 @@
     )
 
     # Checked before anything else, so a name gone wrong is refused before RSAT is imported or
-    # installed and before the existing connection is dropped. Binding already refuses an empty
+    # installed. Connect-TestEnvironment drops the existing connection after any error, and this
+    # command leaves it in place when it refuses the name. Binding already refuses an empty
     # string; a value of only whitespace is refused here, and only the trimmed value is passed on.
     $requestedServer = $Server.Trim()
     if ($Server -and -not $requestedServer) {

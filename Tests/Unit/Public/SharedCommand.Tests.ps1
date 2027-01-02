@@ -8,6 +8,9 @@
 #>
 
 BeforeDiscovery {
+    $providerRoot = Join-Path -Path $PSScriptRoot -ChildPath '../../../Providers'
+    $script:ProviderCase = @(Get-ChildItem -LiteralPath $providerRoot -Directory |
+            ForEach-Object { @{ Provider = $_.Name } })
     $script:Shared = @(
         @{ Command = 'Disconnect-TestEnvironment'; Target = 'Disconnect-{0}Environment' }
         @{ Command = 'Get-TestAccessToken'; Target = 'Get-{0}AccessToken' }
@@ -82,6 +85,86 @@ Describe 'The commands every provider shares' -Tag 'Unit', 'Public' {
         }
     }
 
+    Context 'A failed Connect-TestEnvironment after an earlier connection' {
+
+        BeforeEach {
+            InModuleScope TestEnvironment {
+                # The provider's parameters are not what these tests are about, and a stand-in for its
+                # command needs none.
+                Mock Get-TestProviderParameter {
+                    [System.Management.Automation.RuntimeDefinedParameterDictionary]::new()
+                }
+            }
+        }
+
+        It 'drops the earlier <Provider> connection when <Case>, and no other' -ForEach @(
+            foreach ($row in $script:ProviderCase) {
+                $row + @{ Case = 'the new one is refused'; IsRefused = $true }
+                $row + @{ Case = 'the provider returns none'; IsRefused = $false }
+            }
+        ) {
+            InModuleScope TestEnvironment -Parameters @{ Provider = $Provider; IsRefused = $IsRefused } {
+                param($Provider, $IsRefused)
+                if ($IsRefused) {
+                    Mock Resolve-TestProviderCommand { { throw 'The token was refused.' } }
+                    $message = 'The token was refused.'
+                } else {
+                    Mock Resolve-TestProviderCommand { { } }
+                    $message = "The $Provider provider did not return a connection."
+                }
+                $other = if ($Provider -eq 'Okta') { 'Entra' } else { 'Okta' }
+                Set-Variable -Name "${other}Connection" -Scope Script -Value @{ Name = 'other' }
+                Set-Variable -Name "${Provider}Connection" -Scope Script -Value @{
+                    Name = 'earlier'
+                    Client = $null
+                    ClientSecret = $null
+                    AccessToken = 'example'
+                }
+                $script:ActiveProvider = $Provider
+
+                { Connect-TestEnvironment -Provider $Provider -ErrorAction Continue } |
+                    Should-Throw -ExceptionMessage $message
+
+                $script:ActiveProvider | Should-BeNull
+                Get-Variable -Name "${Provider}Connection" -Scope Script -ValueOnly | Should-BeNull
+                (Get-Variable -Name "${other}Connection" -Scope Script -ValueOnly).Name | Should-Be 'other'
+            }
+        }
+
+        It 'releases what the connection holds through <Command>' -ForEach @(
+            @{ Provider = 'AD'; Command = 'Clear-ADTestConnection' }
+            @{ Provider = 'FreeIPA'; Command = 'Clear-FreeIPAConnection' }
+            @{ Provider = 'OneLogin'; Command = 'Clear-OneLoginConnection' }
+            @{ Provider = 'PingOne'; Command = 'Clear-PingOneConnection' }
+        ) {
+            InModuleScope TestEnvironment -Parameters @{ Provider = $Provider; Command = $Command } {
+                param($Provider, $Command)
+                Mock Resolve-TestProviderCommand { { throw 'The token was refused.' } }
+                Mock -CommandName $Command { }
+
+                { Connect-TestEnvironment -Provider $Provider -ErrorAction Continue } | Should-Throw
+
+                Should-Invoke -CommandName $Command -Times 1 -Exactly
+            }
+        }
+
+        It 'keeps the connection that succeeds' {
+            InModuleScope TestEnvironment {
+                Mock Resolve-TestProviderCommand {
+                    {
+                        $script:OktaConnection = @{ Name = 'new' }
+                        [PSCustomObject]@{ OrgUrl = 'https://example.test' }
+                    }
+                }
+
+                Connect-TestEnvironment -Provider Okta
+
+                $script:ActiveProvider | Should-Be 'Okta'
+                $script:OktaConnection.Name | Should-Be 'new'
+            }
+        }
+    }
+
     Context 'A failed Connect-TestEnvironment' {
 
         It 'passes the error of the provider on, and leaves no provider active, under <Preference>' -ForEach @(
@@ -125,7 +208,11 @@ Describe 'The commands every provider shares' -Tag 'Unit', 'Public' {
                         FullyQualifiedErrorId = 'TestEnvironmentProviderNotLoaded,*'
                         ExceptionMessage = "No provider called 'AD' is loaded. Available: Okta"
                     }
+                    $script:ActiveProvider = 'Okta'
                     { Connect-TestEnvironment -Provider AD -ErrorAction Continue } | Should-Throw @expected
+
+                    # The next command would otherwise run against the provider of the earlier connect.
+                    $script:ActiveProvider | Should-BeNull
                 } finally {
                     $script:TestEnvironmentProvider = $loaded
                 }

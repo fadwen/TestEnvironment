@@ -29,6 +29,10 @@
     }
 
     begin {
+        # Cleared before anything can fail, so that no command after a failed connect reaches the provider
+        # that was active before.
+        $script:ActiveProvider = $null
+
         if (-not $script:TestEnvironmentProvider.ContainsKey($Provider)) {
             $loaded = ($script:TestEnvironmentProvider.Keys | Sort-Object) -join ', '
             $errorArgs = @{
@@ -49,9 +53,7 @@
 
     process {
         # Set before connecting rather than after, because a provider's connect logic can call
-        # back through the shared dispatchers and those refuse to run without it. Cleared again
-        # on failure, so a half-connected session cannot masquerade as a good one and send the
-        # next command somewhere unexpected.
+        # back through the shared dispatchers and those refuse to run without it.
         $script:ActiveProvider = $Provider
 
         # Forwarded as a splat rather than rebuilt parameter by parameter. Rebuilding means
@@ -65,22 +67,38 @@
         $forward['PassThru'] = $true
 
         $connection = $null
+        $isConnected = $false
         try {
-            $connection = & $target @forward
-        } catch {
-            $script:ActiveProvider = $null
-            $PSCmdlet.ThrowTerminatingError($_)
-        }
-
-        if (-not $connection) {
-            $script:ActiveProvider = $null
-            $errorArgs = @{
-                Message = "The $Provider provider did not return a connection."
-                ErrorId = 'TestEnvironmentNoConnection'
-                Category = [System.Management.Automation.ErrorCategory]::InvalidResult
-                TargetObject = $Provider
+            try {
+                $connection = & $target @forward
+            } catch {
+                $PSCmdlet.ThrowTerminatingError($_)
             }
-            $PSCmdlet.ThrowTerminatingError((New-TestErrorRecord @errorArgs))
+
+            if (-not $connection) {
+                $errorArgs = @{
+                    Message = "The $Provider provider did not return a connection."
+                    ErrorId = 'TestEnvironmentNoConnection'
+                    Category = [System.Management.Automation.ErrorCategory]::InvalidResult
+                    TargetObject = $Provider
+                }
+                $PSCmdlet.ThrowTerminatingError((New-TestErrorRecord @errorArgs))
+            }
+            $isConnected = $true
+        } finally {
+            # In finally, so that a connect that a person stops is cleaned up as well. The provider's
+            # earlier connection goes too: a script without the Stop preference goes on after the
+            # error, and the component commands read that connection and not the active provider, so
+            # the next one would write to the directory the script had just turned away from. The
+            # connections of other providers stay, because Compare-TestEnvironment reads two.
+            if (-not $isConnected) {
+                $script:ActiveProvider = $null
+                # Only a provider whose connection holds more than the variable has such a command.
+                $owner = if ($Provider -eq 'AD') { 'ADTest' } else { $Provider }
+                $release = 'Clear-{0}Connection' -f $owner
+                if (Get-Command -Name $release -ErrorAction SilentlyContinue) { & $release }
+                Set-Variable -Name "${Provider}Connection" -Scope Script -Value $null
+            }
         }
 
         Write-Verbose "Connected through the $Provider provider"
